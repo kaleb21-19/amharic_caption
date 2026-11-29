@@ -202,7 +202,7 @@ function loadPanel(opts) {
   // controls switch it on in the panel (opts.realPanel keeps the real panel)
   if (!opts.realPanel) vm.runInContext('PANEL_CUSTOMIZE = true;', ctx);
   // 1.94.72: the first-captions tips are tested in 5d3; elsewhere a run goes straight on
-  vm.runInContext('saveSettings({ audioTipSeen: true });', ctx);
+  vm.runInContext('saveSettings({ audioTipSeen: true, autoUpdate: false });', ctx);   // 1.94.78: tested in 4w
 
   let mid = null;
   try {
@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.94.77');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.94.78');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -2103,6 +2103,32 @@ await t('4v. 1.94.75 ✎ fix a placed caption in one move: E opens its text in t
     assert.strictEqual(p.els('selCapBar').style.display, 'none', 'Esc closes');
     assert.strictEqual(JSON.parse(p.evalVm('JSON.stringify(__jobs)')).length, 1, 'nothing drawn');
   } finally { p.close(); try { fs.unlinkSync(recFile); } catch (e) {} }
+});
+
+await t('4w. 1.94.78 automatic update: an installable newer version updates by itself when idle, once per version; never mid-job; ⋯ switches it off', async () => {
+  const p = loadPanel({ realPanel: true });
+  try {
+    await flush(5);
+    p.evalVm(`globalThis.__upd = 0; updateNow = async () => { __upd++; }; updateOffered = () => true;
+      localStorage.setItem(UPDATE_LATEST_KEY, JSON.stringify({ version: '9.9.9', url: 'x' })); localStorage.removeItem(AUTO_UPDATE_KEY);
+      saveSettings({ autoUpdate: true }); runInProgress = true;`);
+    assert.strictEqual(p.evalVm('autoUpdateSoon(0)'), true, 'scheduled');
+    await flush(5);
+    assert.strictEqual(p.evalVm('__upd'), 0, 'never while captions are being made');
+    p.evalVm('runInProgress = false; clearTimeout(AUTO_UPDATE_TIMER); autoUpdateSoon(0);');
+    await flush(5);
+    assert.strictEqual(p.evalVm('__upd'), 1, 'idle: it updates by itself');
+    assert.strictEqual(p.evalVm('autoUpdateSoon(0)'), false, 'once per version - the button offers it after that');
+    // older or the same version: nothing
+    p.evalVm("localStorage.removeItem(AUTO_UPDATE_KEY); localStorage.setItem(UPDATE_LATEST_KEY, JSON.stringify({ version: APP_VERSION, url: 'x' }));");
+    assert.strictEqual(p.evalVm('autoUpdateSoon(0)'), false, 'up to date: nothing');
+    // switched off in the ⋯ menu
+    p.evalVm("localStorage.setItem(UPDATE_LATEST_KEY, JSON.stringify({ version: '9.9.10', url: 'x' }));");
+    p.els('autoUpdateToggle').fire('click', { preventDefault() {} });
+    assert.strictEqual(p.evalVm('autoUpdateOn()'), false);
+    assert.match(p.els('autoUpdateToggle').textContent, /off|ጠፍቷል/);
+    assert.strictEqual(p.evalVm('autoUpdateSoon(0)'), false, 'off: never by itself');
+  } finally { p.close(); }
 });
 
 await t('4f4. 1.94.42 live canvas: drawn while Customize is open, sliders redraw as they move (newest wins), failure hides it, close stops it', async () => {

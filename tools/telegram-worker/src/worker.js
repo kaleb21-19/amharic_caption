@@ -5386,7 +5386,7 @@ const EVENT_NAMES = new Set([
   // 1.78: a computer's first time ever; a finished run (not a reopened project)
   'first_open', 'cap_new',
   // 1.80: one-tap update
-  'update_start', 'update_ok', 'update_fail',
+  'update_start', 'update_ok', 'update_fail', 'update_auto',
   // 1.81: the model download offered the full program in Telegram
   'model_tg',
   'trial_starter', 'trial_more', 'gate_none', 'gate_used', 'gate_expired', 'gate_pending', 'gate_offline', 'gate_blocked',

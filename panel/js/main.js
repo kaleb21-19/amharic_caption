@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.94.77';
+const APP_VERSION = '1.94.78';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -1363,7 +1363,44 @@ async function checkForUpdate(force) {
     // Offline / server error: nothing stored, so the next panel open retries.
   }
   renderUpdateBanner();
+  autoUpdateSoon();
   return fresh;
+}
+
+// ── 1.94.78 automatic update ─────────────────────────────────────────────────
+// 60-day data: ~25 one-tap updates started while most computers ran versions
+// weeks old - few press a button. Now a version the one-tap update can install
+// (signed, same runtime) installs by itself once the panel is idle (no
+// captions running, nothing placed or cut), the same updateNow() as the
+// button; the banner then says to restart. Each version is tried by itself
+// ONCE (a failure leaves the usual button). ⋯ -> Automatic updates switches it off.
+const AUTO_UPDATE_KEY = 'amh.update.auto';      // the version already tried by itself
+let AUTO_UPDATE_TIMER = 0;
+function autoUpdateOn() { try { return loadSettings().autoUpdate !== false; } catch (e) { return true; } }
+function busyForUpdate() {
+  return !!(runInProgress || runStartInProgress || reviewPlacing || (TEXTCUT && TEXTCUT.busy) || (CLEAN && CLEAN.cutting) || QFIX.busy ||
+    (UPDATE_RUN && UPDATE_RUN.state === 'running'));
+}
+function autoUpdateSoon(waitMs) {
+  if (!autoUpdateOn() || UPDATE_RUN) return false;
+  const latest = readJson(UPDATE_LATEST_KEY);
+  if (!latest || !/^\d+\.\d+\.\d+$/.test(String(latest.version || '')) || !versionNewer(latest.version, APP_VERSION) || !updateOffered(latest)) return false;
+  if (readJson(AUTO_UPDATE_KEY) === latest.version) return false;       // tried by itself already: the button offers it
+  clearTimeout(AUTO_UPDATE_TIMER);
+  AUTO_UPDATE_TIMER = setTimeout(async () => {
+    AUTO_UPDATE_TIMER = 0;
+    if (!autoUpdateOn() || UPDATE_RUN) return;
+    if (busyForUpdate()) { autoUpdateSoon(60000); return; }              // after the job
+    try { localStorage.setItem(AUTO_UPDATE_KEY, JSON.stringify(latest.version)); } catch (e) {}
+    track('update_auto');
+    log('🔄 Updating to ' + latest.version + ' by itself (⋯ → Automatic updates turns this off).');
+    await updateNow();
+  }, waitMs === undefined ? 20000 : waitMs);
+  return true;
+}
+function syncAutoUpdateItem() {
+  const el = document.getElementById('autoUpdateToggle');
+  if (el) el.textContent = '🔄 ' + L(autoUpdateOn() ? 'Automatic updates: on' : 'Automatic updates: off');
 }
 
 // "Check for updates" in the footer (it is otherwise at most once a day by
@@ -1431,6 +1468,16 @@ function initUpdateBanner() {
   const now = document.getElementById('updateNow');
   if (now) now.addEventListener('click', (e) => { if (e && e.preventDefault) e.preventDefault(); updateNow(); });
   if (check) check.addEventListener('click', (e) => { e.preventDefault(); onUpdateCheck(); });
+  const auto = document.getElementById('autoUpdateToggle');
+  if (auto) {
+    syncAutoUpdateItem();
+    auto.addEventListener('click', (e) => {
+      if (e && e.preventDefault) e.preventDefault();
+      saveSettings({ autoUpdate: !autoUpdateOn() });
+      syncAutoUpdateItem();
+      if (autoUpdateOn()) autoUpdateSoon(); else { clearTimeout(AUTO_UPDATE_TIMER); AUTO_UPDATE_TIMER = 0; }
+    });
+  }
   initFootMenu();
   const recent = document.getElementById('recentLink');
   if (recent) {
