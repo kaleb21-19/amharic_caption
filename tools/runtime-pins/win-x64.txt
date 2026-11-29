@@ -1,4 +1,6 @@
 # Every Python package in the win-x64 runtime, exact versions (1.94.69).
+# 1.94.77: pyyaml back to 6.0.3 = the runtime of 1.80.0-1.94.20 (82% of the
+# computers in use, 30-day data), so they can take the one-tap update again.
 # Taken from the 1.94.66 release: the one-tap update only installs onto the
 # SAME runtime (amh_update.py runtime_id = every package name-version), so a
 # new version of ANY package here breaks one-tap updates for every user.
@@ -19,6 +21,6 @@ pycparser==2.22
 pyreadline3==3.5.6
 pythonnet==3.2.1
 pywebview==6.2.1
-pyyaml==6.0.4
+pyyaml==6.0.3
 soundfile==0.13.1
 typing_extensions==4.16.0
