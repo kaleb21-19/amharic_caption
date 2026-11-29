@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.94.75';
+const APP_VERSION = '1.94.76';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -3960,6 +3960,8 @@ async function cleanOldCaptionFiles() {
         }
       }
     }
+    const seen = {};
+    pend = pend.filter((it) => { const k = String(it.p).toLowerCase(); if (seen[k]) return false; seen[k] = 1; return true; });   // 1.94.76: each file once
     saveSettings({ oldCaptionsPending: pend.slice(-300) });
     return n;
   } catch (e) { return n; } finally {
@@ -10848,6 +10850,12 @@ function humanError(raw) {
 
 // 1.69: a clock far ahead (usually the wrong time zone with the hour set by
 // hand — it looks right) makes the engine reject the free-minutes ticket.
+function openClockSettings() {
+  try {
+    if (process.platform === 'darwin') spawn('open', ['x-apple.systempreferences:com.apple.Date-Time-Settings.extension'], { detached: true, stdio: 'ignore' }).unref();
+    else spawn('cmd.exe', ['/c', 'start', '', 'ms-settings:dateandtime'], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+  } catch (e) { log(clockHelp()); }
+}
 function clockHelp() {
   return process.platform === 'darwin'
     ? 'Your computer’s clock is wrong. Open System Settings → General → Date & Time, turn on “Set time and date automatically” and choose the right time zone (Addis Ababa), then try again.'
@@ -10886,6 +10894,8 @@ function showRunFix(step) {
     b.addEventListener('click', () => { track(ev); hideRunFix(); fn(); });
     box.appendChild(b);
   };
+  // 1.94.76: the computer clock (3 stops in 30 days): the settings page in one tap
+  if (step === 'err_clock') add('🕒 ' + L('Open date & time settings'), 'fix_clock', openClockSettings);
   if (RUN_FIX_SELECTION.indexOf(step) >= 0 && SOURCE !== 'whole') {
     add('▶ ' + L(IS_AE ? 'Caption the whole comp instead' : 'Caption the whole edit instead'), 'fix_whole', () => { pickSource('whole'); run(); });
   }

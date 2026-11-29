@@ -265,6 +265,7 @@ const AM_TEXT = {
   'Your free minutes are used up': 'ነጻ ደቂቃዎችዎ አልቀዋል',
   'Back to the style’s own': 'ወደ ስታይሉ የራሱ ይመለሱ',
   'Fix text': 'ጽሑፉን አስተካክል',
+  'Open date & time settings': 'የቀንና ሰዓት ቅንብሩን ክፈት',
   'Fix': 'አስተካክል',
   'Caption text': 'የካፕሽኑ ጽሑፍ',
   'Fix on the timeline': 'በታይምላይኑ ላይ አስተካክል',

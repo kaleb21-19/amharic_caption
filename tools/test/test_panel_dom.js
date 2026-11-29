@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.94.75');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.94.76');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -1940,6 +1940,12 @@ await t('4q. 1.94.41 V2: a failed run offers the way out; the report carries pri
     assert.match(box.children[0].textContent, /Try again|እንደገና/);
     box.children[0].fire('click');
     assert.strictEqual(p.evalVm('__runs'), 2);
+    // 1.94.76: the computer clock - its settings page in one tap, then try again
+    p.evalVm("globalThis.__clock = 0; openClockSettings = () => { __clock++; }; SOURCE = 'clip'; failRun('Your computer clock is wrong')");
+    assert.strictEqual(box.children.length, 2, 'settings + try again');
+    assert.match(box.children[0].textContent, /date & time|ቀንና ሰዓት/);
+    box.children[0].fire('click');
+    assert.strictEqual(p.evalVm('__clock'), 1, 'the date & time settings open');
     // a license problem: nothing a retry can fix
     p.evalVm("failRun('license required')");
     assert.strictEqual(box.style.display, 'none', 'no button for a license problem');

@@ -307,6 +307,18 @@ function amharic_getSelectedClip() {
             return first;
         };
         var sel = findSelected();
+        // 1.94.76: our own styled caption clip selected (no sound of its own -
+        // "that is a caption layer" was one of the "no clip" stops): the clip
+        // under that caption, at the caption's own time, is meant
+        var focusAt = null;
+        if (sel && sel.clip && sel.clip.projectItem && !amhListenPath(sel.clip.projectItem)) {
+            var selName = "";
+            try { selName = String(sel.clip.projectItem.name || ""); } catch (e) { selName = ""; }
+            if (selName.indexOf("amhstyle_") === 0) {
+                try { focusAt = Number(sel.clip.start.seconds) + Number(sel.clip.duration.seconds) / 2; } catch (e) { focusAt = null; }
+                if (focusAt !== null && !isNaN(focusAt)) { sel = null; } else { focusAt = null; }
+            }
+        }
         if (sel) {
             picked = sel.clip;
             pickedVia = sel.via;
@@ -316,7 +328,8 @@ function amharic_getSelectedClip() {
         var nestedUnder = null;   // a nested sequence under the playhead (1.16.10)
         if (!picked) {
             var playhead = null;
-            try { playhead = seq.getPlayerPosition().seconds; } catch (e) { playhead = null; }
+            if (focusAt !== null) { playhead = focusAt; }
+            else { try { playhead = seq.getPlayerPosition().seconds; } catch (e) { playhead = null; } }
             if (playhead !== null && playhead !== undefined) {
                 // 2026-11 (problem report): a 0.02 s sliver left by a razor cut
                 // sat under the playhead and was taken ("audio too short").
@@ -337,7 +350,7 @@ function amharic_getSelectedClip() {
                                     if (covers && clip2.projectItem) {
                                         if (amhListenPath(clip2.projectItem)) {
                                             picked = clip2;
-                                            pickedVia = "playhead (no explicit selection found)";
+                                            pickedVia = focusAt !== null ? "the clip under the selected caption" : "playhead (no explicit selection found)";
                                         } else if (!nestedUnder && amhNestedSequence(clip2.projectItem)) {
                                             nestedUnder = clip2;
                                         }
@@ -397,6 +410,9 @@ function amharic_getSelectedClip() {
             return amhErr("This nested sequence has no clip with sound in that part. Open it and select the clip, or use Whole edit.");
         }
 
+        if ((!picked || !picked.projectItem) && focusAt !== null) {
+            return amhErr("That is a caption layer made by Amharic Captions. Select your video or audio clip instead.");
+        }
         if (!picked || !picked.projectItem) {
             return amhErr("No clip found. Select a clip on the timeline OR place the " +
                           "playhead on it, then try again.");

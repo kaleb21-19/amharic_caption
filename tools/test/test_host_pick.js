@@ -124,6 +124,16 @@ t('selected: our Glide layer + the cut video -> the video', () => {
   assert.strictEqual(r.sourcePath, 'C:/cam/part2.mp4');
 });
 
+// 1.94.76: our caption clip selected ALONE (one of the "no clip" stops): the
+// clip under it, at the caption's time - not the playhead somewhere else
+t('only our caption clip selected, the video under it -> that video (not the clip under the playhead)', () => {
+  const r = pick([[clip('C:/cam/part1.mp4', 0, 10), clip('C:/cam/part2.mp4', 10, 10)],
+                  [clip('C:/Docs/AmharicCaptions/amhstyle_sequence__glide_1.mov', 11, 2, true)]], [], 3);
+  assert.strictEqual(r.ok, true, JSON.stringify(r));
+  assert.strictEqual(r.sourcePath, 'C:/cam/part2.mp4', 'under the caption (11-13 s), not under the playhead (3 s)');
+  assert.match(String(r.via || ''), /under the selected caption/);
+});
+
 t('only our Glide layer selected -> a clear "caption layer" answer', () => {
   const r = pick([[clip('C:/Docs/AmharicCaptions/amhstyle_sequence__glide_1.mov', 0, 25, true)]], [], 12);
   assert.strictEqual(r.ok, false);
