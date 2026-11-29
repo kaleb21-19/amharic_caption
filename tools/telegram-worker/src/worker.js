@@ -279,7 +279,9 @@ async function saveTgDlFile(chatId, uid, doc) {
   const m = TG_DL_RE.exec(String(doc.file_name || ''));
   if (!m) return false;
   const t = m[1].toLowerCase();
-  const v = { file_id: doc.file_id, name: doc.file_name, size: doc.file_size || 0, lite: !!m[2], at: new Date().toISOString().slice(0, 10) };
+  let ver = '';
+  try { const lr = await latestRelease(); ver = (lr && lr.version) || ''; } catch (e) {}
+  const v = { file_id: doc.file_id, name: doc.file_name, size: doc.file_size || 0, lite: !!m[2], at: new Date().toISOString().slice(0, 10), version: ver };
   await setSetting(tgDlKey(t), JSON.stringify(v));
   await audit(uid, 'tg_download_file', t + ' ' + v.name);
   const mb = v.size ? ' · ' + Math.round(v.size / 1048576) + ' MB' : '';
@@ -289,6 +291,33 @@ async function saveTgDlFile(chatId, uid, doc) {
     `<code>${BOT_LINK}?start=dl</code> (also on the website).` +
     (v.lite ? '\n\n<i>Lite: the Amharic model (612 MB) downloads on first use. The full zip includes it.</i>' : ''));
   return true;
+}
+// 2026-11-29: the Telegram download was the 14 Nov upload (1.94.8) while the
+// releases went on - new users started two weeks behind. Once a day: when a
+// newer release than the Telegram file exists, the owner is told ONCE per
+// release which files to send again.
+async function remindTgDownload() {
+  try {
+    const files = await tgDlFiles();
+    const ts = Object.keys(files);
+    if (!ts.length) return;
+    const lr = await latestRelease();
+    const latest = lr && lr.version;
+    if (!latest) return;
+    const s = await getSettings();
+    if (s.tg_dl_reminded === latest) return;
+    const vnum = (x) => String(x || '0').split('.').map((n) => Number(n) || 0);
+    const older = (a, b) => { const x = vnum(a), y = vnum(b); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
+    const stale = ts.filter((t) => !files[t].version || older(files[t].version, latest));
+    if (!stale.length) return;
+    await setSetting('tg_dl_reminded', latest);
+    const lines = stale.map((t) => `• ${esc(TG_DL_TARGETS.find((x) => x[0] === t)[1])}: ${files[t].version ? 'v' + esc(files[t].version) : 'uploaded ' + esc(files[t].at || '?')} → send <code>amharic-captions-${t}.zip</code> of v${esc(latest)}`);
+    for (const adm of adminUids()) {
+      await sendText(adm,
+        `📥 <b>The Telegram download is older than v${esc(latest)}</b>\n\n` + lines.join('\n') +
+        '\n\n<i>New users who download in Telegram start on the old version. Send the new zip(s) from the GitHub release to this chat — the bot replaces the file.</i>');
+    }
+  } catch (e) { log('warn', 'tg_dl_reminder_failed', { err: String((e && e.message) || e) }); }
 }
 async function showTgDownload(chatId, messageId) {
   const files = await tgDlFiles();
@@ -7928,6 +7957,7 @@ export default {
     try { await postWeeklyJobsDigest(); } catch (e) { log('error', 'jobs_digest_failed', { err: String((e && e.message) || e) }); }
     await nudgeQuietBuyers();
     await trialDigest();
+    await remindTgDownload();
     await remindRenewals();
     await remindTrialWeek();
     await pruneOld();
