@@ -184,7 +184,7 @@ const KNOWN = [
   // lite: one-time model download card
   'modelCard', 'modelBtn', 'modelBar', 'modelLabel',
   // update-available banner + what's-new card + footer check link
-  'updateBanner', 'updateText', 'updateGo', 'updateLater', 'updateCheck',
+  'updateBanner', 'updateText', 'updateGo', 'updateLater', 'updateCheck', 'autoUpdateToggle',
   'whatsNew', 'wnTitle', 'wnList', 'wnTry', 'wnClose', 'wnHint',
   // license
   'machineIdSection', 'machineIdDisplay', 'machineIdCopy', 'machineMismatch', 'machineUnsaved',
