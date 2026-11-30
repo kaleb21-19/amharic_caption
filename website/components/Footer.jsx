@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Tx from "@/components/Tx";
 import { BOT_URL, BOT_USERNAME, SUPPORT_URL, GROUP_URL, PRICE, PRICE_AM } from "@/lib/site";
+import BrandMark from "@/components/BrandMark";
 
 export default function Footer() {
   return (
@@ -8,7 +9,7 @@ export default function Footer() {
       <div className="container footer-grid">
         <div>
           <p className="footer-brand">
-            <span className="brand-mark brand-mark-sm" aria-hidden="true">AC</span>
+            <BrandMark small />
             Amharic Captions Pro
           </p>
           <p className="footer-tag">

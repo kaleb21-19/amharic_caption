@@ -13,6 +13,8 @@
  */
 (function () {
   'use strict';
+  // 1.94.79: the AC brand mark (same drawing as the panel header and the website).
+  const AMH_BRAND_SVG = '<svg viewBox="0 0 512 512" aria-hidden="true" focusable="false"><rect width="512" height="512" rx="114" fill="#0E1714"/><path d="M378.5 173.3 A147.8 147.8 0 1 0 378.5 338.7" fill="none" stroke="#2FE38A" stroke-width="40.3" stroke-linecap="round"/><path d="M195.5 326.6 L245.9 160.3 L296.3 326.6" fill="none" stroke="#F5F8F6" stroke-width="40.3" stroke-linecap="round" stroke-linejoin="round"/><rect x="196.8" y="235.8" width="227.2" height="40.3" rx="20.2" fill="#9BF5C2"/></svg>';
   const APP = window.__amhApp;
   const S = window.AmhStudio;
   if (!APP || !S) return;
@@ -39,7 +41,8 @@
   // ── top bar (workspace) ────────────────────────────────────────────────
   const top = el('div', 'st-top');
   const homeB = btn('st-ico', '⌂', '', () => goHome());
-  const logo = el('div', 'st-logo', 'አ');
+  const logo = el('div', 'st-logo', '');
+  logo.innerHTML = AMH_BRAND_SVG;   // 1.94.79: the AC brand mark
   const brandEl = el('span', 'st-name', NAME);
   const projEl = el('span', 'st-proj', '');
   const undoB = btn('st-ico', '↶', '', () => { if (typeof undoReview === 'function') undoReview(); });
