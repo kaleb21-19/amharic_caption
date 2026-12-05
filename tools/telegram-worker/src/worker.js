@@ -335,7 +335,7 @@ async function showTgDownload(chatId, messageId) {
 function tgDlCaption(t, f) {
   const win = t === 'win-x64';
   // The owner: customers did not know where the program is after installing.
-  // The desktop icon is "Make Amharic Captions"; it opens Amharic Captions Studio.
+  // The desktop icon is "Amharic Captions Studio" (1.94.79; it was "Make Amharic Captions").
   return (
     `📦 <b>አማርኛ ካፕሽን ፕሮ — ${win ? 'Windows' : 'Mac'}</b>\n\n` +
     '<b>①</b> ፋይሉን ይጫኑ — ይወርዳል\n' +
@@ -343,7 +343,7 @@ function tgDlCaption(t, f) {
       ? '<b>②</b> ፋይሉ ላይ Right-click → <b>Extract All</b>\n<b>③</b> በተከፈተው አቃፊ <b>Install.cmd</b> ን ሁለቴ ይጫኑ\n'
       : '<b>②</b> ዚፑን ሁለቴ ይጫኑ — አቃፊ ይከፈታል\n<b>③</b> <b>Install.command</b> ላይ Right-click → <b>Open</b>\n') +
     '<b>④</b> ተጠናቋል! 🎉\n\n' +
-    '💻 <b>ዴስክቶፕዎ ላይ «Make Amharic Captions» የሚል አዶ ይታያል — ሁለቴ ይጫኑት፤ Amharic Captions Studio ይከፈታል።</b>\n' +
+    '💻 <b>ዴስክቶፕዎ ላይ «Amharic Captions Studio» የሚል አዶ ይታያል — ሁለቴ ይጫኑት።</b>\n' +
     '🎬 Premiere / After Effects፦ Window → Extensions → Amharic Captions\n\n' +
     (f.lite ? '🧠 የአማርኛ ሞዴሉ በመጀመሪያው አጠቃቀም አንድ ጊዜ ይወርዳል።\n' : '🧠 ሁሉም ተካትቷል — ሞዴሉን ማውረድ አያስፈልግም።\n') +
     '🔄 ማሻሻያ በፕሮግራሙ ውስጥ በአንድ ንክኪ።\n\n' +

@@ -489,6 +489,26 @@ t("spawn: env and cwd are passed to the child", t_env)
 t("proxy: license-server calls only, status + body passed through, token required", t_proxy)
 t("fixed port: the first free preferred port, so saved settings survive a restart", t_fixed_port)
 t("media: review video served by unguessable URL with byte ranges (seek); cross-site, foreign Host, unknown refused", t_media)
+def t_rename_link():
+    if os.name == "nt":
+        return   # Windows: the .lnk rename runs in PowerShell (checked by test_cmd_syntax.py)
+    d = tempfile.mkdtemp(prefix="amh_desk_")
+    try:
+        target = os.path.join(d, "launcher.command")
+        open(target, "w").close()
+        old = os.path.join(d, "Make Amharic Captions.command")
+        os.symlink(target, old)
+        assert amh_app.rename_mac_link(d) is True, "the old link is renamed"
+        new = os.path.join(d, "Amharic Captions Studio.command")
+        assert os.path.islink(new) and os.readlink(new) == target and not os.path.lexists(old), os.listdir(d)
+        assert amh_app.rename_mac_link(d) is False, "nothing to do the second time"
+        open(old, "w").close()   # a real file (not our link) is never touched
+        assert amh_app.rename_mac_link(d) is False and os.path.isfile(old)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+t("1.94.79: the Desktop link becomes 'Amharic Captions Studio' (same target, only our own link)", t_rename_link)
 t("editors: CapCut / DaVinci found where installed (or by Start-menu shortcut), no other program can be opened, Amharic .srt path copied", t_editors)
 srv.shutdown()
 api.shutdown()

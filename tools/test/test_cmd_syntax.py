@@ -58,6 +58,41 @@ for f in FILES:
     for no, why, line in check(f):
         bad += 1
         print("%s:%d: %s\n    %s" % (os.path.relpath(f, REPO), no, why, line.strip()))
+
+
+# 1.94.79: the Studio shortcut name, the new desktop icon, the VC++ runtime files
+def read(rel):
+    return open(os.path.join(REPO, rel), encoding="utf-8", errors="replace").read()
+
+
+def need(ok, why):
+    global bad
+    if not ok:
+        bad += 1
+        print("1.94.79: " + why)
+
+
+inst = read("tools/installers/Install.cmd")
+need("'Amharic Captions Studio.lnk'" in inst, "Install.cmd must create the 'Amharic Captions Studio' shortcut")
+need("Remove-Item -Force $old" in inst and "'Make Amharic Captions.lnk'" in inst, "Install.cmd must remove the old 'Make Amharic Captions' shortcut")
+mac = read("tools/installers/Install.command")
+need('Desktop/Amharic Captions Studio.command' in mac, "Install.command must link 'Amharic Captions Studio' on the Desktop")
+need('rm -f "$HOME/Desktop/Make Amharic Captions.command"' in mac, "Install.command must remove the old Desktop link")
+bw = read("tools/build_win.ps1")
+need('runtime\\vcrt' in bw and '"msvcp140.dll", "msvcp140_1.dll"' in bw, "build_win.ps1 must ship msvcp140.dll + msvcp140_1.dll in runtime\\vcrt")
+for rel in ("ethio_srt.py", "amh_vad.py", "app/amh_faces.py"):
+    src = read(rel)
+    need("add_dll_directory" in src and "vcrt" in src, rel + " must add runtime/vcrt to the DLL search before loading the engine")
+need("os.add_dll_directory" in read("ethio_srt.py").split("import numpy")[0], "ethio_srt.py: the vcrt folder must be added before the engine imports")
+ico = open(os.path.join(REPO, "app", "amh.ico"), "rb").read()
+n = int.from_bytes(ico[4:6], "little")
+sizes = [ico[6 + 16 * i] or 256 for i in range(n)]
+need(ico[2:4] == b"\x01\x00" and 16 in sizes and 256 in sizes and 32 in sizes, "app/amh.ico must hold 16, 32 and 256 px images (got %r)" % sizes)
+need(read("tools/make_app_icon.js").count("tools', 'brand', 'icon'") == 1, "make_app_icon.js must build from the brand kit icons")
+js = read("panel/js/main.js")
+need("function pythonFailed(" in js and js.count("reject(pythonFailed(perr))") == 2, "main.js: both engine calls must use pythonFailed()")
+need("vc_redist.x64.exe" in js, "main.js: the missing-component message must give Microsoft's link")
+
 if bad:
     print("\nFAILED: %d problem(s) in installer scripts" % bad)
     sys.exit(1)

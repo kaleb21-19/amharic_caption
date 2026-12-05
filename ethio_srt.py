@@ -22,6 +22,20 @@ import re
 import json
 import warnings
 
+# 1.94.79: ctranslate2 and onnxruntime need msvcp140.dll / msvcp140_1.dll
+# (Microsoft Visual C++ runtime). PCs without the "VC++ Redistributable" could
+# not load the engine ("ctypes.CDLL ... ctranslate2"); the files now ship in
+# runtime/vcrt and Windows looks there too. The handle is kept: closing it
+# would remove the folder from the search again.
+_VCRT = None
+if os.name == "nt":
+    _vc_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vcrt")
+    if os.path.isdir(_vc_dir):
+        try:
+            _VCRT = os.add_dll_directory(_vc_dir)
+        except (OSError, AttributeError):
+            pass
+
 warnings.filterwarnings("ignore")
 
 # A persistent server (--server) holds the model in memory across requests; the

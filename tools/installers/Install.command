@@ -119,8 +119,8 @@ echo "   AMHARIC CAPTIONS PRO  -  INSTALLER   v$VER"
 echo "  ============================================="
 echo ""
 echo "  This installs Amharic Captions Pro for Premiere Pro and"
-echo "  After Effects 2022 or newer, plus the Make Amharic Captions"
-echo "  tool for other editors. It takes about a minute."
+echo "  After Effects 2022 or newer, plus Amharic Captions Studio"
+echo "  for other editors. It takes about a minute."
 echo ""
 press_enter
 
@@ -415,7 +415,9 @@ fi
 SRT_CMD="$DEST/Make Amharic Captions.command"
 if [[ -z "${AMH_NO_SHORTCUT:-}" && -f "$SRT_CMD" && -d "$HOME/Desktop" ]]; then
   chmod +x "$SRT_CMD" 2>/dev/null || true
-  if ln -sfn "$SRT_CMD" "$HOME/Desktop/Make Amharic Captions.command" 2>>"$LOG"; then
+  # 1.94.79: the Desktop link is called "Amharic Captions Studio" (it was "Make Amharic Captions")
+  if [[ -L "$HOME/Desktop/Make Amharic Captions.command" ]]; then rm -f "$HOME/Desktop/Make Amharic Captions.command"; fi
+  if ln -sfn "$SRT_CMD" "$HOME/Desktop/Amharic Captions Studio.command" 2>>"$LOG"; then
     log "SRT shortcut created"
   fi
 fi
@@ -448,7 +450,7 @@ if [[ "$LITE" -eq 1 && "$KEPT_MODEL" -eq 0 ]]; then
   echo "  panel. About 610 MB, once. If the internet drops, it continues."
   echo ""
 fi
-echo "  CapCut or DaVinci?  Double-click  Make Amharic Captions  on your Desktop"
+echo "  CapCut or DaVinci?  Double-click  Amharic Captions Studio  on your Desktop"
 echo "  and drag a video into the window. An .srt file appears next to it."
 echo ""
 echo "  Help on Telegram: t.me/sumpak6"

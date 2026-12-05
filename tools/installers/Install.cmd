@@ -477,7 +477,7 @@ if "!LITE!"=="1" (
         >> "%LOG%" echo [OK] Amharic model kept from your previous install
     ) else (
         >> "%LOG%" echo [INFO] Amharic model: a one-time download the first time you
-        >> "%LOG%" echo        open the panel or the Make Amharic Captions tool.
+        >> "%LOG%" echo        open the panel or Amharic Captions Studio.
     )
 )
 
@@ -585,7 +585,7 @@ rem or brackets in a user folder name cannot break the command.
 rem A failure here is only a warning, the panel is already installed.
 rem ------------------------------------------------------------
 
->> "%LOG%" echo Creating the Make Amharic Captions shortcut...
+>> "%LOG%" echo Creating the Amharic Captions Studio shortcut...
 set "AMH_SRT_TARGET=%DEST%\Make Amharic Captions.cmd"
 set "AMH_SRT_DIR=%DEST%"
 rem The app is started straight with pythonw.exe: no console window flashes
@@ -595,11 +595,11 @@ set "AMH_APP_PY=%DEST%\app\amh_app.py"
 set "SC_OK=0"
 rem AMH_NO_SHORTCUT=1 skips this step (sandboxed installer tests only).
 if not defined AMH_NO_SHORTCUT if exist "%AMH_SRT_TARGET%" (
-    powershell -NoProfile -ExecutionPolicy Bypass -Command "$w = New-Object -ComObject WScript.Shell; $q = [char]34; foreach ($f in @('Desktop','Programs')) { $d = [Environment]::GetFolderPath($f); if ($d) { $s = $w.CreateShortcut((Join-Path $d 'Make Amharic Captions.lnk')); if ((Test-Path $env:AMH_APP_PYW) -and (Test-Path $env:AMH_APP_PY)) { $s.TargetPath = $env:AMH_APP_PYW; $s.Arguments = '-E -s -X utf8 ' + $q + $env:AMH_APP_PY + $q } else { $s.TargetPath = $env:AMH_SRT_TARGET; $s.Arguments = '' }; $ico = Join-Path (Split-Path $env:AMH_APP_PY) 'amh.ico'; if (Test-Path $ico) { $s.IconLocation = $ico + ',0' }; $s.WorkingDirectory = $env:AMH_SRT_DIR; $s.Description = 'Amharic captions for CapCut, DaVinci Resolve and other editors'; $s.Save() } }" >> "%LOG%" 2>&1
+    powershell -NoProfile -ExecutionPolicy Bypass -Command "$w = New-Object -ComObject WScript.Shell; $q = [char]34; foreach ($f in @('Desktop','Programs')) { $d = [Environment]::GetFolderPath($f); if ($d) { $old = Join-Path $d 'Make Amharic Captions.lnk'; if (Test-Path $old) { Remove-Item -Force $old }; $s = $w.CreateShortcut((Join-Path $d 'Amharic Captions Studio.lnk')); if ((Test-Path $env:AMH_APP_PYW) -and (Test-Path $env:AMH_APP_PY)) { $s.TargetPath = $env:AMH_APP_PYW; $s.Arguments = '-E -s -X utf8 ' + $q + $env:AMH_APP_PY + $q } else { $s.TargetPath = $env:AMH_SRT_TARGET; $s.Arguments = '' }; $ico = Join-Path (Split-Path $env:AMH_APP_PY) 'amh.ico'; if (Test-Path $ico) { $s.IconLocation = $ico + ',0' }; $s.WorkingDirectory = $env:AMH_SRT_DIR; $s.Description = 'Amharic Captions Studio - Amharic captions and editing, no Premiere needed'; $s.Save() } }" >> "%LOG%" 2>&1
     if not errorlevel 1 set "SC_OK=1"
 )
 if "!SC_OK!"=="1" (
-    >> "%LOG%" echo [OK] Desktop shortcut: Make Amharic Captions
+    >> "%LOG%" echo [OK] Desktop shortcut: Amharic Captions Studio
     >> "%LOG%" echo SRT shortcut created
 ) else (
     echo [WARNING] Could not create the desktop shortcut. You can still
@@ -683,7 +683,7 @@ if "!LITE!"=="1" if "!KEPT_MODEL!"=="0" (
     echo   panel. About 610 MB, once. If the internet drops, it continues.
     echo.
 )
-echo   CapCut or DaVinci?  Open  Make Amharic Captions  on your desktop,
+echo   CapCut or DaVinci?  Open  Amharic Captions Studio  on your desktop,
 echo   drag your video in, review, then Save SRT.
 echo.
 echo   Help on Telegram: t.me/sumpak6

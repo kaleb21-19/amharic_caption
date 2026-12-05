@@ -859,19 +859,51 @@ def unblock_window_files():
                     pass
 
 
+OLD_LINK, NEW_LINK = "Make Amharic Captions", "Amharic Captions Studio"
+
+
+def rename_mac_link(desktop=None):
+    """1.94.79 (Mac): the Desktop link "Make Amharic Captions.command" becomes
+    "Amharic Captions Studio.command" (same target). Only our own symlink is
+    touched, and only when the new name is free."""
+    desk = desktop or os.path.join(os.path.expanduser("~"), "Desktop")
+    old = os.path.join(desk, OLD_LINK + ".command")
+    new = os.path.join(desk, NEW_LINK + ".command")
+    try:
+        if os.path.islink(old) and not os.path.lexists(new):
+            os.symlink(os.readlink(old), new)
+            os.remove(old)
+            return True
+    except OSError:
+        pass
+    return False
+
+
 def refresh_shortcut_icon():
-    """1.81: the owner's logo on the desktop icon. A new install gets it from
-    Install.cmd; an install updated with one tap gets amh.ico in app/, and the
-    Studio puts it on its own shortcut ("Make Amharic Captions", Desktop and
-    Start menu) — nothing else is touched, and only when it is not set yet."""
+    """1.81: the owner's logo on the desktop icon. 1.94.79: the new AC mark,
+    and the shortcut is called "Amharic Captions Studio" (it was "Make
+    Amharic Captions"). A new install gets both from Install.cmd /
+    Install.command; an install updated with one tap gets them here, the
+    first time the Studio opens: the old shortcut (Desktop and Start menu) is
+    replaced by one with the new name, the same target and the new icon (a new
+    .lnk also makes Windows show the new icon at once). Nothing else is touched."""
+    if os.environ.get("AMH_NO_SHORTCUT"):
+        return
+    if not IS_WIN:
+        rename_mac_link()
+        return
     ico = os.path.join(HERE, "amh.ico")
-    if not IS_WIN or os.environ.get("AMH_NO_SHORTCUT") or not os.path.isfile(ico):
+    if not os.path.isfile(ico):
         return
     ps = ("$w = New-Object -ComObject WScript.Shell; foreach ($f in @('Desktop','Programs')) { "
           "$d = [Environment]::GetFolderPath($f); if (-not $d) { continue }; "
-          "$p = Join-Path $d 'Make Amharic Captions.lnk'; if (-not (Test-Path $p)) { continue }; "
-          "$s = $w.CreateShortcut($p); if ($s.IconLocation -notlike '*amh.ico*') { "
-          "$s.IconLocation = $env:AMH_ICON + ',0'; $s.Save() } }")
+          "$old = Join-Path $d 'Make Amharic Captions.lnk'; $new = Join-Path $d 'Amharic Captions Studio.lnk'; "
+          "if (Test-Path $old) { $o = $w.CreateShortcut($old); $s = $w.CreateShortcut($new); "
+          "$s.TargetPath = $o.TargetPath; $s.Arguments = $o.Arguments; $s.WorkingDirectory = $o.WorkingDirectory; "
+          "$s.Description = 'Amharic Captions Studio'; $s.IconLocation = $env:AMH_ICON + ',0'; $s.Save(); "
+          "Remove-Item -Force $old } "
+          "elseif (Test-Path $new) { $s = $w.CreateShortcut($new); if ($s.IconLocation -notlike '*amh.ico*') { "
+          "$s.IconLocation = $env:AMH_ICON + ',0'; $s.Save() } } }")
     env = dict(os.environ, AMH_ICON=ico)
     try:
         subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", ps],

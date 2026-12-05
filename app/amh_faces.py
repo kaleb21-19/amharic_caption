@@ -47,6 +47,13 @@ def main(argv):
     ffmpeg, video, w, h, fps = argv[0], argv[1], int(argv[2]), int(argv[3]), float(argv[4])
     start = float(argv[5]) if len(argv) > 5 else 0.0
     end = float(argv[6]) if len(argv) > 6 else None
+    if os.name == "nt":   # 1.94.79: the VC++ runtime files in runtime/vcrt (see ethio_srt.py)
+        vc = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "runtime", "vcrt")
+        if os.path.isdir(vc):
+            try:
+                main._vcrt = os.add_dll_directory(vc)
+            except (OSError, AttributeError):
+                pass
     import onnxruntime as ort
     opts = ort.SessionOptions()
     opts.log_severity_level = 3
