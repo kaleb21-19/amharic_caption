@@ -770,6 +770,51 @@ t('footage search: Amharic spellings that sound alike are one; words, phrases, w
   assert.ok(ws[1][1] > 0.4 && ws[1][2] === 1, 'shared by length otherwise');
 });
 
+// 1.94.80: WHY updates / the model download fail - the bucket from real error texts
+{
+  const fs = require('fs');
+  const path = require('path');
+  const main = fs.readFileSync(path.join(__dirname, '..', '..', 'panel', 'js', 'main.js'), 'utf8');
+  const a = main.indexOf('function failBucket(');
+  const b = main.indexOf('\n}', a) + 2;
+  const failBucket = new Function(main.slice(a, b) + '\nreturn failBucket;')();
+  t('failBucket: real error texts land in the right bucket', () => {
+    const cases = [
+      ['download failed: <urlopen error [Errno 11001] getaddrinfo failed>', 'net'],
+      ['download failed: The read operation timed out', 'net'],
+      ['incomplete download (5000 of 10000 bytes)', 'net'],
+      ['could not download model.bin: HTTP Error 503: Service Unavailable', 'net'],
+      ['<urlopen error [SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: certificate is not yet valid>', 'ssl'],
+      ['checksum', 'checksum'],
+      ['model.bin failed its integrity check; it will be downloaded again', 'checksum'],
+      ["replace: [WinError 32] The process cannot access the file because it is being used by another process: 'C:\\x\\main.js'", 'locked'],
+      ["replace: [WinError 5] Access is denied: 'C:\\Program Files\\x'", 'denied'],
+      ['[Errno 28] No space left on device', 'disk'],
+      ['[WinError 112] There is not enough space on the disk', 'disk'],
+      ['runtime', 'runtime'], ['target', 'runtime'],
+      ['could not start the updater', 'start'], ['the updater stopped', 'start'],
+      ['no update.json', 'other'], ['', 'other'], [undefined, 'other'],
+    ];
+    for (const [msg, want] of cases) assert.strictEqual(failBucket(msg), want, String(msg));
+  });
+  t('every event the panel sends is one the bot accepts (else it is silently dropped)', () => {
+    const worker = fs.readFileSync(path.join(__dirname, '..', 'telegram-worker', 'src', 'worker.js'), 'utf8');
+    const set = worker.slice(worker.indexOf('const EVENT_NAMES = new Set(['), worker.indexOf(']);', worker.indexOf('const EVENT_NAMES')));
+    const ok = new Set((set.match(/'([a-z0-9_]+)'/g) || []).map((x) => x.slice(1, -1)));
+    const sent = new Set();
+    const code = main.split(/\r?\n/).filter((l) => !/^\s*\/\//.test(l)).join('\n');   // not the comments
+    (code.match(/track\('([a-z0-9_]+)'\)/g) || []).forEach((x) => sent.add(x.slice(7, -2)));
+    (main.match(/'(?:upfail|mdlfail)_[a-z]+'/g) || []).forEach((x) => sent.add(x.slice(1, -1)));
+    const buckets = (main.slice(a, b).match(/return '([a-z]+)'/g) || []).map((x) => x.slice(8, -1));
+    for (const pre of ['upfail_', 'mdlfail_']) {
+      assert.ok(main.includes("track('" + pre + "' + failBucket("), pre + ' sent with a bucket');
+      buckets.forEach((k) => { if (!(pre === 'mdlfail_' && k === 'runtime')) sent.add(pre + k); });
+    }
+    const missing = [...sent].filter((e) => !ok.has(e));
+    assert.deepStrictEqual(missing, [], 'not in the bot\'s EVENT_NAMES: ' + missing.join(', '));
+  });
+}
+
 (async () => {
   await Promise.all(pending);
   console.log('\n' + (fail === 0 ? 'ALL PASS' : 'FAILURES: ' + fail) +

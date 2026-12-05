@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.94.79';
+const APP_VERSION = '1.94.80';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -429,6 +429,22 @@ function track(step) {
     const p = apiPost('/api/event', { e: step, h: TRACK_HOST, os: TRACK_OS, v: APP_VERSION, tz: -new Date().getTimezoneOffset() });
     if (p && typeof p.catch === 'function') p.catch(() => {});
   } catch (e) {}
+}
+// 1.94.80 (7-day data: 3 of 5 one-tap updates failed; 17 computers needed the
+// model, 12 finished it): WHY a download / update failed, as a fixed bucket in
+// the event name (upfail_net, mdlfail_disk, ...). Only the bucket is sent - never
+// the error text, a path or a name.
+function failBucket(msg) {
+  const m = String(msg || '').toLowerCase();
+  if (m === 'runtime' || m === 'target') return 'runtime';
+  if (/could not start the updater|the updater stopped/.test(m)) return 'start';
+  if (/checksum|integrity check/.test(m)) return 'checksum';
+  if (/no space left|disk full|not enough space|winerror 112|errno 28/.test(m)) return 'disk';
+  if (/winerror 32|being used by another process|resource busy|text file busy/.test(m)) return 'locked';
+  if (/winerror 5\b|access is denied|permission denied|errno 13|operation not permitted/.test(m)) return 'denied';
+  if (/ssl|certificate/.test(m)) return 'ssl';
+  if (/urlopen|timed out|timeout|connection|getaddrinfo|name or service|temporary failure|network|http error|incomplete download|download failed|could not download|reset by peer|refused|unreachable|eof occurred|remote end closed/.test(m)) return 'net';
+  return 'other';
 }
 // The error TYPE behind a failed run (the same buckets as humanError()).
 // What the engine said last (stderr), for the error type and the problem
@@ -1309,9 +1325,11 @@ async function updateNow() {
   let target = '';
   await runUpdater(['target'], (line) => { if (/^(win|mac)-/.test(line)) target = line; });
   const u = updatePackageFor(latest, target);
-  if (!u || !(await updateSignatureOk(u))) {
+  const signed = !!u && await updateSignatureOk(u);
+  if (!signed) {
     // nothing we can trust for this computer: the website, as before
     track('update_fail');
+    track(u ? 'upfail_sig' : (target ? 'upfail_nopkg' : 'upfail_start'));
     setUpdateRun('full', L('Version ' + latest.version + ' needs the full download.'));
     return;
   }
@@ -1333,6 +1351,7 @@ async function updateNow() {
     return;
   }
   track('update_fail');
+  track('upfail_' + failBucket(r && r.error));
   log('Update failed: ' + ((r && r.error) || 'unknown') + ' — nothing was changed.');
   if (r && (r.error === 'runtime' || r.error === 'target')) {
     setUpdateRun('full', L('Version ' + u.version + ' needs the full download.'));
@@ -11653,6 +11672,7 @@ function renderModelTg(state, done) {
     : (state === 'running' && left !== null && left > MODEL_TG_SLOW_S ? 'slow' : '');
   box.style.display = why ? '' : 'none';
   if (!why) return;
+  if (why === 'slow') track('model_dl_slow');      // 1.94.80: more than 20 minutes left
   const w = $('modelTgWhy');
   if (w) w.textContent = L(why === 'slow'
     ? 'Slow internet? Get the program with the Amharic model already inside — in Telegram, fast, and it continues if the connection drops.'
@@ -11766,7 +11786,7 @@ function startModelDownload() {
         try {
           const r = JSON.parse(line);
           if (r.ok && r.dir) child.__result = r;
-          else if (r.error) log('Model download: ' + r.error);
+          else if (r.error) { child.__err = r.error; log('Model download: ' + r.error); }
         } catch (e) {}
       }
     }
@@ -11776,10 +11796,10 @@ function startModelDownload() {
     modelChild = null;
     if (child.__result) { modelDownloadFinished(child.__result.dir); return; }
     if (child.__paused) { modelUi('paused'); return; }
-    if (MODEL_RETRY.n === 0) track('model_dl_fail');
+    if (MODEL_RETRY.n === 0) { track('model_dl_fail'); track('mdlfail_' + failBucket(child.__err)); }
     scheduleModelRetry();
   });
-  child.on('error', () => { modelChild = null; modelUi('failed'); track('model_dl_fail'); });
+  child.on('error', () => { modelChild = null; modelUi('failed'); track('model_dl_fail'); track('mdlfail_start'); });
 }
 function initModelDownload() {
   const btn = $('modelBtn');
@@ -11788,8 +11808,12 @@ function initModelDownload() {
   if (tgb) tgb.addEventListener('click', (e) => { if (e && e.preventDefault) e.preventDefault(); track('model_tg'); openUrl(MODEL_TG_URL); });
   if (!MODEL_MISSING) { const c = $('modelCard'); if (c) c.style.display = 'none'; return; }
   track('model_needed');
+  // 1.94.80: started before and not paused, but the model is still missing:
+  // the program was closed during the download (it goes on by itself now)
+  try { if (localStorage.getItem(MODEL_STARTED_KEY) === '1' && localStorage.getItem(MODEL_PAUSED_KEY) !== '1') track('model_dl_reopen'); } catch (e) {}
   btn.addEventListener('click', () => {
     if (modelChild) {
+      track('model_dl_pause');
       modelChild.__paused = true;
       try { localStorage.setItem(MODEL_PAUSED_KEY, '1'); } catch (e) {}
       clearModelRetry();
