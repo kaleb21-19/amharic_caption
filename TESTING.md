@@ -194,7 +194,7 @@ Premiere, After Effects, CapCut or DaVinci.
   "INSTALLATION SUCCESSFUL" after the engine check. Mac: Gatekeeper "could not
   verify" → right-click Open, or Privacy & Security → Open Anyway (macOS 15).
 - Lite: the model downloads once, survives a dropped connection (resumes), is verified.
-- "Make Amharic Captions" appears on the desktop (Windows) and the SRT maker window
+- "Amharic Captions Studio" appears on the desktop (Windows) and the SRT maker window
   shows `vX.Y.Z` top right. **No version shown = an install from before 1.8.10** —
   the customer is running an old build.
 
@@ -213,7 +213,7 @@ customer — top manual priority.*
   (§1.16.17; a precomp layer used to be skipped, so this said "no clips").
 
 **Desktop app for CapCut / DaVinci (1.9.0+)**
-- Double-click "Make Amharic Captions" on the desktop → the app window opens (no
+- Double-click "Amharic Captions Studio" on the desktop → the app window opens (no
   black console). Dropping a video **on the icon** opens the app with that video
   selected — also a name with brackets, e.g. `clip(2) final.mp4`.
 - Drag a video **into the window** (or click the box to choose) → ▶ Make captions →
@@ -284,7 +284,7 @@ customer — top manual priority.*
   .mkv and a .wav; mac_smoke.py checks the Mac window can play H.264.)
 - No WebView2 (very old Windows 10) or `AMH_CONSOLE=1` → the classic console SRT
   maker opens instead and still works (trial, key or code, `.srt` next to the video).
-- macOS: same checks; the launcher is `Make Amharic Captions.command`.
+- macOS: same checks; the Desktop link is `Amharic Captions Studio.command` (the launcher file in the install folder keeps its name).
 
 **License flows (live bot)**
 

@@ -437,7 +437,7 @@ console.log('\n:: scenario 1 — happy path, full sale, DM only');
   // The panel is Amharic by default: its button reads «አግብር», not "Activate".
   assert.ok(dm.body.text.includes('«አግብር»') && dm.body.text.includes('«የፈቃድ ቁልፍ»'),
     "key message uses the panel's own Amharic labels");
-  assert.ok(dm.body.text.includes('Make Amharic Captions'), 'key message covers the SRT maker too');
+  assert.ok(dm.body.text.includes('Amharic Captions Studio'), 'key message covers the Studio too');
   ok('key DM + buyer status edit fired');
 
   // admin seen approval confirmation
@@ -4415,7 +4415,7 @@ console.log('\n:: 📥 the program as a Telegram file');
   assert.ok(doc && doc.body.document === 'BQACwin123', 'the saved file, no new upload');
   assert.ok(/Extract All/.test(doc.body.caption) && /Install\.cmd/.test(doc.body.caption) && /ሁሉም ተካትቷል/.test(doc.body.caption), 'install steps, Amharic first');
   assert.ok(doc.body.caption.length <= 1024, 'fits a Telegram caption');
-  assert.ok(/ዴስክቶፕዎ ላይ «Make Amharic Captions»/.test(doc.body.caption) && /Amharic Captions Studio/.test(doc.body.caption), 'says where the program is after installing');
+  assert.ok(/ዴስክቶፕዎ ላይ «Amharic Captions Studio»/.test(doc.body.caption) && !/Make Amharic Captions/.test(doc.body.caption), 'says where the program is after installing (1.94.79 name)');
   assert.equal(row(env, "SELECT COUNT(*) AS n FROM funnel WHERE event='tg_download'").n, 1, 'counted');
   // a Mac Lite zip: its own caption
   await post(env, msg(Number(ADMIN_ID), { id: Number(ADMIN_ID) }, { document: { file_id: 'BQACmac', file_unique_id: 'm1', file_name: 'amharic-captions-mac-arm64-lite.zip', mime_type: 'application/zip', file_size: 160000000 } }));

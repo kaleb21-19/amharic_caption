@@ -112,7 +112,8 @@ html.amh-studio #review.show { padding: 0; gap: 0; background: #0d1210; }
 html.amh-studio #review .memory-panel { position: fixed; left: 14px; top: 100px !important; right: auto; z-index: 40; }
 
 .st-top { display: flex; align-items: center; gap: 8px; padding: 0 12px; height: 48px; border-bottom: 1px solid var(--border); background: #111816; }
-.st-logo { width: 26px; height: 26px; border-radius: 7px; background: var(--accent); color: #06110c; display: flex; align-items: center; justify-content: center; font-weight: 800; }
+.st-logo { width: 26px; height: 26px; border-radius: 7px; overflow: hidden; flex: none; }
+.st-logo svg { display: block; width: 100%; height: 100%; }
 .st-name { font-weight: 700; white-space: nowrap; }
 .st-proj { color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 28vw; }
 .st-saved { color: var(--ok); font-size: var(--font-s); white-space: nowrap; background: none; border: 0; padding: 2px 6px; border-radius: 6px; cursor: pointer; font-family: inherit; }

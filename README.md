@@ -16,7 +16,7 @@ Local Amharic speech-to-text captions for Adobe Premiere Pro. Transcription runs
   the manifest registers on PPRO 22.0+ and AEFT 22.0+ (2022–2024 all run CEP 11).
   It does **not** load on 2021 or older — use the SRT maker there. In After Effects the captions arrive as one text layer
   (Source Text keyframes) in the active composition.
-- **No Adobe app?** The installer also adds a **Make Amharic Captions** desktop
+- **No Adobe app?** The installer also adds an **Amharic Captions Studio** desktop
   shortcut: drag any video/audio onto it and an `.srt` appears next to the file,
   for CapCut, DaVinci Resolve, older Premiere, YouTube, etc. Same license key and
   the same free trial as the panel (20 free minutes from the Telegram bot; needs internet).

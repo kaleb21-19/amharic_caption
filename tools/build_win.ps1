@@ -155,6 +155,19 @@ Copy-Item $FF (Join-Path $BNAME "runtime\bin\ffmpeg.exe")
 # Copy-Item -Recurse of a dir into a pre-created target dir nests it as
 # runtime\python\python\... so the panel's runtime check fails on Windows.
 Copy-Item (Join-Path $PYDIR "*") (Join-Path $BNAME "runtime\python") -Recurse
+# 1.94.79: the Visual C++ runtime files ctranslate2 / onnxruntime need
+# (Python ships only vcruntime140*.dll). In runtime\vcrt, not runtime\python:
+# a one-tap update brings everything in runtime\ except python, bin and model,
+# so installed programs get them too. The engine adds the folder to the DLL
+# search (ethio_srt.py, amh_vad.py, app\amh_faces.py).
+$VCRT = Join-Path $BNAME "runtime\vcrt"
+New-Item -ItemType Directory -Force $VCRT | Out-Null
+foreach ($dll in @("msvcp140.dll", "msvcp140_1.dll")) {
+    $src = Join-Path $env:SystemRoot ("System32\" + $dll)
+    if (-not (Test-Path $src)) { throw "$dll not found on the build machine (Visual C++ Redistributable x64)" }
+    Copy-Item $src (Join-Path $VCRT $dll)
+}
+Write-Host "  [ok] runtime\vcrt: msvcp140.dll, msvcp140_1.dll"
 
 # ---- 3a. trim the bundled Python to runtime-only files ---------------------
 # Mirrors tools/build.sh step 1b, plus Windows/pip extras that are never

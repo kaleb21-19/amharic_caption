@@ -27,6 +27,22 @@ _THRESHOLD = float(os.environ.get("AMH_VAD_THRESHOLD", "0.5"))
 _session = None
 
 
+_VCRT = None
+
+
+def _vcrt_search():
+    """1.94.79: msvcp140.dll / msvcp140_1.dll ship in runtime/vcrt (see ethio_srt.py)."""
+    global _VCRT
+    if os.name != "nt" or _VCRT is not None:
+        return
+    d = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vcrt")
+    if os.path.isdir(d):
+        try:
+            _VCRT = os.add_dll_directory(d)
+        except (OSError, AttributeError):
+            pass
+
+
 def _load_session():
     """Load the ONNX session once (lazy, thread-safe enough for a single
     worker). Returns None if the model file or onnxruntime is unavailable."""
@@ -34,6 +50,7 @@ def _load_session():
     if _session is not None:
         return _session
     try:
+        _vcrt_search()
         import onnxruntime as ort  # noqa: E402
     except Exception:
         _session = False

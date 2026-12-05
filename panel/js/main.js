@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.94.78';
+const APP_VERSION = '1.94.79';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -4578,6 +4578,13 @@ function runningFromZip(dirs) {
   dirs = dirs || [typeof EXT_DIR !== 'undefined' ? EXT_DIR : '', typeof RUNTIME !== 'undefined' ? RUNTIME : ''];
   return dirs.some((d) => /\.zip[\\/]/i.test(String(d || '')) || /[\\/]Temp\d+_[^\\/]*\.zip/i.test(String(d || '')));
 }
+// 1.94.79: the engine could not load a Windows component (Visual C++ runtime)
+const VCRT_HELP = 'A Windows component is missing (Microsoft Visual C++ Runtime). Install it from https://aka.ms/vs/17/release/vc_redist.x64.exe , then try again. · የWindows ክፍል ይጎድላል (Microsoft Visual C++)። ከዚህ ይጫኑት፦ https://aka.ms/vs/17/release/vc_redist.x64.exe — ከዚያ እንደገና ይሞክሩ።';
+function pythonFailed(perr) {
+  const m = String((perr && perr.message) || perr || '');
+  if (/ctypes\.CDLL|DLL load failed|Could not find module|WinError 126/i.test(m) && /ctranslate2|onnxruntime|\.dll/i.test(m)) return new Error(VCRT_HELP);
+  return new Error('Python failed: ' + m);
+}
 const ZIP_HELP = 'The program was opened from inside the zip file. Right-click the zip → Extract All → Extract, then open «Make Amharic Captions» from the extracted folder.';
 function showZipWarning() {
   const box = document.getElementById('zipWarn');
@@ -4740,7 +4747,7 @@ async function transcribeOneShot(sourcePath, outSrt, range, offset, wav) {
       activeChild = null;
       if (xpoll) clearInterval(xpoll);
       if (cancelRequested) { reject(new Error('Cancelled')); return; }
-      if (perr) { reject(new Error('Python failed: ' + (perr.message || perr))); return; }
+      if (perr) { reject(pythonFailed(perr)); return; }
       const transcript = extractTranscripts(stdout).join('\n');
       protectTempFile(outSrt);
       let cues = [];
@@ -4889,7 +4896,7 @@ async function transcribeBatchOneShot(items, outSrt, onProgress) {
       child = execFile(PYTHON, pyArgs, { maxBuffer: 64 * 1024 * 1024, env: AMH_ENV, timeout: 4 * 60 * 60 * 1000 }, (perr, stdout) => {
         activeChild = null;
         if (cancelRequested) { cleanupReq(); reject(new Error('Cancelled')); return; }
-        if (perr) { cleanupReq(); reject(new Error('Python failed: ' + (perr.message || perr))); return; }
+        if (perr) { cleanupReq(); reject(pythonFailed(perr)); return; }
         let transcript = '';
         const lines = String(stdout || '').split('\n');
         let inBlock = false, buf = [];

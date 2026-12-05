@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import Tx from "@/components/Tx";
 import LangToggle from "@/components/LangToggle";
 import { BOT_URL } from "@/lib/site";
+import BrandMark from "@/components/BrandMark";
 
 // Pricing and FAQ are sections of the homepage now, not separate pages — the
 // site is deliberately three pages (home, install, legal) so nothing competes
@@ -34,7 +35,7 @@ export default function Header() {
     <header className="site-header">
       <div className="container header-inner">
         <Link href="/" className="brand" aria-label="Amharic Captions Pro">
-          <span className="brand-mark" aria-hidden="true">AC</span>
+          <BrandMark />
           <span className="brand-name">Amharic Captions <em>Pro</em></span>
         </Link>
 
