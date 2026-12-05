@@ -347,7 +347,7 @@ function tgDlCaption(t, f) {
     '🎬 Premiere / After Effects፦ Window → Extensions → Amharic Captions\n\n' +
     (f.lite ? '🧠 የአማርኛ ሞዴሉ በመጀመሪያው አጠቃቀም አንድ ጊዜ ይወርዳል።\n' : '🧠 ሁሉም ተካትቷል — ሞዴሉን ማውረድ አያስፈልግም።\n') +
     '🔄 ማሻሻያ በፕሮግራሙ ውስጥ በአንድ ንክኪ።\n\n' +
-    `<i>${win ? 'Extract All → Install.cmd' : 'Open the zip → Install.command'}, then double-click <b>Make Amharic Captions</b> on your desktop — Amharic Captions Studio opens.</i>`
+    `<i>${win ? 'Extract All → Install.cmd' : 'Open the zip → Install.command'}, then double-click <b>Amharic Captions Studio</b> on your desktop.</i>`
   );
 }
 async function sendTgDownload(chatId, uid, t) {
@@ -2327,8 +2327,8 @@ function midHelpText() {
     '<i>Easiest: press “Buy a license” in the panel — this bot opens with your Machine ID already filled in.</i>\n\n' +
     '<b>ወይም፦</b> Window → Extensions → Amharic Captions Pro ይክፈቱ። ከፓነሉ ግርጌ «👇 ይቅዱ · ከክፍያው ጋር ይላኩ» ስር ያለውን <b>16 ፊደል</b> ኮድ <b>📋 ቅዳ</b> ብለው እዚህ ይለጥፉ።\n' +
     '<i>Or open the panel and, at the bottom, copy the 16-character code under “Copy · send with payment” (📋 Copy), then paste it here.</i>\n\n' +
-    '<b>CapCut ወይም DaVinci?</b> ዴስክቶፕ ላይ «Make Amharic Captions» ን ይክፈቱ — እዚያም «ፈቃድ ይግዙ» እና Machine ID አለ።\n' +
-    '<i>CapCut or DaVinci? Open “Make Amharic Captions” on your desktop — it has the same “Buy a license” button and Machine ID.</i>'
+    '<b>CapCut ወይም DaVinci?</b> ዴስክቶፕ ላይ «Amharic Captions Studio» ን ይክፈቱ — እዚያም «ፈቃድ ይግዙ» እና Machine ID አለ።\n' +
+    '<i>CapCut or DaVinci? Open “Amharic Captions Studio” on your desktop — it has the same “Buy a license” button and Machine ID.</i>'
   );
 }
 const MID_HELP_BTN = { text: '📍 Machine ID የት ነው? · Where is it?', callback_data: 'help:mid' };
@@ -3002,7 +3002,7 @@ const GROUP_FAQ = {
   },
   install: (chatId) => '📲 <b>①</b> ያውርዱ · <i>download</i>  <b>②</b> Premiere / After Effects ይዝጉ፣ <b>Install</b> ን ያስኪዱ · <i>close them, run Install</i>\n' +
     '<b>③</b> Premiere ይክፈቱ → <b>Window → Extensions → Amharic Captions Pro</b>\n' +
-    '✂️ CapCut / DaVinci፦ ዴስክቶፕ ላይ <b>Make Amharic Captions</b> ን ይክፈቱ · <i>open Make Amharic Captions on your desktop</i>\n\n' +
+    '✂️ CapCut / DaVinci፦ ዴስክቶፕ ላይ <b>Amharic Captions Studio</b> ን ይክፈቱ · <i>open Amharic Captions Studio on your desktop</i>\n\n' +
     `🪟 / 🍎 ሙሉ መመሪያ፦ ${topicRef(chatId, 'windows', 'Window guide')} · ${topicRef(chatId, 'mac', 'Macos guide')} <i>(full steps in the guide topics)</i>`,
 };
 const GROUP_FAQ_KB = {
@@ -3516,7 +3516,7 @@ const FAQ = {
     text: () => '🖥 <b>ምን ያስፈልጋል? / What do I need?</b>\n\n' +
       '• Windows (64-bit) ወይም Mac (Intel ወይም M1/M2/M3)\n<i>  Windows (64-bit) or Mac (Intel or Apple silicon)</i>\n' +
       '• <b>Premiere Pro</b> ወይም <b>After Effects</b> 2022+ — ካፕሽኑ በቀጥታ ታይምላይኑ ላይ ይገባል\n<i>  Premiere Pro or After Effects 2022+ — captions go straight onto the timeline</i>\n' +
-      '• <b>CapCut</b> ወይም <b>DaVinci Resolve</b> — «Make Amharic Captions» መተግበሪያ፦ ቪዲዮውን እያዩ ያስተካክሉ፣ የ .srt ፋይሉን ያስገቡ\n<i>  CapCut or DaVinci Resolve — the Make Amharic Captions app: fix the captions while watching the video, then import the .srt</i>\n' +
+      '• <b>CapCut</b> ወይም <b>DaVinci Resolve</b> — «Amharic Captions Studio» መተግበሪያ፦ ቪዲዮውን እያዩ ያስተካክሉ፣ የ .srt ፋይሉን ያስገቡ\n<i>  CapCut or DaVinci Resolve — the Amharic Captions Studio app: fix the captions while watching the video, then import the .srt</i>\n' +
       '• ቪዲዮዎ ከኮምፒውተርዎ አይወጣም — ካፕሽኑ በኮምፒውተርዎ ላይ ይሰራል።\n<i>  Your video never leaves your computer — captions are made on it.</i>',
     kb: () => [[INSTALL_BTN]],
   },
@@ -3526,7 +3526,7 @@ const FAQ = {
       '<b>①</b> ከድረ-ገጹ ያውርዱ · <i>download it from the website</i>\n' +
       '<b>②</b> Premiere እና After Effects ይዝጉ፣ ከዚያ <b>Install</b> ን ያስኪዱ · <i>close Premiere / After Effects, then run Install</i>\n' +
       '<b>③</b> Premiere ይክፈቱ → <b>Window → Extensions → Amharic Captions Pro</b>\n' +
-      '✂️ CapCut / DaVinci፦ ዴስክቶፕ ላይ <b>Make Amharic Captions</b> ን ይክፈቱ · <i>open Make Amharic Captions on your desktop</i>\n\n' +
+      '✂️ CapCut / DaVinci፦ ዴስክቶፕ ላይ <b>Amharic Captions Studio</b> ን ይክፈቱ · <i>open Amharic Captions Studio on your desktop</i>\n\n' +
       'ሙሉ መመሪያው ከታች ነው። <i>The full guide is below.</i>',
     kb: () => [[INSTALL_BTN]],
   },
@@ -3568,8 +3568,8 @@ const FAQ = {
         '<i>The tool runs on a computer — Windows or Mac.</i>\n\n' +
         '📱 የCapCut የስልክ መተግበሪያው .srt ፋይል አይገባውም።\n' +
         '<i>The CapCut phone app cannot import .srt files.</i>\n\n' +
-        '💻 ኮምፒውተር ካለዎት፦ በ«Make Amharic Captions» ካፕሽኖችን ይሥራሉ፤ ከዚያ በኮምፒውተሩ ላይ በCapCut ያስገቡ (Text → Captions → Import)።\n' +
-        '<i>If you have a computer: make the captions in “Make Amharic Captions”, then use CapCut on the computer (Text → Captions → Import).</i>\n\n' +
+        '💻 ኮምፒውተር ካለዎት፦ በ«Amharic Captions Studio» ካፕሽኖችን ይሥራሉ፤ ከዚያ በኮምፒውተሩ ላይ በCapCut ያስገቡ (Text → Captions → Import)።\n' +
+        '<i>If you have a computer: make the captions in “Amharic Captions Studio”, then use CapCut on the computer (Text → Captions → Import).</i>\n\n' +
         `🎁 በነጻ ይሞክሩ፦ <b>${mins} ደቂቃ በነጻ</b> — ይጫኑ፣ ከዚያ በፕሮግራሙ ውስጥ «በቴሌግራም ይቀበሉ» ይጫኑ።\n` +
         `<i>Try ${mins} minutes free — install, then press “Get them in Telegram” in the program.</i>`;
     },
@@ -4180,7 +4180,7 @@ function activationCodeMessage(code, receipt = null) {
     '🔑 የማግበሪያ ኮድዎ / Your activation code:\n' +
     `<code>${esc(code)}</code>\n\n` +
     '<b>①</b> አማርኛ ካፕሽን ፕሮን ይጫኑ (ከታች «አጫጫን») · <i>install the app (Install guide below)</i>\n' +
-    '<b>②</b> ፓነሉን (Premiere / After Effects) ወይም <b>Make Amharic Captions</b> ን (CapCut / DaVinci) ይክፈቱ፣ ኮዱን <b>«የፈቃድ ቁልፍ»</b> ላይ ይጻፉ · <i>open the panel or Make Amharic Captions and type the code into “License key”</i>\n' +
+    '<b>②</b> ፓነሉን (Premiere / After Effects) ወይም <b>Amharic Captions Studio</b> ን (CapCut / DaVinci) ይክፈቱ፣ ኮዱን <b>«የፈቃድ ቁልፍ»</b> ላይ ይጻፉ · <i>open the panel or Amharic Captions Studio and type the code into “License key”</i>\n' +
     '<b>③</b> <b>«አግብር»</b> ይጫኑ — ተጠናቋል! · <i>press Activate — done!</i>\n\n' +
     '🖥 ኮዱ ለአንድ ኮምፒውተር ብቻ ነው። <i>One code = one computer.</i>\n\n' +
     '💬 ጥያቄ ካለ እዚሁ ይጻፉልን። <i>Questions? Just write here.</i>\n' +
@@ -4218,8 +4218,8 @@ function keyDeliveryMessage(key, expiry, chatType, selfActivating = false, recei
     '<b>②</b> ፓነሉን ይክፈቱ (Premiere ወይም After Effects)፣ ከግርጌ <b>«የፈቃድ ቁልፍ»</b> ላይ ይለጥፉ · <i>open the panel and paste it into “License key” at the bottom</i>',
     '<b>③</b> <b>«አግብር»</b> ይጫኑ · <i>press Activate</i>',
     '',
-    '✂️ <b>CapCut / DaVinci</b>፦ በ «Make Amharic Captions» ውስጥም «የፈቃድ ቁልፍ» ላይ ይለጥፉ።',
-    '<i>CapCut / DaVinci: paste it into “License key” in Make Amharic Captions too.</i>',
+    '✂️ <b>CapCut / DaVinci</b>፦ በ «Amharic Captions Studio» ውስጥም «የፈቃድ ቁልፍ» ላይ ይለጥፉ።',
+    '<i>CapCut / DaVinci: paste it into “License key” in Amharic Captions Studio too.</i>',
   ];
   if (expiry !== '00000000' && !receipt) lines.push('', `⏰ የሚሰራው እስከ / Valid until: ${esc(lastDay(expiry))}`);
   lines.push('', '💬 ጥያቄ ካለ እዚሁ ይጻፉልን። <i>Questions? Just write here.</i>',
@@ -4269,7 +4269,7 @@ async function showMyKey(msg, chatId, messageId) {
       ? '📱 <b>የማግበሪያ ኮድ / Activation code</b> (ገና ያልተጠቀሙበት · not used yet):\n' +
         codes.map((c) => `🔑 <code>${esc(c.code)}</code>`).join('\n') +
         '\n<i>ፓነሉን ይክፈቱ፣ ኮዱን «የፈቃድ ቁልፍ» ላይ ይጻፉና «አግብር» ይጫኑ። · Type it into “License key” in the panel and press Activate.</i>\n' +
-        '<i>CapCut / DaVinci፦ «Make Amharic Captions» ቪዲዮ ሲጥሉበት ቁልፍ ሲጠይቅ ኮዱን ይለጥፉ። · CapCut / DaVinci: paste it when “Make Amharic Captions” asks for a key (version 1.8.13 or newer).</i>\n\n'
+        '<i>CapCut / DaVinci፦ «Amharic Captions Studio» ቪዲዮ ሲጥሉበት ቁልፍ ሲጠይቅ ኮዱን ይለጥፉ። · CapCut / DaVinci: paste it when “Amharic Captions Studio” asks for a key (version 1.8.13 or newer).</i>\n\n'
       : '') +
     list.map((r) => `🖥 <code>${esc(r.machine_id)}</code>\n🔑 <code>${esc(r.key)}</code>\n`).join('\n') +
     (list.length
