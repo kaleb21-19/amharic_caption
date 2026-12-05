@@ -27,12 +27,12 @@ jobs:
         include:
           - os: macos-15          # Apple silicon (M1/M2/M3)
             zip: amharic-captions-mac-arm64.zip
-          - os: macos-14          # Apple silicon, one macOS version older
-            zip: amharic-captions-mac-arm64.zip
           - os: macos-15-intel    # Intel Mac (the mac-x64 package)
             zip: amharic-captions-mac-x64.zip
-          # (macos-13 is retired on GitHub: its jobs queue forever. Older macOS
-          # versions are covered by the launcher explaining any failure.)
+          # (macos-13 and macos-14 are retired on GitHub: macos-13 jobs queue
+          # forever, macos-14 is refused at once - "configuration not supported",
+          # 2026-12. Older macOS versions are covered by the launcher explaining
+          # any failure.)
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
