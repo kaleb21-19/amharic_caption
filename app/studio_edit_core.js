@@ -1203,25 +1203,41 @@
     any: { name: ['በዓል', 'Holiday'], text: 'መልካም በዓል', a: '#FFC107', c: '#FFFFFF', d: '#FFFFFF' },
   };
   // the catalogue: group, names, default texts, look; build -> layers
+  // 1.94.82 (owner: "the text templates look cheap - no premium look"): every
+  // template redrawn with one set of rules, refined default colours, placed
+  // below the face; + kinetic type and gold (our own designs in the genres
+  // of the owner's reference titles)
   const TEMPLATES = {
     studio: { g: 'studio', name: ['የራስዎ ርዕስ', 'Your own title'], text: 'የእርስዎ ርዕስ', sub: '', accent: '#FFD60A', color: '#FFFFFF', fx: 0.5, fy: 0.5 },
-    hook: { g: 'hook', name: ['ርዕስ በሳጥን', 'Hook on a box'], text: 'ይህን ማወቅ አለብዎት!', sub: '', accent: '#FFD60A', color: '#111111', fx: 0.5, fy: 0.3 },
-    slam: { g: 'hook', name: ['ኃይለኛ ርዕስ', 'Slam title'], text: 'አስደናቂ ውጤት', sub: 'በ3 ቀን ብቻ', accent: '#FFD60A', color: '#FFFFFF', fx: 0.5, fy: 0.32 },
-    cinema: { g: 'hook', name: ['ሲኒማ ርዕስ', 'Cinematic title'], text: 'የኢትዮጵያ ታሪክ', sub: 'ክፍል አንድ', accent: '#E8C77A', color: '#FFFFFF', font: 'serif', fx: 0.5, fy: 0.45 },
-    stack: { g: 'hook', name: ['ባለ ሁለት መስመር', 'Two-line title'], text: 'ቡና በኢትዮጵያ', sub: 'ዛሬ የምናየው', accent: '#2ECC71', color: '#FFFFFF', fx: 0.08, fy: 0.42 },
-    lower: { g: 'name', name: ['ዘመናዊ የስም ጽሑፍ', 'Modern lower third'], text: 'አበበ በቀለ', sub: 'ሥራ ፈጣሪ', accent: '#2ECC71', color: '#FFFFFF', fx: 0.06, fy: 0.84 },
-    minimal: { g: 'name', name: ['ቀላል የስም ጽሑፍ', 'Minimal lower third'], text: 'ሰላም ታደሰ', sub: 'ጋዜጠኛ', accent: '#FFFFFF', color: '#FFFFFF', fx: 0.06, fy: 0.84 },
-    pill: { g: 'name', name: ['የስም ካፕሱል', 'Name pill'], text: 'ዮሐንስ ዳዊት', sub: '', accent: '#2ECC71', color: '#111111', fx: 0.5, fy: 0.84 },
-    subscribe: { g: 'social', name: ['ሰብስክራይብ', 'Subscribe button'], text: 'ሰብስክራይብ', sub: 'ተመዝግበዋል', accent: '#FF0033', color: '#FFFFFF', fx: 0.5, fy: 0.8 },
-    follow: { g: 'social', name: ['ተከተሉን', 'Follow us'], text: '@your.channel', sub: 'ተከተሉን', accent: '#FE2C55', color: '#FFFFFF', fx: 0.5, fy: 0.8 },
-    cta: { g: 'social', name: ['ጥሪ ከቀስት ጋር', 'Call to action'], text: 'ሊንኩን ይጫኑ', sub: '', accent: '#FFD60A', color: '#111111', fx: 0.5, fy: 0.62 },
-    banner: { g: 'social', name: ['የታች ባነር', 'Bottom banner'], text: 'ለበለጠ መረጃ ይደውሉ', sub: '0911 00 00 00', accent: '#1565C0', color: '#FFFFFF', fx: 0.5, fy: 0.92 },
-    quote: { g: 'text', name: ['ጥቅስ', 'Quote'], text: 'ትዕግስት መራራ ናት፣ ፍሬዋ ግን ጣፋጭ ነው', sub: 'ተረት', accent: '#FFD60A', color: '#FFFFFF', font: 'serif', fx: 0.5, fy: 0.5 },
-    number: { g: 'text', name: ['ቁጥር ዝርዝር', 'Numbered point'], text: 'በጠዋት ውሃ ይጠጡ', sub: '1', accent: '#2ECC71', color: '#FFFFFF', fx: 0.1, fy: 0.5 },
-    price: { g: 'text', name: ['ቅናሽ ማህተም', 'Sale badge'], text: '-30%', sub: 'ቅናሽ', accent: '#E53935', color: '#FFFFFF', fx: 0.78, fy: 0.3 },
-    holiday: { g: 'holiday', name: ['የበዓል ሰላምታ', 'Holiday greeting'], text: '', sub: 'ከ ቤተሰቦቻችን', accent: '', color: '', theme: 'meskel', fx: 0.5, fy: 0.45 },
+    hook: { g: 'hook', name: ['ርዕስ በሳጥን', 'Hook on a box'], text: 'ይህን ማወቅ አለብዎት!', sub: '', accent: '#FFC857', color: '#111111', fx: 0.5, fy: 0.64 },
+    slam: { g: 'hook', name: ['ኃይለኛ ርዕስ', 'Slam title'], text: 'አስደናቂ ውጤት', sub: 'በ3 ቀን ብቻ', accent: '#FFC857', color: '#FFFFFF', fx: 0.5, fy: 0.62 },
+    cinema: { g: 'hook', name: ['ሲኒማ ርዕስ', 'Cinematic title'], text: 'የኢትዮጵያ ታሪክ', sub: 'ክፍል አንድ', accent: '#E8C77A', color: '#FFFFFF', font: 'serif', fx: 0.5, fy: 0.62 },
+    stack: { g: 'hook', name: ['ባለ ሁለት መስመር', 'Two-line title'], text: 'ቡና በኢትዮጵያ', sub: 'ዛሬ የምናየው', accent: '#3DDC97', color: '#FFFFFF', fx: 0.08, fy: 0.64 },
+    // 1.94.82 kinetic type: "*" before the word that should be big (else the longest word)
+    k_stack: { g: 'kinetic', name: ['ትልቅ ቃል · ደረጃ', 'Big word · stack'], text: 'ስኬት *ስትራቴጂ ይጠይቃል', sub: '', accent: '#FF3B30', color: '#FFFFFF', fx: 0.5, fy: 0.62 },
+    k_side: { g: 'kinetic', name: ['ትልቅ ቃል · ጎን', 'Big word · side'], text: 'በ *3 ደቂቃ ብቻ', sub: '', accent: '#FFB020', color: '#FFFFFF', fx: 0.5, fy: 0.62 },
+    k_center: { g: 'kinetic', name: ['ትልቅ ቃል · መሃል', 'Big word · centre'], text: 'ታሪክዎን *በቪዲዮ ይንገሩ', sub: '', accent: '#2EE6A6', color: '#FFFFFF', fx: 0.5, fy: 0.62 },
+    k_tag: { g: 'kinetic', name: ['ትልቅ ቃል · ምልክት', 'Big word · tag'], text: 'ገቢዎ *ይጨምራል በእጥፍ', sub: '', accent: '#4CC9F0', color: '#FFFFFF', fx: 0.5, fy: 0.62 },
+    k_ladder: { g: 'kinetic', name: ['ደረጃ በደረጃ', 'Staircase'], text: 'ሁሉም ነገር የሚጀምረው *ከሀሳብ ነው', sub: '', accent: '#FF4FA3', color: '#FFFFFF', fx: 0.5, fy: 0.62 },
+    k_hollow: { g: 'kinetic', name: ['ባዶ ቃል', 'Outline word'], text: 'ቪዲዮዎ *ይናገር', sub: '', accent: '#FF3B30', color: '#FFFFFF', fx: 0.5, fy: 0.62 },
+    // 1.94.82 gold: the accent from light to deep (any colour: silver, rose gold ...)
+    g_title: { g: 'gold', name: ['የወርቅ ርዕስ', 'Gold title'], text: 'ዕንቁ', sub: 'የቅንጦት ስብስብ', accent: '#E2B755', color: '#EFE6D2', font: 'serif', fx: 0.5, fy: 0.6 },
+    g_name: { g: 'gold', name: ['የወርቅ ስም ጽሑፍ', 'Gold lower third'], text: 'ሰላም ታደሰ', sub: 'ዋና ሥራ አስኪያጅ', accent: '#E2B755', color: '#EFE6D2', font: 'serif', fx: 0.07, fy: 0.8 },
+    g_frame: { g: 'gold', name: ['የወርቅ ፍሬም', 'Gold frame'], text: 'ታላቅ ምርቃት', sub: 'እንኳን ደህና መጡ', accent: '#E2B755', color: '#EFE6D2', font: 'serif', fx: 0.5, fy: 0.64 },
+    g_offer: { g: 'gold', name: ['የወርቅ ቅናሽ', 'Gold offer'], text: '-30%', sub: 'ዛሬ ብቻ', accent: '#E2B755', color: '#EFE6D2', fx: 0.5, fy: 0.64 },
+    lower: { g: 'name', name: ['ዘመናዊ የስም ጽሑፍ', 'Modern lower third'], text: 'አበበ በቀለ', sub: 'ሥራ ፈጣሪ', accent: '#3DDC97', color: '#FFFFFF', fx: 0.06, fy: 0.82 },
+    minimal: { g: 'name', name: ['ቀላል የስም ጽሑፍ', 'Minimal lower third'], text: 'ሰላም ታደሰ', sub: 'ጋዜጠኛ', accent: '#FFFFFF', color: '#FFFFFF', fx: 0.06, fy: 0.82 },
+    pill: { g: 'name', name: ['የስም ካፕሱል', 'Name pill'], text: 'ዮሐንስ ዳዊት', sub: '', accent: '#3DDC97', color: '#111111', fx: 0.5, fy: 0.8 },
+    subscribe: { g: 'social', name: ['ሰብስክራይብ', 'Subscribe button'], text: 'ሰብስክራይብ', sub: 'ተመዝግበዋል', accent: '#FF0033', color: '#FFFFFF', fx: 0.5, fy: 0.78 },
+    follow: { g: 'social', name: ['ተከተሉን', 'Follow us'], text: '@your.channel', sub: 'ተከተሉን', accent: '#FE2C55', color: '#FFFFFF', fx: 0.5, fy: 0.78 },
+    cta: { g: 'social', name: ['ጥሪ ከቀስት ጋር', 'Call to action'], text: 'ሊንኩን ይጫኑ', sub: '', accent: '#FFC857', color: '#111111', fx: 0.5, fy: 0.62 },
+    banner: { g: 'social', name: ['የታች ባነር', 'Bottom banner'], text: 'ለበለጠ መረጃ ይደውሉ', sub: '0911 00 00 00', accent: '#FFC857', color: '#FFFFFF', fx: 0.5, fy: 0.86 },
+    quote: { g: 'text', name: ['ጥቅስ', 'Quote'], text: 'ትዕግስት መራራ ናት፣ ፍሬዋ ግን ጣፋጭ ነው', sub: 'ተረት', accent: '#E8C77A', color: '#FFFFFF', font: 'serif', fx: 0.5, fy: 0.6 },
+    number: { g: 'text', name: ['ቁጥር ዝርዝር', 'Numbered point'], text: 'በጠዋት ውሃ ይጠጡ', sub: '1', accent: '#3DDC97', color: '#FFFFFF', fx: 0.08, fy: 0.62 },
+    price: { g: 'text', name: ['ቅናሽ ማህተም', 'Sale badge'], text: '-30%', sub: 'ቅናሽ', accent: '#FF4D4F', color: '#FFFFFF', fx: 0.76, fy: 0.3 },
+    holiday: { g: 'holiday', name: ['የበዓል ሰላምታ', 'Holiday greeting'], text: '', sub: 'ከ ቤተሰቦቻችን', accent: '', color: '', theme: 'meskel', fx: 0.5, fy: 0.6 },
   };
-  const TPL_GROUPS = { studio: ['ርዕስ ስቱዲዮ', 'Title studio'], hook: ['ርዕስ', 'Titles'], name: ['የስም ጽሑፍ', 'Names'], social: ['ሶሻል እና ጥሪ', 'Social & CTA'], text: ['ጥቅስ እና ዝርዝር', 'Quotes & lists'], holiday: ['በዓላት', 'Holidays'] };
+  const TPL_GROUPS = { studio: ['ርዕስ ስቱዲዮ', 'Title studio'], hook: ['ርዕስ', 'Titles'], kinetic: ['ኪነቲክ ጽሑፍ', 'Kinetic type'], gold: ['ወርቅ', 'Gold'], name: ['የስም ጽሑፍ', 'Names'], social: ['ሶሻል እና ጥሪ', 'Social & CTA'], text: ['ጥቅስ እና ዝርዝር', 'Quotes & lists'], holiday: ['በዓላት', 'Holidays'] };
   const TPL_SPEED = { slow: 1.4, normal: 1, fast: 0.7 };
   // the look of a template item, defaults filled in
   function tplOf(t) {
@@ -1229,9 +1245,15 @@
     const th = HOLIDAYS[t.theme] || HOLIDAYS[D.theme] || HOLIDAYS.meskel;
     const hol = (TEMPLATES[t.tpl] ? t.tpl : 'hook') === 'holiday';
     const hex = (v, d) => (/^#[0-9a-f]{6}$/i.test(String(v || '')) ? String(v) : d);
+    // 1.94.82: "*" before a word marks the key word (kinetic type); it never shows
+    const raw = String(t.text == null ? (hol ? th.text : D.text) : t.text).replace(/\s*\n\s*/g, ' ').trim();
+    const words = raw ? raw.split(/\s+/) : [];
+    let key = words.findIndex((w) => /^\*\S/.test(w));
+    const clean = words.map((w) => w.replace(/^\*(?=\S)/, ''));
+    if (key < 0) clean.forEach((w, i) => { if (key < 0 || Array.from(w).length > Array.from(clean[key]).length) key = i; });
     return {
       id: TEMPLATES[t.tpl] ? t.tpl : 'hook', D, th,
-      text: String(t.text == null ? (hol ? th.text : D.text) : t.text).replace(/\s*\n\s*/g, ' ').trim(),
+      text: clean.join(' '), words: clean, key: Math.max(0, key),
       sub: String(t.sub == null ? D.sub : t.sub).replace(/\s*\n\s*/g, ' ').trim(),
       accent: hex(t.accent, hol ? th.a : D.accent), color: hex(t.color, hol ? th.c : D.color),
       font: TFONTS[t.font] ? t.font : (D.font || 'sans'),
@@ -1345,6 +1367,97 @@
     const rise = (d0, dy) => [A('mv', d0, d0 + 0.35, [0, dy], [0, 0]), A('al', d0, d0 + 0.3, 0, 1)];
     const wipe = (d0, d1) => [A('wipe', d0, d1, 0, 1, 0.6)];
     const id = P.id;
+    // ── 1.94.82 premium kit ── one set of rules for every template: a heavy
+    // title with a light kicker (the font's own Black / Medium / Light), sizes
+    // that fill the frame (fitted to 86% of the width), soft shadows instead
+    // of hard outlines, dark glass cards, gradients, light sweeps and eased,
+    // staggered motion
+    const fam = (w) => {
+      if (F === 'sans') return { h: 'sansblack', m: 'sansmedium', l: 'sanslight' }[w];
+      if (F === 'serif') return { h: 'serifblack', m: 'serifmedium', l: 'seriflight' }[w];
+      return F;
+    };
+    const HV = fam('h'), MD = fam('m'), LT = fam('l');
+    const wb = (f) => !/(black|light|medium|thin)$/.test(f);
+    const mw = (s, S, f, fsp) => measureText(s, f, S, wb(f), fsp || 0) - (fsp || 0);
+    const fitS = (s, S, f, max, fsp) => { const w = mw(s, S, f, fsp); return w > max ? S * max / w : S; };
+    const MAXW = W * 0.86;
+    const clampv = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    // one line, or two balanced lines when one is too long
+    const split2 = (s, S, f, max) => {
+      const ws = s.split(/\s+/);
+      if (ws.length < 2 || mw(s, S, f) <= max) return [s];
+      let best = null;
+      for (let i = 1; i < ws.length; i++) {
+        const a = ws.slice(0, i).join(' '), b = ws.slice(i).join(' '), m = Math.max(mw(a, S, f), mw(b, S, f));
+        if (!best || m < best.m) best = { m, r: [a, b] };
+      }
+      return best.r;
+    };
+    const T2 = (o) => text(Object.assign({ bold: wb(o.font || F) }, o));
+    // a soft shadow under a text (only the shadow: the letters come on top)
+    // (with a faint dark halo, so even light, thin words read on a bright picture)
+    const soft = (o, d, b, a) => T2(Object.assign({}, o, { under: true, color: '#000000', a: 0, ob: (b == null ? 8 : b) * 0.45 * u, oc: '#000000', oa: (a == null ? 0.55 : a) * 0.55,
+      sh: (d == null ? 4 : d) * u, shc: '#000000', sha: a == null ? 0.55 : a, bl: (b == null ? 8 : b) * u }));
+    // a coloured glow under a word
+    const glow = (o, c, b, a, an) => T2(Object.assign({}, o, { under: true, color: c, a: 1, ob: b * 0.45 * u, oc: c, oa: a, sh: 0, bl: b * u, an: an || o.an }));
+    const lum = (c) => { const v = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16) / 255); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+    const ink = (c) => (lum(c) > 0.55 ? '#0B0F14' : '#FFFFFF');
+    const mix = (c1, c2, f) => {
+      const p = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+      const a = p(c1), b = p(c2);
+      return '#' + a.map((v, i) => Math.round(v + (b[i] - v) * f).toString(16).padStart(2, '0')).join('').toUpperCase();
+    };
+    const gradAt = (stops, f) => { const n = stops.length - 1, x = clampv(f, 0, 1) * n, i = Math.min(n - 1, Math.floor(x)); return mix(stops[i], stops[i + 1], x - i); };
+    // a dark glass card with its soft shadow (the shadow only fades: a wipe would cut its soft edge)
+    const card = (x, y, w, h, r, an, shAn, c, a) => {
+      rect({ x, y: y + 12 * u, w: w + 6 * u, h, r, color: '#000000', a: 0.38, bl: 20 * u, an: shAn || an });
+      return rect({ x, y, w, h, r, color: c || '#0B0F14', a: a == null ? 0.8 : a, an });
+    };
+    // a soft shadow under a shape
+    const shade = (x, y, w, h, r, an) => rect({ x, y: y + 12 * u, w: w + 4 * u, h, r, color: '#000000', a: 0.36, bl: 18 * u, an });
+    // a gradient scrim across the frame: layers that overlap (each starts where the last one did,
+    // so no two edges ever meet: no seams), their alphas chosen so the sum is a smooth curve
+    const scrim = (y0, y1, a0, a1, an, n) => {
+      n = n || 32;
+      const Y0 = Math.round(y0), Y1 = Math.round(y1), up = a1 < a0;
+      const B = (i) => Y0 + Math.round((Y1 - Y0) * i / n);
+      const T = (i) => { if (i < 0 || i >= n) return 0; const f = (i + 0.5) / n, e = f * f * (3 - 2 * f); return a0 + (a1 - a0) * e; };
+      const order = [];
+      for (let i = 0; i < n; i++) order.push(up ? n - 1 - i : i);
+      order.forEach((i) => {
+        const prev = T(up ? i + 1 : i - 1), al = 1 - (1 - T(i)) / Math.max(1e-6, 1 - prev);
+        const c0 = Math.max(0, up ? Y0 : B(i)), c1 = Math.min(H, up ? B(i + 1) : Y1);
+        if (c1 <= c0 || al < 0.002) return;
+        rect({ x: W / 2, y: (c0 + c1) / 2, w: W + 4, h: c1 - c0, color: '#000000', a: al, gb: true, an });
+      });
+    };
+    // a text filled top to bottom with a gradient: the same text in thin bands (\clip), each its own colour
+    const gtext = (o, stops, n) => {
+      n = n || 28;
+      const top = o.y - o.S * 0.42, bot = o.y + o.S * 0.42;
+      for (let i = 0; i < n; i++) {
+        const b0 = i === 0 ? 0 : Math.round(top + (bot - top) * i / n), b1 = i === n - 1 ? H : Math.round(top + (bot - top) * (i + 1) / n);
+        T2(Object.assign({}, o, { color: gradAt(stops, (i + 0.5) / n), ob: 0, sh: 0, clipY: [b0, b1] }));
+      }
+    };
+    // a soft light that sweeps across a text once
+    const sweep = (o, d, dur) => T2(Object.assign({}, o, { color: '#FFFFFF', a: 0.6, ob: 0, sh: 0, bl: 4 * u, slit: 0.16, an: [A('wipe', d, d + (dur || 0.9), 0, 1, 1)] }));
+    // motion (eased: progress^0.5 starts fast and lands softly)
+    const blurIn = (d, s0, dur) => [A('sc', d, d + (dur || 0.5), s0 || 106, 100, 0.5), A('bl', d, d + (dur || 0.5), 10 * u, 0, 0.5), A('al', d, d + 0.3, 0, 1)];
+    const rise2 = (d, dy) => [A('mv', d, d + 0.5, [0, dy], [0, 0]), A('al', d, d + 0.35, 0, 1), A('bl', d, d + 0.4, 6 * u, 0, 0.5)];
+    const popIn = (d) => [A('sc', d, d + 0.24, 0, 104, 0.5), A('sc', d + 0.24, d + 0.4, 104, 100, 0.7), A('al', d, d + 0.12, 0, 1)];
+    const grow = (d, dur) => [A('wipe', d, d + (dur || 0.5), 0, 1, 0.5), A('al', d, d + 0.01, 0, 1)];
+    const fadeIn = (d, dur) => [A('al', d, d + (dur || 0.4), 0, 1)];
+    const growY = (d, dur) => [A('sc', d, d + (dur || 0.45), 0, 100, 0.5), A('al', d, d + 0.01, 0, 1)];
+    // words placed one after another on a line, each with its own entrance
+    const wordsAt = (arr, S, f, x0, y, mk) => {
+      let x = x0;
+      const sp = mw('a a', S, f) - mw('aa', S, f);
+      arr.forEach((wd, i) => { const w = mw(wd, S, f); mk(wd, x + w / 2, y, i); x += w + Math.max(S * 0.22, sp); });
+      return x - x0;
+    };
+    const lineW = (arr, S, f) => (arr.length ? wordsAt(arr, S, f, 0, 0, () => {}) - Math.max(S * 0.22, mw('a a', S, f) - mw('aa', S, f)) : 0);
     if (id === 'studio') {
       const Q = titleOf(t), AN = Q.anim === 'none' ? null : TITLE_ANIMS[Q.anim];
       const S = 96 * u, S2 = 52 * u, fsp = Q.lsp * u;
@@ -1401,114 +1514,292 @@
       }
       units.forEach((un, i) => text(Object.assign(base(un, i), { color: P.color })));
     } else if (id === 'hook') {
-      const S = 86 * u, w = tw(P.text, S, true) + 60 * u, h = S + 36 * u;
-      rect({ x: ax, y: ay, w, h, r: 14 * u, color: P.accent, an: pop(0) });
-      text({ x: ax, y: ay, text: P.text, S, color: P.color, an: pop(0) });
-      if (P.sub) text({ x: ax, y: ay + h / 2 + 40 * u, text: P.sub, S: 42 * u, color: '#FFFFFF', ob: 3 * u, an: rise(0.25, 24 * u) });
+      // the title on a bold box: big, fitted, a soft shadow; pops, the words come in out of a blur
+      const S = fitS(P.text, 92 * u, HV, MAXW - 72 * u), w = mw(P.text, S, HV) + 72 * u, h = S * 1.2 + 40 * u;
+      shade(ax, ay, w, h, 18 * u, popIn(0));
+      rect({ x: ax, y: ay, w, h, r: 18 * u, color: P.accent, an: popIn(0) });
+      T2({ x: ax, y: ay, text: P.text, S, font: HV, color: P.color, an: blurIn(0.1, 112, 0.45) });
+      if (P.sub) { const o = { x: ax, y: ay + h / 2 + 46 * u, text: P.sub, S: 40 * u, font: MD, color: '#FFFFFF', an: rise2(0.3, 18 * u) }; soft(o, 3, 8, 0.6); T2(o); }
     } else if (id === 'slam') {
-      const S = 104 * u;
-      text({ x: ax, y: ay, text: P.text, S, color: P.color, ob: 6 * u, sh: 4 * u, an: [A('sc', 0, 0.22, 165, 100, 0.4), A('al', 0, 0.12, 0, 1)] });
-      if (P.sub) text({ x: ax, y: ay + S * 0.95, text: P.sub, S: 48 * u, color: P.accent, ob: 4 * u, an: [A('sc', 0.25, 0.45, 140, 100, 0.4), A('al', 0.25, 0.35, 0, 1)] });
-    } else if (id === 'cinema') {
-      const S = 76 * u, w0 = tw(P.text, S, false, 4 * u);
-      text({ x: ax, y: ay, text: P.text, S, bold: false, color: P.color, sh: 2 * u, an: [A('sp', 0, 1.4, 22 * u, 4 * u, 0.5), A('al', 0, 0.6, 0, 1)] });
-      rect({ x: ax, y: ay + S * 0.78, w: Math.min(W * 0.6, w0 + 90 * u), h: 4 * u, color: P.accent, an: [A('wipe', 0.35, 1.1, 0, 1, 0.5), A('al', 0.35, 0.36, 0, 1)] });
-      if (P.sub) text({ x: ax, y: ay - S * 0.92, text: P.sub, S: 32 * u, bold: false, color: P.accent, an: [A('sp', 0.4, 1.4, 14 * u, 8 * u, 0.5), A('al', 0.4, 0.9, 0, 1)] });
-    } else if (id === 'stack') {
-      const S = 84 * u, S2 = 42 * u, w1 = tw(P.text, S, true), w2 = P.sub ? tw(P.sub, S2, true) : 0;
-      const top = ay - (P.sub ? S2 * 0.65 + S * 0.6 : S * 0.6), x0 = ax + 22 * u;
-      rect({ x: ax + 4 * u, y: top + (P.sub ? S2 * 1.3 + S * 1.2 : S * 1.2) / 2, w: 8 * u, h: P.sub ? S2 * 1.3 + S * 1.2 : S * 1.2, color: P.accent, an: [A('sc', 0, 0.3, 0, 100, 0.5), A('al', 0, 0.01, 0, 1)], sy: true });
-      if (P.sub) text({ x: x0 + w2 / 2, y: top + S2 * 0.65, text: P.sub, S: S2, color: P.accent, sh: 2 * u, an: wipe(0.15, 0.5) });
-      text({ x: x0 + w1 / 2, y: top + (P.sub ? S2 * 1.3 : 0) + S * 0.6, text: P.text, S, color: P.color, ob: 3 * u, sh: 2 * u, an: wipe(0.3, 0.75) });
-    } else if (id === 'lower' || id === 'minimal') {
-      const S = (id === 'lower' ? 52 : 58) * u, S2 = 32 * u, wn = tw(P.text, S, true), ws = P.sub ? tw(P.sub, S2, id === 'lower') : 0;
-      const h = S * 1.25 + (P.sub ? S2 * 1.45 : 0) + 24 * u, bottom = ay, top = bottom - h, x0 = ax;
-      if (id === 'lower') {
-        const w = Math.max(wn, ws) + 56 * u;
-        rect({ x: x0 + 10 * u + w / 2, y: top + h / 2, w, h, r: 8 * u, color: '#101614', a: 0.88, an: wipe(0.12, 0.45) });
-        rect({ x: x0 + 4 * u, y: top + h / 2, w: 8 * u, h, color: P.accent, an: [A('sc', 0, 0.25, 0, 100, 0.5), A('al', 0, 0.01, 0, 1)], sy: true });
-        text({ x: x0 + 38 * u + wn / 2, y: top + 12 * u + S * 0.62, text: P.text, S, color: P.color, an: wipe(0.3, 0.6) });
-        if (P.sub) text({ x: x0 + 38 * u + ws / 2, y: top + 12 * u + S * 1.25 + S2 * 0.7, text: P.sub, S: S2, color: P.accent, an: wipe(0.42, 0.72) });
-      } else {
-        const lw = Math.max(wn, ws) + 8 * u;
-        text({ x: x0 + wn / 2, y: top + S * 0.62, text: P.text, S, color: P.color, ob: 2 * u, sh: 3 * u, an: rise(0, 20 * u) });
-        rect({ x: x0 + lw / 2, y: top + S * 1.25 + 4 * u, w: lw, h: 3 * u, color: P.accent, an: [A('wipe', 0.2, 0.65, 0, 1, 0.5), A('al', 0.2, 0.21, 0, 1)] });
-        if (P.sub) text({ x: x0 + ws / 2, y: top + S * 1.25 + 12 * u + S2 * 0.7, text: P.sub, S: S2, bold: false, color: '#E6ECE9', sh: 2 * u, an: rise(0.3, 14 * u) });
+      // one huge line hits and settles out of a blur; a light runs across it; the second line on a pill
+      const S = fitS(P.text, 150 * u, HV, MAXW);
+      const o = { x: ax, y: ay, text: P.text, S, font: HV, color: P.color, an: [A('sc', 0, 0.32, 150, 100, 0.35), A('bl', 0, 0.3, 16 * u, 0, 0.5), A('al', 0, 0.12, 0, 1)] };
+      soft(o, 5, 16, 0.6); T2(o); sweep(o, 0.55, 0.8);
+      if (P.sub) {
+        const S2 = 42 * u, w2 = mw(P.sub, S2, HV) + 52 * u, h2 = S2 + 32 * u, y2 = ay + S * 0.5 + h2 / 2 + 22 * u;
+        rect({ x: ax, y: y2, w: w2, h: h2, r: h2 / 2, color: P.accent, an: grow(0.3, 0.4) });
+        T2({ x: ax, y: y2, text: P.sub, S: S2, font: HV, color: ink(P.accent), an: fadeIn(0.45, 0.3) });
       }
+    } else if (id === 'cinema') {
+      // a film title: a dark band of soft gradient, the title opens up (letter spacing) out of a blur,
+      // a spaced kicker between two fine lines
+      const TF = MD, fs1 = 6 * u, S = fitS(P.text, 96 * u, TF, MAXW, fs1);
+      scrim(ay - 300 * u, ay, 0, 0.6, fadeIn(0, 0.8)); scrim(ay, ay + 300 * u, 0.6, 0, fadeIn(0, 0.8));
+      const o = { x: ax, y: ay, text: P.text, S, font: TF, color: P.color, fsp: fs1, an: [A('sp', 0, 1.6, 28 * u, fs1, 0.4), A('al', 0, 0.7, 0, 1), A('bl', 0, 0.7, 8 * u, 0, 0.5)] };
+      soft(o, 3, 10, 0.5); T2(o);
+      rect({ x: ax, y: ay + S * 0.62, w: 110 * u, h: 3 * u, color: P.accent, an: [A('sc', 0.7, 1.3, 0, 100, 0.5), A('al', 0.7, 0.71, 0, 1)] });
+      if (P.sub) {
+        const S2 = 30 * u, fs2 = 7 * u, w2 = mw(P.sub, S2, TF, fs2), y2 = ay - S * 0.66;
+        T2({ x: ax, y: y2, text: P.sub, S: S2, font: TF, color: P.accent, fsp: fs2, an: [A('sp', 0.3, 1.5, 20 * u, fs2, 0.4), A('al', 0.3, 0.9, 0, 1)] });
+        [-1, 1].forEach((sd) => rect({ x: ax + sd * (w2 / 2 + 34 * u + 45 * u), y: y2, w: 90 * u, h: 2 * u, color: P.accent, an: [A('sc', 0.5, 1.1, 0, 100, 0.5), A('al', 0.5, 0.51, 0, 1)] }));
+      }
+    } else if (id === 'stack') {
+      // left aligned: a spaced kicker, a heavy title, a bar that grows beside them
+      const x0 = ax + 30 * u, S = fitS(P.text, 104 * u, HV, Math.max(200 * u, W * 0.94 - x0)), S2 = 36 * u, fs2 = 6 * u;
+      const hsub = P.sub ? S2 * 1.55 : 0, hh = hsub + S * 1.1, top = ay - hh / 2;
+      rect({ x: ax + 4 * u, y: top + hh / 2, w: 8 * u, h: hh, r: 4 * u, color: P.accent, sy: true, an: growY(0, 0.45) });
+      if (P.sub) { const o2 = { x: x0 + mw(P.sub, S2, MD, fs2) / 2, y: top + S2 * 0.6, text: P.sub, S: S2, font: MD, color: P.accent, fsp: fs2, an: grow(0.15, 0.5) }; soft(o2, 2, 6, 0.5); T2(o2); }
+      const o = { x: x0 + mw(P.text, S, HV) / 2, y: top + hsub + S * 0.55, text: P.text, S, font: HV, color: P.color, an: rise2(0.28, 26 * u) };
+      soft(o, 5, 12, 0.55); T2(o);
+    } else if (id === 'lower') {
+      // a dark glass card, a thin accent bar inside, the name heavy, the role spaced in the accent
+      const S = 56 * u, S2 = 30 * u, fs2 = 3 * u, wn = mw(P.text, S, HV), ws = P.sub ? mw(P.sub, S2, MD, fs2) : 0;
+      const pad = 34 * u, h = S * 1.2 + (P.sub ? S2 * 1.55 : 0) + pad * 1.1, top = ay - h, w = Math.max(wn, ws) + pad * 2 + 18 * u;
+      card(ax + w / 2, top + h / 2, w, h, 16 * u, grow(0.05, 0.5), fadeIn(0.1, 0.5));
+      rect({ x: ax + pad * 0.62, y: top + h / 2, w: 6 * u, h: h - pad * 0.9, r: 3 * u, color: P.accent, sy: true, an: growY(0.25, 0.4) });
+      const xt = ax + pad + 18 * u, yn = top + pad * 0.55 + S * 0.6;
+      T2({ x: xt + wn / 2, y: yn, text: P.text, S, font: HV, color: P.color, an: grow(0.3, 0.5) });
+      if (P.sub) T2({ x: xt + ws / 2, y: yn + S * 0.6 + S2 * 0.9, text: P.sub, S: S2, font: MD, color: P.accent, fsp: fs2, an: rise2(0.5, 12 * u) });
+    } else if (id === 'minimal') {
+      // no box: a soft dark gradient at the bottom, the name, a fine line drawn under it, the role
+      const S = 62 * u, S2 = 32 * u, fs2 = 3 * u, wn = mw(P.text, S, HV), ws = P.sub ? mw(P.sub, S2, MD, fs2) : 0;
+      const h = S * 1.25 + (P.sub ? S2 * 1.6 : 0), top = ay - h;
+      scrim(top - 300 * u, Math.max(H, ay + 40 * u), 0, 0.7, fadeIn(0, 0.6));
+      const o = { x: ax + wn / 2, y: top + S * 0.6, text: P.text, S, font: HV, color: P.color, an: rise2(0.05, 22 * u) };
+      soft(o, 3, 10, 0.5); T2(o);
+      rect({ x: ax + Math.max(wn, ws) / 2, y: top + S * 1.22, w: Math.max(wn, ws), h: 3 * u, color: P.accent, an: grow(0.3, 0.55) });
+      if (P.sub) { const o2 = { x: ax + ws / 2, y: top + S * 1.25 + S2 * 0.95, text: P.sub, S: S2, font: MD, color: '#E9EDF0', fsp: fs2, an: rise2(0.45, 12 * u) }; soft(o2, 2, 6, 0.5); T2(o2); }
     } else if (id === 'pill') {
-      const S = 42 * u, h = 78 * u, w = tw(P.text, S, true) + h + 40 * u;
-      rect({ x: ax, y: ay, w, h, r: h / 2, color: '#FFFFFF', an: pop(0) });
-      rect({ x: ax - w / 2 + h / 2, y: ay, w: h - 26 * u, h: h - 26 * u, r: (h - 26 * u) / 2, color: P.accent, an: pop(0.08) });
-      text({ x: ax + h / 2 - 10 * u, y: ay, text: P.text, S, color: P.color, an: pop(0.05) });
+      // a white capsule with an accent dot; pops in, the name comes in out of a blur
+      const S = 44 * u, h = 86 * u, w = mw(P.text, S, HV) + h + 46 * u;
+      shade(ax, ay, w, h, h / 2, popIn(0));
+      rect({ x: ax, y: ay, w, h, r: h / 2, color: '#FFFFFF', a: 0.97, an: popIn(0) });
+      rect({ x: ax - w / 2 + h / 2, y: ay, w: h - 30 * u, h: h - 30 * u, r: (h - 30 * u) / 2, color: P.accent, an: popIn(0.1) });
+      T2({ x: ax + h / 2 - 8 * u, y: ay, text: P.text, S, font: HV, color: P.color, an: blurIn(0.15, 108, 0.4) });
     } else if (id === 'subscribe') {
       // red, then pressed (1.2 s): grey with the second text
-      const S = 42 * u, h = 88 * u, press = 1.2 * k;
-      const w1 = tw(P.text, S, true) + 130 * u, w2 = tw(P.sub || P.text, S, true) + 130 * u;
+      const S = 42 * u, h = 92 * u, press = 1.2 * k, r = 20 * u;
+      const w1 = mw(P.text, S, HV) + 136 * u, w2 = mw(P.sub || P.text, S, HV) + 136 * u;
       const tri = (cx, cy, s) => [[cx - s * 0.45, cy - s * 0.55], [cx + s * 0.6, cy], [cx - s * 0.45, cy + s * 0.55]];
-      const pr = (d) => [A('sc', press, press + 0.1, 100, 88), A('sc', press + 0.1, press + 0.25, 88, 100, 0.5)].concat(d ? pop(0) : []);
-      rect({ x: ax, y: ay, w: w1, h, r: 14 * u, color: P.accent, off: press + 0.1, an: pr(true) });
-      poly({ pts: tri(ax - w1 / 2 + 50 * u, ay, 30 * u), color: '#FFFFFF', off: press + 0.1, cx: ax, cy: ay, an: pr(true) });
-      text({ x: ax + 24 * u, y: ay, text: P.text, S, color: P.color, off: press + 0.1, an: pr(true) });
-      rect({ x: ax, y: ay, w: w2, h, r: 14 * u, color: '#3A3A3A', on: press + 0.1, an: [A('sc', press + 0.1, press + 0.25, 88, 100, 0.5)] });
-      text({ x: ax + 24 * u, y: ay, text: P.sub || P.text, S, color: '#FFFFFF', on: press + 0.1, an: [A('sc', press + 0.1, press + 0.25, 88, 100, 0.5)] });
+      const pr = (d) => [A('sc', press, press + 0.1, 100, 88), A('sc', press + 0.1, press + 0.25, 88, 100, 0.5)].concat(d ? popIn(0) : []);
+      const back = [A('sc', press + 0.1, press + 0.28, 88, 100, 0.5)];
+      shade(ax, ay, w1, h, r, pr(true)).off = press + 0.1;
+      rect({ x: ax, y: ay, w: w1, h, r, color: P.accent, off: press + 0.1, an: pr(true) });
+      poly({ pts: tri(ax - w1 / 2 + 52 * u, ay, 30 * u), color: '#FFFFFF', off: press + 0.1, cx: ax, cy: ay, an: pr(true) });
+      T2({ x: ax + 24 * u, y: ay, text: P.text, S, font: HV, color: P.color, off: press + 0.1, an: pr(true) });
+      Object.assign(shade(ax, ay, w2, h, r, back), { on: press + 0.1 });
+      rect({ x: ax, y: ay, w: w2, h, r, color: '#3A3A3A', on: press + 0.1, an: back });
+      T2({ x: ax + 24 * u, y: ay, text: P.sub || P.text, S, font: HV, color: '#FFFFFF', on: press + 0.1, an: back });
       poly({ pts: [[ax - w2 / 2 + 32 * u, ay], [ax - w2 / 2 + 46 * u, ay + 14 * u], [ax - w2 / 2 + 72 * u, ay - 14 * u], [ax - w2 / 2 + 66 * u, ay - 20 * u], [ax - w2 / 2 + 46 * u, ay + 2 * u], [ax - w2 / 2 + 38 * u, ay - 6 * u]],
-        color: '#FFFFFF', on: press + 0.1, cx: ax, cy: ay, an: [A('sc', press + 0.1, press + 0.25, 88, 100, 0.5)] });
+        color: '#FFFFFF', on: press + 0.1, cx: ax, cy: ay, an: back });
     } else if (id === 'follow') {
-      const S = 42 * u, S2 = 32 * u, h = 84 * u, w1 = tw(P.text, S, true), w2 = tw(P.sub, S2, true) + 40 * u;
-      const w = w1 + w2 + 70 * u;
-      const up = [A('mv', 0, 0.35, [0, 70 * u], [0, 0]), A('al', 0, 0.25, 0, 1)];
-      rect({ x: ax, y: ay, w, h, r: 18 * u, color: '#111111', a: 0.9, an: up });
-      text({ x: ax - w / 2 + 25 * u + w1 / 2, y: ay, text: P.text, S, color: P.color, an: up });
-      rect({ x: ax + w / 2 - 14 * u - w2 / 2, y: ay, w: w2, h: h - 26 * u, r: (h - 26 * u) / 2, color: P.accent, an: up.concat([A('sc', 0.4, 0.55, 100, 112), A('sc', 0.55, 0.7, 112, 100)]) });
-      text({ x: ax + w / 2 - 14 * u - w2 / 2, y: ay, text: P.sub, S: S2, color: '#FFFFFF', an: up.concat([A('sc', 0.4, 0.55, 100, 112), A('sc', 0.55, 0.7, 112, 100)]) });
+      // a dark glass capsule: the handle, then the accent button (it beats once)
+      const S = 42 * u, S2 = 32 * u, h = 88 * u, w1 = mw(P.text, S, HV), w2 = mw(P.sub, S2, HV) + 44 * u;
+      const w = w1 + w2 + 74 * u;
+      const up = [A('mv', 0, 0.45, [0, 50 * u], [0, 0]), A('al', 0, 0.3, 0, 1)];
+      const beat = up.concat([A('sc', 0.5, 0.65, 100, 110, 0.5), A('sc', 0.65, 0.85, 110, 100, 0.7)]);
+      card(ax, ay, w, h, h / 2, up, up, '#0B0F14', 0.86);
+      T2({ x: ax - w / 2 + 28 * u + w1 / 2, y: ay, text: P.text, S, font: HV, color: P.color, an: up });
+      rect({ x: ax + w / 2 - 14 * u - w2 / 2, y: ay, w: w2, h: h - 28 * u, r: (h - 28 * u) / 2, color: P.accent, an: beat });
+      T2({ x: ax + w / 2 - 14 * u - w2 / 2, y: ay, text: P.sub, S: S2, font: HV, color: ink(P.accent), an: beat });
     } else if (id === 'cta') {
-      const S = 50 * u, w = tw(P.text, S, true) + 64 * u, h = S + 34 * u;
-      rect({ x: ax, y: ay, w, h, r: 12 * u, color: P.accent, an: pop(0) });
-      text({ x: ax, y: ay, text: P.text, S, color: P.color, an: pop(0) });
+      const S = fitS(P.text, 52 * u, HV, MAXW - 70 * u), w = mw(P.text, S, HV) + 70 * u, h = S + 38 * u;
+      shade(ax, ay, w, h, 18 * u, popIn(0));
+      rect({ x: ax, y: ay, w, h, r: 18 * u, color: P.accent, an: popIn(0) });
+      T2({ x: ax, y: ay, text: P.text, S, font: HV, color: P.color, an: blurIn(0.1, 108, 0.4) });
       // the arrow bounces, one bounce every 0.6 s
-      const ay2 = ay + h / 2 + 52 * u, s = 34 * u;
-      const arrow = [[ax - s, ay2 - s * 0.5], [ax, ay2 + s * 0.6], [ax + s, ay2 - s * 0.5], [ax + s * 0.55, ay2 - s * 0.85], [ax, ay2 - s * 0.15], [ax - s * 0.55, ay2 - s * 0.85]];
+      const ay2 = ay + h / 2 + 56 * u, s = 32 * u;
+      const arrow = [[ax - s, ay2 - s * 0.5], [ax, ay2 + s * 0.55], [ax + s, ay2 - s * 0.5], [ax + s * 0.6, ay2 - s * 0.85], [ax, ay2 - s * 0.2], [ax - s * 0.6, ay2 - s * 0.85]];
       for (let b = 0.3 * k, n = 0; b < len && n < 60; b += 0.6, n++) {
         const down = n % 2 === 0;
         const mvb = { p: 'mv', t0: b, t1: b + 0.6, from: [0, down ? 0 : 16 * u], to: [0, down ? 16 * u : 0], accel: 1 };
         poly({ pts: arrow, color: P.accent, on: b, off: Math.min(len, b + 0.6), an: [mvb].concat(n === 0 ? [A('al', 0.3, 0.45, 0, 1)] : []) });
       }
     } else if (id === 'banner') {
-      const h = (P.sub ? 150 : 112) * u, cy = Math.min(H - h / 2, ay), S = 48 * u, S2 = 34 * u;
-      const up = [A('mv', 0, 0.35, [0, h + 40 * u], [0, 0])];
-      rect({ x: W / 2, y: cy, w: W, h, color: P.accent, a: 0.95, an: up });
-      rect({ x: W / 2, y: cy - h / 2 + 3 * u, w: W, h: 6 * u, color: '#FFFFFF', a: 0.9, an: up });
-      text({ x: ax, y: cy - (P.sub ? S2 * 0.75 : 0), text: P.text, S, color: P.color, an: up });
-      if (P.sub) text({ x: ax, y: cy + S * 0.62, text: P.sub, S: S2, color: P.color, bold: false, an: up.concat([A('al', 0.25, 0.45, 0, 1)]) });
+      // the bottom of the frame darkens softly; an accent mark, the line, the second line in the accent
+      const S = fitS(P.text, 54 * u, HV, MAXW), S2 = 36 * u, fs2 = 2 * u, h = (P.sub ? 170 : 120) * u, cy = Math.min(H - h / 2 - 20 * u, ay);
+      scrim(cy - h / 2 - 220 * u, H, 0, 0.82, fadeIn(0, 0.5));
+      rect({ x: ax, y: cy - h / 2 + 10 * u, w: 72 * u, h: 6 * u, r: 3 * u, color: P.accent, an: [A('sc', 0.15, 0.55, 0, 100, 0.5), A('al', 0.15, 0.16, 0, 1)] });
+      T2({ x: ax, y: cy - (P.sub ? S2 * 0.7 : 0) + 12 * u, text: P.text, S, font: HV, color: P.color, an: rise2(0.1, 24 * u) });
+      if (P.sub) T2({ x: ax, y: cy + S * 0.62 + 14 * u, text: P.sub, S: S2, font: MD, color: P.accent, fsp: fs2, an: rise2(0.3, 16 * u) });
     } else if (id === 'quote') {
-      // a dark card with an accent edge; the big quote mark on its corner
-      const S = 56 * u, w = tw(P.text, S, false), bw = w + 110 * u, bh = S * 1.5 + (P.sub ? 70 * u : 40 * u);
-      const cy = ay + (P.sub ? 18 * u : 0);
-      rect({ x: ax, y: cy, w: bw, h: bh, r: 12 * u, color: '#0E1412', a: 0.82, an: [A('al', 0, 0.3, 0, 1), A('sc', 0, 0.3, 94, 100, 0.5)] });
-      rect({ x: ax - bw / 2 + 4 * u, y: cy, w: 8 * u, h: bh, color: P.accent, an: [A('sc', 0.1, 0.4, 0, 100, 0.5), A('al', 0.1, 0.11, 0, 1)], sy: true });
-      text({ x: ax - bw / 2 + 40 * u, y: cy - bh / 2 - 6 * u, text: '“', S: 150 * u, bold: true, font: 'serif', color: P.accent, an: pop(0.15) });
-      text({ x: ax, y: ay, text: P.text, S, bold: false, color: P.color, an: rise(0.25, 20 * u) });
-      if (P.sub) text({ x: ax + w / 2 - tw('— ' + P.sub, 34 * u, false) / 2, y: ay + S * 1.0, text: '— ' + P.sub, S: 34 * u, bold: false, color: P.accent, an: rise(0.5, 14 * u) });
+      // a dark glass card, a big accent quote mark, the words (two lines when long), who said it
+      const QF = MD, lines = split2(P.text, 56 * u, QF, MAXW - 150 * u);
+      const S = Math.min.apply(null, lines.map((ln) => fitS(ln, 56 * u, QF, MAXW - 150 * u))), lh = S * 1.4;
+      const wt = Math.max.apply(null, lines.map((ln) => mw(ln, S, QF))), bw = wt + 150 * u, bh = lines.length * lh + (P.sub ? 96 * u : 60 * u);
+      const cy = ay, top = cy - bh / 2;
+      card(ax, cy, bw, bh, 20 * u, [A('al', 0, 0.35, 0, 1), A('sc', 0, 0.4, 96, 100, 0.5)], fadeIn(0.05, 0.5));
+      T2({ x: ax - bw / 2 + 46 * u, y: top + 4 * u, text: '“', S: 170 * u, font: HV, color: P.accent, an: popIn(0.15) });
+      lines.forEach((ln, i) => T2({ x: ax, y: top + 34 * u + lh * (i + 0.5), text: ln, S, font: QF, color: P.color, an: rise2(0.25 + i * 0.12, 18 * u) }));
+      if (P.sub) { const sub = '— ' + P.sub, S3 = 32 * u; T2({ x: ax + wt / 2 - mw(sub, S3, MD) / 2, y: top + 34 * u + lh * lines.length + 26 * u, text: sub, S: S3, font: MD, color: P.accent, an: rise2(0.5, 12 * u) }); }
     } else if (id === 'number') {
-      const d = 112 * u, S = 54 * u, w = tw(P.text, S, true);
-      rect({ x: ax + d / 2, y: ay, w: d, h: d, r: d / 2, color: P.accent, an: pop(0) });
-      text({ x: ax + d / 2, y: ay, text: P.sub || '1', S: 66 * u, color: '#111111', an: pop(0) });
-      text({ x: ax + d + 28 * u + w / 2, y: ay, text: P.text, S, color: P.color, ob: 3 * u, sh: 2 * u, an: wipe(0.2, 0.65) });
+      const d = 116 * u, S = fitS(P.text, 58 * u, HV, Math.max(200 * u, W * 0.94 - ax - d - 30 * u)), w = mw(P.text, S, HV);
+      shade(ax + d / 2, ay, d, d, d / 2, popIn(0));
+      rect({ x: ax + d / 2, y: ay, w: d, h: d, r: d / 2, color: P.accent, an: popIn(0) });
+      T2({ x: ax + d / 2, y: ay, text: P.sub || '1', S: 64 * u, font: HV, color: ink(P.accent), an: blurIn(0.1, 120, 0.4) });
+      const o = { x: ax + d + 30 * u + w / 2, y: ay, text: P.text, S, font: HV, color: P.color, an: grow(0.2, 0.55) };
+      soft(o, 4, 10, 0.55); T2(o);
     } else if (id === 'price') {
-      const R = 150 * u, pts = [];
-      for (let i = 0; i < 24; i++) { const ang = Math.PI * 2 * i / 24 - Math.PI / 2, r = i % 2 ? R * 0.84 : R; pts.push([ax + r * Math.cos(ang), ay + r * Math.sin(ang)]); }
-      const sp = [A('sc', 0, 0.22, 0, 112, 0.5), A('sc', 0.22, 0.34, 112, 100), A('al', 0, 0.1, 0, 1), A('rot', 0, 0.5, -40, -8, 0.5)];
+      const R = 152 * u, pts = [], spts = [];
+      for (let i = 0; i < 24; i++) { const ang = Math.PI * 2 * i / 24 - Math.PI / 2, r = i % 2 ? R * 0.86 : R; pts.push([ax + r * Math.cos(ang), ay + r * Math.sin(ang)]); spts.push([ax + r * Math.cos(ang), ay + 12 * u + r * Math.sin(ang)]); }
+      const sp = [A('sc', 0, 0.24, 0, 110, 0.5), A('sc', 0.24, 0.4, 110, 100, 0.7), A('al', 0, 0.1, 0, 1), A('rot', 0, 0.55, -40, -8, 0.5)];
+      poly({ pts: spts, color: '#000000', a: 0.36, bl: 18 * u, cx: ax, cy: ay + 12 * u, an: sp });
       poly({ pts, color: P.accent, cx: ax, cy: ay, an: sp });
-      text({ x: ax, y: ay + (P.sub ? 16 * u : 0), text: P.text, S: 78 * u, color: P.color, an: sp });
-      if (P.sub) text({ x: ax, y: ay - 52 * u, text: P.sub, S: 34 * u, color: P.color, an: sp });
+      T2({ x: ax, y: ay + (P.sub ? 18 * u : 0), text: P.text, S: fitS(P.text, 84 * u, HV, R * 1.5), font: HV, color: P.color, an: sp });
+      if (P.sub) T2({ x: ax, y: ay - 54 * u, text: P.sub, S: 34 * u, font: MD, color: P.color, an: sp });
     } else if (id === 'holiday') {
-      const S = 58 * u, S2 = 36 * u, th = P.th, gap = 34 * u;
+      const th = P.th, lines = split2(P.text, 62 * u, HV, MAXW);
+      const S = Math.min.apply(null, lines.map((ln) => fitS(ln, 62 * u, HV, MAXW))), lh = S * 1.22, S2 = 36 * u, gap = 34 * u;
+      const top = ay - lh * lines.length / 2;
+      scrim(top - 220 * u, ay, 0, 0.5, fadeIn(0, 0.6)); scrim(ay, ay + lh * lines.length / 2 + 220 * u, 0.5, 0, fadeIn(0, 0.6));
       for (let i = -2; i <= 2; i++) {
-        const cx = ax + i * gap, cy = ay - S * 1.15, s = (i === 0 ? 14 : 9) * u;
-        poly({ pts: [[cx, cy - s], [cx + s, cy], [cx, cy + s], [cx - s, cy]], color: i === 0 ? P.accent : th.d, cx, cy, an: [A('sc', 0.1 * (Math.abs(i) + 1), 0.1 * (Math.abs(i) + 1) + 0.3, 0, 100, 0.5), A('al', 0.1 * (Math.abs(i) + 1), 0.1 * (Math.abs(i) + 1) + 0.15, 0, 1)] });
+        const cx = ax + i * gap, cy = top - S * 0.55, s = (i === 0 ? 14 : 9) * u, d = 0.1 * (Math.abs(i) + 1);
+        poly({ pts: [[cx, cy - s], [cx + s, cy], [cx, cy + s], [cx - s, cy]], color: i === 0 ? P.accent : th.d, cx, cy, an: [A('sc', d, d + 0.3, 0, 100, 0.5), A('al', d, d + 0.15, 0, 1)] });
       }
-      text({ x: ax, y: ay, text: P.text, S, color: P.color, ob: 3 * u, oc: '#000000', sh: 3 * u, an: rise(0.25, 30 * u) });
-      if (P.sub) text({ x: ax, y: ay + S * 1.05, text: P.sub, S: S2, bold: false, color: P.accent, sh: 2 * u, an: rise(0.55, 18 * u) });
+      lines.forEach((ln, i) => { const o = { x: ax, y: top + lh * (i + 0.5), text: ln, S, font: HV, color: P.color, an: rise2(0.25 + i * 0.15, 26 * u) }; soft(o, 4, 10, 0.6); T2(o); });
+      if (P.sub) { const o = { x: ax, y: top + lh * lines.length + S2 * 0.8, text: P.sub, S: S2, font: MD, color: P.accent, an: rise2(0.6, 16 * u) }; soft(o, 2, 6, 0.6); T2(o); }
+    } else if (P.D.g === 'kinetic') {
+      // 1.94.82 kinetic type: the key word (marked with *, else the longest) is huge and
+      // glows in the accent; the other words are small and stacked tight around it.
+      // Words come in one by one in reading order; the key word hits out of a blur.
+      const kw = P.words.length ? P.words : ['…'], ki = Math.min(P.key, kw.length - 1);
+      const KEY = kw[ki], pre = kw.slice(0, ki), post = kw.slice(ki + 1);
+      const at = (i) => 0.1 + i * 0.13;
+      const small = (o, i) => { const q = Object.assign({ font: MD, color: P.color, an: rise2(at(i), 22 * u) }, o); soft(q, 2, 7, 0.65); return T2(q); };
+      const slamA = (d) => [A('sc', d, d + 0.34, 150, 100, 0.35), A('bl', d, d + 0.3, 14 * u, 0, 0.5), A('al', d, d + 0.14, 0, 1)];
+      const keyW = (o) => {
+        const d = at(ki), an = slamA(d);
+        glow(o, P.accent, 22, 0.5, an.filter((a) => a.p !== 'al').concat([A('al', d + 0.1, d + 0.6, 0, 1)]));
+        return T2(Object.assign({ font: HV, color: P.accent, an }, o));
+      };
+      if (id === 'k_stack' || id === 'k_hollow') {
+        // the words before above, the words after below (k_stack: off-centre, k_hollow: centred)
+        const SK = fitS(KEY, 236 * u, HV, MAXW), wk = mw(KEY, SK, HV);
+        let SS = clampv(SK * 0.26, 40 * u, 66 * u);
+        SS = Math.min(SS, fitS(pre.join(' '), SS, MD, MAXW), fitS(post.join(' '), SS, MD, MAXW));
+        const w1 = lineW(pre, SS, MD), w2 = lineW(post, SS, MD);
+        const y1 = ay - SK * 0.42 - SS * 0.62, y2 = ay + SK * 0.44 + SS * 0.62;
+        const x1 = id === 'k_stack' ? clampv(ax - wk / 2, W * 0.07, W * 0.93 - w1) : ax - w1 / 2;
+        const x2 = id === 'k_stack' ? clampv(ax + wk / 2 - w2, W * 0.07, W * 0.93 - w2) : ax - w2 / 2;
+        wordsAt(pre, SS, MD, x1, y1, (wd, x, y, i) => small({ x, y, text: wd, S: SS }, i));
+        if (id === 'k_stack') { soft({ x: ax, y: ay, text: KEY, S: SK, font: HV, an: slamA(at(ki)) }, 6, 16, 0.45); keyW({ x: ax, y: ay, text: KEY, S: SK }); }
+        else {
+          // an outline word that fills with the accent from the left
+          const d = at(ki);
+          T2({ x: ax, y: ay, text: KEY, S: SK, font: HV, color: P.color, a: 0, ob: 3.5 * u, oc: P.color, an: slamA(d) });
+          glow({ x: ax, y: ay, text: KEY, S: SK, font: HV }, P.accent, 20, 0.45, [A('al', d + 0.45, d + 1.1, 0, 1)]).a = 0;
+          T2({ x: ax, y: ay, text: KEY, S: SK, font: HV, color: P.accent, an: [A('wipe', d + 0.45, d + 1.05, 0, 1, 0.6)] });
+        }
+        wordsAt(post, SS, MD, x2, y2, (wd, x, y, i) => small({ x, y, text: wd, S: SS }, ki + 1 + i));
+      } else if (id === 'k_side') {
+        // the words before stacked on the left (right aligned), the words after on the right
+        let SK = 260 * u, SS = clampv(SK * 0.24, 40 * u, 64 * u), gap = 26 * u;
+        const colW = (arr, S) => (arr.length ? Math.max.apply(null, arr.map((wd) => mw(wd, S, MD))) : 0);
+        const tot = (sk, ss) => colW(pre, ss) + (pre.length ? gap : 0) + mw(KEY, sk, HV) + (post.length ? gap : 0) + colW(post, ss);
+        const f = Math.min(1, MAXW / tot(SK, SS)); SK *= f; SS = Math.max(30 * u, SS * f); gap *= f;
+        const wl = colW(pre, SS), wk = mw(KEY, SK, HV), total = tot(SK, SS);
+        const kx = ax - total / 2 + wl + (pre.length ? gap : 0) + wk / 2, lead = SS * 1.08;
+        const col = (arr, i0, right) => {
+          const y0 = ay - arr.length * lead / 2 + lead / 2;
+          arr.forEach((wd, i) => { const w = mw(wd, SS, MD); small({ x: right ? kx - wk / 2 - gap - w / 2 : kx + wk / 2 + gap + w / 2, y: y0 + i * lead, text: wd, S: SS, font: MD }, i0 + i); });
+        };
+        col(pre, 0, true);
+        soft({ x: kx, y: ay, text: KEY, S: SK, font: HV, an: slamA(at(ki)) }, 6, 16, 0.45);
+        keyW({ x: kx, y: ay, text: KEY, S: SK });
+        col(post, ki + 1, false);
+      } else if (id === 'k_center') {
+        // the key word on an accent block, slightly turned; the other words above and below
+        const SK = fitS(KEY, 190 * u, HV, MAXW - 90 * u), wk = mw(KEY, SK, HV), d = at(ki);
+        let SS = clampv(SK * 0.3, 40 * u, 64 * u);
+        SS = Math.min(SS, fitS(pre.join(' '), SS, MD, MAXW), fitS(post.join(' '), SS, MD, MAXW));
+        const bw = wk + 90 * u, bh = SK * 1.02, tilt = [A('rot', 0, 0.01, -3, -3)];
+        shade(ax, ay, bw, bh, 14 * u, popIn(d - 0.05).concat(tilt));
+        rect({ x: ax, y: ay, w: bw, h: bh, r: 14 * u, color: P.accent, an: popIn(d - 0.05).concat(tilt) });
+        T2({ x: ax, y: ay, text: KEY, S: SK, font: HV, color: ink(P.accent), an: blurIn(d + 0.08, 125, 0.35).concat(tilt) });
+        const w1 = lineW(pre, SS, MD), w2 = lineW(post, SS, MD);
+        wordsAt(pre, SS, MD, ax - w1 / 2, ay - bh / 2 - SS * 0.75, (wd, x, y, i) => small({ x, y, text: wd, S: SS }, i));
+        wordsAt(post, SS, MD, ax - w2 / 2, ay + bh / 2 + SS * 0.8, (wd, x, y, i) => small({ x, y, text: wd, S: SS }, ki + 1 + i));
+      } else if (id === 'k_tag') {
+        // the words before on a small accent tag over the key word's corner; the words after in the accent
+        const SK = fitS(KEY, 230 * u, HV, MAXW), wk = mw(KEY, SK, HV);
+        let SS = clampv(SK * 0.24, 38 * u, 58 * u);
+        SS = Math.min(SS, fitS(pre.join(' '), SS, HV, MAXW - 40 * u), fitS(post.join(' '), SS, MD, MAXW));
+        const kl = clampv(ax - wk / 2, W * 0.07, W), ty = ay - SK * 0.42 - SS * 0.95;
+        if (pre.length) {
+          const tw1 = lineW(pre, SS, HV), th = SS + 26 * u;
+          rect({ x: kl + (tw1 + 40 * u) / 2, y: ty, w: tw1 + 40 * u, h: th, r: 10 * u, color: P.accent, an: grow(at(0) - 0.05, 0.35) });
+          wordsAt(pre, SS, HV, kl + 20 * u, ty, (wd, x, y, i) => T2({ x, y, text: wd, S: SS, font: HV, color: ink(P.accent), an: fadeIn(at(i), 0.3) }));
+        }
+        soft({ x: kl + wk / 2, y: ay, text: KEY, S: SK, font: HV, an: slamA(at(ki)) }, 6, 16, 0.5);
+        T2({ x: kl + wk / 2, y: ay, text: KEY, S: SK, font: HV, color: P.color, an: slamA(at(ki)) });
+        const w2 = lineW(post, SS, MD);
+        wordsAt(post, SS, MD, Math.min(kl + wk - w2, W * 0.93 - w2), ay + SK * 0.44 + SS * 0.7, (wd, x, y, i) => small({ x, y, text: wd, S: SS, color: P.accent }, ki + 1 + i));
+      } else {
+        // k_ladder: one word a line, each line a step to the right; the key word big in the accent
+        const rows = [];
+        const cap = kw.length > 6 ? 2 : 1;
+        kw.forEach((wd, i) => {
+          const last = rows[rows.length - 1];
+          if (i === ki) rows.push({ words: [wd], key: true, i0: i });
+          else if (last && !last.key && last.words.length < cap) last.words.push(wd);
+          else rows.push({ words: [wd], key: false, i0: i });
+        });
+        let SK = fitS(KEY, 168 * u, HV, MAXW * 0.8), SS = clampv(SK * 0.42, 44 * u, 76 * u), step = 0.055 * W;
+        const widths = () => rows.map((r, j) => j * step + (r.key ? mw(KEY, SK, HV) : lineW(r.words, SS, MD)));
+        const f = Math.min(1, MAXW / Math.max.apply(null, widths())); SK *= f; SS *= f; step *= f;
+        const tw0 = Math.max.apply(null, widths()), left = ax - tw0 / 2;
+        const hs = rows.map((r) => (r.key ? SK * 0.92 : SS * 1.1)), th = hs.reduce((a, b) => a + b, 0);
+        let y = ay - th / 2;
+        rows.forEach((r, j) => {
+          const cy = y + hs[j] / 2, x0 = left + j * step;
+          if (r.key) { const wk = mw(KEY, SK, HV); soft({ x: x0 + wk / 2, y: cy, text: KEY, S: SK, font: HV, an: slamA(at(ki)) }, 5, 14, 0.45); keyW({ x: x0 + wk / 2, y: cy, text: KEY, S: SK }); }
+          else wordsAt(r.words, SS, MD, x0, cy, (wd, x, yy, i) => small({ x, y: yy, text: wd, S: SS }, r.i0 + i));
+          y += hs[j];
+        });
+      }
+    } else if (P.D.g === 'gold') {
+      // 1.94.82 gold: the accent from light to deep (a gradient through the letters),
+      // a fine light that sweeps across, thin lines and spaced small type
+      const G = [mix(P.accent, '#FFFFFF', 0.72), mix(P.accent, '#FFFFFF', 0.32), P.accent, mix(P.accent, '#000000', 0.26), mix(P.accent, '#FFFFFF', 0.28)];
+      const TF = HV, KF = MD;
+      if (id === 'g_title' || id === 'g_offer') {
+        const S = fitS(P.text, id === 'g_offer' ? 240 * u : 210 * u, TF, MAXW);
+        const o = { x: ax, y: ay, text: P.text, S, font: TF, an: [A('sc', 0, 0.9, 112, 100, 0.4), A('al', 0, 0.5, 0, 1), A('bl', 0, 0.6, 10 * u, 0, 0.5)] };
+        soft(o, 6, 16, 0.6); gtext(o, G); sweep(o, 0.95, 1.0);
+        if (P.sub) {
+          const S2 = id === 'g_offer' ? 40 * u : 34 * u, fs2 = (id === 'g_offer' ? 6 : 9) * u, w2 = mw(P.sub, S2, KF, fs2);
+          const y2 = id === 'g_offer' ? ay - S * 0.46 - 50 * u : ay + S * 0.44 + 36 * u;
+          if (id === 'g_offer') card(ax, y2, w2 + 70 * u, S2 + 34 * u, (S2 + 34 * u) / 2, grow(0.45, 0.45), fadeIn(0.5, 0.4), '#0B0A08', 0.82);
+          const o2 = { x: ax, y: y2, text: P.sub, S: S2, font: KF, color: id === 'g_offer' ? G[1] : P.color, fsp: fs2, an: [A('sp', 0.5, 1.5, fs2 + 14 * u, fs2, 0.4), A('al', 0.5, 1.0, 0, 1)] };
+          if (id !== 'g_offer') soft(o2, 2, 8, 0.75);
+          T2(o2);
+          if (id === 'g_title') [-1, 1].forEach((sd) => rect({ x: ax + sd * (w2 / 2 + 30 * u + 60 * u), y: y2, w: 120 * u, h: 2 * u, color: P.accent, an: [A('sc', 0.7, 1.3, 0, 100, 0.5), A('al', 0.7, 0.71, 0, 1)] }));
+        }
+      } else if (id === 'g_name') {
+        // a gold lower third: a fine gold line, the name in gold, the role spaced and light
+        const S = 66 * u, S2 = 30 * u, fs2 = 4 * u, wn = mw(P.text, S, TF), ws = P.sub ? mw(P.sub, S2, KF, fs2) : 0;
+        const h = S * 1.15 + (P.sub ? S2 * 1.7 : 0), top = ay - h, xt = ax + 30 * u, wmax = Math.max(wn, ws);
+        card(ax + (wmax + 84 * u) / 2 - 24 * u, top + h / 2, wmax + 84 * u, h + 56 * u, 14 * u, fadeIn(0, 0.5), fadeIn(0.05, 0.5), '#0B0A08', 0.62);
+        rect({ x: ax + 2 * u, y: top + h / 2, w: 3 * u, h: h + 10 * u, color: P.accent, sy: true, an: growY(0.1, 0.5) });
+        const o = { x: xt + wn / 2, y: top + S * 0.58, text: P.text, S, font: TF, an: [A('al', 0.3, 0.8, 0, 1), A('bl', 0.3, 0.8, 8 * u, 0, 0.5)] };
+        gtext(o, G); sweep(o, 1.1, 0.9);
+        if (P.sub) { const o2 = { x: xt + ws / 2, y: top + S * 1.15 + S2 * 0.85, text: P.sub, S: S2, font: KF, color: P.color, fsp: fs2, an: [A('sp', 0.55, 1.4, fs2 + 10 * u, fs2, 0.4), A('al', 0.55, 1.0, 0, 1)] }; T2(o2); }
+      } else {
+        // g_frame: a fine gold frame drawn around a glass panel; the title in gold, a small line under it
+        const S = fitS(P.text, 112 * u, TF, MAXW - 180 * u), S2 = 32 * u, fs2 = 7 * u;
+        const wt = mw(P.text, S, TF), ws = P.sub ? mw(P.sub, S2, KF, fs2) : 0;
+        const bw = Math.min(W * 0.94, Math.max(wt, ws) + 170 * u), bh = S * 1.05 + (P.sub ? S2 * 1.9 : 0) + 110 * u;
+        const ty = ay - (P.sub ? S2 * 0.9 : 0);
+        card(ax, ay, bw, bh, 4 * u, fadeIn(0, 0.6), fadeIn(0, 0.6), '#0B0A08', 0.6);
+        const ln = 2.5 * u;
+        rect({ x: ax, y: ay - bh / 2, w: bw, h: ln, color: P.accent, an: [A('sc', 0.1, 0.8, 0, 100, 0.5), A('al', 0.1, 0.11, 0, 1)] });
+        rect({ x: ax, y: ay + bh / 2, w: bw, h: ln, color: P.accent, an: [A('sc', 0.1, 0.8, 0, 100, 0.5), A('al', 0.1, 0.11, 0, 1)] });
+        [-1, 1].forEach((sd) => rect({ x: ax + sd * bw / 2, y: ay, w: ln, h: bh, color: P.accent, sy: true, an: growY(0.4, 0.5) }));
+        [-1, 1].forEach((sd) => { const cy = ay + sd * bh / 2, s = 11 * u; poly({ pts: [[ax, cy - s], [ax + s, cy], [ax, cy + s], [ax - s, cy]], color: P.accent, cx: ax, cy, an: [A('sc', 0.75, 1.05, 0, 100, 0.5), A('al', 0.75, 0.8, 0, 1)] }); });
+        const o = { x: ax, y: ty, text: P.text, S, font: TF, an: [A('sc', 0.3, 1.1, 110, 100, 0.4), A('al', 0.3, 0.8, 0, 1)] };
+        soft(o, 5, 12, 0.55); gtext(o, G); sweep(o, 1.2, 0.9);
+        if (P.sub) T2({ x: ax, y: ty + S * 0.55 + S2 * 0.95, text: P.sub, S: S2, font: KF, color: P.color, fsp: fs2, an: [A('sp', 0.7, 1.6, fs2 + 12 * u, fs2, 0.4), A('al', 0.7, 1.2, 0, 1)] });
+      }
     }
     L.forEach((l) => {
       // a text's half width (the wipe's box); a polygon's own box (it turns / scales in place)
@@ -1538,6 +1829,12 @@
     });
     return st;
   }
+  // the wipe's left / right edge at q (0-1): grows from the left, or (slit) a narrow light that crosses
+  function wipeX(l, bx, q) {
+    const w = bx.x1 - bx.x0;
+    if (l.slit) return [bx.x0 + w * (q * (1 + l.slit) - l.slit), bx.x0 + w * q * (1 + l.slit)];
+    return [bx.x0, bx.x0 + w * q];
+  }
   const fadeOut = (tpl, tau) => (tpl.out === 'fade' ? Math.max(0, Math.min(1, (tpl.len - tau) / 0.35)) : 1);
   // the export: libass lines for a template item
   function tplAss(t, W, H, totalLen) {
@@ -1553,7 +1850,7 @@
       l.an.forEach((a) => { if (!(a.p in firsts)) firsts[a.p] = a; });
       // alpha: fill / outline / shadow each from its base, times the animation
       const baseA = l.a == null ? 1 : l.a;
-      const al = (k) => '\\1a' + a2(baseA * k) + '\\3a' + a2(k) + '\\4a' + a2((l.sha == null ? 0.55 : l.sha) * k);
+      const al = (k) => '\\1a' + a2(baseA * k) + '\\3a' + a2((l.oa == null ? 1 : l.oa) * k) + '\\4a' + a2((l.sha == null ? 0.55 : l.sha) * k);
       const blur = (v) => '\\blur' + r3(Math.max(0, (l.bl || 0) + v));
       let tags = '\\an5';
       const mv = l.an.find((a) => a.p === 'mv' && a.t1 > l.on);
@@ -1566,12 +1863,14 @@
       // the wipe: a rectangle clip growing from the left edge
       const box = l.kind === 'text' ? { x0: l.x - l.w2 - l.S, x1: l.x + l.w2 + l.S, y0: l.y - l.S, y1: l.y + l.S } : null;
       const bx = box || (l.kind === 'rect' ? { x0: l.x - l.w / 2 - 2, x1: l.x + l.w / 2 + 2, y0: l.y - l.h / 2 - 2, y1: l.y + l.h / 2 + 2 } : null);
-      const clip = (q) => '\\clip(' + Math.round(bx.x0) + ',' + Math.round(bx.y0) + ',' + Math.round(bx.x0 + (bx.x1 - bx.x0) * q) + ',' + Math.round(bx.y1) + ')';
-      if (firsts.wipe && bx) tags += clip(s0.wipe);
+      const clip = (q) => { const r = wipeX(l, bx, q); return '\\clip(' + Math.round(r[0]) + ',' + Math.round(bx.y0) + ',' + Math.round(r[1]) + ',' + Math.round(bx.y1) + ')'; };
+      // a gradient band: a fixed clip (one clip a line, so no wipe on it)
+      if (l.clipY) tags += '\\clip(' + Math.round(-W) + ',' + l.clipY[0] + ',' + Math.round(2 * W) + ',' + l.clipY[1] + ')';
+      else if (firsts.wipe && bx) tags += clip(s0.wipe);
       if (l.kind === 'text') tags += '\\fn' + (TFONTS[l.font] || TFONTS.sans) + '\\fs' + r3(l.S) + '\\b' + (l.bold && !TNOBOLD[l.font] ? 1 : 0) + '\\c' + assColor(l.color) +
         '\\bord' + r3(l.ob || 0) + '\\3c' + assColor(l.oc || '#000000') + '\\shad' + r3(l.sh || 0) + '\\4c' + (l.shc ? assColor(l.shc) : '&H000000&') + '\\fsp' + r3(s0.sp || 0) +
         (l.bl || firsts.bl ? blur(s0.bl) : '');
-      else tags += '\\c' + assColor(l.color) + '\\bord0\\shad0\\p1';
+      else tags += '\\c' + assColor(l.color) + '\\bord0\\shad0' + (l.bl ? '\\blur' + r3(l.bl) : '') + '\\p1';
       l.an.forEach((a) => {
         if (a.p === 'mv' || a.t1 <= l.on) return;
         const t0 = Math.max(0, ms(a.t0, l)), t1 = Math.max(t0 + 1, ms(a.t1, l));
@@ -1581,7 +1880,7 @@
         else if (a.p === 'sp' && l.kind === 'text') to = '\\fsp' + r3(a.to);
         else if (a.p === 'rot') to = '\\frz' + r3(-a.to);
         else if (a.p === 'bl' && l.kind === 'text') to = blur(a.to);
-        else if (a.p === 'wipe' && bx) to = clip(a.to);
+        else if (a.p === 'wipe' && bx && !l.clipY) to = clip(a.to);
         if (to) tags += '\\t(' + t0 + ',' + t1 + ',' + r3(a.accel) + ',' + to + ')';
       });
       const fo = T.out === 'fade' && st0 + T.len - e < 0.01 ? Math.round(Math.min(350, (e - s) * 1000)) : 0;
@@ -2270,7 +2569,7 @@
     MIX_BUSES, MIX_EQ, MIX_PRESETS, stripOf, mixOf, mixerOn, compParams, panGains, stripChain,
     PRESETS, presetFor, GPU_ENCODERS, encoderArgs, rateCap, autoRes, eta, EXPORT_KINDS, KIND_NEEDS, HEVC_GPU, sizeEstimate,
     MO_EASES, MO_PRESETS, moOf, moAt, moEase, moPreset, moPerspective,
-    speedOf: sp, clipLen, cropOf, rotOf, tiltOf, picOn, picDims, tiltScale, picFilter, picCss, cropToFile, cropToView, RAMPS, rampPieces, unRamp, trackedState, SFX, SFX_LEN, SFX_LEAD, sfxEvents, RF_PACE, rfWindow, rfTrack, rfAt, rfPlace, rfExpr, rfOn, TEMPLATES, TPL_GROUPS, HOLIDAYS, TPL_SPEED, tplOf, tplLayers, tplState, tplAss, setMeasure, tplFade: fadeOut, OV_LAYOUTS, OV_ANIMS, OV_MOTION, ovLook, ovBox, ovAnim, ovChain, ovPos, ZOOM_STYLES, ZOOM_SPEED, ZOOM_DEFAULT, zoomEnv, zoomRect, zoomExprs, zoomFilter, TRANSITIONS, trDur, atempo, LOOKS, colorMatrix, colorOn, colorFilter,
+    speedOf: sp, clipLen, cropOf, rotOf, tiltOf, picOn, picDims, tiltScale, picFilter, picCss, cropToFile, cropToView, RAMPS, rampPieces, unRamp, trackedState, SFX, SFX_LEN, SFX_LEAD, sfxEvents, RF_PACE, rfWindow, rfTrack, rfAt, rfPlace, rfExpr, rfOn, TEMPLATES, TPL_GROUPS, HOLIDAYS, TPL_SPEED, tplOf, tplLayers, tplState, tplAss, wipeX, setMeasure, tplFade: fadeOut, OV_LAYOUTS, OV_ANIMS, OV_MOTION, ovLook, ovBox, ovAnim, ovChain, ovPos, ZOOM_STYLES, ZOOM_SPEED, ZOOM_DEFAULT, zoomEnv, zoomRect, zoomExprs, zoomFilter, TRANSITIONS, trDur, atempo, LOOKS, colorMatrix, colorOn, colorFilter,
     HSL_BANDS, GRADE_N, PRO_LOOKS, gradeOf, proOn, basicOn, parseCube, setLut, sampleCube, curveFn, wheelRgb, gradeFn, gradeLut, cubeText, gradeKey, gradeFiles };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AmhEdit = api;

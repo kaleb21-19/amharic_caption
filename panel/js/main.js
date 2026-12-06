@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.94.81';
+const APP_VERSION = '1.94.82';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -517,6 +517,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.94.82': {
+    banner: {
+      am: '⬆ ✨ ስቱዲዮ፦ የጽሑፍ ቴምፕሌቶች በአዲስ ፕሮፌሽናል መልክ — ኪነቲክ እና የወርቅ ርዕሶችም ተጨምረዋል — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ ✨ Studio: the text templates have a new professional look — plus kinetic and gold titles — your license stays the same.',
+    },
+    items: [
+      { am: '✨ ሁሉም የጽሑፍ ቴምፕሌቶች እንደገና ተሠርተዋል፦ ትልቅ ወፍራም ርዕስ ከቀጭን ትንሽ ጽሑፍ ጋር፣ ለስላሳ ጥላ፣ ጥቁር የመስታወት ካርዶች፣ ለስላሳ እንቅስቃሴ — የሠሯቸውም ቴምፕሌቶች አዲሱን መልክ ይይዛሉ', en: '✨ Every text template redrawn: a big heavy title with a light small line, soft shadows, dark glass cards, smooth motion — templates you already placed get the new look too' },
+      { am: '🔠 ኪነቲክ ጽሑፍ (6 አዲስ)፦ አንድ ቃል በጣም ትልቅ፣ ሌሎቹ ትንሽ — ትልቅ እንዲሆን የሚፈልጉትን ቃል በ * ይጀምሩ (ለምሳሌ «በ *3 ደቂቃ»)', en: '🔠 Kinetic type (6 new): one word huge, the others small — start the word you want big with * (for example «in *3 minutes»)' },
+      { am: '🥇 ወርቅ (4 አዲስ)፦ የወርቅ ርዕስ፣ የስም ጽሑፍ፣ ፍሬም እና ቅናሽ — የወርቅ ቀለም ከብርሃን ጋር; ቀለሙን ቀይረው ብር ወይም ሮዝ ወርቅ ማድረግ ይችላሉ', en: '🥇 Gold (4 new): gold title, lower third, frame and offer — a gold gradient with a passing light; change the colour for silver or rose gold' },
+      { am: 'ረጅም ጽሑፍ ከፍሬሙ አይወጣም፦ ይጠብባል ወይም በሁለት መስመር ይከፈላል፤ ቴምፕሌቶቹ ከፊት በታች ይቀመጣሉ', en: 'Long text never leaves the frame: it shrinks or splits into two lines; templates sit below the face' },
+    ],
+  },
   '1.94.81': {
     banner: {
       am: '⬆ 🔤 30 የአማርኛ ፊደሎች — የራስዎንም ፊደል ማከል ይችላሉ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
