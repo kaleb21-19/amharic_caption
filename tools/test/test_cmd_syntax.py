@@ -84,7 +84,12 @@ for rel in ("ethio_srt.py", "amh_vad.py", "app/amh_faces.py"):
     src = read(rel)
     need("add_dll_directory" in src and "vcrt" in src, rel + " must add runtime/vcrt to the DLL search before loading the engine")
 need("os.add_dll_directory" in read("ethio_srt.py").split("import numpy")[0], "ethio_srt.py: the vcrt folder must be added before the engine imports")
-ico = open(os.path.join(REPO, "app", "amh.ico"), "rb").read()
+need("'amh_ac.ico'" in inst and "ie4uinit.exe" in inst, "Install.cmd must use amh_ac.ico and refresh the icon cache (1.94.80)")
+need('"amh_ac.ico"' in bw, "build_win.ps1 must ship app\\amh_ac.ico (1.94.80)")
+app = read("app/amh_app.py")
+need('"amh_ac.ico"' in app and "ie4uinit.exe" in app, "amh_app.py must move installed shortcuts to amh_ac.ico and refresh the icon cache (1.94.80)")
+need(open(os.path.join(REPO, "app", "amh_ac.ico"), "rb").read() == open(os.path.join(REPO, "app", "amh.ico"), "rb").read(), "app/amh_ac.ico and app/amh.ico must be the same image")
+ico = open(os.path.join(REPO, "app", "amh_ac.ico"), "rb").read()
 n = int.from_bytes(ico[4:6], "little")
 sizes = [ico[6 + 16 * i] or 256 for i in range(n)]
 need(ico[2:4] == b"\x01\x00" and 16 in sizes and 256 in sizes and 32 in sizes, "app/amh.ico must hold 16, 32 and 256 px images (got %r)" % sizes)

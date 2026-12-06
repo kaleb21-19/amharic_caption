@@ -892,18 +892,24 @@ def refresh_shortcut_icon():
     if not IS_WIN:
         rename_mac_link()
         return
-    ico = os.path.join(HERE, "amh.ico")
+    # 1.94.80: amh_ac.ico - a new file name, so Windows (which caches an icon by
+    # its path) shows the new mark at once; then its icon cache is refreshed
+    ico = os.path.join(HERE, "amh_ac.ico")
+    if not os.path.isfile(ico):
+        ico = os.path.join(HERE, "amh.ico")
     if not os.path.isfile(ico):
         return
-    ps = ("$w = New-Object -ComObject WScript.Shell; foreach ($f in @('Desktop','Programs')) { "
+    ps = ("$w = New-Object -ComObject WScript.Shell; $changed = $false; $leaf = Split-Path -Leaf $env:AMH_ICON; "
+          "foreach ($f in @('Desktop','Programs')) { "
           "$d = [Environment]::GetFolderPath($f); if (-not $d) { continue }; "
           "$old = Join-Path $d 'Make Amharic Captions.lnk'; $new = Join-Path $d 'Amharic Captions Studio.lnk'; "
           "if (Test-Path $old) { $o = $w.CreateShortcut($old); $s = $w.CreateShortcut($new); "
           "$s.TargetPath = $o.TargetPath; $s.Arguments = $o.Arguments; $s.WorkingDirectory = $o.WorkingDirectory; "
           "$s.Description = 'Amharic Captions Studio'; $s.IconLocation = $env:AMH_ICON + ',0'; $s.Save(); "
-          "Remove-Item -Force $old } "
-          "elseif (Test-Path $new) { $s = $w.CreateShortcut($new); if ($s.IconLocation -notlike '*amh.ico*') { "
-          "$s.IconLocation = $env:AMH_ICON + ',0'; $s.Save() } } }")
+          "Remove-Item -Force $old; $changed = $true } "
+          "elseif (Test-Path $new) { $s = $w.CreateShortcut($new); if ($s.IconLocation -notlike ('*' + $leaf + '*')) { "
+          "$s.IconLocation = $env:AMH_ICON + ',0'; $s.Save(); $changed = $true } } }; "
+          "$ie = Join-Path $env:SystemRoot 'System32\\ie4uinit.exe'; if ($changed -and (Test-Path $ie)) { & $ie -show }")
     env = dict(os.environ, AMH_ICON=ico)
     try:
         subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", ps],

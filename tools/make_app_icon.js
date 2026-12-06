@@ -10,7 +10,11 @@ const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
 const DIR = path.join(ROOT, 'tools', 'brand', 'icon');
-const OUT = path.join(ROOT, 'app', 'amh.ico');
+// 1.94.80: the shortcuts use amh_ac.ico - a NEW file name, because Windows caches
+// an icon by its path and kept showing the old logo for app\amh.ico. amh.ico is
+// written too (same image) for anything that still points at it.
+const OUT = path.join(ROOT, 'app', 'amh_ac.ico');
+const OUT_OLD = path.join(ROOT, 'app', 'amh.ico');
 const SIZES = [16, 20, 24, 32, 40, 48, 64, 128, 256];
 
 function pngSize(buf) {
@@ -41,5 +45,7 @@ imgs.forEach((im, i) => {
   head.writeUInt32LE(offset, e + 12);
   offset += im.data.length;
 });
-fs.writeFileSync(OUT, Buffer.concat([head].concat(imgs.map((im) => im.data))));
-console.log('app/amh.ico: ' + imgs.length + ' sizes, ' + Math.round(offset / 1024) + ' KB');
+const ico = Buffer.concat([head].concat(imgs.map((im) => im.data)));
+fs.writeFileSync(OUT, ico);
+fs.writeFileSync(OUT_OLD, ico);
+console.log('app/amh_ac.ico + app/amh.ico: ' + imgs.length + ' sizes, ' + Math.round(offset / 1024) + ' KB');
