@@ -7810,7 +7810,6 @@ function styleChip(id, label, img, onClick) {
 function renderStyleStrip() {
   syncReviewSteps();
   syncStarTip();
-  syncLiveToggle();
   const strip = $('styleStrip');
   const chips = $('styleChips');
   if (!strip || !chips) return;
@@ -8747,7 +8746,7 @@ async function lcDraw(override) {
       return true;
     }
     LC.failed = String((e && e.message) || e);
-    log('The live caption preview is not available here (' + LC.failed + ') \u2014 the Program monitor still shows the look.');
+    log('The live caption preview is not available here (' + LC.failed + ') \u2014 the look still shows in Premiere once it is placed.');
     const stage = lcStage();
     if (stage) stage.style.display = 'none';
   } finally {
@@ -8767,96 +8766,14 @@ function lcStop() {
 if (typeof window !== 'undefined' && window.addEventListener) {
   window.addEventListener('beforeunload', () => { lcStop(); if (LC.http) { try { LC.http.close(); } catch (e) {} } });
 }
-// ── 📺 Live on the Program monitor (1.94.39) ────────────────────────────────
-// The owner: "the space should feel comfortable - remove the preview, let the
-// user see the caption directly". While a review is open in Premiere, the
-// caption under the playhead is drawn in the chosen look as a temporary clip
-// on the timeline, so it shows in Premiere's own (big) Program monitor; every
-// change redraws it (~1 s). Its files sit in their own bin; Place, Discard and
-// closing the review take the clip off and delete that bin. 📺 in the style
-// header switches it off (nothing is put on the timeline then).
+// ── 📺 Live on the Program monitor (1.94.39 - removed 1.94.81) ───────────────
+// It drew the chosen look as a temporary clip on the timeline (seconds of
+// Premiere work a click; off by default since 1.94.73). The owner, 1.94.81:
+// "the left part, what is the use" - the panel's own live preview shows the
+// same at once, so the button is gone. What stays: taking away a preview clip
+// and its files left by an older version (review open / close / place).
 const LIVE_PREFIX = 'amhstyle_livepreview__';
-const LIVE = { timer: 0, busy: false, again: false, shown: false, key: '' };
-// 1.94.73: off unless the editor switches 📺 on - every change rendered a .mov
-// and put it on the sequence (seconds of Premiere work a click) while the
-// panel's own live preview already shows the same at once
-function liveOn() {
-  if (IS_AE || IS_APP_MODE()) return false;
-  try { return loadSettings().liveMonitor === true; } catch (e) { return false; }
-}
-function liveNote(text, bad) {
-  const n = $('liveNote');
-  if (!n) return;
-  n.textContent = text || '';
-  n.className = 'live-note' + (bad ? ' bad' : '');
-  n.style.display = text ? '' : 'none';
-}
-function syncLiveToggle() {
-  const b = $('liveToggle');
-  if (!b) return;
-  const show = !IS_AE && !IS_APP_MODE() && STYLE_OK && STYLE !== 'plain';
-  b.style.display = show ? '' : 'none';
-  b.classList.toggle('active', liveOn());
-  b.title = L('Show the caption on the Program monitor');
-  if (!b.dataset.wired) {
-    b.dataset.wired = '1';
-    b.addEventListener('click', () => {
-      const on = !liveOn();
-      saveSettings({ liveMonitor: on });
-      if (on) { LIVE.key = ''; liveSchedule(); } else { liveClear(); liveNote(''); }
-      syncLiveToggle();
-    });
-  }
-  if (!show) liveNote('');
-}
-function liveSchedule() {
-  if (!liveOn() || !reviewOpen || !STYLE_OK || STYLE === 'plain' || TL.on || reviewPlacing) return;
-  clearTimeout(LIVE.timer);
-  LIVE.timer = setTimeout(() => { liveDraw(); }, 700);
-}
-async function liveDraw() {
-  if (!liveOn() || !reviewOpen || !STYLE_OK || STYLE === 'plain' || TL.on || reviewPlacing) return false;
-  if (LIVE.busy) { LIVE.again = true; return false; }
-  LIVE.busy = true;
-  try {
-    const base = Number(REVIEW && REVIEW.startSeconds) || 0;
-    let t = null;
-    const ph = await evalScript('amh_playerPos()', 3000);
-    if (ph && ph.ok && typeof ph.t === 'number') t = ph.t;
-    const i = t === null ? 0 : tlCueIndex(t - base);
-    const cue = reviewCues[i];
-    if (!cue) return false;
-    const opts = styleOpts(STYLE);
-    // nothing in that caption's look changed: nothing is drawn again
-    const key = JSON.stringify([i, STYLE, opts, cue.text, cue.start, cue.end, !LICENSED]);
-    if (LIVE.shown && key === LIVE.key) return true;
-    liveNote('⏳ ' + L('Showing it on the Program monitor…'));
-    const fr = await evalScript('amharic_getFrame()');
-    if (!fr || !fr.ok) throw new Error((fr && fr.error) || 'could not read the sequence frame size');
-    const out = path.join(ensureCaptionsDir(), LIVE_PREFIX + STYLE + '_' + Date.now() + '.mov');
-    const r = await renderStyled({ cues: styleCues([cue]), style: STYLE, opts, width: fr.width, height: fr.height, fps: fr.fps, out, mode: 'overlay', tag: !LICENSED });
-    if (!Array.isArray(r.spans) || !r.spans.length) throw new Error('nothing to show');
-    await hostCall('amh_removeStyledRange', { replacePrefix: LIVE_PREFIX, rangeStart: -1, rangeEnd: 1e9 });
-    const from = base + cue.start - 0.05, to = base + cue.end + 0.6;
-    const prep = await hostCall('amh_overlayPrepare', { path: r.out, rangeStart: Math.min(from, base + (r.t0 || 0)),
-      rangeEnd: Math.max(to, base + (r.t0 || 0) + (r.duration || 0)), replacePrefix: LIVE_PREFIX, live: true });
-    if (!prep || !prep.ok) throw new Error((prep && prep.error) || HOST_NAME + ' did not take the caption');
-    await placeSpans(r.out, r.spans, base + (r.t0 || 0), Object.assign({}, prep, { live: true }), null, 0, 0);
-    LIVE.shown = true;
-    LIVE.key = key;
-    if (LC.i !== i) { LC.i = i; lcDraw(); }          // 1.94.42: the canvas shows the same caption
-    // the playhead on that caption, so the monitor shows it
-    if (t === null || t < base + cue.start || t > base + cue.end) { try { await seekPlayhead(base + (cue.start + cue.end) / 2); } catch (e) {} }
-    liveNote('📺 ' + L('On the Program monitor') + ' — ' + L('caption') + ' ' + (i + 1));
-    return true;
-  } catch (e) {
-    liveNote(L('Could not show it on the Program monitor') + ': ' + L((e && e.message) || String(e)), true);
-    return false;
-  } finally {
-    LIVE.busy = false;
-    if (LIVE.again) { LIVE.again = false; liveSchedule(); }
-  }
-}
+const LIVE = { timer: 0, shown: false, key: '' };
 function liveClear() {
   clearTimeout(LIVE.timer);
   const was = LIVE.shown;
@@ -9833,12 +9750,11 @@ function customizingLive() { return STYLE_CUSTOM_OPEN && !customizeHere() && liv
 function premiereNow() {
   if (!PREMIERE_LATER) return;
   PREMIERE_LATER = false;
-  if (TL.on) tlSchedule(); else liveSchedule();
+  if (TL.on) tlSchedule();
 }
 function schedulePreview() {
   if (customizingLive()) PREMIERE_LATER = true;
   else if (TL.on) tlSchedule();      // 1.93: the caption on the timeline follows
-  else liveSchedule();               // 1.94.39: the live caption on the Program monitor follows
   if (PREVIEW_TIMER) clearTimeout(PREVIEW_TIMER);
   PREVIEW_TIMER = setTimeout(renderPreview, 300);
 }
