@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.94.80');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.94.81');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -2793,8 +2793,11 @@ await t('4g. customize (1.12): colour, size, position, words, box remembered per
     const rows = p.els('styleOpts').children;
     const pick = (row, value) => Array.from(rows[row].children[1].children).find((b) => b.dataset.value === value).fire('click');
     assert.deepStrictEqual(Array.from(rows[0].children[1].children).map((b) => b.dataset.value),
-      ['sans', 'menbere', 'serif', 'abyssinica', 'yebse', 'washra', 'agbalumo', 'tint', 'fantuwua', 'jiret', 'hibur', 'gothic'], '12 Amharic fonts (1.28.0)');
+      ['sans', 'menbere', 'serif', 'abyssinica', 'yebse', 'washra', 'agbalumo', 'tint', 'fantuwua', 'jiret', 'hibur', 'gothic',
+       'sanslight', 'sansmedium', 'sansblack', 'sanscond', 'sanscondblack', 'seriflight', 'serifmedium', 'serifblack', 'serifcond',
+       'menberethin', 'menberelight', 'menberemedium', 'washrasb', 'zelan', 'hiwua', 'wookianos', 'goffer', 'gsans'], '30 Amharic fonts (1.28.0, 1.94.81)');
     assert.ok(/^sc-seg pills/.test(rows[0].children[1].className), 'the fonts wrap as pills');
+    assert.ok(Array.from(rows[0].children).some((b) => /sc-addfont/.test(b.className || '')), '1.94.81: an Add a font file button next to the fonts');
     // 1.58: four tabs; only the open tab's rows show; Font first
     const tabs = Array.from(p.els('styleTabs').children);
     assert.deepStrictEqual(tabs.map((b) => b.dataset.tab), ['font', 'color', 'place', 'motion']);

@@ -292,8 +292,8 @@ test('export choices: presets, 720p, encoders (graphics card or x264), captions 
   assert.strictEqual(E.eta(0.25, 30), 90);
 });
 
-test('fonts (1.28.0): 12 Amharic fonts, each the same size on screen, and the preview sized exactly like the export', () => {
-  assert.strictEqual(Object.keys(E.TFONTS).length, 12);
+test('fonts (1.28.0, 1.94.81): 30 Amharic fonts, each the same size on screen, and the preview sized exactly like the export', () => {
+  assert.strictEqual(Object.keys(E.TFONTS).length, 30);
   const metrics = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', 'fonts', 'metrics.json'), 'utf8'));
   E.setFontInfo(metrics);
   assert.deepStrictEqual(E.fontInfo('sans'), { scale: 1, css: 1000 / 1362 }, 'Noto Sans: unchanged, a browser px is 0.734 libass sizes');

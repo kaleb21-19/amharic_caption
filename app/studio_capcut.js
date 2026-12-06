@@ -238,10 +238,20 @@
   const FONT_FILES = { sans: ['NotoSansEthiopic-Bold.ttf', 'NotoSansEthiopic-Regular.ttf'], menbere: ['Menbere-Bold.ttf', 'Menbere-Regular.ttf'],
     serif: ['NotoSerifEthiopic-Bold.ttf', 'NotoSerifEthiopic-Regular.ttf'], abyssinica: ['AbyssinicaSIL-Regular.ttf'],
     yebse: ['yebse.ttf'], washra: ['washrab.ttf'], agbalumo: ['Agbalumo-Regular.ttf'], tint: ['tint.ttf'], fantuwua: ['fantuwua.ttf'],
-    jiret: ['jiret.ttf'], hibur: ['HiburMono-Regular.ttf'], gothic: ['yigezubisratgothic.ttf'] };
+    jiret: ['jiret.ttf'], hibur: ['HiburMono-Regular.ttf'], gothic: ['yigezubisratgothic.ttf'],
+    // 1.94.81
+    sanslight: ['NotoSansEthiopic-Light.ttf'], sansmedium: ['NotoSansEthiopic-Medium.ttf'], sansblack: ['NotoSansEthiopic-Black.ttf'], sanscond: ['NotoSansEthiopic-CondensedBold.ttf'], sanscondblack: ['NotoSansEthiopic-CondensedBlack.ttf'],
+    seriflight: ['NotoSerifEthiopic-Light.ttf'], serifmedium: ['NotoSerifEthiopic-Medium.ttf'], serifblack: ['NotoSerifEthiopic-Black.ttf'], serifcond: ['NotoSerifEthiopic-CondensedBold.ttf'], menberethin: ['Menbere-Thin.ttf'],
+    menberelight: ['Menbere-Light.ttf'], menberemedium: ['Menbere-Medium.ttf'], washrasb: ['washrasb.ttf'], zelan: ['zelan.ttf'], hiwua: ['hiwua.ttf'],
+    wookianos: ['wookianos.ttf'], goffer: ['goffer.ttf'], gsans: ['GoogleSans.ttf'] };
   // the font file CapCut should use: installed in Windows' font folder (so it
   // stays when the Studio updates); the Studio's own copy if that fails
   async function fontPath(id) {
+    // 1.94.81: the editor's own font ("u:<file>", Documents / AmharicCaptions / Fonts)
+    if (/^u:[^\\/]+$/.test(String(id || '')) && typeof USER_FONTS_DIR !== 'undefined') {
+      const p = path.join(USER_FONTS_DIR, String(id).slice(2));
+      if (fs.existsSync(p)) return p.split(path.sep).join('/');
+    }
     const names = FONT_FILES[id] || FONT_FILES.sans;
     let dir = '';
     try { const r = typeof installFonts === 'function' ? await installFonts() : null; dir = (r && r.dir) || ''; } catch (e) {}

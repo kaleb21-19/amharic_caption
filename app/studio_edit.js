@@ -871,7 +871,9 @@
     serif: ['NotoSerifEthiopic-Regular.ttf', 'NotoSerifEthiopic-Bold.ttf'], abyssinica: ['AbyssinicaSIL-Regular.ttf', 'AbyssinicaSIL-Regular.ttf'],
     yebse: ['yebse.ttf', 'yebse.ttf'], washra: ['washrab.ttf', 'washrab.ttf'], agbalumo: ['Agbalumo-Regular.ttf', 'Agbalumo-Regular.ttf'],
     tint: ['tint.ttf', 'tint.ttf'], fantuwua: ['fantuwua.ttf', 'fantuwua.ttf'], jiret: ['jiret.ttf', 'jiret.ttf'],
-    hibur: ['HiburMono-Regular.ttf', 'HiburMono-Regular.ttf'], gothic: ['yigezubisratgothic.ttf', 'yigezubisratgothic.ttf'] };
+    hibur: ['HiburMono-Regular.ttf', 'HiburMono-Regular.ttf'], gothic: ['yigezubisratgothic.ttf', 'yigezubisratgothic.ttf'],
+    // 1.94.81 (one file each)
+    sanslight: ['NotoSansEthiopic-Light.ttf', 'NotoSansEthiopic-Light.ttf'], sansmedium: ['NotoSansEthiopic-Medium.ttf', 'NotoSansEthiopic-Medium.ttf'], sansblack: ['NotoSansEthiopic-Black.ttf', 'NotoSansEthiopic-Black.ttf'], sanscond: ['NotoSansEthiopic-CondensedBold.ttf', 'NotoSansEthiopic-CondensedBold.ttf'], sanscondblack: ['NotoSansEthiopic-CondensedBlack.ttf', 'NotoSansEthiopic-CondensedBlack.ttf'], seriflight: ['NotoSerifEthiopic-Light.ttf', 'NotoSerifEthiopic-Light.ttf'], serifmedium: ['NotoSerifEthiopic-Medium.ttf', 'NotoSerifEthiopic-Medium.ttf'], serifblack: ['NotoSerifEthiopic-Black.ttf', 'NotoSerifEthiopic-Black.ttf'], serifcond: ['NotoSerifEthiopic-CondensedBold.ttf', 'NotoSerifEthiopic-CondensedBold.ttf'], menberethin: ['Menbere-Thin.ttf', 'Menbere-Thin.ttf'], menberelight: ['Menbere-Light.ttf', 'Menbere-Light.ttf'], menberemedium: ['Menbere-Medium.ttf', 'Menbere-Medium.ttf'], washrasb: ['washrasb.ttf', 'washrasb.ttf'], zelan: ['zelan.ttf', 'zelan.ttf'], hiwua: ['hiwua.ttf', 'hiwua.ttf'], wookianos: ['wookianos.ttf', 'wookianos.ttf'], goffer: ['goffer.ttf', 'goffer.ttf'], gsans: ['GoogleSans.ttf', 'GoogleSans.ttf'] };
   const fontsDir = () => (typeof RUNTIME !== 'undefined' && RUNTIME ? path.join(RUNTIME, 'fonts') : '');
   let fontsReady = false;
   function loadFonts() {
@@ -4762,7 +4764,11 @@
     };
     seg(tx('አይነት', 'Kind'), [['title', tx('ርዕስ', 'Title')], ['lower', tx('ስም', 'Name')], ['box', tx('ሳጥን', 'Box')], ['plain', tx('ቀላል', 'Plain')]], it.preset || 'plain', 'preset');
     seg(tx('ፊደል', 'Font'), [['sans', 'Sans'], ['menbere', 'Menbere'], ['serif', 'Serif'], ['abyssinica', 'Abyssinica'], ['yebse', 'Yebse'],
-      ['washra', 'WashRa'], ['agbalumo', 'Agbalumo'], ['tint', 'Tint'], ['fantuwua', 'Fantuwua'], ['jiret', 'Jiret'], ['hibur', 'Hibur'], ['gothic', 'Gothic']],
+      ['washra', 'WashRa'], ['agbalumo', 'Agbalumo'], ['tint', 'Tint'], ['fantuwua', 'Fantuwua'], ['jiret', 'Jiret'], ['hibur', 'Hibur'], ['gothic', 'Gothic'],
+      ['sanslight', 'Sans Light'], ['sansmedium', 'Sans Medium'], ['sansblack', 'Sans Black'], ['sanscond', 'Narrow'], ['sanscondblack', 'Narrow Black'],
+      ['seriflight', 'Serif Light'], ['serifmedium', 'Serif Medium'], ['serifblack', 'Serif Black'], ['serifcond', 'Serif Narrow'],
+      ['menberethin', 'Menbere Thin'], ['menberelight', 'Menbere Light'], ['menberemedium', 'Menbere Medium'], ['washrasb', 'WashRa SemiBold'],
+      ['zelan', 'Zelan'], ['hiwua', 'Hiwua'], ['wookianos', 'Wookianos'], ['goffer', 'Goffer'], ['gsans', 'Google Sans']],
       it.font || 'sans', 'font');
     const fontRow = clipPane.lastChild;
     if (fontRow) fontRow.classList.add('ed-fonts');

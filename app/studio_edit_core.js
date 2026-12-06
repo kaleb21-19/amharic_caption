@@ -996,7 +996,16 @@
   // Drawn by libass (the caption styles' engine) with the shipped fonts.
   const TFONTS = { sans: 'Noto Sans Ethiopic', menbere: 'Menbere', serif: 'Noto Serif Ethiopic', abyssinica: 'Abyssinica SIL',
     yebse: 'Ethiopic Yebse', washra: 'Ethiopic WashRa Bold', agbalumo: 'Agbalumo', tint: 'Ethiopic Tint', fantuwua: 'Ethiopic Fantuwua',
-    jiret: 'Ethiopia Jiret', hibur: 'Hibur Mono', gothic: 'Ethiopic Yigezu Bisrat Gothic' };
+    jiret: 'Ethiopia Jiret', hibur: 'Hibur Mono', gothic: 'Ethiopic Yigezu Bisrat Gothic',
+    // 1.94.81: the other free Amharic fonts
+    sanslight: 'Noto Sans Ethiopic Light', sansmedium: 'Noto Sans Ethiopic Medium', sansblack: 'Noto Sans Ethiopic Black',
+    sanscond: 'Noto Sans Ethiopic Condensed', sanscondblack: 'Noto Sans Ethiopic Condensed Black',
+    seriflight: 'Noto Serif Ethiopic Light', serifmedium: 'Noto Serif Ethiopic Medium', serifblack: 'Noto Serif Ethiopic Black',
+    serifcond: 'Noto Serif Ethiopic Condensed', menberethin: 'Menbere Thin', menberelight: 'Menbere Light', menberemedium: 'Menbere Medium',
+    washrasb: 'Ethiopic WashRa SemiBold', zelan: 'Ethiopic Zelan', hiwua: 'Ethiopic Hiwua', wookianos: 'Ethiopic Wookianos',
+    goffer: 'Ethiopic Yigezu Bisrat Goffer', gsans: 'Google Sans' };
+  // thin / light / medium weights: libass would thicken them for Bold, so never Bold
+  const TNOBOLD = { sanslight: 1, sansmedium: 1, seriflight: 1, serifmedium: 1, menberethin: 1, menberelight: 1, menberemedium: 1 };
   const TPRESETS = {
     title: { size: 0.085, anim: 'pop' },
     lower: { size: 0.05, anim: 'slide' },
@@ -1134,7 +1143,7 @@
       const preset = TPRESETS[t.preset] ? t.preset : 'plain';
       const P = TPRESETS[preset];
       const fs = textSize(t, H);
-      const fn = TFONTS[t.font] || TFONTS.sans;
+      const fn = (TFONTS[t.font] || TFONTS.sans) + (TNOBOLD[t.font] ? '\\b0' : '');
       const col = assColor(t.color || '#FFFFFF');
       const a = textAnchor(t, W, H);
       const anim = t.anim && t.anim !== 'auto' ? t.anim : P.anim;
@@ -1157,7 +1166,7 @@
         const bw = Math.max(4, Math.round(fs * 0.12));
         ev.push('Dialogue: 1,' + assTime(st) + ',' + assTime(en) + ',T,,0,0,0,,{\\an7\\bord0\\shad0\\c' + assColor(t.accent || '#2ECC71') +
           fx(a.x - Math.round(fs * 0.45), a.y - barH + Math.round(fs * 0.08)) + '\\p1}m 0 0 l ' + bw + ' 0 ' + bw + ' ' + barH + ' 0 ' + barH + '{\\p0}');
-        line('B', '\\an1\\fn' + fn + '\\fs' + fs + '\\c' + col + '\\b1' + fx(a.x, nameY), t.text);
+        line('B', '\\an1\\fn' + fn + '\\fs' + fs + '\\c' + col + (TNOBOLD[t.font] ? '' : '\\b1') + fx(a.x, nameY), t.text);
         if (sub) line('B', '\\an1\\fn' + fn + '\\fs' + subFs + '\\c' + assColor(t.subColor || '#C9D6CF') + '\\b0' + fx(a.x, a.y), sub);
       } else if (preset === 'box') {
         line('B', '\\an5\\fn' + fn + '\\fs' + fs + '\\c' + col + fx(a.x, a.y), t.text);
@@ -1559,7 +1568,7 @@
       const bx = box || (l.kind === 'rect' ? { x0: l.x - l.w / 2 - 2, x1: l.x + l.w / 2 + 2, y0: l.y - l.h / 2 - 2, y1: l.y + l.h / 2 + 2 } : null);
       const clip = (q) => '\\clip(' + Math.round(bx.x0) + ',' + Math.round(bx.y0) + ',' + Math.round(bx.x0 + (bx.x1 - bx.x0) * q) + ',' + Math.round(bx.y1) + ')';
       if (firsts.wipe && bx) tags += clip(s0.wipe);
-      if (l.kind === 'text') tags += '\\fn' + (TFONTS[l.font] || TFONTS.sans) + '\\fs' + r3(l.S) + '\\b' + (l.bold ? 1 : 0) + '\\c' + assColor(l.color) +
+      if (l.kind === 'text') tags += '\\fn' + (TFONTS[l.font] || TFONTS.sans) + '\\fs' + r3(l.S) + '\\b' + (l.bold && !TNOBOLD[l.font] ? 1 : 0) + '\\c' + assColor(l.color) +
         '\\bord' + r3(l.ob || 0) + '\\3c' + assColor(l.oc || '#000000') + '\\shad' + r3(l.sh || 0) + '\\4c' + (l.shc ? assColor(l.shc) : '&H000000&') + '\\fsp' + r3(s0.sp || 0) +
         (l.bl || firsts.bl ? blur(s0.bl) : '');
       else tags += '\\c' + assColor(l.color) + '\\bord0\\shad0\\p1';

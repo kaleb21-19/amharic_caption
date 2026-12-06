@@ -125,7 +125,7 @@ Copy-Item "$ROOT\amh_update.py" (Join-Path $BNAME "runtime\amh_update.py")
 # Caption styles (1.11): the style drawer + the Amharic fonts it uses (OFL).
 Copy-Item "$ROOT\amh_styles.py" (Join-Path $BNAME "runtime\amh_styles.py")
 New-Item -ItemType Directory -Force (Join-Path $BNAME "runtime\fonts") | Out-Null
-Copy-Item "$ROOT\tools\fonts\*.ttf", "$ROOT\tools\fonts\OFL*.txt", "$ROOT\tools\fonts\FONTLOG*.txt", "$ROOT\tools\fonts\metrics.json" (Join-Path $BNAME "runtime\fonts")
+Copy-Item "$ROOT\tools\fonts\*.ttf", "$ROOT\tools\fonts\OFL*.txt", "$ROOT\tools\fonts\FONTLOG*.txt", "$ROOT\tools\fonts\TRADEMARKS*.md", "$ROOT\tools\fonts\metrics.json" (Join-Path $BNAME "runtime\fonts")
 
 
 # Amharic word-LM (glue-word resegmentation). Built offline by tools/build_lm.py.
