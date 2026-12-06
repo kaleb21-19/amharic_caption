@@ -85,7 +85,32 @@ FONTS = {
     "jiret": "Ethiopia Jiret",        # book
     "hibur": "Hibur Mono",            # typewriter (TypeHabesha)
     "gothic": "Ethiopic Yigezu Bisrat Gothic",  # ornate
+    # 1.94.81: every other free (OFL) Amharic font there is - the rest of the
+    # Senamirmir family (unmodified), Google Sans (unmodified) and the other
+    # weights of Noto Sans / Noto Serif / Menbere (tools/fonts/make_weights.py)
+    "washrasb": "Ethiopic WashRa SemiBold",
+    "zelan": "Ethiopic Zelan",
+    "hiwua": "Ethiopic Hiwua",
+    "wookianos": "Ethiopic Wookianos",
+    "goffer": "Ethiopic Yigezu Bisrat Goffer",
+    "gsans": "Google Sans",
+    "sanslight": "Noto Sans Ethiopic Light",
+    "sansmedium": "Noto Sans Ethiopic Medium",
+    "sansblack": "Noto Sans Ethiopic Black",
+    "sanscond": "Noto Sans Ethiopic Condensed",
+    "sanscondblack": "Noto Sans Ethiopic Condensed Black",
+    "seriflight": "Noto Serif Ethiopic Light",
+    "serifmedium": "Noto Serif Ethiopic Medium",
+    "serifblack": "Noto Serif Ethiopic Black",
+    "serifcond": "Noto Serif Ethiopic Condensed",
+    "menberethin": "Menbere Thin",
+    "menberelight": "Menbere Light",
+    "menberemedium": "Menbere Medium",
 }
+# Thin / light / medium weights are drawn as they are: a style's Bold would
+# make libass thicken them and they would look like the regular weight.
+NO_BOLD = {"Noto Sans Ethiopic Light", "Noto Sans Ethiopic Medium", "Noto Serif Ethiopic Light",
+           "Noto Serif Ethiopic Medium", "Menbere Thin", "Menbere Light", "Menbere Medium"}
 
 # ----------------------------------------------- English letters (1.94.37)
 # Ethiopic fonts draw English badly: Noto Sans Ethiopic has no English
@@ -111,6 +136,25 @@ LATIN_PARTNER = {
     "Ethiopia Jiret": ("Noto Serif Ethiopic", 1.11),
     "Hibur Mono": None,                                   # typewriter: monospaced English IS the look
     "Ethiopic Yigezu Bisrat Gothic": ("Noto Serif Ethiopic", 1.36),
+    # 1.94.81 (the same rule: 0.96 x the Ethiopic letter height / the partner's cap height)
+    "Ethiopic WashRa SemiBold": ("Lato", 1.31),
+    "Ethiopic Zelan": ("Lato", 1.3),
+    "Ethiopic Hiwua": ("Lato", 1.33),
+    "Ethiopic Wookianos": ("Lato", 1.4),
+    "Ethiopic Yigezu Bisrat Goffer": ("Noto Serif Ethiopic", 1.5),
+    "Google Sans": None,
+    "Noto Sans Ethiopic Light": ("Lato", 1.0),
+    "Noto Sans Ethiopic Medium": ("Lato", 1.0),
+    "Noto Sans Ethiopic Black": ("Lato", 1.0),
+    "Noto Sans Ethiopic Condensed": ("Lato", 1.0),
+    "Noto Sans Ethiopic Condensed Black": ("Lato", 1.0),
+    "Noto Serif Ethiopic Light": None,
+    "Noto Serif Ethiopic Medium": None,
+    "Noto Serif Ethiopic Black": None,
+    "Noto Serif Ethiopic Condensed": None,
+    "Menbere Thin": None,
+    "Menbere Light": None,
+    "Menbere Medium": None,
 }
 # the files of each family libass may be asked for (renders copy only the
 # fonts a caption uses: fewer files for libass to read on every preview)
@@ -130,6 +174,25 @@ FAMILY_FILES = {
     "Lato": ("Lato-Regular.ttf", "Lato-Bold.ttf"),
     "Caveat Brush": ("CaveatBrush-Regular.ttf",),
     "Patrick Hand": ("PatrickHand-Regular.ttf",),
+    # 1.94.81
+    "Ethiopic WashRa SemiBold": ("washrasb.ttf",),
+    "Ethiopic Zelan": ("zelan.ttf",),
+    "Ethiopic Hiwua": ("hiwua.ttf",),
+    "Ethiopic Wookianos": ("wookianos.ttf",),
+    "Ethiopic Yigezu Bisrat Goffer": ("goffer.ttf",),
+    "Google Sans": ("GoogleSans.ttf",),
+    "Noto Sans Ethiopic Light": ("NotoSansEthiopic-Light.ttf",),
+    "Noto Sans Ethiopic Medium": ("NotoSansEthiopic-Medium.ttf",),
+    "Noto Sans Ethiopic Black": ("NotoSansEthiopic-Black.ttf",),
+    "Noto Sans Ethiopic Condensed": ("NotoSansEthiopic-CondensedBold.ttf",),
+    "Noto Sans Ethiopic Condensed Black": ("NotoSansEthiopic-CondensedBlack.ttf",),
+    "Noto Serif Ethiopic Light": ("NotoSerifEthiopic-Light.ttf",),
+    "Noto Serif Ethiopic Medium": ("NotoSerifEthiopic-Medium.ttf",),
+    "Noto Serif Ethiopic Black": ("NotoSerifEthiopic-Black.ttf",),
+    "Noto Serif Ethiopic Condensed": ("NotoSerifEthiopic-CondensedBold.ttf",),
+    "Menbere Thin": ("Menbere-Thin.ttf",),
+    "Menbere Light": ("Menbere-Light.ttf",),
+    "Menbere Medium": ("Menbere-Medium.ttf",),
 }
 
 
@@ -150,6 +213,187 @@ def fonts_used(script):
             return None
         files.update(FAMILY_FILES[fam])
     return files
+
+
+# ── The editor's own fonts (1.94.81) ────────────────────────────────────────
+# "＋ Add a font file" in the panel copies a .ttf / .otf into Documents /
+# AmharicCaptions / Fonts (the Studio editor's folder too). A caption that
+# uses one says opts.font = "u:<file name>" and opts.ufonts = that folder;
+# the file is read here (plain Python, no fontTools in the product) for what
+# the styles need: its family name, each letter's width and where the
+# Amharic letters sit - the same facts make_metrics.py writes for ours.
+USER_FILES = {}                      # file name -> full path (copied into renders)
+
+
+def _sfnt_facts(path):
+    """A TrueType / OpenType font (or a collection's first face) -> the
+    metrics entry amh_styles uses, plus 'family'; None if it is not a font
+    with Amharic letters."""
+    import struct
+    with open(path, "rb") as fh:
+        data = fh.read(40 * 1024 * 1024)
+    u16 = lambda o: struct.unpack_from(">H", data, o)[0]
+    i16 = lambda o: struct.unpack_from(">h", data, o)[0]
+    u32 = lambda o: struct.unpack_from(">I", data, o)[0]
+    base = u32(12) if data[:4] == b"ttcf" else 0
+    if data[base:base + 4] not in (b"\x00\x01\x00\x00", b"OTTO", b"true"):
+        return None
+    tables = {}
+    for i in range(u16(base + 4)):
+        r = base + 12 + 16 * i
+        tables[data[r:r + 4].decode("latin-1")] = (u32(r + 8), u32(r + 12))
+    for need in ("head", "hhea", "hmtx", "cmap", "name", "maxp"):
+        if need not in tables:
+            return None
+    upm = u16(tables["head"][0] + 18)
+    loc_long = i16(tables["head"][0] + 50) == 1
+    nglyphs = u16(tables["maxp"][0] + 4)
+    nhm = u16(tables["hhea"][0] + 34)
+    hm = tables["hmtx"][0]
+    advs = [u16(hm + 4 * i) for i in range(nhm)]
+    adv_of = lambda g: advs[g] if g < nhm else advs[-1]
+    # cmap: the Windows Unicode subtable (format 12 if there, else 4)
+    cm = tables["cmap"][0]
+    best = None
+    for i in range(u16(cm + 2)):
+        pid, eid, off = u16(cm + 4 + 8 * i), u16(cm + 6 + 8 * i), u32(cm + 8 + 8 * i)
+        fmt = u16(cm + off)
+        if pid in (0, 3) and fmt in (4, 12) and (best is None or fmt > best[0]):
+            best = (fmt, cm + off)
+    if not best:
+        return None
+    cmap = {}
+    fmt, t = best
+    if fmt == 12:
+        for i in range(u32(t + 12)):
+            s, e, g = u32(t + 16 + 12 * i), u32(t + 20 + 12 * i), u32(t + 24 + 12 * i)
+            for cp in range(s, min(e, 0xFFFF) + 1):
+                cmap[cp] = g + cp - s
+    else:
+        seg = u16(t + 6) // 2
+        ends, starts = t + 14, t + 16 + 2 * seg
+        deltas, ranges = starts + 2 * seg, starts + 4 * seg
+        for i in range(seg):
+            s, e = u16(starts + 2 * i), u16(ends + 2 * i)
+            d, ro = i16(deltas + 2 * i), u16(ranges + 2 * i)
+            for cp in range(s, e + 1):
+                if cp == 0xFFFF:
+                    continue
+                if ro:
+                    a = ranges + 2 * i + ro + 2 * (cp - s)
+                    g = u16(a) if a + 2 <= len(data) else 0
+                    g = (g + d) & 0xFFFF if g else 0
+                else:
+                    g = (cp + d) & 0xFFFF
+                if g:
+                    cmap[cp] = g
+    if not any(0x1200 <= cp <= 0x137F for cp in cmap):
+        return None
+    # the family name (name ID 1, the one libass and Premiere match), Windows first
+    nm = tables["name"][0]
+    strs = nm + u16(nm + 4)
+    family = None
+    for i in range(u16(nm + 2)):
+        r = nm + 6 + 12 * i
+        pid, eid, lang, nid, ln, off = (u16(r + 2 * k) for k in range(6))
+        if nid != 1:
+            continue
+        raw = data[strs + off:strs + off + ln]
+        txt = raw.decode("utf-16-be", "replace") if pid in (0, 3) else raw.decode("latin-1")
+        if txt.strip() and (family is None or pid == 3):
+            family = txt.strip()
+    if not family or "," in family or "\\" in family or "{" in family:
+        return None
+    if "OS/2" in tables:
+        o2 = tables["OS/2"][0]
+        asc, desc = u16(o2 + 74), u16(o2 + 76)
+        cap = u16(o2 + 88) if u16(o2) >= 2 and tables["OS/2"][1] >= 90 else 0
+    else:
+        asc, desc, cap = i16(tables["hhea"][0] + 4), -i16(tables["hhea"][0] + 6), 0
+    em = (asc + desc) or upm
+    # where the Amharic letters really are: the glyph boxes (TrueType); a
+    # CFF font (.otf) has none here - its cap height or 70 % of the ascent
+    tops, bottoms = [], []
+    if "glyf" in tables and "loca" in tables:
+        gl, lo = tables["glyf"][0], tables["loca"][0]
+        for cp in range(0x1200, 0x1380):
+            g = cmap.get(cp)
+            if not g or g >= nglyphs:
+                continue
+            a = u32(lo + 4 * g) if loc_long else 2 * u16(lo + 2 * g)
+            b = u32(lo + 4 * g + 4) if loc_long else 2 * u16(lo + 2 * g + 2)
+            if b > a:
+                bottoms.append(i16(gl + a + 4))
+                tops.append(i16(gl + a + 8))
+    if tops:
+        tops.sort()
+        bottoms.sort()
+        top, bottom = tops[len(tops) // 2], bottoms[len(bottoms) // 2]
+    else:
+        top, bottom = (cap or int(asc * 0.7)), 0
+    adv = {str(cp): adv_of(g) for cp, g in cmap.items() if cp < 0x10000}
+    widths = sorted(adv.values()) or [upm // 2]
+    return {"family": family, "em": em, "ascent": asc, "descent": desc, "fallback": widths[len(widths) // 2],
+            "ink_top": top, "ink_bottom": bottom, "upm": upm, "adv": adv}
+
+
+def user_font(name, folder):
+    """Register the editor's font file `name` (in `folder`) and return its
+    FONTS id ("u:<name>"), or None when it cannot be used."""
+    name = os.path.basename(name or "")
+    fid = "u:" + name
+    if fid in FONTS:
+        return fid
+    path = os.path.join(folder or "", name)
+    if not name.lower().endswith((".ttf", ".otf", ".ttc")) or not os.path.isfile(path):
+        return None
+    try:
+        f = _sfnt_facts(path)
+    except Exception:
+        f = None
+    if not f or f["family"] in FAMILY_FILES:       # not a font, no Amharic, or the name of one of ours
+        return None
+    m = _metrics()
+    base = m.get("Noto Sans Ethiopic|1")
+    ink = lambda x: (x["ink_top"] - x["ink_bottom"]) / float(x["em"] or 1)
+    if base and ink(f) > 0:
+        f["scale"] = round(max(0.7, min(1.8, ink(base) / ink(f))), 3)
+    else:
+        f["scale"] = 1.0
+    fam = f.pop("family")
+    m["%s|0" % fam] = m["%s|1" % fam] = f
+    FONTS[fid] = fam
+    FAMILY_FILES[fam] = (name,)
+    LATIN_PARTNER[fam] = None                    # its own English letters
+    USER_FILES[name] = path
+    return fid
+
+
+def font_check(path):
+    """{ok, family} for a font file the editor wants to add, else {ok: False,
+    error, why}: why = "notfont" | "noamharic" | "ours"."""
+    try:
+        f = _sfnt_facts(path)
+    except Exception:
+        f = None
+    if f is None:
+        try:
+            ok_font = open(path, "rb").read(4) in (b"\x00\x01\x00\x00", b"OTTO", b"true", b"ttcf")
+        except Exception:
+            ok_font = False
+        return {"ok": False, "why": "noamharic" if ok_font else "notfont",
+                "error": "that font has no Amharic letters" if ok_font else "that is not a font file"}
+    if f["family"] in FAMILY_FILES:
+        return {"ok": False, "why": "ours", "error": "that font is already in the list", "family": f["family"]}
+    return {"ok": True, "family": f["family"]}
+
+
+def _use_user_font(opts):
+    """opts.font "u:<file>" + opts.ufonts -> registered (or the default font)."""
+    if isinstance(opts, dict) and str(opts.get("font") or "").startswith("u:"):
+        fid = user_font(opts["font"][2:], opts.get("ufonts"))
+        opts = dict(opts, font=fid or "sans")
+    return opts
 
 
 # an English / number run: starts and ends on a letter or digit (trailing
@@ -235,6 +479,16 @@ FONT_INSTALL = [
     ("yebse.ttf", "Ethiopic Yebse"), ("washrab.ttf", "Ethiopic WashRa Bold"), ("Agbalumo-Regular.ttf", "Agbalumo Regular"),
     ("tint.ttf", "Ethiopic Tint"), ("fantuwua.ttf", "Ethiopic Fantuwua"), ("jiret.ttf", "Ethiopia Jiret"),
     ("HiburMono-Regular.ttf", "Hibur Mono Regular"), ("yigezubisratgothic.ttf", "Ethiopic Yigezu Bisrat Gothic"),
+    # 1.94.81
+    ("washrasb.ttf", "Ethiopic WashRa SemiBold"), ("zelan.ttf", "Ethiopic Zelan"), ("hiwua.ttf", "Ethiopic Hiwua"),
+    ("wookianos.ttf", "Ethiopic Wookianos"), ("goffer.ttf", "Ethiopic Yigezu Bisrat Goffer"),
+    ("GoogleSans.ttf", "Google Sans"),
+    ("NotoSansEthiopic-Light.ttf", "Noto Sans Ethiopic Light"), ("NotoSansEthiopic-Medium.ttf", "Noto Sans Ethiopic Medium"),
+    ("NotoSansEthiopic-Black.ttf", "Noto Sans Ethiopic Black"), ("NotoSansEthiopic-CondensedBold.ttf", "Noto Sans Ethiopic Condensed Bold"),
+    ("NotoSansEthiopic-CondensedBlack.ttf", "Noto Sans Ethiopic Condensed Black"),
+    ("NotoSerifEthiopic-Light.ttf", "Noto Serif Ethiopic Light"), ("NotoSerifEthiopic-Medium.ttf", "Noto Serif Ethiopic Medium"),
+    ("NotoSerifEthiopic-Black.ttf", "Noto Serif Ethiopic Black"), ("NotoSerifEthiopic-CondensedBold.ttf", "Noto Serif Ethiopic Condensed Bold"),
+    ("Menbere-Thin.ttf", "Menbere Thin"), ("Menbere-Light.ttf", "Menbere Light"), ("Menbere-Medium.ttf", "Menbere Medium"),
 ]
 
 
@@ -699,6 +953,8 @@ def _apply_layout(script, style, width, height, o):
             elif pos == "safe":
                 f[18], f[21] = "2", str(round(h * (0.30 if portrait else 0.16)))
             size = float(f[2])
+            if f[1].strip() in NO_BOLD:          # 1.94.81: a thin / light / medium weight stays thin
+                f[7] = "0"
             if f[15] != "3":                     # 1.94.40: the editor's outline / shadow
                 if o.get("outline") is not None:
                     f[16] = "%.1f" % (size * o["outline"])
@@ -817,6 +1073,7 @@ def build(words, style, width, height, font=FONT, opts=None):
     """The ASS script for `words` [(text, start, end)] in `style`, for a
     frame of width x height (sizes scale with the frame), customized by
     `opts` (see options())."""
+    opts = _use_user_font(opts)                  # 1.94.81: the editor's own font
     if style in TEMPLATES:
         return _build_template(words, style, width, height, font, opts)
     if style not in STYLES:
@@ -2510,6 +2767,9 @@ def render(job, progress=None):
         for name in os.listdir(job["fonts"]):
             if name.lower().endswith((".ttf", ".otf")) and (need is None or name in need):
                 shutil.copy(os.path.join(job["fonts"], name), os.path.join(tmp, "fonts", name))
+        for name, path in USER_FILES.items():   # 1.94.81: the editor's own font
+            if (need is None or name in need) and os.path.isfile(path):
+                shutil.copy(path, os.path.join(tmp, "fonts", name))
         out = os.path.abspath(job["out"])
         if mode == "burn":
             cmd = [job["ffmpeg"], "-y", "-v", "error", "-i", os.path.abspath(job["video"]),
@@ -2624,6 +2884,12 @@ def serve(stream_in=None, stream_out=None):
             rid = req.get("id")
             # 1.94.75: {id, op: "render", job} - the same render() as "render job.json",
             # in this warm process (no new Python for a one-caption fix)
+            # 1.94.81: {id, op: "fontinfo", path} - can this font file be used
+            # (a font with Amharic letters, not one of ours)? -> its family name
+            if req.get("op") == "fontinfo":
+                fout.write(json.dumps(dict(font_check(req.get("path") or ""), id=rid), ensure_ascii=False) + "\n")
+                fout.flush()
+                continue
             if req.get("op") == "render":
                 res = render(req.get("job") or {})
                 fout.write(json.dumps({"id": rid, "ok": True, "result": res}, ensure_ascii=False) + "\n")

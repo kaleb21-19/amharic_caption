@@ -244,14 +244,21 @@ check(abs(pl[0][2] / pl[1][2] - A.EMPH_SCALE / 100.0) < 0.01, "self-placed style
 FONT_FILES = {"sans": "NotoSansEthiopic-Regular.ttf", "menbere": "Menbere-Regular.ttf", "serif": "NotoSerifEthiopic-Regular.ttf",
               "abyssinica": "AbyssinicaSIL-Regular.ttf", "yebse": "yebse.ttf", "washra": "washrab.ttf", "agbalumo": "Agbalumo-Regular.ttf",
               "tint": "tint.ttf", "fantuwua": "fantuwua.ttf", "jiret": "jiret.ttf", "hibur": "HiburMono-Regular.ttf",
-              "gothic": "yigezubisratgothic.ttf"}
+              "gothic": "yigezubisratgothic.ttf",
+              # 1.94.81
+              "sanslight": "NotoSansEthiopic-Light.ttf", "sansmedium": "NotoSansEthiopic-Medium.ttf", "sansblack": "NotoSansEthiopic-Black.ttf",
+              "sanscond": "NotoSansEthiopic-CondensedBold.ttf", "sanscondblack": "NotoSansEthiopic-CondensedBlack.ttf",
+              "seriflight": "NotoSerifEthiopic-Light.ttf", "serifmedium": "NotoSerifEthiopic-Medium.ttf", "serifblack": "NotoSerifEthiopic-Black.ttf",
+              "serifcond": "NotoSerifEthiopic-CondensedBold.ttf", "menberethin": "Menbere-Thin.ttf", "menberelight": "Menbere-Light.ttf",
+              "menberemedium": "Menbere-Medium.ttf", "washrasb": "washrasb.ttf", "zelan": "zelan.ttf", "hiwua": "hiwua.ttf",
+              "wookianos": "wookianos.ttf", "goffer": "goffer.ttf", "gsans": "GoogleSans.ttf"}
 shipped = os.listdir(os.path.join(REPO, "tools", "fonts"))
 check(set(FONT_FILES) == set(A.FONTS) and all(FONT_FILES[f] in shipped for f in A.FONTS),
-      "every font is shipped in tools/fonts (12)")
+      "every font is shipped in tools/fonts (30)")
 # 1.94.37 English partners: one line per font, shipped with their licence, measured
 PARTNER_FILES = {"Lato": ("Lato-Regular.ttf", "Lato-Bold.ttf"), "Caveat Brush": ("CaveatBrush-Regular.ttf",),
                  "Patrick Hand": ("PatrickHand-Regular.ttf",), "Noto Serif Ethiopic": ("NotoSerifEthiopic-Regular.ttf",)}
-check(set(A.LATIN_PARTNER) == set(A.FONTS.values()), "every Ethiopic font has a line in LATIN_PARTNER (12)")
+check(set(A.LATIN_PARTNER) == set(A.FONTS.values()), "every Ethiopic font has a line in LATIN_PARTNER (30)")
 check(all(all(f in shipped for f in PARTNER_FILES[p[0]]) for p in A.LATIN_PARTNER.values() if p),
       "every English partner is shipped in tools/fonts")
 check(all(n in shipped for n in ("OFL-Lato.txt", "OFL-CaveatBrush.txt", "OFL-PatrickHand.txt")), "with its OFL licence")
@@ -302,11 +309,12 @@ try:
 finally:
     A.render = _real_render
 check(all(n in shipped for n in ("OFL.txt", "OFL-Menbere.txt", "OFL-NotoSerifEthiopic.txt", "OFL-AbyssinicaSIL.txt",
-                                 "OFL-Agbalumo.txt", "OFL-HiburMono.txt", "OFL-Senamirmir.txt", "FONTLOG-Senamirmir.txt")),
+                                 "OFL-Agbalumo.txt", "OFL-HiburMono.txt", "OFL-Senamirmir.txt", "FONTLOG-Senamirmir.txt",
+                                 "OFL-GoogleSans.txt", "TRADEMARKS-GoogleSans.md")),
       "every font's license is shipped")
 _m = A._metrics()
 check(all(("%s|1" % fam) in _m and ("%s|0" % fam) in _m for fam in A.FONTS.values()), "every font has letter widths (Glide / Spotlight / Bounce)")
-check(all(f in shipped for f, _ in A.FONT_INSTALL) and len(A.FONT_INSTALL) == 15, "Install fonts: every shipped file, under its own name")
+check(all(f in shipped for f, _ in A.FONT_INSTALL) and len(A.FONT_INSTALL) == 33, "Install fonts: every shipped file, under its own name")
 
 # Install fonts on this PC (1.28.0): into a test folder (and a test registry key on Windows), never the real ones
 _fd = tempfile.mkdtemp()
@@ -316,9 +324,9 @@ os.environ["AMH_FONT_REG_KEY"] = r"Software\AmharicCaptionsTest\Fonts"
 try:
     _r1 = A.install_fonts(os.path.join(REPO, "tools", "fonts"))
     _r2 = A.install_fonts(os.path.join(REPO, "tools", "fonts"))
-    check(len(_r1["installed"]) == 15 and not _r1["failed"] and sorted(os.listdir(_fd)) == sorted(f for f, _ in A.FONT_INSTALL),
-          "install: all 15 font files copied (%s)" % (_r1["failed"],))
-    check(len(_r2["already"]) == 15 and not _r2["installed"], "install again: nothing copied twice")
+    check(len(_r1["installed"]) == 33 and not _r1["failed"] and sorted(os.listdir(_fd)) == sorted(f for f, _ in A.FONT_INSTALL),
+          "install: all 33 font files copied (%s)" % (_r1["failed"],))
+    check(len(_r2["already"]) == 33 and not _r2["installed"], "install again: nothing copied twice")
     if sys.platform == "win32":
         import winreg
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\AmharicCaptionsTest\Fonts") as k:
@@ -593,6 +601,47 @@ check(_szs and all(x < 100 for x in _szs) and len(set(_szs)) == 1, "a too-wide l
 check(_d1.split(",,", 1)[1].startswith("0,0,0,,{\\fs"), "its new size is set at the line's start")
 check("\\fs" not in [l for l in _fit if l.startswith("Dialogue") and "ABC" not in l][0], "a short line is left as it was")
 check(A._fit_lines(_scr, 4000, 1000) == _scr, "wide enough: nothing changes")
+
+# 1.94.81 the editor's own font: a copy of Hiwua under another family name
+# (same length, so the file stays valid) stands in for a font of the user's
+_uf = tempfile.mkdtemp()
+try:
+    _src = open(os.path.join(REPO, "tools", "fonts", "hiwua.ttf"), "rb").read()
+    _old_n, _new_n = "Ethiopic Hiwua", "Ethiopic Testx"
+    _mine = _src.replace(_old_n.encode("utf-16-be"), _new_n.encode("utf-16-be")).replace(_old_n.encode("latin-1"), _new_n.encode("latin-1"))
+    with open(os.path.join(_uf, "my font.ttf"), "wb") as _fh:
+        _fh.write(_mine)
+    with open(os.path.join(_uf, "notes.ttf"), "wb") as _fh:
+        _fh.write(b"not a font at all")
+    shutil.copy(os.path.join(REPO, "tools", "fonts", "Lato-Regular.ttf"), os.path.join(_uf, "Lato-Regular.ttf"))
+    shutil.copy(os.path.join(REPO, "tools", "fonts", "zelan.ttf"), os.path.join(_uf, "zelan copy.ttf"))
+    _c = A.font_check(os.path.join(_uf, "my font.ttf"))
+    check(_c.get("ok") and _c.get("family") == "Ethiopic Testx", "a user font: accepted, its own family name (%s)" % ascii(_c))
+    check(A.font_check(os.path.join(_uf, "notes.ttf")).get("why") == "notfont", "a user font: not a font file -> notfont")
+    check(A.font_check(os.path.join(_uf, "Lato-Regular.ttf")).get("why") == "noamharic", "a user font: no Amharic letters -> noamharic")
+    check(A.font_check(os.path.join(_uf, "zelan copy.ttf")).get("why") == "ours", "a user font: one of ours -> ours")
+    check(A.user_font("../../etc/x.ttf", _uf) is None and A.user_font("notes.ttf", _uf) is None, "a user font: only a real font file in its folder")
+    _ass_u = A.build([(u"ሰላም ዓለም", 0.0, 1.0)], "bold", 1280, 720, opts={"font": "u:my font.ttf", "ufonts": _uf})
+    check("Ethiopic Testx" in _ass_u, "a user font: the caption is drawn in it")
+    _fm = A._face("Ethiopic Testx")
+    _hw = A._face("Ethiopic Hiwua")
+    check(_fm and _hw and _fm["adv"] == _hw["adv"] and abs(_fm["scale"] - _hw["scale"]) < 0.01,
+          "a user font: letter widths read from the file match make_metrics.py")
+    check("my font.ttf" in (A.fonts_used(_ass_u) or []) and A.USER_FILES.get("my font.ttf") == os.path.join(_uf, "my font.ttf"),
+          "a user font: the render copies the user's file")
+    _ass_x = A.build([(u"ሰላም", 0.0, 1.0)], "bold", 1280, 720, opts={"font": "u:gone.ttf", "ufonts": _uf})
+    check("Ethiopic Testx" not in _ass_x and "Noto Sans Ethiopic" in _ass_x, "a user font that is gone: the default font, no error")
+finally:
+    shutil.rmtree(_uf, ignore_errors=True)
+    for _k in [k for k in A.FONTS if k.startswith("u:")]:
+        _fam = A.FONTS.pop(_k)
+        A.FAMILY_FILES.pop(_fam, None)
+        A.LATIN_PARTNER.pop(_fam, None)
+    A.USER_FILES.clear()
+# 1.94.81 the thin / light / medium weights are never drawn Bold (libass would thicken them)
+_lt = A.build([(u"ሰላም", 0.0, 1.0)], "bold", 1280, 720, opts={"font": "sanslight"})
+_st = [l for l in _lt.splitlines() if l.startswith("Style:") and "Noto Sans Ethiopic Light" in l]
+check(_st and _st[0].split(",")[7].strip() == "0", "a light weight: its Style line says Bold 0")
 
 print("\nALL PASS" if not fails else "\nFAILURES: %d" % fails)
 sys.exit(1 if fails else 0)

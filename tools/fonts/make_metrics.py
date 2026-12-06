@@ -53,6 +53,24 @@ FACES = [
     ("Patrick Hand", 0, "PatrickHand-Regular.ttf"),
     ("Patrick Hand", 1, "PatrickHand-Regular.ttf"),
 ]
+# 1.94.81: the other free Amharic fonts (one file each; the thin / light /
+# medium weights are drawn without Bold, so both entries measure the file)
+for _fam, _file in (
+        ("Ethiopic WashRa SemiBold", "washrasb.ttf"), ("Ethiopic Zelan", "zelan.ttf"),
+        ("Ethiopic Hiwua", "hiwua.ttf"), ("Ethiopic Wookianos", "wookianos.ttf"),
+        ("Ethiopic Yigezu Bisrat Goffer", "goffer.ttf"), ("Google Sans", "GoogleSans.ttf"),
+        ("Noto Sans Ethiopic Light", "NotoSansEthiopic-Light.ttf"),
+        ("Noto Sans Ethiopic Medium", "NotoSansEthiopic-Medium.ttf"),
+        ("Noto Sans Ethiopic Black", "NotoSansEthiopic-Black.ttf"),
+        ("Noto Sans Ethiopic Condensed", "NotoSansEthiopic-CondensedBold.ttf"),
+        ("Noto Sans Ethiopic Condensed Black", "NotoSansEthiopic-CondensedBlack.ttf"),
+        ("Noto Serif Ethiopic Light", "NotoSerifEthiopic-Light.ttf"),
+        ("Noto Serif Ethiopic Medium", "NotoSerifEthiopic-Medium.ttf"),
+        ("Noto Serif Ethiopic Black", "NotoSerifEthiopic-Black.ttf"),
+        ("Noto Serif Ethiopic Condensed", "NotoSerifEthiopic-CondensedBold.ttf"),
+        ("Menbere Thin", "Menbere-Thin.ttf"), ("Menbere Light", "Menbere-Light.ttf"),
+        ("Menbere Medium", "Menbere-Medium.ttf")):
+    FACES += [(_fam, 0, _file), (_fam, 1, _file)]
 
 
 def main():
@@ -98,12 +116,13 @@ def main():
         }
     # 1.28.0: the fonts added later draw their letters bigger or smaller than
     # Noto Sans at the same size; "scale" makes them look the same size (the
-    # first four keep 1.0, so captions people already made do not change)
+    # first four keep 1.0, so captions people already made do not change;
+    # 1.94.81: up to 1.8 - Google Sans draws its Amharic small for its size)
     base = out["Noto Sans Ethiopic|1"]
     ink = lambda m: (m["ink_top"] - m["ink_bottom"]) / float(m["em"])
     for k, m in out.items():
         fam = k.split("|")[0]
-        m["scale"] = 1.0 if fam in ORIGINAL else round(max(0.7, min(1.35, ink(base) / ink(m))), 3)
+        m["scale"] = 1.0 if fam in ORIGINAL else round(max(0.7, min(1.8, ink(base) / ink(m))), 3)
     with open(os.path.join(HERE, "metrics.json"), "w", encoding="utf-8") as fh:
         json.dump(out, fh, separators=(",", ":"), sort_keys=True)
     print("metrics.json: %d faces, %d bytes" % (len(out), os.path.getsize(os.path.join(HERE, "metrics.json"))))

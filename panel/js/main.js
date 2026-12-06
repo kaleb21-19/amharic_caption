@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.94.80';
+const APP_VERSION = '1.94.81';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -517,6 +517,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.94.81': {
+    banner: {
+      am: '⬆ 🔤 30 የአማርኛ ፊደሎች — የራስዎንም ፊደል ማከል ይችላሉ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ 🔤 30 Amharic fonts — and you can add your own font — your license stays the same.',
+    },
+    items: [
+      { am: '🔤 18 አዲስ ፊደሎች፦ ዘመናዊ፣ ክላሲክ እና ክብ ፊደሎች በብዙ ውፍረት (ከቀጭን እስከ ወፍራም፣ ጠባብም)፣ Zelan፣ Hiwua፣ Wookianos፣ Google Sans እና ሌሎችም', en: '🔤 18 new fonts: Modern, Classic and Rounded in more weights (thin to black, and narrow), plus Zelan, Hiwua, Wookianos, Google Sans and more' },
+      { am: '＋ ፊደል ያክሉ፦ ማንኛውንም የአማርኛ ፊደል (.ttf / .otf) ይምረጡ — በሁሉም ስታይል ይሰራል', en: '＋ Add a font file: choose any Amharic font (.ttf / .otf) — it works with every style' },
+      { am: 'የጨመሩት ፊደል በ★ ምልክት በፊደሎቹ መጨረሻ ይታያል', en: 'Fonts you add show at the end of the font list with a ★' },
+      { am: '«⬇ እነዚህን ፊደሎች በዚህ ኮምፒውተር ላይ ይጫኑ» አዲሶቹንም ይጭናል — ለPremiere ጽሑፎች፣ CapCut እና DaVinci', en: '«⬇ Install these fonts on this PC» now installs the new ones too — for Premiere titles, CapCut and DaVinci' },
+    ],
+  },
   '1.93.0': {
     banner: {
       am: '⬆ ✂ በጽሑፍ ኤዲት፦ መቀሱን ሲጫኑ ወዲያው ከታይምላይኑ ይቆረጣል — ምስልና ድምፅ፣ በአንድ ንክኪ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
@@ -8552,7 +8564,12 @@ function lcServe(roots, req, res) {
   if (full.indexOf(root + path.sep) !== 0) return no();                       // never outside its folder
   const type = LC_TYPES[path.extname(full).toLowerCase()];
   if (!type) return no();
+  // 1.94.81: a font that is not one of ours: the editor's own Fonts folder
+  // (only a plain file name there, nothing below it)
+  let own = '';
+  if (m[1] === 'f' && roots.u && path.dirname(full) === root) own = path.join(path.resolve(roots.u), path.basename(full));
   fs.readFile(full, (err, data) => {
+    if (err && own) { fs.readFile(own, (err2, data2) => { if (err2) return no(); res.writeHead(200, { 'Content-Type': type, 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' }); res.end(data2); }); return; }
     if (err) return no();
     res.writeHead(200, { 'Content-Type': type, 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'max-age=3600' });
     res.end(data);
@@ -8564,7 +8581,7 @@ function lcHttp() {
   LC.httpP = new Promise((resolve, reject) => {
     const vendor = lcVendor();
     if (!vendor) { reject(new Error('the caption renderer (app/vendor/jassub) is not in this install')); return; }
-    const roots = { v: vendor, f: runtimePath('fonts'), s: os.tmpdir() };
+    const roots = { v: vendor, f: runtimePath('fonts'), s: os.tmpdir(), u: USER_FONTS_DIR };
     let srv;
     try { srv = nodeRequire('http').createServer((req, res) => lcServe(roots, req, res)); } catch (e) { reject(e); return; }
     srv.on('error', reject);
@@ -9091,7 +9108,69 @@ const STYLE_ANIMS = [['auto', 'Auto'], ['none', 'None'], ['fade', 'Fade'], ['sli
 const STYLE_FONTS = [['sans', 'Modern'], ['menbere', 'Rounded'], ['serif', 'Classic'], ['abyssinica', 'Traditional'],
   // 1.28.0
   ['yebse', 'Heavy'], ['washra', 'Bold'], ['agbalumo', 'Playful'], ['tint', 'Brush'], ['fantuwua', 'Handwritten'],
-  ['jiret', 'Book'], ['hibur', 'Typewriter'], ['gothic', 'Ornate']];
+  ['jiret', 'Book'], ['hibur', 'Typewriter'], ['gothic', 'Ornate'],
+  // 1.94.81: every other free Amharic font - more weights of the first three,
+  // the rest of the Senamirmir family and Google Sans
+  ['sanslight', 'Modern Light'], ['sansmedium', 'Modern Medium'], ['sansblack', 'Modern Black'],
+  ['sanscond', 'Narrow'], ['sanscondblack', 'Narrow Black'],
+  ['seriflight', 'Classic Light'], ['serifmedium', 'Classic Medium'], ['serifblack', 'Classic Black'], ['serifcond', 'Classic Narrow'],
+  ['menberethin', 'Rounded Thin'], ['menberelight', 'Rounded Light'], ['menberemedium', 'Rounded Medium'],
+  ['washrasb', 'Semi-bold'], ['zelan', 'Zelan'], ['hiwua', 'Hiwua'], ['wookianos', 'Wookianos'], ['goffer', 'Ornate 2'],
+  ['gsans', 'Google Sans']];
+// 1.94.81: the editor's own fonts - "＋ Add a font file" copies a .ttf / .otf
+// into Documents / AmharicCaptions / Fonts (the Studio editor's folder too).
+// A caption that uses one sends font "u:<file>" + ufonts (that folder);
+// amh_styles.py reads the file itself (name, letter widths).
+const USER_FONTS_DIR = path.join(USER_CAPTIONS_DIR, 'Fonts');
+const USER_FONT_FILE = /^[^\\/:*?"<>|]+\.(ttf|otf|ttc)$/i;
+function userFonts() {
+  let names = [];
+  try { names = fs.readdirSync(USER_FONTS_DIR).filter((x) => USER_FONT_FILE.test(x)).sort(); } catch (e) {}
+  const fam = loadSettings().userFonts || {};
+  return names.map((n) => ['u:' + n, '★ ' + (fam[n] || n.replace(/\.(ttf|otf|ttc)$/i, ''))]);
+}
+function isUserFont(id) {
+  const n = String(id || '').slice(2);
+  if (String(id || '').indexOf('u:') !== 0 || !USER_FONT_FILE.test(n)) return false;
+  try { return fs.existsSync(path.join(USER_FONTS_DIR, n)); } catch (e) { return false; }
+}
+function fontChoices() { return STYLE_FONTS.map(([id, name]) => [id, L(name)]).concat(userFonts()); }
+async function addFontFile(btn) {
+  let file = '';
+  try {
+    const r = window.cep.fs.showOpenDialog(false, false, L('A font file (.ttf / .otf)'), '', ['ttf', 'otf', 'ttc']);
+    file = (r && r.data && r.data[0]) || '';
+  } catch (e) {}
+  if (!file) return;
+  const r = await lcAsk({ op: 'fontinfo', path: file }, 20000);
+  if (!r || !r.ok) {
+    const why = r && r.why;
+    toast(why === 'noamharic' ? L('That font has no Amharic letters.') : why === 'ours' ? L('That font is already in the list.')
+      : why === 'notfont' ? L('That is not a font file.') : L('The font could not be added.'), 'error');
+    return;
+  }
+  const name = path.basename(file);
+  if (!USER_FONT_FILE.test(name)) { toast(L('The font could not be added.'), 'error'); return; }
+  try {
+    fs.mkdirSync(USER_FONTS_DIR, { recursive: true });
+    const dest = path.join(USER_FONTS_DIR, name);
+    if (path.resolve(dest) !== path.resolve(file)) fs.copyFileSync(file, dest);
+  } catch (e) { toast(L('The font could not be added.'), 'error'); return; }
+  const s = loadSettings();
+  saveSettings({ userFonts: Object.assign({}, s.userFonts || {}, { [name]: r.family }) });
+  toast('✓ ' + L('Font added') + ': ' + r.family, 'success');
+  setStyleOpt('font', 'u:' + name);
+  if (btn && btn.blur) btn.blur();
+}
+function addFontButton(row) {
+  const add = document.createElement('button');
+  add.type = 'button';
+  add.className = 'sc-install sc-addfont';
+  add.textContent = '＋ ' + L('Add a font file');
+  add.title = L('Any Amharic font (.ttf / .otf) - it works with every style.');
+  add.addEventListener('click', () => addFontFile(add));
+  row.appendChild(add);
+}
 let STYLE_FRAME = null;          // { width, height } of the sequence / video
 let PREVIEW_TIMER = null;
 let PREVIEW_SEQ = 0;
@@ -9138,7 +9217,7 @@ function styleOpts(style, raw) {
     y: cleanY(o.y),
     words: STYLE_WORDS.indexOf(Number(o.words)) >= 0 ? Number(o.words) : 0,
     box: !!o.box,
-    font: STYLE_FONTS.some((f) => f[0] === o.font) ? o.font : (TEMPLATE_FONTS[style || STYLE] || 'sans'),
+    font: STYLE_FONTS.some((f) => f[0] === o.font) || isUserFont(o.font) ? o.font : (TEMPLATE_FONTS[style || STYLE] || 'sans'),
     anim: STYLE_ANIMS.some((a) => a[0] === o.anim) ? o.anim : 'auto',
     emph: o.emph === 'off' ? 'off' : 'auto',
     lines: Number(o.lines) === 2 ? 2 : 1,          // 1.50: two balanced lines per caption
@@ -9149,6 +9228,7 @@ function styleOpts(style, raw) {
     box_col: HEX_COLOR.test(o.box_col || '') ? o.box_col.toUpperCase() : '',
     box_a: optNum(o.box_a, 0.1, 1),
     box_r: optNum(o.box_r, 0, 0.6),
+    ufonts: isUserFont(o.font) ? USER_FONTS_DIR : undefined,   // 1.94.81 the editor's own font
   };
 }
 function optNum(v, lo, hi) {
@@ -9458,7 +9538,9 @@ function renderCompactCustom(wrap, opts) {
     return isOpen;
   };
   if (section('text', 'Text')) {
-    pick(line('Font'), STYLE_FONTS.map(([id, name]) => [id, L(name)]), o.font, 'font');
+    const fr = line('Font');
+    pick(fr, fontChoices(), o.font, 'font');
+    addFontButton(fr);
     slider(line('Size'), 60, 180, 5, Math.round(sizeNum(o.size) * 100), (x) => x + '%', (x) => setStyleOpt('size', x / 100), false, 'size');
     const tr = line('Colour');
     dots(tr, TEXT_COLORS, o.text, 'text');
@@ -9554,7 +9636,7 @@ function renderStyleCustom() {
   if (!open) return;
   const o = styleOpts(STYLE);
   opts.textContent = '';
-  const fontRow = segRow(opts, 'Font', STYLE_FONTS.map(([id, name]) => [id, L(name)]), o.font, 'font', true);
+  const fontRow = segRow(opts, 'Font', fontChoices(), o.font, 'font', true);
   if (fontRow) {
     fontRow.className = (fontRow.className || '') + ' wrap';
     const inst = document.createElement('button');
@@ -9565,6 +9647,7 @@ function renderStyleCustom() {
     inst.title = L('So Premiere titles, CapCut and DaVinci can use the same Amharic fonts.');
     inst.addEventListener('click', () => installFontsClick(inst));
     fontRow.appendChild(inst);
+    addFontButton(fontRow);
   }
   rangeRow(opts, 'Size', 60, 180, 5, Math.round(sizeNum(o.size) * 100), (v) => v + '%',
     (v) => { if (window.__amhCapLive) window.__amhCapLive({ size: v / 100 }); },
@@ -9670,15 +9753,28 @@ function styleTabs(opts) {
 // trouble the button keeps the panel's font.
 const FONT_FILES = { sans: 'NotoSansEthiopic-Bold.ttf', menbere: 'Menbere-Bold.ttf', serif: 'NotoSerifEthiopic-Bold.ttf',
   abyssinica: 'AbyssinicaSIL-Regular.ttf', yebse: 'yebse.ttf', washra: 'washrab.ttf', agbalumo: 'Agbalumo-Regular.ttf',
-  tint: 'tint.ttf', fantuwua: 'fantuwua.ttf', jiret: 'jiret.ttf', hibur: 'HiburMono-Regular.ttf', gothic: 'yigezubisratgothic.ttf' };
+  tint: 'tint.ttf', fantuwua: 'fantuwua.ttf', jiret: 'jiret.ttf', hibur: 'HiburMono-Regular.ttf', gothic: 'yigezubisratgothic.ttf',
+  // 1.94.81
+  sanslight: 'NotoSansEthiopic-Light.ttf', sansmedium: 'NotoSansEthiopic-Medium.ttf', sansblack: 'NotoSansEthiopic-Black.ttf',
+  sanscond: 'NotoSansEthiopic-CondensedBold.ttf', sanscondblack: 'NotoSansEthiopic-CondensedBlack.ttf',
+  seriflight: 'NotoSerifEthiopic-Light.ttf', serifmedium: 'NotoSerifEthiopic-Medium.ttf', serifblack: 'NotoSerifEthiopic-Black.ttf',
+  serifcond: 'NotoSerifEthiopic-CondensedBold.ttf', menberethin: 'Menbere-Thin.ttf', menberelight: 'Menbere-Light.ttf',
+  menberemedium: 'Menbere-Medium.ttf', washrasb: 'washrasb.ttf', zelan: 'zelan.ttf', hiwua: 'hiwua.ttf',
+  wookianos: 'wookianos.ttf', goffer: 'goffer.ttf', gsans: 'GoogleSans.ttf' };
+// a shipped font's file, or the editor's own ("u:<file>" in the Fonts folder)
+function fontPath(id) {
+  if (FONT_FILES[id]) return runtimePath('fonts', FONT_FILES[id]);
+  return isUserFont(id) ? path.join(USER_FONTS_DIR, String(id).slice(2)) : '';
+}
 const FONT_LOADED = {};
 function fontFace(id) {
   if (FONT_LOADED[id] !== undefined) return FONT_LOADED[id];
   FONT_LOADED[id] = '';
   try {
-    if (typeof FontFace !== 'function' || !document.fonts || !FONT_FILES[id]) return '';
-    const fam = 'amhpv-' + id;
-    const bin = atob(fileBase64(runtimePath('fonts', FONT_FILES[id])));
+    const file = fontPath(id);
+    if (typeof FontFace !== 'function' || !document.fonts || !file) return '';
+    const fam = 'amhpv-' + Object.keys(FONT_LOADED).length;
+    const bin = atob(fileBase64(file));
     const bytes = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     const f = new FontFace(fam, bytes.buffer);
@@ -9692,7 +9788,7 @@ function fontSamples(row) {
   if (!box || !box.children) return;
   if (box.classList) box.classList.add('sc-fonts');
   Array.from(box.children).forEach((b) => {
-    if (!b.dataset || !FONT_FILES[b.dataset.value]) return;
+    if (!b.dataset || !fontPath(b.dataset.value)) return;
     const name = b.textContent;
     b.textContent = '';
     const sample = document.createElement('span');
