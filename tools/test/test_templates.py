@@ -40,8 +40,12 @@ CUES = [("ሰላም ሁሉም", 0.4, 1.3), ("እንኳን ደህና መጡ", 1.4
 DIALOGUE = re.compile(r"^Dialogue: \d+,[^,]+,[^,]+,[^,]+,[^,]*,[^,]*,[^,]*,[^,]*,[^,]*,(.*)$")
 
 
+BAND = ",,0,0,0,,{\\bord0\\shad0"     # 1.94.83: a gradient band (the fill drawn again in a strip)
+
+
 def events(script):
-    return [l for l in script.splitlines() if l.startswith("Dialogue:")]
+    """The caption lines (not their gradient bands)."""
+    return [l for l in script.splitlines() if l.startswith("Dialogue:") and BAND not in l]
 
 
 def styles_of(script):
@@ -90,7 +94,7 @@ check(A.build(W, "karaoke", 1080, 1920) != A.build(W, "modern", 1080, 1920), "a 
 
 # ── how the spoken word is marked ───────────────────────────────────────────
 t = A.build(W, "boldpop", 1080, 1920)
-check(A.YELLOW not in t and "&H0000D4FF" in t, "boldpop: the spoken word is yellow")
+check(A._ass_color(A.template("boldpop")["accent"], "") in t, "boldpop: the spoken word is in the accent colour")
 check("\\t(" in t, "boldpop: the colour fades in, it does not jump")
 t = A.build(W, "modern", 1080, 1920)
 check("\\alpha&HFF&" in t, "modern: the words appear one by one")
@@ -114,6 +118,27 @@ check(len(set(re.findall(r"\\frz(-?\d+\.\d+)", t))) >= 2, "arch: every word has 
 t = A.build(W, "chips", 1080, 1920)
 check(any(",B," in l for l in events(t)) and any(",C," in l for l in events(t)),
       "chips: every word in a box, the spoken one in another colour")
+
+# ── 1.94.83 premium fill: top-to-bottom gradient bands ─────────────────────
+t = A.build(W, "luxgold", 1080, 1920)
+bands = [l for l in t.splitlines() if BAND in l]
+main = [l for l in events(t) if ",S," in l]
+check(main and len(bands) == len(main) * A._VG_BANDS, "luxgold: every line has its %d gradient bands" % A._VG_BANDS)
+check(all("\\clip(" in l and "\\blur" not in l for l in bands), "the bands are clipped strips, no blur on the fill")
+top, bot = A._ass_color(A.template("luxgold")["grad_a"], ""), A._ass_color(A.template("luxgold")["grad_b"], "")
+check(top in bands[0] and bot in bands[A._VG_BANDS - 1], "the gradient runs from its top colour to its bottom colour")
+ys = [tuple(map(int, re.search(r"\\clip\(-?\d+,(-?\d+),-?\d+,(-?\d+)\)", l).groups())) for l in bands[:A._VG_BANDS]]
+check(all(ys[k][1] == ys[k + 1][0] for k in range(len(ys) - 1)), "the strips meet exactly (no gap, no overlap)")
+own = A.build(W, "luxgold", 1080, 1920, opts={"text": "#12AB34"})
+check(not any(BAND in l for l in own.splitlines()), "the editor's own text colour turns the gradient off")
+r = A.build(W, "reels", 1080, 1920)
+acc = [l for l in r.splitlines() if BAND in l]
+check(acc and A._ass_color(A.template("reels")["acc_b"], "") in acc[-1], "reels: the big word has its own accent gradient")
+check(A.build(W, "subtitle", 1080, 1920).count(BAND) == 0, "a flat look stays flat")
+SIX = [("w%d" % i, i * 0.4, i * 0.4 + 0.35) for i in range(6)]
+pc = A.build(SIX, "podcast", 1080, 1920)
+check("\\N" not in pc and "\\N" in A.build(SIX, "podcast", 1080, 1920, opts={"lines": 2}),
+      "podcast: one line by default, two when asked")
 
 # ── the panel knows the same templates ───────────────────────────────────────
 panel_js = os.path.join(REPO, "panel", "js", "main.js")
@@ -219,7 +244,8 @@ def rows_of(script):
     return out
 
 
-t = A.build(TWO, "duo", 1080, 1920)
+check(len(rows_of(A.build(TWO, "duo", 1080, 1920))) == 1, "duo: one line by default (1.94.83)")
+t = A.build(TWO, "duo", 1080, 1920, opts={"lines": 2})
 rows = rows_of(t)
 size = float(style_fields(t)[2])
 check(len(rows) == 2, "duo: a long phrase stands on two lines (%s)" % sorted(rows))
@@ -244,14 +270,14 @@ check("\\N" not in A.build(TWO, "duo", 1080, 1920, opts={"lines": 2}),
 
 # the spoken word lights up on the line it belongs to
 for i, w in enumerate(TWO):
-    t = A.build(TWO, "duo", 1080, 1920)
+    t = A.build(TWO, "duo", 1080, 1920, opts={"lines": 2})
     at = w[1] + 0.02
     live = []
     for l in events(t):
         p = l.split(",", 9)
         if secs(p[1]) <= at < secs(p[2]):
             live.append((int(re.search(r"\\pos\(\d+,(\d+)\)", p[9]).group(1)), p[9]))
-    hot = [y for y, body in live if "&H004DD8FF&" in body]
+    hot = [y for y, body in live if A._ass_color(A.template("duo")["accent"], "") + "&" in body]
     check(len(hot) == 1 and next(
         (body for y, body in live if y == hot[0]), "").find(w[0]) >= 0,
         "duo: while '%s' is said only its own line is lit" % w[0])
@@ -260,7 +286,7 @@ for i, w in enumerate(TWO):
 A.TEMPLATES["_box2"] = {"name": "Box2",
                         "look": dict(A.template("glass"), rows=2, words=5, stagger=0.09)}
 try:
-    tb = A.build(TWO, "_box2", 1080, 1920)
+    tb = A.build(TWO, "_box2", 1080, 1920, opts={"lines": 2})
 finally:
     del A.TEMPLATES["_box2"]
 box = [l for l in events(tb) if ",B," in l]
@@ -281,7 +307,7 @@ check(len(big) == 1 and len(small) == 2, "reels: one big word, the others in two
 check("የምነግራችሁ" in big[0], "reels: the big word is the longest one when nothing is starred")
 bs, ss = int(FS.search(big[0]).group(1)), int(FS.search(small[0]).group(1))
 check(bs > ss * 2, "reels: the big word is much bigger (%d vs %d)" % (bs, ss))
-check(A._ass_color("#FF2D3A", "") in big[0], "reels: the big word is in the accent colour")
+check(A._ass_color(A.template("reels")["accent"], "") in big[0], "reels: the big word is in the accent colour")
 check(not any(",G," in x and ",R," in x for x in events(r)), "reels: only the big word glows")
 starred = A.build(FOUR, "reels", 1080, 1920, opts={"emph": "manual"})
 ws = [("ዛሬ", 0.2, 0.6), ("*የምነግራችሁ*", 0.6, 1.4), ("ሚስጥር", 1.4, 2.0), ("*ነው*", 2.0, 2.6)]
@@ -294,7 +320,7 @@ sizes = [int(FS.search(x).group(1)) for x in rows]
 check(max(sizes) > min(sizes) * 1.15, "kinetic: short rows are bigger (%s)" % sizes)
 ys = [int(re.search(r"\\pos\(\d+,(\d+)\)", x).group(1)) for x in rows]
 check(ys == sorted(ys) and len(set(ys)) == len(ys), "kinetic: the rows are stacked top to bottom")
-check(sum(1 for x in rows if A._ass_color("#3DF5B5", "") in x) == 1, "kinetic: one row in the accent colour")
+check(sum(1 for x in rows if A._ass_color(A.template("kinetic")["accent"], "") in x) == 1, "kinetic: one row in the accent colour")
 check(all(y < 1920 * 0.95 for y in ys), "kinetic: the block stays in the frame")
 # the glow never shows its marks (1.66's Neon Glow drew a box and a number before the text)
 for sid in ("neonglow", "reels", "flicker"):
@@ -354,8 +380,8 @@ if ff and A.supported(ff):
         # the accent colour of the spoken word is really on the screen
         raw = frame("boldpop")
         ylw = sum(1 for i in range(0, len(raw), 3)
-                  if abs(raw[i] - 255) < 40 and abs(raw[i + 1] - 212) < 45 and abs(raw[i + 2] - 0) < 60)
-        check(ylw > 100, "boldpop: the yellow of the spoken word is on the screen (%d pixels)" % ylw)
+                  if abs(raw[i] - 255) < 40 and abs(raw[i + 1] - 200) < 45 and abs(raw[i + 2] - 87) < 60)
+        check(ylw > 100, "boldpop: the gold of the spoken word is on the screen (%d pixels)" % ylw)
         # the box of the glass template is really there
         raw = frame("glass")
         box = sum(1 for i in range(0, len(raw), 3)
@@ -370,7 +396,7 @@ if ff and A.supported(ff):
         lit = [r for r, c in enumerate(rows) if c > 0]
         check(lit and lit[0] > 568 * 0.55, "boldpop: the caption is in the lower part of the frame")
         # the two lines of duo are really drawn as two separate blocks
-        raw = frame("duo", at=1.0, cues=TWO)
+        raw = frame("duo", at=1.0, cues=TWO, opts={"lines": 2})
         bl = bands(raw)
         check(len(bl) == 2 and bl[1][0] - bl[0][1] >= 2,
               "duo: two separate lines are on the screen (%s)" % bl)

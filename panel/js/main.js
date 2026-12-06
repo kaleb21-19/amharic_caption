@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.94.82';
+const APP_VERSION = '1.94.83';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -517,6 +517,19 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.94.83': {
+    banner: {
+      am: '⬆ ✨ የካፕሽን ስታይሎች በአዲስ ፕሮፌሽናል መልክ — ለስላሳ ጠርዝ፣ የተመረጡ ቀለሞች — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ ✨ Caption styles have a new professional look — soft edges, refined colours — your license stays the same.',
+    },
+    items: [
+      { am: '✨ ሁሉም 63 የካፕሽን ስታይሎች እንደገና ተሠርተዋል፦ ወፍራም ጥቁር ጠርዝ ቀርቶ ለስላሳ ጥላ፣ ፊደሉ ግን እንደበፊቱ ይነበባል', en: '✨ All 63 caption styles redrawn: the thick black outline became a soft shadow, and the words still read on any picture' },
+      { am: '🎨 የተመረጡ ቀለሞች፦ ሞቅ ያለ ወርቅ፣ ሚንት፣ ኮራል፣ ሰማያዊ — ደማቁ ቢጫ እና ኒዮን አረንጓዴ ቀርተዋል', en: '🎨 Refined colours: warm gold, mint, coral, blue — instead of loud yellow and neon green' },
+      { am: '🔠 Reels እና Kinetic፦ ትልቁ ቃል ወፍራም፣ ትንሾቹ ቃላት ቀጭን — ልዩነቱ ጎልቶ ይታያል', en: '🔠 Reels and Kinetic: the big word heavy, the small words light — a much clearer contrast' },
+      { am: '🌈 ከላይ ወደ ታች የሚቀየር ቀለም፦ ብር-ነጭ፣ ወርቅ፣ የሚነገረው ቃልም የራሱ ቀለም አለው', en: '🌈 Gradient fills from top to bottom: silver-white, gold, and the spoken word has its own gradient' },
+      { am: '➖ ሁሉም ካፕሽን በአንድ መስመር ይመጣል — ሁለት መስመር ከፈለጉ በ⚙ ማስተካከያ ይምረጡ፤ የቀድሞ ፕሮጀክቶች ይሠራሉ', en: '➖ Every caption comes on one line — pick two lines in ⚙ Customize; old projects keep working' },
+    ],
+  },
   '1.94.82': {
     banner: {
       am: '⬆ ✨ ስቱዲዮ፦ የጽሑፍ ቴምፕሌቶች በአዲስ ፕሮፌሽናል መልክ — ኪነቲክ እና የወርቅ ርዕሶችም ተጨምረዋል — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
@@ -7686,11 +7699,17 @@ const TEMPLATE_NAMES = {
 };
 // the font each template comes with (the editor's font choice starts there)
 const TEMPLATE_FONTS = {
-  modern: 'yebse', boldpop: 'yebse', creator: 'yebse', comic: 'washra', gradient: 'sans',
-  neonglow: 'sans', glass: 'sans', subtitle: 'sans', arch: 'yebse', editorial: 'serif',
-  chips: 'sans', paperink: 'serif', story: 'jiret', duo: 'yebse',
-  reels: 'yebse', reelsgold: 'yebse', kinetic: 'yebse', kineticpop: 'washra', bouncy: 'yebse', flicker: 'sans', snap: 'yebse',
-  luxgold: 'serif', goldbox: 'sans', royal: 'abyssinica', goldword: 'yebse', sweep: 'yebse', limepunch: 'washra', hotpink: 'yebse', ocean: 'washra', fire: 'yebse', ice: 'sans', retrowave: 'washra', hacker: 'hibur', minimal: 'sans', documentary: 'serif', newsbar: 'washra', sticker: 'agbalumo', candychips: 'menbere', goldchips: 'sans', archgold: 'yebse', kineticice: 'washra', reelsblue: 'yebse', duogold: 'yebse', brush: 'tint', handwritten: 'fantuwua',
+  modern: 'sansblack', boldpop: 'sansblack', creator: 'sansblack', comic: 'washra', gradient: 'sansblack',
+  neonglow: 'sansmedium', glass: 'sansmedium', subtitle: 'sansmedium', arch: 'sansblack',
+  editorial: 'serifmedium', chips: 'sansmedium', paperink: 'serifmedium', story: 'menberemedium',
+  duo: 'sansblack', reels: 'sansblack', reelsgold: 'serifblack', kinetic: 'sanscondblack',
+  kineticpop: 'sansblack', bouncy: 'sansblack', flicker: 'sansmedium', snap: 'sansblack', luxgold: 'serifblack',
+  goldbox: 'sansmedium', royal: 'serifmedium', goldword: 'serifblack', sweep: 'sansblack',
+  limepunch: 'sanscondblack', hotpink: 'sansblack', ocean: 'sansblack', fire: 'sansblack', ice: 'sansmedium',
+  retrowave: 'sansblack', hacker: 'hibur', minimal: 'sansmedium', documentary: 'serifmedium',
+  newsbar: 'sansmedium', sticker: 'sansblack', candychips: 'menberemedium', goldchips: 'sansmedium',
+  archgold: 'serifblack', kineticice: 'sanscondblack', reelsblue: 'sansblack', duogold: 'serifblack',
+  brush: 'tint', handwritten: 'fantuwua',
 };
 // every look the editor can pick (the old styles and the templates)
 const LOOK_LIST = STYLE_LIST.concat(TEMPLATE_LIST);
@@ -9021,8 +9040,8 @@ async function installFontsClick(btn) {
 // Per style: highlight colour, text colour, size, position (incl. TikTok-safe),
 // words per line, box. Remembered per style. The preview is a few seconds of
 // THIS video's first captions, drawn by the same code that places them.
-const STYLE_COLORS = ['', '#FFE500', '#39FF14', '#FF3B30', '#2F80ED', '#FF2D95', '#FF9500', '#FFFFFF'];
-const TEXT_COLORS = ['', '#FFFFFF', '#000000', '#FFE500'];
+const STYLE_COLORS = ['', '#FFC857', '#3DDC97', '#FF5A5F', '#4C9BFF', '#FF6FA8', '#FFB86B', '#FFFFFF'];
+const TEXT_COLORS = ['', '#FFFFFF', '#000000', '#FFC857'];
 const STYLE_SIZES = ['s', 'm', 'l', 'xl'];
 const STYLE_POS = ['bottom', 'middle', 'top', 'safe'];
 const STYLE_WORDS = [0, 1, 2, 3, 4, 5];
@@ -9230,7 +9249,7 @@ function colorRow(parent, label, presets, current, key) {
   const input = document.createElement('input');
   input.type = 'color';
   input.className = 'sc-color-input';
-  input.value = own || current || '#FFE500';
+  input.value = own || current || '#FFC857';
   input.tabIndex = -1;
   input.addEventListener('change', () => setStyleOpt(key, String(input.value).toUpperCase()));
   custom.addEventListener('click', () => { try { input.click(); } catch (e) {} });
@@ -9308,7 +9327,7 @@ function customizeHere() { return PANEL_CUSTOMIZE !== null ? !!PANEL_CUSTOMIZE :
 const ANIM_COMMON = ['auto', 'none', 'fade', 'pop', 'slide', 'typewriter'];   // 1.94.38
 let STYLE_SECTION = 'text';          // 1.94.39: the open Customize section
 const OUTLINE_COLORS = ['', '#000000', '#FFFFFF', '#1A1A2E'];          // 1.94.40 ('' = the look's own)
-const BOX_COLORS = ['', '#000000', '#FFFFFF', '#FFE500', '#FF2D95', '#2F80ED'];
+const BOX_COLORS = ['', '#000000', '#FFFFFF', '#FFC857', '#FF6FA8', '#4C9BFF'];
 const SIZE_PICK = [['s', 'S', 0.8], ['m', 'M', 1], ['l', 'L', 1.25], ['xl', 'XL', 1.5]];
 const AUTO_KEYS = ['outline', 'shadow', 'box_a', 'box_r'];      // 1.94.73: sliders with the look's own value (↺)
 // 1.94.54 the Customize page: the caption list steps aside, the look gets the
