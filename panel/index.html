@@ -977,7 +977,9 @@
   .font-note-row { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-3); }
   .font-note-row .btn { width: auto; min-width: 0; flex: 1 1 auto; padding: var(--space-2) var(--space-4); font-size: var(--font-size-xs); height: auto; white-space: normal; }
   .font-note-row #fontNoteClose { flex: 0 0 auto; }
-  html:not(.amh-studio) #styleCustomToggle { width: 24px; height: 24px; padding: 0; font-size: var(--font-size-sm); line-height: 1; }
+  /* 1.94.81 (owner screenshot: "Cus" spilled out of a 24 px box): the button
+     carries words since 1.94.35, so it is as wide as its words */
+  html:not(.amh-studio) #styleCustomToggle { width: auto; min-width: 0; height: 24px; padding: 0 var(--space-4); font-size: var(--font-size-sm); line-height: 1; white-space: nowrap; }
 
   /* ═══ 1.94.50 component layer (panel UI plan U4) ═════════════════════════
      One look per component. The older rules above keep each control's place
