@@ -1861,7 +1861,7 @@ await t('4f2. 1.94.35 Premiere styling: the star tip once, a labelled Customize,
   } finally { p.close(); }
 });
 
-await t('4f3. 1.94.39 Premiere: the caption shows live on the Program monitor (its own bin, cleared on close); 📺 switches it off', async () => {
+await t('4f3. 1.94.81: no 📺 Program-monitor button; a preview clip left by an older version is still cleared on close', async () => {
   const log = [];
   const p = loadPanel({ realPanel: true, evalLog: log, csiRaw: (jsx) => {
     if (/amh_playerPos/.test(jsx)) return JSON.stringify({ ok: true, t: 20.5 });
@@ -1872,26 +1872,16 @@ await t('4f3. 1.94.39 Premiere: the caption shows live on the Program monitor (i
   } });
   try {
     await flush(5);
-    p.evalVm(`LICENSED = true; globalThis.__lj = []; renderStyled = async (job) => { __lj.push(job.cues[0][0] + '|' + JSON.stringify(job.opts.color));
-      return { ok: true, out: 'C:/caps/live.mov', t0: 0, duration: 1, spans: [[0, 1]] }; };
+    p.evalVm(`LICENSED = true; globalThis.__lj = []; renderStyled = async (job) => { __lj.push(job.cues[0][0]); return { ok: true, out: 'C:/caps/x.mov', t0: 0, duration: 1, spans: [[0, 1]] }; };
       REVIEW = { startSeconds: 0, label: 't' }; STYLE_OK = true; STYLE = 'bold'; reviewOpen = true;
-      reviewCues = [{ text: 'ሰላም እንዴት', start: 0.5, end: 1.2 }, { text: 'ናችሁ', start: 20, end: 21 }];`);
-    // 1.94.73: 📺 is off until the editor switches it on
-    assert.strictEqual(p.evalVm('liveOn()'), false, 'off by default');
+      reviewCues = [{ text: 'ሰላም እንዴት', start: 0.5, end: 1.2 }];`);
     p.evalVm('saveSettings({ liveMonitor: true }); renderStyleStrip();');
-    assert.notStrictEqual(p.els('liveToggle').style.display, 'none', '📺 is shown for a styled look');
-    await p.evalVm('liveDraw()');
-    assert.deepStrictEqual(JSON.parse(p.evalVm('JSON.stringify(__lj)')), ['ናችሁ|""'], 'the caption under the playhead (20.5 s)');
-    const j = log.join('\n').split(String.fromCharCode(92)).join('');
-    assert.ok(/amh_overlayPrepare/.test(j) && /"live":true/.test(j) && /amhstyle_livepreview__/.test(j), 'its own live clip, in its own bin');
-    assert.ok(/amh_overlaySpans[^\n]*"live":true/.test(j), 'placed from the live bin');
-    assert.match(p.els('liveNote').textContent, /Program|ማሳያው/);
-    await p.evalVm('liveDraw()');
-    assert.strictEqual(p.evalVm('__lj.length'), 1, 'nothing changed: not drawn again');
+    assert.ok(!/liveToggle|liveNote/.test(fs.readFileSync(path.join(REPO, 'panel', 'index.html'), 'utf8')), 'no 📺 button in the panel');
+    log.length = 0;
     p.evalVm("setStyleOpt('color', '#FF3B30')");
-    await p.evalVm('liveDraw()');
-    assert.strictEqual(p.evalVm('__lj.length'), 2, 'a change: drawn again');
-    // closing the review takes it off, deletes its bin - and (1.94.41) its files on disk
+    await flush(10);
+    assert.ok(!log.some((x) => /amh_overlayPrepare/.test(x)), 'a style change puts nothing on the timeline');
+    // a preview clip + file from an older version: closing the review still takes them away
     const capDir = p.evalVm('ensureCaptionsDir()');
     const liveFile = path.join(capDir, 'amhstyle_livepreview__bold_1.mov');
     const realFile = path.join(capDir, 'amhstyle_talk__bold_1.mov');
@@ -1900,18 +1890,9 @@ await t('4f3. 1.94.39 Premiere: the caption shows live on the Program monitor (i
     p.evalVm('closeReview(true)');
     await flush(5);
     assert.ok(log.some((x) => /amh_liveClear/.test(x) && /amhstyle_livepreview/.test(x)), 'cleared on close');
-    assert.ok(!fs.existsSync(liveFile), 'the live file is deleted from disk');
+    assert.ok(!fs.existsSync(liveFile), 'the old preview file is deleted from disk');
     assert.ok(fs.existsSync(realFile), 'real caption files are never touched');
     fs.unlinkSync(realFile);
-    // 📺 off: nothing is put on the timeline
-    p.evalVm("reviewOpen = true; renderStyleStrip();");
-    p.els('liveToggle').fire('click');
-    assert.strictEqual(p.evalVm('liveOn()'), false);
-    const n = p.evalVm('__lj.length');
-    await p.evalVm('liveDraw()');
-    assert.strictEqual(p.evalVm('__lj.length'), n, 'off: never drawn');
-    p.evalVm("STYLE = 'plain'; renderStyleStrip()");
-    assert.strictEqual(p.els('liveToggle').style.display, 'none', 'Plain: no 📺');
   } finally { p.close(); }
 });
 
@@ -1976,7 +1957,7 @@ await t('4t. 1.94.73 Customize: Premiere is drawn once when it closes (not on ev
   const p = loadPanel({ realPanel: true });
   try {
     await flush(5);
-    p.evalVm(`globalThis.__tl = 0; globalThis.__live = 0; tlSchedule = () => { __tl++; }; liveSchedule = () => { __live++; };
+    p.evalVm(`globalThis.__tl = 0; globalThis.__live = 0; tlSchedule = () => { __tl++; };
       lcDraw = async () => true; LC.failed = ''; LICENSED = true; STYLE_OK = true; STYLE = 'bold'; reviewOpen = true;
       reviewCues = [{ text: 'ሰላም', start: 1, end: 2 }]; TL.on = true; STYLE_CUSTOM_OPEN = false; renderStyleStrip();`);
     p.evalVm("setStyleOpt('size', 1.2)");
