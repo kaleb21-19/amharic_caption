@@ -390,7 +390,7 @@ test('B-roll looks: layouts, slides in / out, motion; old overlays unchanged', (
 // 🇪🇹 Templates (1.62): every template draws; the libass maths = the preview's
 test('templates: all draw, animate like libass, follow their settings', () => {
   const ids = Object.keys(E.TEMPLATES);
-  assert.ok(ids.length >= 15 && Object.keys(E.HOLIDAYS).length >= 7);
+  assert.ok(ids.length >= 25 && Object.keys(E.HOLIDAYS).length >= 7);
   ids.forEach((id) => {
     ['16:9', '9:16'].forEach((fmt) => {
       const { w: W, h: H } = E.canvasSize(fmt);
@@ -411,11 +411,11 @@ test('templates: all draw, animate like libass, follow their settings', () => {
   assert.strictEqual(E.tplState(l, 3).sc, 100);
   // settings: text, colours, size, position, speed, the end
   const a = E.tplLayers({ tpl: 'hook', start: 0, in: 0, out: 3, text: 'ሰላም', accent: '#123456', size: 1.5, fx: 0.2, fy: 0.7, speed: 'slow' }, 1920, 1080);
-  assert.strictEqual(a.layers[0].color, '#123456');
-  assert.strictEqual(a.layers[1].text, 'ሰላም');
-  assert.ok(Math.abs(a.layers[0].x - 384) < 1e-6 && Math.abs(a.layers[0].y - 756) < 1e-6);
-  assert.ok(Math.abs(a.layers[1].S - 86 * 1.5) < 1e-6, 'size');
-  assert.ok(a.layers[0].an.some((x) => x.p === 'sc' && Math.abs(x.t1 - 0.18 * 1.4) < 1e-9), 'slow = 1.4x the time');
+  const box = a.layers.find((x) => x.kind === 'rect' && x.color === '#123456'), word = a.layers.find((x) => x.text === 'ሰላም');
+  assert.ok(box && word, 'the accent box and the words');
+  assert.ok(Math.abs(box.x - 384) < 1e-6 && Math.abs(box.y - 756) < 1e-6);
+  assert.ok(Math.abs(word.S - 92 * 1.5) < 1e-6, 'size');
+  assert.ok(box.an.some((x) => x.p === 'sc' && Math.abs(x.t1 - 0.24 * 1.4) < 1e-9), 'slow = 1.4x the time');
   assert.ok(/\\fad\(0,350\)/.test(E.textAss([{ id: 't', tpl: 'hook', start: 0, in: 0, out: 3 }], 1920, 1080, 10)), 'fades out at the end');
   assert.ok(!/\\fad\(/.test(E.textAss([{ id: 't', tpl: 'hook', start: 0, in: 0, out: 3, end: 'none' }], 1920, 1080, 10)), 'or cuts');
   // holidays: each its own greeting and colours; subscribe: pressed after 1.2 s
@@ -425,8 +425,41 @@ test('templates: all draw, animate like libass, follow their settings', () => {
   assert.ok(sub.some((x) => x.color === '#3A3A3A' && Math.abs(x.on - 1.3) < 1e-9) && sub.some((x) => x.color === '#FF0033' && Math.abs(x.off - 1.3) < 1e-9));
   // the editor's text measuring is used by the export too
   E.setMeasure(() => 500);
-  assert.strictEqual(E.tplLayers({ tpl: 'hook', start: 0, in: 0, out: 3 }, 1920, 1080).layers[0].w, 500 + 60);
+  assert.strictEqual(E.tplLayers({ tpl: 'hook', start: 0, in: 0, out: 3 }, 1920, 1080).layers.find((x) => x.color === '#FFC857').w, 500 + 72);
   E.setMeasure(null);
+});
+
+// 1.94.82 premium templates: kinetic key word, gold gradient, scrims without seams, light sweep
+test('templates 1.94.82: kinetic, gold, gradients, sweep', () => {
+  ['kinetic', 'gold'].forEach((g) => assert.ok(E.TPL_GROUPS[g] && Object.keys(E.TEMPLATES).filter((id) => E.TEMPLATES[id].g === g).length >= 4, g));
+  // "*" marks the key word and never shows; else the longest word
+  const P = E.tplOf({ tpl: 'k_stack', text: 'ሀ *ለመ ሐመሠረ' });
+  assert.strictEqual(P.text, 'ሀ ለመ ሐመሠረ'); assert.strictEqual(P.key, 1);
+  assert.strictEqual(E.tplOf({ tpl: 'k_stack', text: 'ሀ ለመ ሐመሠረ' }).key, 2);
+  assert.ok(!/\*/.test(E.tplAss({ tpl: 'k_side', start: 0, in: 0, out: 3, text: 'በ *3 ደቂቃ' }, 1080, 1920, 30).join('')));
+  const K = E.tplLayers({ tpl: 'k_stack', start: 0, in: 0, out: 3, text: 'ሀ *ለመ ሐመ', accent: '#FF0000' }, 1080, 1920).layers;
+  const key = K.filter((l) => l.text === 'ለመ' && !l.under).pop(), small = K.find((l) => l.text === 'ሀ' && !l.under);
+  assert.ok(key.S > small.S * 3 && key.color === '#FF0000', 'the key word is huge, in the accent');
+  assert.ok(K.some((l) => l.text === 'ለመ' && l.under && l.oc === '#FF0000'), 'and glows');
+  assert.ok(key.an[0].t0 > small.an[0].t0, 'words come in in reading order');
+  // gold: the same text in bands, each its own colour, each a fixed clip
+  const G = E.tplLayers({ tpl: 'g_title', start: 0, in: 0, out: 3 }, 1080, 1920).layers.filter((l) => l.clipY);
+  assert.ok(G.length >= 16 && new Set(G.map((l) => l.color)).size >= 10);
+  G.slice(1).forEach((l, i) => assert.strictEqual(l.clipY[0], G[i].clipY[1], 'bands meet exactly'));
+  const ga = E.tplAss({ tpl: 'g_title', start: 0, in: 0, out: 3 }, 1080, 1920, 30).filter((x) => x.includes('\\clip(-1080,'));
+  assert.strictEqual(ga.length, G.length);
+  // the light sweep: a narrow window that crosses the text and is gone at both ends
+  const bx = { x0: 0, x1: 100 };
+  assert.ok(E.wipeX({ slit: 0.2 }, bx, 0)[1] <= 0 && E.wipeX({ slit: 0.2 }, bx, 1)[0] >= 100);
+  assert.deepStrictEqual(E.wipeX({}, bx, 0.5), [0, 50]);
+  // scrims: overlapping layers that all run to the dark end (no two edges meet: no seams)
+  const sc = E.tplLayers({ tpl: 'minimal', start: 0, in: 0, out: 3 }, 1080, 1920).layers.filter((l) => l.gb);
+  assert.ok(sc.length >= 20 && sc.every((l) => l.a > 0 && l.a < 0.5 && l.y + l.h / 2 <= 1920));
+  const tops = sc.map((l) => l.y - l.h / 2), bots = sc.map((l) => l.y + l.h / 2);
+  assert.ok(bots.every((v) => v === bots[0]) && new Set(tops).size === tops.length, 'each runs to the end');
+  // long greetings: two lines inside the frame
+  const hol = E.tplLayers({ tpl: 'holiday', start: 0, in: 0, out: 3 }, 1080, 1920).layers.filter((l) => l.kind === 'text' && !l.under && l.S > 40);
+  assert.ok(hol.length >= 2 && hol.every((l) => l.x - l.w2 >= 0 && l.x + l.w2 <= 1080));
 });
 
 // 📱 Reframe (1.63): a calm camera that follows the face; export = preview
@@ -745,9 +778,9 @@ test('1.85 Title studio: 30 animations, outline / shadow / glow, backgrounds, an
   assert.ok(E.tplAss(Object.assign({}, base, { font: 'u:Test Font' }), 1920, 1080, 30)[0].includes('\\fnTest Font'));
   E.addFont('menbere', 'Something else');
   assert.strictEqual(E.TFONTS.menbere, 'Menbere', 'a built-in font cannot be replaced');
-  // the templates people already made do not change
+  // 1.94.82: the templates people already made get the new look (a soft shadow, the Black weight)
   const hook = E.tplAss({ tpl: 'hook', start: 0, in: 0, out: 3, text: 'ሰላም' }, 1920, 1080, 30).join('\n');
-  assert.ok(!hook.includes('\\blur') && hook.includes('\\4c&H000000&'));
+  assert.ok(hook.includes('\\blur') && hook.includes('\\fnNoto Sans Ethiopic Black'));
 });
 
 test('1.86 Pro colour: one table for the preview and the export; light, LUT, wheels, curves, HSL; old colours unchanged', () => {

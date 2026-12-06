@@ -4328,16 +4328,28 @@
       const a = Math.max(0, Math.min(1, st.al)) * fade;
       if (a <= 0.001) return;
       c2.save();
+      if (l.gb) {
+        // a gradient band: on whole pixels, so the bands never show a seam
+        c2.globalAlpha = a * (l.a == null ? 1 : l.a);
+        c2.fillStyle = l.color;
+        const y0 = Math.round((l.y - l.h / 2) * k), y1 = Math.round((l.y + l.h / 2) * k);
+        c2.fillRect(-2, y0, W * k + 4, y1 - y0);
+        c2.restore();
+        return;
+      }
       c2.scale(k, k);
-      if (st.wipe < 1) {
+      if (l.clipY) { c2.beginPath(); c2.rect(-W, l.clipY[0], 3 * W, l.clipY[1] - l.clipY[0]); c2.clip(); }
+      else if (st.wipe < 1 || l.slit) {
         const bx = l.kind === 'text' ? { x0: l.x - l.w2 - l.S, x1: l.x + l.w2 + l.S, y0: l.y - l.S, y1: l.y + l.S }
           : { x0: l.x - (l.w || 0) / 2 - 2, x1: l.x + (l.w || 0) / 2 + 2, y0: l.y - (l.h || 0) / 2 - 2, y1: l.y + (l.h || 0) / 2 + 2 };
-        c2.beginPath(); c2.rect(bx.x0, bx.y0, Math.max(0, (bx.x1 - bx.x0) * st.wipe), bx.y1 - bx.y0); c2.clip();
+        const wx = E.wipeX(l, bx, st.wipe);
+        c2.beginPath(); c2.rect(wx[0], bx.y0, Math.max(0, wx[1] - wx[0]), bx.y1 - bx.y0); c2.clip();
       }
       c2.translate(l.x + st.mv[0], l.y + st.mv[1]);
       if (st.rot) c2.rotate(st.rot * Math.PI / 180);
       const sc = Math.max(0, st.sc) / 100;
       c2.scale(l.sy ? 1 : sc, sc);
+      if (l.kind !== 'text' && l.bl) c2.filter = 'blur(' + (l.bl * BLUR_K * k) + 'px)';
       if (l.kind === 'rect') {
         c2.globalAlpha = a * (l.a == null ? 1 : l.a);
         c2.fillStyle = l.color;
@@ -4361,14 +4373,18 @@
         if (bl > 0.05) c2.filter = 'blur(' + (bl * BLUR_K * k) + 'px)';
         const shc = l.shc || '#000';
         if (l.sh) { c2.globalAlpha = a * (l.sha == null ? 0.55 : l.sha); c2.fillStyle = shc; if (l.ob) { c2.lineWidth = l.ob * 2; c2.strokeStyle = shc; c2.strokeText(l.text, l.sh, l.sh); } c2.fillText(l.text, l.sh, l.sh); }
-        if (l.ob) { c2.globalAlpha = a; c2.lineWidth = l.ob * 2; c2.strokeStyle = l.oc || '#000'; c2.strokeText(l.text, 0, 0); }
+        if (l.ob) { c2.globalAlpha = a * (l.oa == null ? 1 : l.oa); c2.lineWidth = l.ob * 2; c2.strokeStyle = l.oc || '#000'; c2.strokeText(l.text, 0, 0); }
         const fa = l.a == null ? 1 : l.a;
         if (fa > 0) { c2.globalAlpha = a * fa; c2.fillStyle = l.color; c2.fillText(l.text, 0, 0); }
-        c2.filter = 'none';
+        else if (l.ob && !l.under) {
+          // an outline word (libass draws the outline outside the letters only)
+          c2.globalCompositeOperation = 'destination-out'; c2.globalAlpha = 1; c2.fillText(l.text, 0, 0); c2.globalCompositeOperation = 'source-over';
+        }
       }
+      c2.filter = 'none';
       c2.restore();
       const hw = l.kind === 'text' ? l.w2 : (l.w || 0) / 2, hh = l.kind === 'text' ? l.S / 2 : (l.h || 0) / 2;
-      if (l.kind !== 'poly') bb = bb ? { x0: Math.min(bb.x0, l.x - hw), y0: Math.min(bb.y0, l.y - hh), x1: Math.max(bb.x1, l.x + hw), y1: Math.max(bb.y1, l.y + hh) }
+      if (l.kind !== 'poly' && !l.under && !(l.bl && l.kind === 'rect')) bb = bb ? { x0: Math.min(bb.x0, l.x - hw), y0: Math.min(bb.y0, l.y - hh), x1: Math.max(bb.x1, l.x + hw), y1: Math.max(bb.y1, l.y + hh) }
         : { x0: l.x - hw, y0: l.y - hh, x1: l.x + hw, y1: l.y + hh };
     });
     if (boxOut) boxOut[it.id] = bb;
@@ -4514,8 +4530,8 @@
           const T = tplLayersOf(it, 1920, 1080);
           let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
           // a full-width banner: fit on its words, not the whole width
-          const wide = T.layers.some((l) => l.kind === 'rect' && l.w > 1500);
-          T.layers.filter((l) => !wide || l.kind === 'text').forEach((l) => {
+          const wide = T.layers.some((l) => l.kind === 'rect' && l.w > 1500 && !l.gb);
+          T.layers.filter((l) => !l.gb && !l.under && (!wide || l.kind === 'text')).forEach((l) => {
             const hw = l.kind === 'text' ? l.w2 + l.S * 0.2 : l.kind === 'poly' ? Math.max.apply(null, l.pts.map((q) => Math.abs(q[0] - l.x))) : l.w / 2;
             const hh = l.kind === 'text' ? l.S * 0.6 : l.kind === 'poly' ? Math.max.apply(null, l.pts.map((q) => Math.abs(q[1] - l.y))) : l.h / 2;
             x0 = Math.min(x0, l.x - hw); x1 = Math.max(x1, l.x + hw); y0 = Math.min(y0, l.y - hh); y1 = Math.max(y1, l.y + hh);
@@ -4533,7 +4549,7 @@
   const TITLE_LOOK_ANIM = { clean: 'rise', outline: 'pop', yellow: 'slam', neon: 'blur', gold: 'spread', box: 'wipe', pill: 'jelly', marker: 'wrise',
     luxury: 'lfade', goldbar: 'wipe', fire: 'slam', ice: 'lblur', pinkpill: 'jelly', news: 'left', sticker: 'pop', hacker: 'type',
     brush: 'wrise', minimal: 'spread', comic: 'wslam', royal: 'lzoom' };
-  const TPL_LEN = { subscribe: 3.2, cta: 4, banner: 5, price: 3, holiday: 5, cinema: 4.5 };
+  const TPL_LEN = { subscribe: 3.2, cta: 4, banner: 5, price: 3, holiday: 5, cinema: 4.5, k_stack: 3.5, k_side: 3.5, k_center: 3.5, k_tag: 3.5, k_ladder: 4, k_hollow: 4, g_title: 4.5, g_name: 5, g_frame: 4.5, g_offer: 4 };
   function addTemplate(spec) {
     const D = E.TEMPLATES[spec.tpl];
     const at = Math.min(time(), Math.max(0, total() - 0.5));
@@ -4550,8 +4566,9 @@
   const TPL_SUB = { studio: tx('ሁለተኛ መስመር (ካስፈለገ)', 'Second line (if you want one)'), subscribe: tx('ከተጫነ በኋላ', 'After the click'), follow: tx('የአዝራሩ ጽሑፍ', 'Button text'), number: tx('ቁጥር', 'Number'),
     price: tx('ከላይ ያለው ጽሑፍ', 'Small text on top'), quote: tx('ማን አለው', 'Who said it'), banner: tx('ሁለተኛ መስመር', 'Second line'),
     hook: tx('ከስር ያለ ትንሽ ጽሑፍ', 'Small line under it'), slam: tx('ከስር ያለ ጽሑፍ', 'Line under it'), cinema: tx('ከላይ ያለ ትንሽ ጽሑፍ', 'Small line above'),
-    stack: tx('የላይኛው መስመር', 'Top line'), lower: tx('ማዕረግ', 'Title / role'), minimal: tx('ማዕረግ', 'Title / role'), holiday: tx('ከማን', 'From') };
-  const BRAND = ['#2ECC71', '#FFD60A', '#FF0033', '#FE2C55', '#1565C0', '#42A5F5', '#AB47BC', '#FF9800', '#E8C77A', '#FFFFFF', '#111111'];
+    stack: tx('የላይኛው መስመር', 'Top line'), lower: tx('ማዕረግ', 'Title / role'), minimal: tx('ማዕረግ', 'Title / role'), holiday: tx('ከማን', 'From'),
+    g_title: tx('ከስር ያለ ትንሽ ጽሑፍ', 'Small line under it'), g_name: tx('ማዕረግ', 'Title / role'), g_frame: tx('ከስር ያለ ትንሽ ጽሑፍ', 'Small line under it'), g_offer: tx('ከላይ ያለው ጽሑፍ', 'Small text on top') };
+  const BRAND = ['#3DDC97', '#FFC857', '#E2B755', '#2ECC71', '#FFD60A', '#FF0033', '#FE2C55', '#1565C0', '#42A5F5', '#AB47BC', '#FF9800', '#E8C77A', '#FFFFFF', '#111111'];
   function renderTemplateInspector(it) {
     const P = E.tplOf(it);
     const D = P.D;
@@ -4575,6 +4592,7 @@
       clipPane.appendChild(inp);
     };
     field(tx('ጽሑፍ', 'Text'), 'text');
+    if (D.g === 'kinetic') clipPane.appendChild(el('div', 'st-note', tx('ትልቅ እንዲሆን የሚፈልጉትን ቃል በ * ይጀምሩ (ለምሳሌ «በ *3 ደቂቃ»)፤ ካልጀመሩ ረጅሙ ቃል ትልቅ ይሆናል።', 'Start the word you want big with * (for example «in *3 minutes»); without it, the longest word is big.')));
     if (TPL_SUB[P.id] || P.id === 'subscribe') field(TPL_SUB[P.id] || tx('ሁለተኛ ጽሑፍ', 'Second text'), 'sub');
     if (P.id === 'holiday') {
       clipPane.appendChild(el('div', 'ed-sec', tx('በዓል', 'Holiday')));
