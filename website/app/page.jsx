@@ -214,7 +214,7 @@ export default function HomePage() {
         <div className="container">
           <ul className="stats-row">
             <li><strong><CountUp to={60} suffix="+" /></strong><span><Tx am="የካፕሽን ስታይሎች" en="caption styles" /></span></li>
-            <li><strong><CountUp to={12} /></strong><span><Tx am="የአማርኛ ፎንቶች" en="Amharic fonts" /></span></li>
+            <li><strong><CountUp to={30} /></strong><span><Tx am="የአማርኛ ፎንቶች" en="Amharic fonts" /></span></li>
             <li><strong><CountUp to={69000} /></strong><span><Tx am="ቃላት ያሉት መዝገበ ቃላት" en="word dictionary" /></span></li>
             <li><strong>0</strong><span><Tx am="ወደ ኢንተርኔት የሚላክ ፋይል" en="files uploaded" /></span></li>
           </ul>
@@ -346,7 +346,7 @@ export default function HomePage() {
               <li><Tx am="ያልተገደበ ካፕሽን" en="Unlimited captions" /></li>
               <li><Tx am="Premiere እና After Effects 2022+" en="Premiere & After Effects 2022+" /></li>
               <li><Tx am="CapCut እና DaVinci — Studio" en="CapCut & DaVinci — the Studio" /></li>
-              <li><Tx am="60+ ስታይሎች · 12 ፎንቶች" en="60+ styles · 12 fonts" /></li>
+              <li><Tx am="60+ ስታይሎች · 30 ፎንቶች + የራስዎ ፎንት" en="60+ styles · 30 fonts + your own" /></li>
               <li>Windows 10/11 · macOS</li>
               <li><Tx am="በቴሌግራም ድጋፍ — ከሰሩት ሰዎች" en="Telegram support from the makers" /></li>
             </ul>
