@@ -5387,6 +5387,10 @@ const EVENT_NAMES = new Set([
   'first_open', 'cap_new',
   // 1.80: one-tap update
   'update_start', 'update_ok', 'update_fail', 'update_auto',
+  // 1.94.80: WHY an update / the model download failed (a fixed bucket, no text)
+  'upfail_net', 'upfail_ssl', 'upfail_checksum', 'upfail_disk', 'upfail_locked', 'upfail_denied', 'upfail_start', 'upfail_other', 'upfail_runtime', 'upfail_nopkg', 'upfail_sig',
+  'mdlfail_net', 'mdlfail_ssl', 'mdlfail_checksum', 'mdlfail_disk', 'mdlfail_locked', 'mdlfail_denied', 'mdlfail_start', 'mdlfail_other',
+  'model_dl_pause', 'model_dl_reopen', 'model_dl_slow',
   // 1.81: the model download offered the full program in Telegram
   'model_tg',
   'trial_starter', 'trial_more', 'gate_none', 'gate_used', 'gate_expired', 'gate_pending', 'gate_offline', 'gate_blocked',
@@ -5457,6 +5461,15 @@ async function adminUsage(chatId, messageId, days = 7) {
   const gates = [['gate_none', 'none yet'], ['gate_used', 'used up'], ['gate_expired', 'week ended'],
     ['gate_pending', 'waiting for OK'], ['gate_offline', 'no internet'], ['gate_blocked', 'blocked']]
     .filter(([k]) => c(k)).map(([k, n]) => n + ' ' + c(k));
+  // 1.94.80: the reasons behind failed updates / model downloads
+  const WHY = [['net', 'internet'], ['ssl', 'certificate/clock'], ['checksum', 'broken file'], ['disk', 'disk full'],
+    ['locked', 'file in use'], ['denied', 'no permission'], ['runtime', 'needs full installer'], ['nopkg', 'no package'],
+    ['sig', 'bad signature'], ['start', 'could not start'], ['other', 'other']];
+  const why = (pre) => WHY.filter(([k]) => c(pre + k)).map(([k, n]) => n + ' ' + c(pre + k));
+  const upWhy = why('upfail_');
+  const mdWhy = why('mdlfail_');
+  const mdStop = [['model_dl_pause', 'paused'], ['model_dl_reopen', 'closed mid-download'], ['model_dl_slow', 'slow (>20 min)']]
+    .filter(([k]) => c(k)).map(([k, n]) => n + ' ' + c(k));
   const eds = [['editor_capcut', 'CapCut'], ['editor_davinci', 'DaVinci'], ['editor_premiere', 'Premiere'], ['editor_other', 'other']]
     .filter(([k]) => c(k)).map(([k, n]) => n + ' ' + c(k));
   const text =
@@ -5471,6 +5484,8 @@ async function adminUsage(chatId, messageId, days = 7) {
         `   ├ started: ${c('model_dl_start')}\n` +
         `   ├ ✅ finished: ${c('model_dl_ok')}\n` +
         `   └ ❌ failed: ${c('model_dl_fail')}\n` +
+        (mdWhy.length ? `      why: ${mdWhy.join(' · ')}\n` : '') +
+        (mdStop.length ? `   ⏸ ${mdStop.join(' · ')}\n` : '') +
         (c('model_tg') ? `   → 📥 took the full program from Telegram instead: ${c('model_tg')}\n` : '')
       : '') +
     `▶️ Pressed “Make captions”: <b>${c('run_click')}</b> (${pct(c('open'), c('run_click'))} of opened)\n` +
@@ -5487,7 +5502,8 @@ async function adminUsage(chatId, messageId, days = 7) {
       : `✅ Captions made: <b>${c('run_ok')}</b> (${pct(c('run_click'), c('run_ok'))} of pressed)\n`) +
     `🎬 Placed / saved: ${c('placed')}\n` +
     `🎁 Pressed “Try free”: ${c('trial_link')}\n` +
-    (c('update_start') ? `🔄 One-tap updates: ${c('update_start')} · ✅ ${c('update_ok')} · ❌ ${c('update_fail')}\n` : '') +
+    (c('update_start') ? `🔄 One-tap updates: ${c('update_start')} · ✅ ${c('update_ok')} · ❌ ${c('update_fail')}\n` +
+      (upWhy.length ? `   └ why: ${upWhy.join(' · ')}\n` : '') : '') +
     (c('report_sent') ? `📨 Problem reports sent: ${c('report_sent')}\n` : '') +
     (c('feedback_sent') ? `💡 Feedback sent: ${c('feedback_sent')}\n` : '') +
     `💳 Pressed Buy: ${c('buy_click')}` + (reachedBot !== null ? ` → reached the bot: <b>${reachedBot}</b>` +
