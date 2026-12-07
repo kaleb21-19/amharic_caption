@@ -1446,6 +1446,37 @@
   html:not(.amh-studio) .tc-group { margin: 0; border-color: var(--color-border-subtle); border-radius: var(--radius-md); background: var(--color-bg-sunken); }
   html:not(.amh-studio) #trialCard .btn { height: var(--control-height-md); border-radius: var(--radius-md); font-size: var(--font-size-md); }
   html:not(.amh-studio) #trialCard .btn-primary { font-weight: var(--font-weight-bold); }
+  /* ═══ 1.94.90 elite buy-in-Telegram and feedback cards ═══
+     Same card as the trial card (1.94.89): the plans as tiles, the three
+     steps as numbered rings, the QR on a raised plate, the fields of the
+     feedback card sunken with an accent focus; both boxes scroll in a
+     short panel instead of squeezing their buttons. */
+  html:not(.amh-studio) #buyQrCard .tc-box,
+  html:not(.amh-studio) #feedbackCard .tc-box { max-height: 100%; overflow-y: auto; gap: var(--space-4); padding: var(--space-6) var(--space-5) var(--space-5);
+    border-color: var(--color-border-subtle); border-radius: var(--radius-lg); }
+  html:not(.amh-studio) #buyQrCard .tc-box > *,
+  html:not(.amh-studio) #feedbackCard .tc-box > * { flex-shrink: 0; }
+  html:not(.amh-studio) #buyQrCard .btn,
+  html:not(.amh-studio) #feedbackCard .btn { height: var(--control-height-md); border-radius: var(--radius-md); font-size: var(--font-size-md); }
+  html:not(.amh-studio) #buyQrCard .btn-primary,
+  html:not(.amh-studio) #feedbackCard .btn-primary { font-weight: var(--font-weight-bold); }
+  html:not(.amh-studio) .bq-prices { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin: 0; }
+  html:not(.amh-studio) .bq-steps { list-style: none; counter-reset: bq; margin: 0; padding: var(--space-3) var(--space-4); display: grid; gap: var(--space-3);
+    border-radius: var(--radius-md); background: var(--color-bg-sunken); font-size: var(--font-size-sm); line-height: 1.45; color: var(--color-text-primary); }
+  html:not(.amh-studio) .bq-steps li { counter-increment: bq; display: flex; gap: var(--space-3); align-items: flex-start; }
+  html:not(.amh-studio) .bq-steps li::before { content: counter(bq); flex: none; width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center;
+    border-radius: var(--radius-round); box-shadow: inset 0 0 0 1px var(--color-accent-border); color: var(--color-accent);
+    font-size: var(--font-size-xs); font-weight: var(--font-weight-bold); }
+  html:not(.amh-studio) .bq-again { margin: 0; }
+  html:not(.amh-studio) .bq-phone { margin: var(--space-2) 0 0; padding-top: var(--space-4); border-top: 1px solid var(--color-border-subtle); }
+  html:not(.amh-studio) .bq-code { margin: 0 auto; width: 140px; height: 140px; padding: var(--space-3); box-shadow: 0 0 0 1px var(--color-border-subtle); }
+  html:not(.amh-studio) #feedbackCard .tc-sub { font-size: var(--font-size-sm); line-height: 1.5; }
+  html:not(.amh-studio) #feedbackCard textarea,
+  html:not(.amh-studio) #feedbackCard input { border-color: var(--color-border-control); border-radius: var(--radius-md); background: var(--color-bg-sunken);
+    color: var(--color-text-primary); padding: var(--space-3) var(--space-4); font-size: var(--font-size-md); line-height: 1.5; }
+  html:not(.amh-studio) #feedbackCard input { height: var(--control-height-md); padding-top: 0; padding-bottom: 0; }
+  html:not(.amh-studio) #feedbackCard textarea:focus,
+  html:not(.amh-studio) #feedbackCard input:focus { border-color: var(--color-accent); }
 </style>
 </head>
 <body>
@@ -1812,7 +1843,7 @@
   </div>
   <div class="sel-cap-bar" id="selCapBar" style="display:none;"></div>
   <div class="panel-footer">
-    <span>v<span id="panelVersion">1.94.89</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
+    <span>v<span id="panelVersion">1.94.90</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
     <span class="foot-links">
       <a href="#" id="recentLink" title="Reopen captions you placed" data-i18n="recent.link" data-i18n-title="recent.linkTitle">🕘 Recent</a>
       <a href="#" id="feedbackLink" title="Send us an idea, a problem or a question" data-i18n="fb.link" data-i18n-title="fb.linkTitle">💡 Ideas</a>
@@ -1836,7 +1867,7 @@
            card asked for a phone scan first. Telegram now opens on this
            computer at once; the prices are here; the phone is the second way. -->
       <div class="tc-title" id="buyQrTitle" data-i18n="bq.title">💳 Buy in Telegram</div>
-      <div class="bq-prices" data-i18n-html="bq.prices"><b>1 month</b> ETB 500 · <b>2 months</b> ETB 900 · <b>1 year</b> ETB 2,500</div>
+      <div class="bq-prices" data-i18n-html="bq.prices"><span class="tc-plan"><b>1 month</b> ETB 500</span><span class="tc-plan"><b>2 months</b> ETB 900</span><span class="tc-plan"><b>1 year</b> ETB 2,500</span></div>
       <ol class="bq-steps">
         <li data-i18n="bq.s1">In Telegram: choose your plan and pay</li>
         <li data-i18n="bq.s2">Send the payment screenshot to the bot</li>

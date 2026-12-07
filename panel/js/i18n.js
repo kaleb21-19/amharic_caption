@@ -153,7 +153,7 @@ const AM_STATIC = {
   'foot.license':     'ፈቃድ ከ500 ብር ጀምሮ',
   'foot.licensed':    '✓ ፈቃድ አለዎት',
   'bq.title':        '💳 በቴሌግራም ይግዙ',
-  'bq.prices':        '<b>1 ወር</b> 500 ብር · <b>2 ወር</b> 900 ብር · <b>1 ዓመት</b> 2,500 ብር',
+  'bq.prices':        '<span class="tc-plan"><b>1 ወር</b> 500 ብር</span><span class="tc-plan"><b>2 ወር</b> 900 ብር</span><span class="tc-plan"><b>1 ዓመት</b> 2,500 ብር</span>',
   'bq.sub':          '📱 ወይም በስልክዎ፦ ካሜራውን ከፍተው ወደዚህ ኮድ ያዙሩት — ቴሌግራም እዚያ ይከፈታል፦',
   'bq.s1':            'በቴሌግራም፦ ፕላንዎን ይምረጡና ይክፈሉ',
   'bq.s2':            'የክፍያውን ስክሪንሾት ለቦቱ ይላኩ',
