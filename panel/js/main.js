@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.94.89';
+const APP_VERSION = '1.94.90';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -517,6 +517,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.94.90': {
+    banner: {
+      am: '⬆ 💳 በቴሌግራም የመግዣው እና የአስተያየት ካርዶቹ በአዲስ ፕሮፌሽናል መልክ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ 💳 The buy-in-Telegram and feedback cards have a new professional look — your license stays the same.',
+    },
+    items: [
+      { am: '💳 በመግዣው ካርድ ሦስቱ ዕቅዶች ጎን ለጎን', en: '💳 The three plans side by side on the buy card' },
+      { am: '1·2·3 የመግዛት ደረጃዎቹ በቁጥር ተራ በተራ', en: '1·2·3 The buying steps numbered, one after another' },
+      { am: '📱 የስልኩ QR ኮድ ለብቻው በግልጽ', en: '📱 The phone QR code clearly on its own' },
+      { am: '💡 የአስተያየት መጻፊያው ትልቅ እና ለማንበብ ቀላል', en: '💡 The feedback box is larger and easier to read' },
+    ],
+  },
   '1.94.89': {
     banner: {
       am: '⬆ ✨ የ«አዲስ ነገር»፣ የማሻሻያ እና የነጻ ደቂቃ ካርዶች በአዲስ ፕሮፌሽናል መልክ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
