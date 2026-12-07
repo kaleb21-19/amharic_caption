@@ -526,6 +526,7 @@ const WHATS_NEW = {
       { am: '📝 እያንዳንዱ ካፕሽን በሙሉ ስፋት ይታያል — ሰዓቱ እና መሣሪያዎቹ ከላይ በአንድ መስመር', en: '📝 Each caption uses the full width — its times and tools sit on one line above it' },
       { am: '🔤 ካፕሽኖቹ በትልቅ እና ግልጽ የአማርኛ ፊደል (ከፓነሉ ጋር የሚመጣው) — በማንኛውም ኮምፒውተር ላይ አንድ ዓይነት', en: '🔤 Captions in a larger, clear Amharic font (shipped with the panel) — the same on every computer' },
       { am: '▶ አሁን የሚሰማው ካፕሽን እና እያረሙት ያለው በግልጽ ይለያሉ', en: '▶ The caption playing now and the one you are editing are clearly marked' },
+      { am: '↔ ጠባብ ፓነል ላይም ሰዓቱ፣ ★ ✂ እና መሣሪያዎቹ አይደራረቡም', en: '↔ On a narrow panel too, the times, ★ ✂ and the tools never overlap' },
     ],
   },
   '1.94.85': {
