@@ -4775,10 +4775,6 @@ async function setOrderPlan(chatId, adminUid, orderId, plan) {
   const o = await DB.prepare('SELECT * FROM orders WHERE id=?').bind(orderId).first();
   if (!o) { await sendText(chatId, `⚠️ Order <b>#${orderId}</b> not found.`); return false; }
   if (o.status !== 'approved') { await sendText(chatId, `⚠️ Order <b>#${orderId}</b> is ${esc(o.status)} — only an approved order. (Before approving, choose the plan in the bot or use /setexpiry.)`); return false; }
-  if (isCodePlaceholder(o.machine_id)) { await sendText(chatId, `⚠️ Order <b>#${orderId}</b> was paid from the phone (an activation code) — change it after the code is used: /find that computer.`); return false; }
-  const mid = String(o.machine_id || '').toLowerCase();
-  const c = await DB.prepare('SELECT key, expiry, revoked FROM customers WHERE machine_id=?').bind(mid).first();
-  if (!c || c.revoked) { await sendText(chatId, `⚠️ No active license for <code>${esc(mid)}</code>.`); return false; }
   const days = PLANS[plan] ? PLANS[plan].days : MAIN_DAYS;
   const price = PLANS[plan] ? PLANS[plan].etb : PRICE_ETB;
   // the approval day in Ethiopian time (key_issued_at is UTC), like planExpiry
@@ -4788,6 +4784,12 @@ async function setOrderPlan(chatId, adminUid, orderId, plan) {
   const start = eat ? new Date(Date.UTC(eat.getUTCFullYear(), eat.getUTCMonth(), eat.getUTCDate())) : todayEatDate();
   const expiry = ymd(new Date(start.getTime() + days * 86400000));
   if (expiry <= ymd(todayEatDate())) { await sendText(chatId, `⚠️ ${planLabel(plan)} from the approval (${at || 'today'}) would already be over — not changed.`); return false; }
+  // owner 2026-12-07: a phone order (activation code) paid for 1 month but sent
+  // as the year - the code is not used yet, so the CODE gets the new end date
+  if (isCodePlaceholder(o.machine_id)) return setCodePlan(chatId, adminUid, o, plan, expiry, price);
+  const mid = String(o.machine_id || '').toLowerCase();
+  const c = await DB.prepare('SELECT key, expiry, revoked FROM customers WHERE machine_id=?').bind(mid).first();
+  if (!c || c.revoked) { await sendText(chatId, `⚠️ No active license for <code>${esc(mid)}</code>.`); return false; }
   if (!(await licenseServicesReady())) { await sendText(chatId, '⚠️ License signing is not ready (secrets missing?) — nothing changed.'); return false; }
   const key = await keyFor(mid, expiry);
   await DB.prepare('UPDATE customers SET key=?, expiry=? WHERE machine_id=?').bind(key, expiry, mid).run();
@@ -4814,6 +4816,46 @@ async function setOrderPlan(chatId, adminUid, orderId, plan) {
     `<code>${esc(mid)}</code> · new key:\n<code>${esc(key)}</code>\n` +
     (told ? '📨 The buyer was told in the bot.' : '⚠️ Could not message the buyer — send them the key above.') +
     '\n<i>Their panel picks up the new key on its next check.</i>');
+  return true;
+}
+
+// /setplan for an approved phone order whose activation code is not used yet:
+// the code, the order and the sale get the new plan; the buyer keeps the same
+// code and gets the new end date when they type it in the panel. (A used code
+// has moved the order to that computer, so /setplan takes the normal path.)
+async function setCodePlan(chatId, adminUid, o, plan, expiry, price) {
+  const orderId = o.id;
+  const code = placeholderCode(o.machine_id);
+  let ac = null;
+  try { ac = await DB.prepare('SELECT * FROM activation_codes WHERE code=?').bind(code).first(); } catch (e) {}
+  if (!ac) { await sendText(chatId, `⚠️ Order <b>#${orderId}</b>: its activation code was not issued — nothing changed.`); return false; }
+  if (ac.revoked) { await sendText(chatId, `⚠️ Order <b>#${orderId}</b>: the activation code <code>${esc(code)}</code> is revoked — /unrevoke ${orderId} first.`); return false; }
+  const r = await DB.prepare('UPDATE activation_codes SET expiry=? WHERE code=? AND redeemed_mid IS NULL')
+    .bind(expiry, code).run();
+  if (!r || !r.meta || r.meta.changes < 1) {
+    // used a moment ago: the order now carries that computer
+    await sendText(chatId, `⚠️ The code <code>${esc(code)}</code> was just used — send <code>/setplan ${orderId} ${plan}</code> again.`);
+    return false;
+  }
+  await DB.prepare('UPDATE orders SET plan=?, expiry=?, amount_etb=? WHERE id=?').bind(plan, expiry, price, orderId).run();
+  try { await DB.prepare('UPDATE sales SET plan=?, amount_etb=? WHERE order_id=?').bind(plan, price, orderId).run(); } catch (e) {}
+  await audit(adminUid, 'setplan', `#${orderId} ${code} ${plan} ${expiry}`);
+  log('info', 'order_setplan', { orderId, code, plan, expiry });
+  let told = false;
+  if (o.chat_id) {
+    try {
+      const m = await sendText(o.chat_id,
+        `🔄 <b>ፈቃድዎ ወደ ${PLANS[plan] ? PLANS[plan].am : '1 ዓመት'} ተቀይሯል</b> — እስከ <b>${lastDay(expiry)}</b> ይሰራል።\n` +
+        `<i>Your license is now ${PLANS[plan] ? PLANS[plan].en : '1 year'} — it works until ${lastDay(expiry)}.</i>\n\n` +
+        'ያው የማስነሻ ኮድ ይሠራል — በፓነሉ ላይ ያስገቡት።\n<i>Use the same activation code in the panel.</i>\n\n' +
+        `<code>${esc(code)}</code>`);
+      told = !!(m && m.ok);
+    } catch (e) {}
+  }
+  await sendText(chatId,
+    `✅ Order <b>#${orderId}</b> → <b>${planLabel(plan)}</b> · ETB ${money(price)} · until <b>${lastDay(expiry)}</b>\n` +
+    `📱 activation code <code>${esc(code)}</code> (not used yet) now gives this end date.\n` +
+    (told ? '📨 The buyer was told in the bot.' : '⚠️ Could not message the buyer — tell them the code still works, until ' + lastDay(expiry) + '.'));
   return true;
 }
 
@@ -5095,7 +5137,7 @@ async function adminHelp(chatId) {
     '<code>/revoke-mid ID</code> · <code>/unrevoke-mid ID</code> — kill / restore a key\n' +
     '<code>/revoke ORDER</code> · <code>/unrevoke ORDER</code> — same, by order number\n' +
     '<code>/setexpiry ORDER YYYYMMDD</code> — time-limited key (before approving)\n' +
-    '<code>/setplan ORDER m1</code> — change an APPROVED order to 1 month (m2, y1)\n\n' +
+    '<code>/setplan ORDER m1</code> — change an APPROVED order to 1 month (m2, y1); a phone order too, before its code is used\n\n' +
     '<b>Partners</b>\n' +
     '<code>/partner CODE name</code> — new partner · <code>/partners</code> — list\n' +
     '<code>/partnerterms CODE reward discount</code> — their amounts\n' +
