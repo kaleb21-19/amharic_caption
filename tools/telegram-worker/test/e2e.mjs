@@ -4210,6 +4210,32 @@ console.log('\n:: 1.10.12 plans: 1 month · 2 months · Forever, renewal, upgrad
   const code = row(env, 'SELECT * FROM activation_codes WHERE order_id=?', of.id);
   assert.ok(of.plan === 'm2' && of.amount_etb === 900 && code && code.expiry === plusDays(today, 60), 'phone order: 2 months, the code ends in 60 days');
   ok('plans: a phone buyer gets an activation code for the plan they paid');
+
+  // /setplan on a phone order (owner 2026-12-07: paid ETB 500, sent as the year, approved):
+  // the unused code gets the new end date; redeeming it gives that key
+  const P = '973000003';
+  await say(P, '/start');
+  await tap(P, 'menu:pay');
+  await tap(P, 'plan:y1');
+  await photo(P, 'AgAC-plan-phone-y');
+  const op = row(env, 'SELECT * FROM orders WHERE uid=? ORDER BY id DESC LIMIT 1', P);
+  await cb(env, { id: A }, `approve:${op.id}`);
+  let pc = row(env, 'SELECT * FROM activation_codes WHERE order_id=?', op.id);
+  assert.ok(pc.expiry === plusDays(today, 365), 'approved as the year: the code ends in 365 days');
+  n = OUTBOUND.length;
+  await say(String(A), `/setplan ${op.id} m1`);
+  pc = row(env, 'SELECT * FROM activation_codes WHERE order_id=?', op.id);
+  const po = row(env, 'SELECT * FROM orders WHERE id=?', op.id);
+  const ps = row(env, 'SELECT plan, amount_etb FROM sales WHERE order_id=?', op.id);
+  assert.ok(pc.expiry === plusDays(today, 30) && !pc.redeemed_mid, 'the unused code now ends in 30 days');
+  assert.ok(po.plan === 'm1' && po.amount_etb === 500 && po.expiry === pc.expiry, 'the order says 1 month, ETB 500');
+  assert.ok(ps.plan === 'm1' && ps.amount_etb === 500, 'the sale counts ETB 500');
+  assert.ok(OUTBOUND.slice(n).some((x) => String(x.body.chat_id) === P && /1 month/.test(x.body.text || '') && (x.body.text || '').includes(pc.code)), 'the buyer is told: same code, 1 month');
+  assert.ok(lastTo(String(A)).body.text.includes('not used yet'), 'the admin sees the code changed');
+  const PMID = 'abcdef0123456789';
+  const pr = await (await api(env, '/api/redeem', { method: 'POST', body: { mid: PMID, code: pc.code }, headers: { 'CF-Connecting-IP': '203.0.113.70' } })).json();
+  assert.ok(pr.ok && pr.key === keyFor(PMID, plusDays(today, 30)), 'redeeming the code gives the 1-month key');
+  ok('plans: /setplan on a phone order changes its unused activation code (year -> 1 month, ETB 500)');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
