@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.94.87';
+const APP_VERSION = '1.94.88';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -517,6 +517,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.94.88': {
+    banner: {
+      am: '⬆ 👋 የእንኳን ደህና መጡ ገጹ በአዲስ ፕሮፌሽናል መልክ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ 👋 The welcome screen has a new professional look — your license stays the same.',
+    },
+    items: [
+      { am: '👋 የመጀመሪያው ገጽ፦ ትልቅ ምልክት፣ ስሙ እና ፕሮግራሙ ምን እንደሚሠራ በአንድ መስመር', en: '👋 The first-run screen: a larger mark, the name and one line on what it does' },
+      { am: '1·2·3 ሦስቱ ደረጃዎች በተያያዘ መስመር — ለማንበብ ቀላል', en: '1·2·3 The three steps on one connected line — easier to read' },
+      { am: '🩺 መስተካከል ያለበት ነገር ካለ በተረጋጋ ዝርዝር ይታያል', en: '🩺 Anything that needs fixing shows in a calm list' },
+      { am: '▶ «ጀምር» ቁልፉ ከታች፣ ትልቅ እና ግልጽ', en: '▶ The «Start» button sits at the bottom, bigger and clearer' },
+    ],
+  },
   '1.94.87': {
     banner: {
       am: '⬆ ✨ የፓነሉ የመጀመሪያ ገጽ በአዲስ ፕሮፌሽናል መልክ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
