@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.94.88';
+const APP_VERSION = '1.94.89';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -517,6 +517,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.94.89': {
+    banner: {
+      am: '⬆ ✨ የ«አዲስ ነገር»፣ የማሻሻያ እና የነጻ ደቂቃ ካርዶች በአዲስ ፕሮፌሽናል መልክ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ ✨ The What\'s new, update and free-minutes cards have a new professional look — your license stays the same.',
+    },
+    items: [
+      { am: '✨ «አዲስ ነገር» እና የማሻሻያ ማሳሰቢያው የተረጋጋ ካርድ ሆነዋል', en: '✨ What\'s new and the update notice are now calm cards' },
+      { am: '💳 ሦስቱ የፈቃድ ዕቅዶች ጎን ለጎን — ዋጋውን በአንድ እይታ', en: '💳 The three license plans side by side — the prices at a glance' },
+      { am: '✓ የክፍያ እና የገንዘብ መመለሻ መረጃው ለማንበብ ቀላል ሆኗል', en: '✓ The payment and refund details are easier to read' },
+      { am: '↕ ፓነሉ አጭር ሲሆን ካርዱ ይሸበለላል — ቁልፎቹ ሁልጊዜ ይታያሉ', en: '↕ In a short panel the card scrolls — the buttons always show' },
+    ],
+  },
   '1.94.88': {
     banner: {
       am: '⬆ 👋 የእንኳን ደህና መጡ ገጹ በአዲስ ፕሮፌሽናል መልክ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
