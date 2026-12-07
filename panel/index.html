@@ -1314,6 +1314,53 @@
   html:not(.amh-studio) .sc-compact .cc-foot .cc-save { flex: 0 0 auto; height: 30px; padding: 0 var(--space-4); border-color: var(--color-accent); background: var(--color-accent);
     color: var(--color-text-on-accent); font-weight: var(--font-weight-semibold); }
   html:not(.amh-studio) .sc-compact .cc-foot .cc-save:hover:not(:disabled) { background: var(--color-accent-hover); border-color: var(--color-accent-hover); }
+  /* ═══ 1.94.86 elite review list (owner: "everything professional, elite level") ═══
+     Measured at panel width: the caption text had 170 of 360 px (the time
+     column, a 2 x 2 tool grid and 56 px kept for ★ ✂ inside the box), so
+     almost every caption wrapped. Now each caption is a card: a slim line on
+     top (start → end, then ★ ✂ and the tools on the right) and the text under
+     it across the whole width. Same elements, same order - only the layout. */
+  html:not(.amh-studio) #reviewList .review-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "time acts" "text text";
+    column-gap: var(--space-3); row-gap: var(--space-1); align-items: center; padding: var(--space-2) var(--space-4) var(--space-3);
+    border: 1px solid transparent; border-radius: var(--radius-md); }
+  html:not(.amh-studio) #reviewList .review-row + .review-row { margin-top: var(--space-1); }
+  html:not(.amh-studio) #reviewList .review-row > :not(.time-box):not(.text-box):not(.row-acts) { grid-column: 1 / -1; }
+  html:not(.amh-studio) #reviewList .review-row:hover { background: var(--color-bg-hover); }
+  html:not(.amh-studio) #reviewList .review-row:focus-within { background: var(--color-bg-raised); border-color: var(--color-accent-border); }
+  html:not(.amh-studio) #reviewList .review-row.hearing { background: var(--color-accent-soft); box-shadow: inset 3px 0 0 var(--color-accent); }
+  /* the times: one line, start → end */
+  html:not(.amh-studio) #reviewList .review-row .time-box { grid-area: time; flex-direction: row; align-items: center; gap: var(--space-2); min-width: 0; }
+  html:not(.amh-studio) #reviewList .review-row .time-box::after { content: '→'; order: 1; color: var(--color-text-disabled); font-size: var(--font-size-xs); }
+  html:not(.amh-studio) #reviewList .review-row .time-box input.t { order: 0; flex: 0 0 auto; width: 58px; height: 22px; text-align: left; padding: 0 var(--space-2);
+    font-variant-numeric: tabular-nums; }
+  html:not(.amh-studio) #reviewList .review-row .time-box input.t + input.t { order: 2; }
+  /* the tools: one row on the right of the top line */
+  /* 156 px = the four tools (4 x 24 + gaps) and the room ★ ✂ use on their left: the times never run under them */
+  html:not(.amh-studio) #reviewList .review-row .row-acts { grid-area: acts; display: flex; align-items: center; justify-content: flex-end; gap: var(--space-1); min-width: 156px; }
+  html:not(.amh-studio) #reviewList .review-row .row-acts button.act { width: 24px; height: 24px; }
+  /* the text: the whole width, no box until it is being edited */
+  html:not(.amh-studio) #reviewList .review-row .text-box { grid-area: text; position: relative; background: transparent; }
+  html:not(.amh-studio) #reviewList .review-row .text-box textarea,
+  html:not(.amh-studio) #reviewList .review-row .text-box .hl-back { padding: var(--space-1) var(--space-2); font-size: var(--font-size-xl); line-height: 1.45; }
+  html:not(.amh-studio) #reviewList .review-row .text-box textarea { border-color: transparent; }
+  html:not(.amh-studio) #reviewList .review-row .text-box textarea:focus { border-color: transparent; }
+  /* ★ and ✂ sit on the top line, just left of the tools */
+  html:not(.amh-studio) #reviewList .review-row .text-box .pop-word,
+  html:not(.amh-studio) #reviewList .review-row .text-box .cut-word { top: -27px; width: 22px; height: 22px; background: transparent; }
+  html:not(.amh-studio) #reviewList .review-row .text-box .pop-word { right: 106px; }
+  html:not(.amh-studio) #reviewList .review-row .text-box .cut-word { right: 130px; }
+  /* a narrow panel: the top line keeps the times and the four tools; ★ ✂ go back to the corner of the text */
+  @media (max-width: 340px) {
+    html:not(.amh-studio) #reviewList .review-row .row-acts { min-width: 0; }
+    html:not(.amh-studio) #reviewList .review-row .text-box .pop-word, html:not(.amh-studio) #reviewList .review-row .text-box .cut-word { top: 2px; }
+    html:not(.amh-studio) #reviewList .review-row .text-box .pop-word { right: 2px; }
+    html:not(.amh-studio) #reviewList .review-row .text-box .cut-word { right: 26px; }
+    html:not(.amh-studio) #reviewList .review-row .text-box textarea, html:not(.amh-studio) #reviewList .review-row .text-box .hl-back { padding-right: 52px; }
+  }
+  html:not(.amh-studio) #reviewList .review-row .text-box .pop-word:hover { background: var(--color-accent); }
+  /* the ★ tip: a quiet card with a gold edge (was a yellow block above the list) */
+  html:not(.amh-studio) #review .star-tip { background: var(--color-bg-raised); border: 1px solid var(--color-border-subtle); box-shadow: inset 3px 0 0 var(--color-highlight);
+    color: var(--color-text-secondary); }
 </style>
 </head>
 <body>
@@ -1679,7 +1726,7 @@
   </div>
   <div class="sel-cap-bar" id="selCapBar" style="display:none;"></div>
   <div class="panel-footer">
-    <span>v<span id="panelVersion">1.94.85</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
+    <span>v<span id="panelVersion">1.94.86</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
     <span class="foot-links">
       <a href="#" id="recentLink" title="Reopen captions you placed" data-i18n="recent.link" data-i18n-title="recent.linkTitle">🕘 Recent</a>
       <a href="#" id="feedbackLink" title="Send us an idea, a problem or a question" data-i18n="fb.link" data-i18n-title="fb.linkTitle">💡 Ideas</a>

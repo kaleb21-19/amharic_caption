@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.94.85';
+const APP_VERSION = '1.94.86';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -517,6 +517,17 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.94.86': {
+    banner: {
+      am: '⬆ 📝 ካፕሽኖችን ማረም ቀለለ፦ እያንዳንዱ ካፕሽን በሙሉ ስፋት፣ በትልቅ እና ግልጽ ፊደል — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ 📝 Easier caption review: every caption across the full width, in larger, clearer letters — your license stays the same.',
+    },
+    items: [
+      { am: '📝 እያንዳንዱ ካፕሽን በሙሉ ስፋት ይታያል — ሰዓቱ እና መሣሪያዎቹ ከላይ በአንድ መስመር', en: '📝 Each caption uses the full width — its times and tools sit on one line above it' },
+      { am: '🔤 ካፕሽኖቹ በትልቅ እና ግልጽ የአማርኛ ፊደል (ከፓነሉ ጋር የሚመጣው) — በማንኛውም ኮምፒውተር ላይ አንድ ዓይነት', en: '🔤 Captions in a larger, clear Amharic font (shipped with the panel) — the same on every computer' },
+      { am: '▶ አሁን የሚሰማው ካፕሽን እና እያረሙት ያለው በግልጽ ይለያሉ', en: '▶ The caption playing now and the one you are editing are clearly marked' },
+    ],
+  },
   '1.94.85': {
     banner: {
       am: '⬆ ⚙ አዲስ የአስተካክል ገጽ፦ ሁሉም ማስተካከያዎች በአንድ ንክኪ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
@@ -5873,8 +5884,8 @@ function renderReview(force) {
     // in every row that is almost never opened were a fifth of the list)
     const buildMenu = () => {
       if (menu.children.length) return;
-      const nudgeBack = mk('−0.1s', 'Shift this caption −0.1s');
-      const nudgeFwd = mk('+0.1s', 'Shift this caption +0.1s');
+      const nudgeBack = mk('←', 'Shift this caption −0.1s');     // 1.94.86: an arrow (the amount was written twice)
+      const nudgeFwd = mk('→', 'Shift this caption +0.1s');
       const addBelow = mk('+', 'Add a caption below');
       const popBtn = mk('★', 'Make the selected word pop');
       nudgeBack.addEventListener('click', () => nudgeReview(i, -0.1));
@@ -10201,9 +10212,12 @@ function initReview() {
   // Font is fixed for the review preview: uses the detected Amharic
   // font (or Abyssinica SIL). Premiere's timeline caption style cannot be
   // scripted, so no font/size pickers are exposed in the panel anymore.
+  // 1.94.86: the captions are read in the panel's own Amharic face (Noto Sans
+  // Ethiopic, shipped with the panel) - most PCs only have Ebrima / Nyala,
+  // which drew the list wide and uneven. The detected font stays the fallback.
   const font = (AMH_FONT && AMH_FONT.font) || 'Abyssinica SIL';
   $('reviewList').style.setProperty('--review-font',
-    '"' + font + '"');
+    '"AMH Ethiopic", "' + font + '"');
 
   $('reviewPlace').addEventListener('click', placeReview);
   $('reviewDiscard').addEventListener('click', discardReview);
