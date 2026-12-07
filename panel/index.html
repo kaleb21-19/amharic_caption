@@ -1413,6 +1413,39 @@
   html:not(.amh-studio) .ob-health-title { margin: 0 auto var(--space-3); width: 100%; max-width: 360px; }
   html:not(.amh-studio) .ob-health .row-check { border-color: var(--color-danger-border); border-radius: var(--radius-md); background: var(--color-bg-raised); }
   html:not(.amh-studio) #onboardStart { margin: auto auto 0; width: 100%; max-width: 360px; height: 40px; border-radius: var(--radius-md); font-size: var(--font-size-md); font-weight: var(--font-weight-bold); }
+  /* ═══ 1.94.89 elite cards (What's new, update banner, trial card) ═══
+     What's new and the update banner: one quiet raised card with an accent
+     edge (was a green wash); the news without double bullets (each item has
+     its own icon). The trial card: the three plans as tiles, the trust lines
+     in a calm box, the box scrolls in a short panel. */
+  html:not(.amh-studio) .whats-new,
+  html:not(.amh-studio) .update-banner { padding: var(--space-4) var(--space-4) var(--space-4) var(--space-5); border: 1px solid var(--color-border-subtle);
+    border-radius: var(--radius-lg); background: var(--color-bg-raised); box-shadow: inset 3px 0 0 var(--color-accent); }
+  html:not(.amh-studio) .whats-new .wn-title { font-size: var(--font-size-md); }
+  html:not(.amh-studio) .whats-new .wn-list { list-style: none; padding: 0; margin: var(--space-3) 0 var(--space-4); display: grid; gap: var(--space-2);
+    font-size: var(--font-size-sm); line-height: 1.45; }
+  html:not(.amh-studio) .whats-new .wn-list li { margin: 0; padding-left: 1.5em; text-indent: -1.5em; }
+  html:not(.amh-studio) .whats-new #wnTry,
+  html:not(.amh-studio) .update-banner .btn { height: var(--control-height-sm); padding: 0 var(--space-5); border-radius: var(--radius-md);
+    font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); }
+  html:not(.amh-studio) .update-banner { gap: var(--space-3); }
+  html:not(.amh-studio) .update-banner #updateText { font-size: var(--font-size-sm); line-height: 1.45; font-weight: var(--font-weight-regular); }
+  html:not(.amh-studio) #trialCard .tc-box { max-height: 100%; overflow-y: auto; gap: var(--space-4); padding: var(--space-6) var(--space-5) var(--space-5);
+    border-color: var(--color-border-subtle); border-radius: var(--radius-lg); }
+  html:not(.amh-studio) #trialCard .tc-box > * { flex-shrink: 0; }
+  html:not(.amh-studio) .tc-check { width: 40px; height: 40px; box-shadow: inset 0 0 0 1px var(--color-accent-border); }
+  html:not(.amh-studio) .tc-title { font-size: var(--font-size-xl); line-height: 1.3; }
+  html:not(.amh-studio) .tc-sub { font-size: var(--font-size-sm); line-height: 1.5; }
+  html:not(.amh-studio) #trialCard.tc-last .tc-offer,
+  html:not(.amh-studio) #trialCard.tc-cut .tc-offer { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); padding: 0; background: transparent; }
+  html:not(.amh-studio) .tc-plan { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3) var(--space-2);
+    border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); background: var(--color-bg-sunken);
+    font-size: var(--font-size-md); font-weight: var(--font-weight-bold); color: var(--color-text-primary); white-space: nowrap; }
+  html:not(.amh-studio) .tc-plan b { font-size: var(--font-size-xs); font-weight: var(--font-weight-regular); color: var(--color-text-secondary); }
+  html:not(.amh-studio) .tc-trust { padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-bg-sunken); font-size: var(--font-size-sm); }
+  html:not(.amh-studio) .tc-group { margin: 0; border-color: var(--color-border-subtle); border-radius: var(--radius-md); background: var(--color-bg-sunken); }
+  html:not(.amh-studio) #trialCard .btn { height: var(--control-height-md); border-radius: var(--radius-md); font-size: var(--font-size-md); }
+  html:not(.amh-studio) #trialCard .btn-primary { font-weight: var(--font-weight-bold); }
 </style>
 </head>
 <body>
@@ -1448,7 +1481,7 @@
         <span data-tc="more" id="tcMoreText">One tap in our Telegram bot, press START, and come back — it continues by itself.</span>
         <span data-tc="cut"><span id="tcCutText">Your free minutes covered the first part of this video.</span> <span data-i18n="tc.cut">Buy a license to caption whole videos — every plan is the full program.</span></span>
       </div>
-      <div class="tc-offer" data-i18n-html="tc.plans"><b>1 month</b> ETB 500 · <b>2 months</b> ETB 900 · <b>1 year</b> ETB 2,500</div>
+      <div class="tc-offer" data-i18n-html="tc.plans"><span class="tc-plan"><b>1 month</b> ETB 500</span><span class="tc-plan"><b>2 months</b> ETB 900</span><span class="tc-plan"><b>1 year</b> ETB 2,500</span></div>
       <ul class="tc-trust">
         <li data-i18n="tc.trust1">Doesn't work on your computer and we can't fix it? Full refund within 14 days.</li>
         <li data-i18n-html="tc.trust2">Pay only <b>KALEB TEGEGEN</b>, through @AmharicCaptionsBot — anyone else is not us.</li>
@@ -1779,7 +1812,7 @@
   </div>
   <div class="sel-cap-bar" id="selCapBar" style="display:none;"></div>
   <div class="panel-footer">
-    <span>v<span id="panelVersion">1.94.88</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
+    <span>v<span id="panelVersion">1.94.89</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
     <span class="foot-links">
       <a href="#" id="recentLink" title="Reopen captions you placed" data-i18n="recent.link" data-i18n-title="recent.linkTitle">🕘 Recent</a>
       <a href="#" id="feedbackLink" title="Send us an idea, a problem or a question" data-i18n="fb.link" data-i18n-title="fb.linkTitle">💡 Ideas</a>
