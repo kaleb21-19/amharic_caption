@@ -478,6 +478,7 @@ const AM_TEXT = {
   'Text colour': 'የጽሑፍ ቀለም',
   'Words per caption': 'ቃላት በአንድ ካፕሽን',
   'Place & lines': 'ቦታና መስመር',
+  'Layout': 'አቀማመጥ',
   'Motion': 'እንቅስቃሴ',
   'Exact height': 'ትክክለኛ ከፍታ',
   'Modern': 'ዘመናዊ',
