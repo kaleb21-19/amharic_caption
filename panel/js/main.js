@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.94.90';
+const APP_VERSION = '1.94.91';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -517,6 +517,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.94.91': {
+    banner: {
+      am: '⬆ 🛡 ስቱዲዮ፦ Esc ቁልፍ ፕሮጀክቱን አይዘጋም — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ 🛡 Studio: the Esc key no longer closes your project — your license stays the same.',
+    },
+    items: [
+      { am: '🛡 በስቱዲዮ ውስጥ Esc ፕሮጀክቱን አይዘጋም — ወደ መነሻ ለመመለስ ⌂ ይጫኑ', en: '🛡 In the Studio, Esc no longer closes the project — press ⌂ to go home' },
+      { am: '⋯ Esc የ«ተጨማሪ» ምናሌውን ይዘጋል', en: '⋯ Esc closes the «More» menu' },
+      { am: '✎ በጽሑፍ ሳጥን ውስጥ Esc ከሳጥኑ ብቻ ያወጣል', en: '✎ In a text box, Esc only leaves the box' },
+      { am: '🎬 በPremiere ፓነሉ ውስጥ ምንም አልተቀየረም', en: '🎬 Nothing changes in the Premiere panel' },
+    ],
+  },
   '1.94.90': {
     banner: {
       am: '⬆ 💳 በቴሌግራም የመግዣው እና የአስተያየት ካርዶቹ በአዲስ ፕሮፌሽናል መልክ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
@@ -10346,6 +10358,10 @@ function initReview() {
         el.blur();
         return;
       }
+      // 1.94.91: in the Studio the review is the whole project - Escape closed
+      // it (one stray key and the editor was gone). There Escape only closes
+      // menus and leaves fields; ⌂ goes home.
+      if (IS_APP_MODE()) return;
       discardReview();
     }
     else if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { placeReview(); }

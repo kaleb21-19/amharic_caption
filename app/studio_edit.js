@@ -1316,6 +1316,11 @@
   const moreDrop = el('span', 'ed-tdrop');
   moreDrop.appendChild(bMore); moreDrop.appendChild(moreMenu);
   document.addEventListener('mousedown', (e) => { if (moreMenu.style.display !== 'none' && !moreDrop.contains(e.target)) moreMenu.style.display = 'none'; });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || moreMenu.style.display === 'none') return;
+    e.preventDefault(); moreMenu.style.display = 'none';
+    try { bMore.focus(); } catch (err) {}
+  });
   [pdrop, bSplit, bDel, tdrop, moreDrop, bUndo, bRedo, hint, el('span', 'st-flex'), modeSw, zOut, zIn, zFit].forEach((x) => tbar.appendChild(x));
   document.addEventListener('mousedown', (e) => { if (pmenu.style.display !== 'none' && !pdrop.contains(e.target)) pmenu.style.display = 'none'; });
   document.addEventListener('mousedown', (e) => { if (tmenu.style.display !== 'none' && !tdrop.contains(e.target)) tmenu.style.display = 'none'; });
