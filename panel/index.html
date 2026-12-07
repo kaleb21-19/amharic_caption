@@ -1361,6 +1361,36 @@
   /* the ★ tip: a quiet card with a gold edge (was a yellow block above the list) */
   html:not(.amh-studio) #review .star-tip { background: var(--color-bg-raised); border: 1px solid var(--color-border-subtle); box-shadow: inset 3px 0 0 var(--color-highlight);
     color: var(--color-text-secondary); }
+  /* ═══ 1.94.87 elite first screen (owner: "everything professional, elite level") ═══
+     The name on one line; the choices as a segmented control (a sunken track,
+     the chosen one a raised accent pill - the same as Customize); step
+     numbers as rings; the one main action taller. */
+  html:not(.amh-studio) .brand { flex: 0 0 auto; }
+  html:not(.amh-studio) .brand .title { white-space: nowrap; }
+  /* the pills give way, never the name: a long status ends in … (the whole text is its tooltip) */
+  html:not(.amh-studio) .panel-header > div:last-child { min-width: 0; }
+  html:not(.amh-studio) #statusPill, html:not(.amh-studio) #fontPill { min-width: 0; flex: 0 1 auto; }
+  html:not(.amh-studio) #statusText, html:not(.amh-studio) #fontText { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  html:not(.amh-studio) .card { border-color: var(--color-border-subtle); border-radius: var(--radius-lg); }
+  html:not(.amh-studio) .card-head { margin-bottom: var(--space-4); }
+  html:not(.amh-studio) .step-num { width: 18px; height: 18px; background: transparent; box-shadow: inset 0 0 0 1px var(--color-accent-border); color: var(--color-accent); }
+  html:not(.amh-studio) .panel-body .seg { gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-md); background: var(--color-bg-sunken); overflow: visible; }
+  html:not(.amh-studio) .panel-body .seg button { height: 26px; border-radius: var(--radius-sm); color: var(--color-text-secondary); }
+  html:not(.amh-studio) .panel-body .seg button + button { border-left: 0; }
+  html:not(.amh-studio) .panel-body .seg button:hover { background: var(--color-bg-hover); color: var(--color-text-primary); }
+  html:not(.amh-studio) .panel-body .seg button.active { background: var(--color-accent); color: var(--color-text-on-accent); font-weight: var(--font-weight-semibold); }
+  html:not(.amh-studio) .panel-body .field + .field { margin-top: var(--space-4); }
+  html:not(.amh-studio) .panel-body .field-label { display: block; margin-bottom: var(--space-2); font-size: var(--font-size-xs); font-weight: var(--font-weight-semibold); color: var(--color-text-secondary); }
+  /* the license box: a calm card with a gold edge (was an amber frame on amber), the link in the accent */
+  html:not(.amh-studio) .license-box { border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); background: var(--color-bg-raised);
+    box-shadow: inset 3px 0 0 var(--color-highlight); padding: var(--space-5); }
+  html:not(.amh-studio) .license-box .hint { color: var(--color-text-secondary); }
+  html:not(.amh-studio) .license-box .hint b { color: var(--color-text-primary); }
+  html:not(.amh-studio) #bankDetails, html:not(.amh-studio) #bankDetails:visited { color: var(--color-accent); text-decoration: none; font-weight: var(--font-weight-semibold); }
+  html:not(.amh-studio) #bankDetails:hover { text-decoration: underline; }
+  html:not(.amh-studio) #licenseKeyField { margin-top: var(--space-4); }
+  html:not(.amh-studio) .licensed-note { border-color: var(--color-accent-border); border-radius: var(--radius-lg); }
+  html:not(.amh-studio) #runBtn { height: 36px; border-radius: var(--radius-md); font-size: var(--font-size-md); font-weight: var(--font-weight-bold); }
 </style>
 </head>
 <body>
@@ -1369,7 +1399,7 @@
       <div class="brand-mark"><svg viewBox="0 0 512 512" aria-hidden="true" focusable="false"><rect width="512" height="512" rx="114" fill="#0E1714"/><path d="M378.5 173.3 A147.8 147.8 0 1 0 378.5 338.7" fill="none" stroke="#2FE38A" stroke-width="40.3" stroke-linecap="round"/><path d="M195.5 326.6 L245.9 160.3 L296.3 326.6" fill="none" stroke="#F5F8F6" stroke-width="40.3" stroke-linecap="round" stroke-linejoin="round"/><rect x="196.8" y="235.8" width="227.2" height="40.3" rx="20.2" fill="#9BF5C2"/></svg></div>
       <div>
         <div class="title" data-i18n="app.title">Amharic Captions Pro</div>
-        <div class="sub" data-i18n="app.sub">100% offline</div>
+        <div class="sub" data-i18n="app.sub">Works offline</div>
       </div>
     </div>
     <div style="display:flex;align-items:center;gap:var(--space-3);">
@@ -1726,7 +1756,7 @@
   </div>
   <div class="sel-cap-bar" id="selCapBar" style="display:none;"></div>
   <div class="panel-footer">
-    <span>v<span id="panelVersion">1.94.86</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
+    <span>v<span id="panelVersion">1.94.87</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
     <span class="foot-links">
       <a href="#" id="recentLink" title="Reopen captions you placed" data-i18n="recent.link" data-i18n-title="recent.linkTitle">🕘 Recent</a>
       <a href="#" id="feedbackLink" title="Send us an idea, a problem or a question" data-i18n="fb.link" data-i18n-title="fb.linkTitle">💡 Ideas</a>
