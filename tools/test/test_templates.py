@@ -97,7 +97,7 @@ t = A.build(W, "boldpop", 1080, 1920)
 check(A._ass_color(A.template("boldpop")["accent"], "") in t, "boldpop: the spoken word is in the accent colour")
 check("\\t(" in t, "boldpop: the colour fades in, it does not jump")
 t = A.build(W, "modern", 1080, 1920)
-check("\\alpha&HFF&" in t, "modern: the words appear one by one")
+check("\\alpha&HFF&" in t or "\\1a&HFF&" in t, "modern: the words appear one by one")
 t = A.build(W, "neonglow", 1080, 1920)
 check(style_fields(t, "G") is not None and any(",G," in l for l in events(t)),
       "neonglow: a glow layer behind the words")
@@ -131,9 +131,9 @@ ys = [tuple(map(int, re.search(r"\\clip\(-?\d+,(-?\d+),-?\d+,(-?\d+)\)", l).grou
 check(all(ys[k][1] == ys[k + 1][0] for k in range(len(ys) - 1)), "the strips meet exactly (no gap, no overlap)")
 own = A.build(W, "luxgold", 1080, 1920, opts={"text": "#12AB34"})
 check(not any(BAND in l for l in own.splitlines()), "the editor's own text colour turns the gradient off")
-r = A.build(W, "reels", 1080, 1920)
-acc = [l for l in r.splitlines() if BAND in l]
-check(acc and A._ass_color(A.template("reels")["acc_b"], "") in acc[-1], "reels: the big word has its own accent gradient")
+r = A.build(W, "boldpop", 1080, 1920)
+acc = [l for l in r.splitlines() if BAND in l and A._ass_color(A.template("boldpop")["acc_b"], "") in l]
+check(acc, "boldpop: the spoken word has its own accent gradient")
 check(A.build(W, "subtitle", 1080, 1920).count(BAND) == 0, "a flat look stays flat")
 SIX = [("w%d" % i, i * 0.4, i * 0.4 + 0.35) for i in range(6)]
 pc = A.build(SIX, "podcast", 1080, 1920)
@@ -194,15 +194,17 @@ for tid in A.template_ids():
     p = pos_of(A.build(W, tid, 1080, 1920, opts={"pos": "top"}))
     check(p is None or p[1] < 1920 * 0.35, "%s: the top position is near the top" % tid)
 
-# 1.94.5: the Studio groups the stacked looks (2-3 lines) last - its list is
-# exactly the templates that stack (mode reels / kinetic, or rows > 1)
+# 1.94.84 (owner: "the 2 and 3 line templates cannot be customized - remove
+# them"): every template is ONE line; the removed ids still open (old projects)
 _js = io.open(os.path.join(REPO, "panel", "js", "main.js"), encoding="utf-8").read()
-_m = re.search(r"const STACKED_STYLES = \[([^\]]*)\]", _js)
-_panel_stacked = sorted(re.findall(r"'([a-z0-9]+)'", _m.group(1))) if _m else []
-_real_stacked = sorted(t for t in A.template_ids() if A.template(t)["mode"] in ("reels", "kinetic") or int(A.template(t).get("rows") or 1) > 1)
-check(_panel_stacked == _real_stacked, "the Studio's stacked group = the stacked templates (%s)" % ",".join(_real_stacked))
-_t = re.search(r"const STUDIO_TOP_STYLES = \[([^\]]*)\]", _js)
-check(_t and not set(re.findall(r"'([a-z0-9]+)'", _t.group(1))) & set(_real_stacked), "the Studio's top styles are one-line looks")
+check(all(A.template(t)["mode"] not in ("reels", "kinetic") and int(A.template(t).get("rows") or 1) < 2
+          for t in A.template_ids()), "no template stacks its words on 2-3 lines")
+check("STACKED_STYLES" not in _js, "the panel has no stacked group any more")
+for old, new in A.TEMPLATE_ALIASES.items():
+    check(old not in A.template_ids() and new in A.template_ids(), "%s is gone, %s takes its place" % (old, new))
+    check(A.build(W, old, 1080, 1920) == A.build(W, new, 1080, 1920), "an old project with %s opens as %s" % (old, new))
+    check(("'%s'" % old) not in _js.split("const TEMPLATE_LIST")[1].split("];")[0], "the panel does not list %s" % old)
+check("TEMPLATE_ALIASES" in _js or "STYLE_ALIASES" in _js, "the panel maps an old saved look to its new one")
 
 # 1.94.4: no hidden mark is ever drawn (a template whose OWN animation is
 # letter by letter showed a box and a number before the words)
@@ -217,10 +219,10 @@ for tid in A.template_ids():
     t = A.build(long, tid, 1080, 1920)
     check(len(events(t)) > 0, "%s: a long word still builds" % tid)
 
-# ── two lines that enter one after the other (duo, 1.66) ────────────────────
+# ── one line: a long phrase is drawn smaller, never broken (1.94.84) ───────
 TWO = [("የዚህ", 0.0, 0.4), ("ቪዲዮ", 0.4, 0.8), ("ትርጉም", 0.8, 1.2),
        ("በጣም", 1.2, 1.6), ("ጥሩ", 1.6, 2.0)]
-SHORT = [("ሰላም", 0.0, 0.5), ("ሁሉም", 0.5, 1.0)]
+LONGP = [("የምነግራችሁ", 0.0, 0.6), ("እጅግ", 0.6, 1.0), ("አስደናቂ", 1.0, 1.6), ("ሚስጥር", 1.6, 2.2), ("ነው", 2.2, 2.6)]
 
 
 def secs(ts):
@@ -244,43 +246,42 @@ def rows_of(script):
     return out
 
 
-check(len(rows_of(A.build(TWO, "duo", 1080, 1920))) == 1, "duo: one line by default (1.94.83)")
-t = A.build(TWO, "duo", 1080, 1920, opts={"lines": 2})
-rows = rows_of(t)
-size = float(style_fields(t)[2])
-check(len(rows) == 2, "duo: a long phrase stands on two lines (%s)" % sorted(rows))
-ys = sorted(rows)
-check(len(ys) == 2 and ys[1] - ys[0] >= size,
-      "duo: the two lines never touch (%d px apart for %d px text)" % (
-          ys[1] - ys[0] if len(ys) == 2 else 0, round(size)))
-check(len(ys) == 2 and ys[1] + size * 0.7 < 1920 * 0.95,
-      "duo: the lower line stays above the bottom of the frame")
-if len(rows) == 2:
-    stagger = rows[ys[1]][0] - rows[ys[0]][0]
-    check(0.05 <= stagger <= 0.20, "duo: the second line comes %.0f ms after the first" % (stagger * 1000))
-    check(abs(rows[ys[0]][1] - rows[ys[1]][1]) < 0.02, "duo: both lines leave together")
-    top = rows[ys[0]][2].split()
-    bottom = rows[ys[1]][2].split()
-    check(top + bottom == [w[0] for w in TWO],
-          "duo: every word is on exactly one line (%s | %s)" % (" ".join(top), " ".join(bottom)))
-    check(len(top) >= 2 and len(bottom) >= 2, "duo: no line is left with a single word")
-check(len(rows_of(A.build(SHORT, "duo", 1080, 1920))) == 1, "duo: a short phrase stays on one line")
-check("\\N" not in A.build(TWO, "duo", 1080, 1920, opts={"lines": 2}),
-      "duo: the two-lines option does not break it twice")
+for tid in A.template_ids():
+    if A.template(tid)["mode"] in ("arch", "word"):
+        continue
+    t = A.build(LONGP, tid, 1080, 1920, opts={"words": 5})
+    check(len(rows_of(t)) == 1 and "\\N" not in t, "%s: a long phrase stays on one line (%s)" % (tid, sorted(rows_of(t))))
+check("\\N" in A.build(LONGP, "boldpop", 1080, 1920, opts={"words": 5, "lines": 2}), "two lines only when the editor asks")
 
-# the spoken word lights up on the line it belongs to
-for i, w in enumerate(TWO):
-    t = A.build(TWO, "duo", 1080, 1920, opts={"lines": 2})
-    at = w[1] + 0.02
-    live = []
-    for l in events(t):
-        p = l.split(",", 9)
-        if secs(p[1]) <= at < secs(p[2]):
-            live.append((int(re.search(r"\\pos\(\d+,(\d+)\)", p[9]).group(1)), p[9]))
-    hot = [y for y, body in live if A._ass_color(A.template("duo")["accent"], "") + "&" in body]
-    check(len(hot) == 1 and next(
-        (body for y, body in live if y == hot[0]), "").find(w[0]) >= 0,
-        "duo: while '%s' is said only its own line is lit" % w[0])
+# the pill: a rounded box behind the spoken word only, its text in the pill colour
+t = A.build(W, "creator", 1080, 1920)
+ev = events(t)
+check(not any(",B," in l for l in ev), "creator: no box behind the other words")
+pills = [l for l in ev if ",C," in l]
+check(len(pills) == len(W) and all("\\p1" in l for l in pills), "creator: one pill per spoken word (%d)" % len(pills))
+kt = [l for l in ev if ",K," in l]
+check(len(kt) == len(W), "creator: the spoken word is written in the pill's text colour")
+check(any("Style: K," in l and A._ass_color(A.template("creator")["pill_text"], "") in l for l in t.splitlines()),
+      "creator: the pill text has its own colour")
+for l in kt:
+    st, en = secs(l.split(",")[1]), secs(l.split(",")[2])
+    pl = [x for x in pills if abs(secs(x.split(",")[1]) - st) < 0.02]
+    check(pl and abs(secs(pl[0].split(",")[2]) - en) < 0.02, "creator: the word and its pill come and go together")
+
+# arch: one position per line (a line has ONE \\pos - the old arch ran off the frame)
+t = A.build(W, "arch", 1080, 1920)
+arch = [l for l in events(t) if ",S," in l and BAND not in l]
+check(arch and all(l.count("\\pos(") == 1 for l in arch), "arch: every word is its own line")
+xs = [int(re.search(r"\\pos\((\d+),", l).group(1)) for l in arch]
+check(min(xs) > 1080 * 0.08 and max(xs) < 1080 * 0.92, "arch: the curve stays inside the frame (%d-%d)" % (min(xs), max(xs)))
+
+# the elite finish: a soft halo + soft shadow, never solid again after an entrance
+t = A.build(W, "modern", 1080, 1920)
+sl = [l for l in events(t) if ",S," in l and BAND not in l]
+check(sl and all("\\3a&H70&" in l and "\\yshad" in l for l in sl), "modern: the soft premium shadow is on every line")
+check(not any("\\alpha&H00&" in l for l in sl), "modern: a word that appears keeps its halo soft")
+own = A.build(W, "modern", 1080, 1920, opts={"outline": 0.1})
+check(not any("\\3a&H70&" in l for l in events(own)), "the editor's own outline wins over the finish")
 
 # a stacked look with a box gets one box behind both lines
 A.TEMPLATES["_box2"] = {"name": "Box2",
@@ -296,34 +297,10 @@ if box:
     check(by < min(rows_of(tb)), "the box starts above both lines")
     check("\\p1" in box[0], "the box is a drawn shape")
 
-# ── 1.73 kinetic pack: Reels emphasis, kinetic typography, the motion pack ──
+# ── the glow and the motion pack ─────────────────────────────────────────
 FOUR = [("ዛሬ", 0.2, 0.6), ("የምነግራችሁ", 0.6, 1.4), ("ሚስጥር", 1.4, 2.0), ("ነው", 2.0, 2.6)]
-FS = re.compile(r"\\fs(\d+)")
-r = A.build(FOUR, "reels", 1080, 1920)
-ev = [x for x in events(r) if ",S," in x or ",R," in x]
-big = [x for x in ev if ",S," in x]
-small = [x for x in ev if ",R," in x]
-check(len(big) == 1 and len(small) == 2, "reels: one big word, the others in two small rows (%d big, %d small)" % (len(big), len(small)))
-check("የምነግራችሁ" in big[0], "reels: the big word is the longest one when nothing is starred")
-bs, ss = int(FS.search(big[0]).group(1)), int(FS.search(small[0]).group(1))
-check(bs > ss * 2, "reels: the big word is much bigger (%d vs %d)" % (bs, ss))
-check(A._ass_color(A.template("reels")["accent"], "") in big[0], "reels: the big word is in the accent colour")
-check(not any(",G," in x and ",R," in x for x in events(r)), "reels: only the big word glows")
-starred = A.build(FOUR, "reels", 1080, 1920, opts={"emph": "manual"})
-ws = [("ዛሬ", 0.2, 0.6), ("*የምነግራችሁ*", 0.6, 1.4), ("ሚስጥር", 1.4, 2.0), ("*ነው*", 2.0, 2.6)]
-k = A.build([("ዛሬ", 0.2, 0.6), ("የምነግራችሁ", 0.6, 1.4), ("ሚስጥር", 1.4, 2.0), ("★ነው", 2.0, 2.6)], "reels", 1080, 1920)
-check(len([x for x in events(k) if ",S," in x]) == 1, "reels: a starred word works too")
-kin = A.build(FOUR, "kinetic", 1080, 1920)
-rows = [x for x in events(kin) if ",S," in x]
-check(2 <= len(rows) <= 3, "kinetic: the caption stands on 2-3 rows (%d)" % len(rows))
-sizes = [int(FS.search(x).group(1)) for x in rows]
-check(max(sizes) > min(sizes) * 1.15, "kinetic: short rows are bigger (%s)" % sizes)
-ys = [int(re.search(r"\\pos\(\d+,(\d+)\)", x).group(1)) for x in rows]
-check(ys == sorted(ys) and len(set(ys)) == len(ys), "kinetic: the rows are stacked top to bottom")
-check(sum(1 for x in rows if A._ass_color(A.template("kinetic")["accent"], "") in x) == 1, "kinetic: one row in the accent colour")
-check(all(y < 1920 * 0.95 for y in ys), "kinetic: the block stays in the frame")
 # the glow never shows its marks (1.66's Neon Glow drew a box and a number before the text)
-for sid in ("neonglow", "reels", "flicker"):
+for sid in ("neonglow", "hotpink", "flicker"):
     t = A.build(FOUR, sid, 1080, 1920)
     check(not re.search("[\x01-\x06]", t), "%s: no hidden mark reaches the script" % sid)
     glow = [x for x in events(t) if ",G," in x]
@@ -335,7 +312,8 @@ for an in ("bounce", "flicker", "snap", "rampup", "fadeup"):
     check(an in A.ANIMS, "%s is an entrance the editor can pick" % an)
     t = A.build(FOUR, "boldpop", 1080, 1920, opts={"anim": an})
     check("\\t(" in t and not re.search("[\x01-\x06]", t), "%s: animated, clean script" % an)
-check("\\alpha&HD0&" in A.build(FOUR, "boldpop", 1080, 1920, opts={"anim": "flicker"}), "flicker: it switches off and on")
+_fl = A.build(FOUR, "boldpop", 1080, 1920, opts={"anim": "flicker"})
+check("\\alpha&HD0&" in _fl or "\\1a&HD0&" in _fl, "flicker: it switches off and on")
 
 # ── real drawing (needs an ffmpeg with libass; skipped otherwise) ───────────
 ff = os.environ.get("AMH_FFMPEG") or shutil.which("ffmpeg")
@@ -395,11 +373,11 @@ if ff and A.supported(ff):
                 rows[(i // 3) // 320] += 1
         lit = [r for r, c in enumerate(rows) if c > 0]
         check(lit and lit[0] > 568 * 0.55, "boldpop: the caption is in the lower part of the frame")
-        # the two lines of duo are really drawn as two separate blocks
-        raw = frame("duo", at=1.0, cues=TWO, opts={"lines": 2})
-        bl = bands(raw)
-        check(len(bl) == 2 and bl[1][0] - bl[0][1] >= 2,
-              "duo: two separate lines are on the screen (%s)" % bl)
+        # the pill is really drawn (creator: a gold pill behind the spoken word)
+        raw = frame("creator")
+        gold = sum(1 for i in range(0, len(raw), 3)
+                   if abs(raw[i] - 255) < 30 and abs(raw[i + 1] - 210) < 35 and abs(raw[i + 2] - 63) < 60)
+        check(gold > 150, "creator: the pill is on the screen (%d pixels)" % gold)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 else:

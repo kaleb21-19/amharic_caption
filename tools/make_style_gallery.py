@@ -27,7 +27,8 @@ CUES = [
     ("በ TikTok ብዙ ሰዎች ይመለከታሉ", 4.4, 6.2),
 ]
 # one word for the panel's little pictures
-THUMB_CUES = [("ትንብና", 0.4, 6.0)]
+# 1.94.84: two words, the second one spoken (the button shows how the look marks it)
+THUMB_CUES = [("ሰላም", 0.4, 1.6), ("ጓደኞቼ", 1.6, 6.0)]
 # a phrase long enough to fold on two lines (the stacked looks' picture)
 THUMB_TWO = [("ትርጉሙን", 0.4, 1.6), ("በጣም", 1.6, 2.6), ("ወደድኩት", 2.6, 4.2), ("ጓደኛዬ", 4.2, 6.0)]
 

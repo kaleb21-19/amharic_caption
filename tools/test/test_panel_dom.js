@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.94.83');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.94.84');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -1435,7 +1435,9 @@ await t('4n3i. 1.94.5 a new Studio editor starts with a real style (Bold) and 3 
     assert.strictEqual(look({}, true), '["bold","grouped",3]', 'new in the Studio: Bold, 3 words (an exported video has captions)');
     assert.strictEqual(look({ style: 'plain' }, true), '["bold","grouped",3]', 'Plain saved by an older Studio, never chosen');
     assert.strictEqual(look({ style: 'plain', plainChosen: true, cap: 'words' }, true), '["plain","words",3]', 'Plain the editor chose stays');
-    assert.strictEqual(look({ style: 'reels', cap: 'grouped', group: 4 }, true), '["reels","grouped",4]', 'their own choice stays');
+    assert.strictEqual(look({ style: 'ocean', cap: 'grouped', group: 4 }, true), '["ocean","grouped",4]', 'their own choice stays');
+    // 1.94.84: a stacked look saved before (reels) opens as its one-line replacement
+    assert.strictEqual(look({ style: 'reels', cap: 'grouped', group: 4 }, true), '["boldpop","grouped",4]', 'old stacked look -> one line');
     // 1.94.35 (UI audit): Premiere / After Effects start on Bold too; a Plain they saved stays Plain
     assert.strictEqual(look({}, false), '["bold","grouped",3]', 'Premiere / After Effects: new = Bold, 3 words');
     assert.strictEqual(look({ style: 'plain' }, false), '["plain","grouped",3]', 'Premiere: a saved Plain stays (their own editable captions)');
@@ -2256,7 +2258,7 @@ await t('4f7. 1.94.58 the style names in Amharic: every look has one, the chips 
     const ids = p.evalVm('Object.keys(STYLE_NAMES).concat(Object.keys(TEMPLATE_NAMES))');
     const missing = ids.filter((id) => !/[\u1200-\u137F]/.test(p.evalVm('STYLE_NAMES_AM[' + JSON.stringify(id) + '] || ""')));
     assert.strictEqual(missing.length, 0, 'every look has an Amharic name: ' + JSON.stringify(missing.slice(0, 8)));
-    assert.ok(ids.length >= 60, String(ids.length));
+    assert.ok(ids.length >= 55, String(ids.length)); // 1.94.84: 18 styles + 37 one-line looks (8 stacked looks removed)
     p.evalVm("i18nSetLang('am')");
     assert.strictEqual(p.evalVm("styleLabel('karaoke')"), 'ካራኦኬ');
     assert.strictEqual(p.evalVm("styleLabel('goldbox')"), 'የወርቅ ሳጥን');

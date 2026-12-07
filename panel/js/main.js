@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.94.83';
+const APP_VERSION = '1.94.84';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -517,6 +517,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.94.84': {
+    banner: {
+      am: '⬆ ✨ የካፕሽን ቴምፕሌቶች፦ ሁሉም በአንድ መስመር፣ በአዲስ ፕሮፌሽናል ዲዛይን — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ ✨ Caption templates: all on one line, with a new professional design — your license stays the same.',
+    },
+    items: [
+      { am: '➖ ሁለት እና ሦስት መስመር የነበሩት ቴምፕሌቶች (Reels፣ Kinetic፣ Two Line) ተወግደዋል፤ የቀድሞ ፕሮጀክቶች በቅርብ ባለው የአንድ መስመር ቴምፕሌት ይከፈታሉ', en: '➖ The two- and three-line templates (Reels, Kinetic, Two Line) are gone; old projects open with the closest one-line template' },
+      { am: '✨ 37ቱ የአንድ መስመር ቴምፕሌቶች እንደገና ተሠርተዋል፦ እያንዳንዱ የራሱ መልክ አለው — ኒዮን፣ ወርቅ፣ መስታወት፣ ወረቀት፣ ከቀለም ወደ ቀለም', en: '✨ The 37 one-line templates are redrawn, each with its own look: neon, gold, glass, paper, gradients' },
+      { am: '💊 አዲስ፦ የሚነገረው ቃል በቀለም ክኒን ውስጥ (Creator፣ Bouncy፣ Lime Punch)', en: '💊 New: the spoken word sits in a coloured pill (Creator, Bouncy, Lime Punch)' },
+      { am: '🌙 Arch ተስተካክሏል፦ ቃላቱ በቅስት ላይ በእኩል ይቀመጣሉ፣ ከስክሪኑ አይወጡም', en: '🌙 Arch fixed: the words sit evenly on the curve and stay inside the frame' },
+    ],
+  },
   '1.94.83': {
     banner: {
       am: '⬆ ✨ የካፕሽን ስታይሎች በአዲስ ፕሮፌሽናል መልክ — ለስላሳ ጠርዝ፣ የተመረጡ ቀለሞች — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
@@ -4099,7 +4111,7 @@ function applySettings() {
   // 1.94.35 (UI audit: a first Premiere result was Premiere's grey captions):
   // Premiere / After Effects start on the same strong look as the Studio too.
   // Only a look never picked changes - an editor who chose Plain keeps Plain.
-  STYLE = LOOK_LIST.indexOf(s.style) >= 0 && !studioUnchosenPlain(s.style) ? s.style : STUDIO_FIRST_STYLE;
+  STYLE = LOOK_LIST.indexOf(lookId(s.style)) >= 0 && !studioUnchosenPlain(s.style) ? lookId(s.style) : STUDIO_FIRST_STYLE;
   document.querySelectorAll('#srcSeg button').forEach((b) => {
     b.classList.toggle('active', b.dataset.src === SOURCE);
   });
@@ -7684,33 +7696,41 @@ const STYLE_LIST = ['plain', 'glide', 'spotlight', 'bounce', 'karaoke', 'fill', 
   'pop', 'word', 'impact', 'neon', 'retro', 'habesha', 'cinema', 'clean'];
 // 1.66: caption templates - professional looks that the editor can change
 // (the engine has the full look: amh_styles.TEMPLATES).
-const TEMPLATE_LIST = ['modern', 'boldpop', 'creator', 'comic', 'gradient', 'neonglow', 'glass',
-  'subtitle', 'arch', 'editorial', 'chips', 'paperink', 'story', 'duo',
-  // 1.73 kinetic pack (our own Reels-emphasis and kinetic-typography looks)
-  'reels', 'reelsgold', 'kinetic', 'kineticpop', 'bouncy', 'flicker', 'snap',
-  // 1.94.4 pack (our own: gold / luxury, creator favourites, colour, chips, letters)
-  'luxgold', 'goldbox', 'royal', 'goldword', 'sweep', 'limepunch', 'hotpink', 'ocean', 'fire', 'ice', 'retrowave', 'hacker', 'minimal', 'documentary', 'newsbar', 'sticker', 'candychips', 'goldchips', 'archgold', 'kineticice', 'reelsblue', 'duogold', 'brush', 'handwritten'];
+// 1.94.84: one-line looks only (the stacked ones were removed; TEMPLATE_ALIASES)
+const TEMPLATE_LIST = [
+  'modern', 'minimal', 'subtitle', 'documentary', 'editorial', 'boldpop', 'creator', 'bouncy', 'limepunch',
+  'snap', 'comic', 'sweep', 'arch', 'gradient', 'ocean', 'fire', 'hotpink', 'story', 'neonglow', 'flicker',
+  'ice', 'retrowave', 'hacker', 'luxgold', 'royal', 'goldword', 'archgold', 'goldbox', 'goldchips', 'glass',
+  'paperink', 'sticker', 'newsbar', 'chips', 'candychips', 'brush', 'handwritten'];
 const TEMPLATE_NAMES = {
-  modern: 'Modern', boldpop: 'Bold Pop', creator: 'Creator', comic: 'Comic', gradient: 'Gradient',
-  neonglow: 'Neon Glow', glass: 'Glass Box', subtitle: 'Subtitle', arch: 'Arch',
-  editorial: 'Editorial', chips: 'Chips', paperink: 'Paper', story: 'Story', duo: 'Two Line',
-  reels: 'Reels', reelsgold: 'Reels Gold', kinetic: 'Kinetic', kineticpop: 'Kinetic Pop', bouncy: 'Bouncy', flicker: 'Flicker', snap: 'Snap',
-  luxgold: 'Luxury Gold', goldbox: 'Gold Box', royal: 'Royal', goldword: 'Gold Word', sweep: 'Sweep', limepunch: 'Lime Punch', hotpink: 'Hot Pink', ocean: 'Ocean', fire: 'Fire', ice: 'Ice', retrowave: 'Retro Wave', hacker: 'Hacker', minimal: 'Minimal', documentary: 'Documentary', newsbar: 'News Bar', sticker: 'Sticker', candychips: 'Candy Chips', goldchips: 'Gold Chips', archgold: 'Arch Gold', kineticice: 'Kinetic Ice', reelsblue: 'Reels Blue', duogold: 'Two Line Gold', brush: 'Brush', handwritten: 'Handwritten',
+  modern: 'Modern', minimal: 'Minimal', subtitle: 'Subtitle', documentary: 'Documentary',
+  editorial: 'Editorial', boldpop: 'Bold Pop', creator: 'Creator', bouncy: 'Bouncy', limepunch: 'Lime Punch',
+  snap: 'Snap', comic: 'Comic', sweep: 'Sweep', arch: 'Arch', gradient: 'Gradient', ocean: 'Ocean',
+  fire: 'Fire', hotpink: 'Hot Pink', story: 'Story', neonglow: 'Neon Glow', flicker: 'Flicker', ice: 'Ice',
+  retrowave: 'Retro Wave', hacker: 'Hacker', luxgold: 'Luxury Gold', royal: 'Royal', goldword: 'Gold Word',
+  archgold: 'Arch Gold', goldbox: 'Gold Box', goldchips: 'Gold Chips', glass: 'Glass Box', paperink: 'Paper',
+  sticker: 'Sticker', newsbar: 'News Bar', chips: 'Chips', candychips: 'Candy Chips', brush: 'Brush',
+  handwritten: 'Handwritten',
 };
 // the font each template comes with (the editor's font choice starts there)
 const TEMPLATE_FONTS = {
-  modern: 'sansblack', boldpop: 'sansblack', creator: 'sansblack', comic: 'washra', gradient: 'sansblack',
-  neonglow: 'sansmedium', glass: 'sansmedium', subtitle: 'sansmedium', arch: 'sansblack',
-  editorial: 'serifmedium', chips: 'sansmedium', paperink: 'serifmedium', story: 'menberemedium',
-  duo: 'sansblack', reels: 'sansblack', reelsgold: 'serifblack', kinetic: 'sanscondblack',
-  kineticpop: 'sansblack', bouncy: 'sansblack', flicker: 'sansmedium', snap: 'sansblack', luxgold: 'serifblack',
-  goldbox: 'sansmedium', royal: 'serifmedium', goldword: 'serifblack', sweep: 'sansblack',
-  limepunch: 'sanscondblack', hotpink: 'sansblack', ocean: 'sansblack', fire: 'sansblack', ice: 'sansmedium',
-  retrowave: 'sansblack', hacker: 'hibur', minimal: 'sansmedium', documentary: 'serifmedium',
-  newsbar: 'sansmedium', sticker: 'sansblack', candychips: 'menberemedium', goldchips: 'sansmedium',
-  archgold: 'serifblack', kineticice: 'sanscondblack', reelsblue: 'sansblack', duogold: 'serifblack',
-  brush: 'tint', handwritten: 'fantuwua',
+  modern: 'sansblack', minimal: 'sansmedium', subtitle: 'sansmedium', documentary: 'serifmedium',
+  editorial: 'serifmedium', boldpop: 'sansblack', creator: 'sansblack', bouncy: 'sansblack',
+  limepunch: 'sanscondblack', snap: 'sansblack', comic: 'washra', sweep: 'sansblack', arch: 'sansblack',
+  gradient: 'sansblack', ocean: 'sansblack', fire: 'sansblack', hotpink: 'sansblack', story: 'menberemedium',
+  neonglow: 'sansmedium', flicker: 'sansmedium', ice: 'sansmedium', retrowave: 'sansblack', hacker: 'hibur',
+  luxgold: 'serifblack', royal: 'serifmedium', goldword: 'serifblack', archgold: 'serifblack',
+  goldbox: 'serifmedium', goldchips: 'sansmedium', glass: 'sansmedium', paperink: 'serifmedium',
+  sticker: 'sansblack', newsbar: 'sansmedium', chips: 'sansmedium', candychips: 'menberemedium', brush: 'tint',
+  handwritten: 'fantuwua',
 };
+// the removed stacked looks -> the one-line look an old setting opens with
+// (the same map as amh_styles.TEMPLATE_ALIASES)
+const TEMPLATE_ALIASES = {
+  reels: 'boldpop', reelsgold: 'luxgold', reelsblue: 'ocean', kinetic: 'boldpop', kineticpop: 'boldpop',
+  kineticice: 'ice', duo: 'creator', duogold: 'royal',
+};
+const lookId = (id) => TEMPLATE_ALIASES[id] || id;
 // every look the editor can pick (the old styles and the templates)
 const LOOK_LIST = STYLE_LIST.concat(TEMPLATE_LIST);
 const isTemplate = (id) => TEMPLATE_LIST.indexOf(id) >= 0;
@@ -7736,12 +7756,12 @@ const STYLE_NAMES_AM = {
   neon: 'ኒዮን', retro: 'ሬትሮ', habesha: 'ሐበሻ', cinema: 'ሲኒማ', clean: 'ንጹሕ',
   modern: 'ዘመናዊ', boldpop: 'ደማቅ ፖፕ', creator: 'ፈጣሪ', comic: 'ኮሚክ', gradient: 'ቀለም ቅልቅል', neonglow: 'ኒዮን ብርሃን',
   glass: 'የመስታወት ሳጥን', subtitle: 'ንዑስ ጽሑፍ', arch: 'ቅስት', editorial: 'የመጽሔት', chips: 'ቺፕስ', paperink: 'ወረቀት',
-  story: 'ስቶሪ', duo: 'ሁለት መስመር', reels: 'ሪልስ', reelsgold: 'ሪልስ ወርቅ', kinetic: 'ተንቀሳቃሽ', kineticpop: 'ተንቀሳቃሽ ፖፕ',
+  story: 'ስቶሪ',
   bouncy: 'ዝላይ ዝላይ', flicker: 'ብልጭታ', snap: 'ፈጣን', luxgold: 'የቅንጦት ወርቅ', goldbox: 'የወርቅ ሳጥን', royal: 'ንጉሣዊ',
   goldword: 'የወርቅ ቃል', sweep: 'ማንሸራተት', limepunch: 'ሎሚ አረንጓዴ', hotpink: 'ደማቅ ሮዝ', ocean: 'ውቅያኖስ', fire: 'እሳት',
   ice: 'በረዶ', retrowave: 'ሬትሮ ሞገድ', hacker: 'ሃከር', minimal: 'ቀለል ያለ', documentary: 'ዘጋቢ ፊልም', newsbar: 'የዜና ባር',
-  sticker: 'ስቲከር', candychips: 'ከረሜላ', goldchips: 'የወርቅ ቺፕስ', archgold: 'የወርቅ ቅስት', kineticice: 'ተንቀሳቃሽ በረዶ',
-  reelsblue: 'ሪልስ ሰማያዊ', duogold: 'ሁለት መስመር ወርቅ', brush: 'ብሩሽ', handwritten: 'የእጅ ጽሑፍ',
+  sticker: 'ስቲከር', candychips: 'ከረሜላ', goldchips: 'የወርቅ ቺፕስ', archgold: 'የወርቅ ቅስት',
+  brush: 'ብሩሽ', handwritten: 'የእጅ ጽሑፍ',
 };
 function styleLabel(id) {
   const en = (typeof TEMPLATE_NAMES !== 'undefined' && TEMPLATE_NAMES[id]) || STYLE_NAMES[id] || id;
@@ -7786,6 +7806,7 @@ const MY_MAX = 20;
 function myStyles() {
   const l = loadSettings().myStyles;
   if (!Array.isArray(l)) return [];
+  l.forEach((x) => { if (x && x.style) x.style = lookId(x.style); });
   return l.filter((x) => x && typeof x.name === 'string' && x.name.trim() && LOOK_LIST.indexOf(x.style) > 0 && x.id)
     .slice(0, MY_MAX);
 }
@@ -7950,9 +7971,6 @@ function renderStyleStrip() {
 // (only one-line looks: the owner — a stacked 2-3 line look on a whole video
 // covers the picture and tires; those are for short clips, grouped last)
 const STUDIO_TOP_STYLES = ['bold', 'highlight', 'glide', 'boldpop', 'creator', 'sweep', 'luxgold', 'hotpink'];
-// the stacked looks (2-3 lines: Reels emphasis, kinetic, two lines) — the same
-// list as amh_styles.py (mode reels / kinetic or rows > 1; test_templates checks)
-const STACKED_STYLES = ['reels', 'reelsgold', 'kinetic', 'kineticpop', 'duo', 'kineticice', 'reelsblue', 'duogold'];
 let STYLE_MORE = false;
 function syncStyleMore(chips) {
   const more = $('styleMore');
@@ -7964,8 +7982,7 @@ function syncStyleMore(chips) {
     // Premiere / After Effects: Plain (their own editable captions) is first and always there
     if (b.dataset.style === 'plain' && !IS_APP_MODE()) { b.style.order = '-40'; b.classList.remove('st-extra'); return; }
     const top = STUDIO_TOP_STYLES.indexOf(b.dataset.style);
-    const stacked = STACKED_STYLES.indexOf(b.dataset.style);
-    b.style.order = top >= 0 ? String(top - 20) : stacked >= 0 ? String(1000 + stacked) : '';
+    b.style.order = top >= 0 ? String(top - 20) : '';
     b.classList.toggle('st-extra', top < 0);
     if (top < 0) extra++;
   });
@@ -9952,6 +9969,7 @@ async function reopenHistory(rec) {
   lastCues = rec.cues.map((c) => ({ start: Number(c.start) || 0, end: Number(c.end) || 0, text: String(c.text || '') }));
   setPreviewMedia(rec.media || []);
   STYLED_PREV = rec.placed || null;
+  if (rec.style) rec.style = lookId(rec.style);
   if (rec.style && LOOK_LIST.indexOf(rec.style) >= 0) {
     STYLE = rec.style;
     const s = { style: rec.style };
