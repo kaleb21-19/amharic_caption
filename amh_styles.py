@@ -1074,6 +1074,7 @@ def build(words, style, width, height, font=FONT, opts=None):
     frame of width x height (sizes scale with the frame), customized by
     `opts` (see options())."""
     opts = _use_user_font(opts)                  # 1.94.81: the editor's own font
+    style = TEMPLATE_ALIASES.get(style, style)
     if style in TEMPLATES:
         return _build_template(words, style, width, height, font, opts)
     if style not in STYLES:
@@ -1331,7 +1332,6 @@ def _build_template(words, style, width, height, font=FONT, opts=None):
     if raw_font in FONTS and raw_font != look["font"]:
         look = dict(look)
         look["font"] = raw_font
-        look["small_font"], look["row_fonts"] = "", None
     o = options(opts)
     o["_ends"] = _CUE_ENDS if _CUE_SIG is not None and _CUE_SIG == _words_sig(words) else frozenset()   # 1.94.62
     look = _look_overrides(look, o)               # 1.94.40 Outline & shadow, Box
@@ -1354,7 +1354,8 @@ def _build_template(words, style, width, height, font=FONT, opts=None):
     if anim in LETTER_ANIMS:
         lines = _letters(lines, anim)
     script = _header(width, height, st) + "\n".join(_smooth_fades(lines)) + "\n"
-    script = _soften(_fit_lines(_latin_partners(_apply_layout(script, style, width, height, o)), width, height))
+    fin = o.get("outline") is None and o.get("shadow") is None
+    script = _soften(_fit_lines(_latin_partners(_apply_layout(script, style, width, height, o)), width, height), fin)
     script = _vgrad(script, width, look)
     return script.replace("[Events]\n", "; amh-bottom: %.4f\n[Events]\n" % caption_bottom(script, style, width, height, o), 1)
 
@@ -1436,8 +1437,17 @@ def _dark(col):
     return 0.2126 * rr + 0.7152 * gg + 0.0722 * bb < 90
 
 
-def _soften(script):
-    soft = {}
+_FIN = re.compile(r"\\alpha&H([0-9A-Fa-f]{2})&")
+
+
+def _finish_tags(size):
+    """1.94.84 elite finish of a template line: a soft dark halo and a soft
+    shadow straight below (not a hard stroke): see the owner's references."""
+    return "\\bord%.1f\\xshad0\\yshad%.1f\\3a&H70&\\4a&H60&" % (size * 0.05, size * 0.06)
+
+
+def _soften(script, finish=False):
+    soft, sizes = {}, {}
     for ln in script.split("\n"):
         if not ln.startswith("Style: "):
             continue
@@ -1449,7 +1459,9 @@ def _soften(script):
         except ValueError:
             continue
         if (bord > 0 and _dark(f[5])) or shad > 0:
-            soft[f[0]] = max(bord * 0.75, shad * 0.9, size * 0.025)
+            soft[f[0]] = max(size * 0.085, shad * 1.4) if finish else max(bord * 0.75, shad * 0.9, size * 0.025)
+            if finish:
+                sizes[f[0]] = size
     if not soft:
         return script
     out = []
@@ -1461,6 +1473,12 @@ def _soften(script):
                 # the floor: the look's soft edge; a glow layer keeps its own first blur
                 # (an entrance that ends on \blur0 must not make either sharp again)
                 fl = soft.get(name)
+                if name in sizes:
+                    # the halo keeps its softness: an entrance's \\alpha&H00& would make it solid
+                    text = _FIN.sub(lambda m: "\\1a&H%s&\\2a&H%s&\\3a&H%02X&\\4a&H%02X&" % (
+                        m.group(1), m.group(1), max(0x70, int(m.group(1), 16)), max(0x60, int(m.group(1), 16))), text)
+                    tag = _finish_tags(sizes[name])
+                    text = ("{" + tag + text[1:]) if text.startswith("{") else ("{" + tag + "}" + text)
                 if fl is None and name == "G":
                     m = re.search(r"\\blur([\d.]+)", text)
                     fl = float(m.group(1)) if m else None
@@ -2025,213 +2043,183 @@ TEMPLATE_DEFAULT = {
     "line_gap": 1.14,     # distance between stacked lines (x the font size)
     "stagger": 0.09,      # seconds between the lines' entrances
     "exit": 0,            # fade-out of each line (ms; 0 = none)
-    "small_font": "",     # 1.94.83 reels: the small words' font (a lighter weight)
-    "row_fonts": None,    # 1.94.83 kinetic: the rows' fonts, in turn (heavy / light)
+    "pill_text": "",      # 1.94.84 chip look without boxes: a pill behind the spoken word, its text colour
     "acc_b": "",          # 1.94.83 the accent's bottom colour (the spoken word's own gradient)
 }
 
 # The built-in templates. Names are what the editor sees (Amharic in i18n.js).
 TEMPLATES = {
-    # 1.94.83 premium redraw (owner: "the 60+ styles are not good at all"): the
-    # same ids, modes and animations, every look rebuilt on one set of rules -
-    # the font's own weights (Black / Condensed / Medium), thin dark edges that
-    # are softened (_soften: a soft halo, never a hard stroke), a refined
-    # palette with one accent, and stronger big / small contrast.
-    "modern": {"name": "Modern", "look": {"grad_a": "#FFFFFF", "grad_b": "#D3D9E3", 
+    # 1.94.84 elite one-line looks (owner: "remove the 2 and 3 line templates -
+    # they cannot be customized; make the one-line ones very elite and
+    # professional"). Every look is ONE line. Each has its own idea, not just a
+    # colour: a soft premium shadow (_soften finish) instead of a hard outline,
+    # top-to-bottom gradient fills (_vgrad), a rounded pill behind the spoken
+    # word, glass / paper / gold boxes, soft neon glows, spaced serif titles.
+    # The old stacked ids still open (TEMPLATE_ALIASES).
+
+    # clean
+    "modern": {"name": "Modern", "look": {
         "font": "sansblack", "size": 1.0, "bold": False, "text": "#FFFFFF", "accent": "#FFFFFF",
-        "outline": "#000000", "outline_w": 0.035, "shadow": "#000000", "shadow_w": 0.02,
+        "grad_a": "#FFFFFF", "grad_b": "#D5DBE5", "outline_w": 0.05, "shadow_w": 0.06,
         "hl": "none", "mode": "reveal", "words": 3, "anim": "fade"}},
-    "boldpop": {"name": "Bold Pop", "look": {"grad_a": "#FFFFFF", "grad_b": "#D3D9E3", 
-        "font": "sansblack", "size": 1.12, "bold": False, "text": "#FFFFFF", "accent": "#FFE29A", "acc_b": "#F2A23A",
-        "outline": "#000000", "outline_w": 0.04, "shadow": "#000000", "shadow_w": 0.03,
-        "hl": "colour", "mode": "line", "words": 2, "anim": "pop"}},
-    "creator": {"name": "Creator", "look": {"grad_a": "#FFFFFF", "grad_b": "#D3D9E3", 
-        "font": "sansblack", "size": 1.0, "bold": False, "text": "#FFFFFF", "accent": "#FFE29A", "acc_b": "#F2A23A",
-        "outline": "#000000", "outline_w": 0.035, "shadow": "#000000", "shadow_w": 0.025,
-        "hl": "colour", "mode": "line", "words": 3, "anim": "pop", "upper": True}},
-    "comic": {"name": "Comic", "look": {
-        "font": "washra", "size": 1.12, "text": "#FFFFFF", "accent": "#FFD23F",
-        "outline": "#000000", "outline_w": 0.06, "shadow": "#000000", "shadow_w": 0.04,
-        "hl": "colour", "mode": "line", "words": 2, "anim": "pop"}},
-    "gradient": {"name": "Gradient", "look": {
-        "font": "sansblack", "size": 1.05, "bold": False, "text": "#FFFFFF", "accent": "#FFFFFF",
-        "grad_a": "#FFB86B", "grad_b": "#FF5E8A",
-        "outline": "#1A0010", "outline_w": 0.03, "shadow": "#000000", "shadow_w": 0.02,
-        "hl": "colour", "mode": "line", "words": 3, "anim": "pop"}},
-    "neonglow": {"name": "Neon Glow", "look": {"grad_a": "#FFFFFF", "grad_b": "#9FE7FF", 
-        "font": "sansmedium", "size": 1.0, "bold": False, "text": "#F2FDFF", "accent": "#FFFFFF",
-        "outline": "#5CE1FF", "outline_w": 0.012, "glow": "#1FB6FF", "glow_w": 0.22,
-        "hl": "colour", "mode": "line", "words": 3, "anim": "fade"}},
-    "glass": {"name": "Glass Box", "look": {
-        "font": "sansmedium", "size": 0.95, "bold": False, "text": "#FFFFFF", "accent": "#8FD3FF",
-        "box": "#0B0F14", "box_a": 0.72, "box_r": 0.38, "box_pad": 0.28,
-        "hl": "colour", "mode": "line", "words": 3, "anim": "fade"}},
+    "minimal": {"name": "Minimal", "look": {
+        "font": "sansmedium", "size": 0.9, "bold": False, "spacing": 0.05, "text": "#E4E8EE", "accent": "#FFFFFF",
+        "outline_w": 0.05, "shadow_w": 0.06, "hl": "colour", "mode": "line", "words": 4, "anim": "fade"}},
     "subtitle": {"name": "Subtitle", "look": {
-        "font": "sansmedium", "size": 0.88, "bold": False, "text": "#FFFFFF", "accent": "#FFC857",
-        "box": "#000000", "box_a": 0.6, "box_r": 0.16,
+        "font": "sansmedium", "size": 0.88, "bold": False, "text": "#FFFFFF", "accent": "#FFD27A",
+        "box": "#0A0C10", "box_a": 0.58, "box_r": 0.3, "box_pad": 0.24,
         "hl": "colour", "mode": "line", "words": 4, "anim": "fade"}},
-    "arch": {"name": "Arch", "look": {"grad_a": "#FFFFFF", "grad_b": "#D3D9E3", 
-        "font": "sansblack", "size": 1.1, "bold": False, "text": "#FFFFFF", "accent": "#FFE29A", "acc_b": "#F2A23A",
-        "outline": "#000000", "outline_w": 0.035, "shadow": "#000000", "shadow_w": 0.025,
-        "hl": "colour", "mode": "arch", "arc": 13.0, "words": 3, "anim": "pop"}},
+    "documentary": {"name": "Documentary", "look": {
+        "font": "serifmedium", "size": 0.9, "bold": False, "spacing": 0.04, "text": "#E6E1D6", "accent": "#FFFFFF",
+        "outline_w": 0.05, "shadow_w": 0.06, "hl": "colour", "mode": "line", "words": 4, "anim": "fadeup"}},
     "editorial": {"name": "Editorial", "look": {
-        "font": "serifmedium", "size": 0.86, "bold": False, "spacing": 0.03,
-        "text": "#F4F1EA", "accent": "#E2B755", "outline": "#000000", "outline_w": 0.02, "shadow": "#000000", "shadow_w": 0.02,
-        "hl": "colour", "mode": "reveal", "words": 5, "anim": "fade"}},
-    "chips": {"name": "Chips", "look": {
-        "font": "sansmedium", "size": 0.92, "bold": False, "text": "#FFFFFF", "accent": "#7B6CFF",
-        "box": "#12151C", "box_a": 0.84, "box_r": 0.42,
+        "font": "serifmedium", "size": 0.9, "bold": False, "spacing": 0.03, "text": "#F6F2EA", "accent": "#F3DA9A",
+        "acc_b": "#C99A3E", "outline_w": 0.05, "shadow_w": 0.06, "hl": "colour", "mode": "reveal", "words": 4, "anim": "fade"}},
+
+    # creator
+    "boldpop": {"name": "Bold Pop", "look": {
+        "font": "sansblack", "size": 1.12, "bold": False, "text": "#FFFFFF", "accent": "#FFE29A", "acc_b": "#F2A23A",
+        "grad_a": "#FFFFFF", "grad_b": "#D5DBE5", "outline_w": 0.05, "shadow_w": 0.06,
+        "hl": "colour", "mode": "line", "words": 2, "anim": "pop"}},
+    "creator": {"name": "Creator", "look": {
+        "font": "sansblack", "size": 1.0, "bold": False, "text": "#FFFFFF", "accent": "#FFD23F", "pill_text": "#111111",
+        "outline_w": 0.05, "shadow_w": 0.06, "box_pad": 0.2, "upper": True,
         "hl": "colour", "mode": "chip", "words": 3, "anim": "pop"}},
-    "paperink": {"name": "Paper", "look": {
-        "font": "serifmedium", "size": 0.86, "bold": False, "text": "#16161A", "accent": "#C0392B",
-        "box": "#FAF7F0", "box_a": 0.96, "box_r": 0.2, "box_pad": 0.26,
-        "hl": "colour", "mode": "line", "words": 4, "anim": "fade"}},
-    "story": {"name": "Story", "look": {"grad_a": "#FFF8EE", "grad_b": "#EBCFA6", 
-        "font": "menberemedium", "size": 0.98, "bold": False, "text": "#FFF6EA", "accent": "#FFB86B",
-        "outline": "#000000", "outline_w": 0.025, "shadow": "#000000", "shadow_w": 0.02,
-        "hl": "colour", "mode": "line", "words": 4, "anim": "fade"}},
-    "duo": {"name": "Two Line", "look": {"grad_a": "#FFFFFF", "grad_b": "#D3D9E3", 
-        "font": "sansblack", "size": 1.04, "bold": False, "text": "#FFFFFF", "accent": "#FFE29A", "acc_b": "#F2A23A",
-        "outline": "#000000", "outline_w": 0.035, "shadow": "#000000", "shadow_w": 0.025,
-        "hl": "colour", "mode": "line", "words": 5, "rows": 2, "anim": "slide",
-        "wrap": 0.72, "line_gap": 1.12, "stagger": 0.09, "exit": 90}},
-    # 1.73 kinetic pack, redrawn: the big word Black in the accent with a soft glow,
-    # the small words in the Medium weight (real size contrast)
-    "reels": {"name": "Reels", "look": {
-        "font": "sansblack", "size": 1.0, "bold": False, "text": "#FFFFFF", "accent": "#FF6B5E", "acc_b": "#D90021", "small_font": "sansmedium",
-        "glow": "#B3001B", "glow_w": 0.09, "outline": "#000000", "outline_w": 0.02, "shadow": "#000000", "shadow_w": 0.02,
-        "hl": "none", "mode": "reels", "words": 4, "anim": "auto"}},
-    "reelsgold": {"name": "Reels Gold", "look": {
-        "font": "serifblack", "size": 1.0, "bold": False, "text": "#F6F1E7", "accent": "#FFEBB0", "acc_b": "#C08A2B", "small_font": "serifmedium",
-        "grad_a": "#FFE7A8", "grad_b": "#C9922E",
-        "glow": "#6B4300", "glow_w": 0.08, "outline": "#000000", "outline_w": 0.02, "shadow": "#000000", "shadow_w": 0.02,
-        "hl": "none", "mode": "reels", "words": 4, "anim": "auto"}},
-    "kinetic": {"name": "Kinetic", "look": {"grad_a": "#FFFFFF", "grad_b": "#D3D9E3", 
-        "font": "sanscondblack", "size": 1.0, "bold": False, "text": "#FFFFFF", "accent": "#86F2C4", "acc_b": "#1FAE74", "row_fonts": ["sanscondblack", "sansmedium"],
-        "outline": "#000000", "outline_w": 0.02, "shadow": "#000000", "shadow_w": 0.025,
-        "hl": "none", "mode": "kinetic", "words": 4, "anim": "auto"}},
-    "kineticpop": {"name": "Kinetic Pop", "look": {"grad_a": "#FFFFFF", "grad_b": "#D3D9E3", 
-        "font": "sansblack", "size": 1.0, "bold": False, "text": "#FFFFFF", "accent": "#FFE29A", "acc_b": "#F2A23A", "row_fonts": ["sansblack", "sanslight"],
-        "outline": "#000000", "outline_w": 0.025, "shadow": "#000000", "shadow_w": 0.03,
-        "hl": "none", "mode": "kinetic", "words": 4, "anim": "auto"}},
-    "bouncy": {"name": "Bouncy", "look": {"grad_a": "#FFFFFF", "grad_b": "#D3D9E3", 
-        "font": "sansblack", "size": 1.08, "bold": False, "text": "#FFFFFF", "accent": "#FFA3BA", "acc_b": "#F0446F",
-        "outline": "#000000", "outline_w": 0.035, "shadow": "#000000", "shadow_w": 0.03,
-        "hl": "colour", "mode": "line", "words": 2, "anim": "bounce"}},
-    "flicker": {"name": "Flicker", "look": {"grad_a": "#FFFFFF", "grad_b": "#D3D9E3", 
-        "font": "sansmedium", "size": 1.0, "bold": False, "text": "#FFFFFF", "accent": "#FF8A8E", "acc_b": "#D9223A",
-        "glow": "#FF2D3A", "glow_w": 0.12, "outline": "#000000", "outline_w": 0.02,
-        "hl": "colour", "mode": "line", "words": 3, "anim": "flicker"}},
-    "snap": {"name": "Snap", "look": {"grad_a": "#FFFFFF", "grad_b": "#D3D9E3", 
-        "font": "sansblack", "size": 1.18, "bold": False, "text": "#FFFFFF", "accent": "#86F2C4", "acc_b": "#1FAE74",
-        "outline": "#000000", "outline_w": 0.035, "shadow": "#000000", "shadow_w": 0.03,
+    "bouncy": {"name": "Bouncy", "look": {
+        "font": "sansblack", "size": 1.06, "bold": False, "text": "#FFFFFF", "accent": "#FF4F8B", "pill_text": "#FFFFFF",
+        "outline_w": 0.05, "shadow_w": 0.06, "box_pad": 0.2,
+        "hl": "colour", "mode": "chip", "words": 2, "anim": "bounce"}},
+    "limepunch": {"name": "Lime Punch", "look": {
+        "font": "sanscondblack", "size": 1.15, "bold": False, "text": "#FFFFFF", "accent": "#B8F34A", "pill_text": "#0E1A00",
+        "outline_w": 0.05, "shadow_w": 0.06, "box_pad": 0.18,
+        "hl": "colour", "mode": "chip", "words": 2, "anim": "snap"}},
+    "snap": {"name": "Snap", "look": {
+        "font": "sansblack", "size": 1.22, "bold": False, "text": "#FFFFFF", "accent": "#86F2C4", "acc_b": "#1FAE74",
+        "grad_a": "#FFFFFF", "grad_b": "#D5DBE5", "outline_w": 0.05, "shadow_w": 0.06,
         "hl": "colour", "mode": "word", "words": 1, "anim": "snap"}},
-    # gold / luxury: a gradient from light to deep gold, serif, a warm soft glow
-    "luxgold": {"name": "Luxury Gold", "look": {
-        "font": "serifblack", "size": 0.98, "bold": False, "spacing": 0.02, "text": "#E9C46A", "accent": "#FFF1C9",
-        "grad_a": "#FFE7A8", "grad_b": "#B98326",
-        "glow": "#5A3A00", "glow_w": 0.1, "outline": "#140C00", "outline_w": 0.02, "shadow": "#000000", "shadow_w": 0.02,
-        "hl": "colour", "mode": "reveal", "words": 3, "anim": "fadeup"}},
-    "goldbox": {"name": "Gold Box", "look": {
-        "font": "sansmedium", "size": 0.95, "bold": False, "text": "#FFFFFF", "accent": "#E9C46A",
-        "box": "#0B0A08", "box_a": 0.8, "box_r": 0.3, "box_pad": 0.26,
-        "hl": "colour", "mode": "line", "words": 3, "anim": "slide"}},
-    "royal": {"name": "Royal", "look": {"grad_a": "#FFF3CF", "grad_b": "#D4AA55", 
-        "font": "serifmedium", "size": 1.02, "bold": False, "spacing": 0.02, "text": "#F3E3B5", "accent": "#FFD27A",
-        "outline": "#1A1200", "outline_w": 0.025, "shadow": "#000000", "shadow_w": 0.025,
-        "hl": "colour", "mode": "reveal", "words": 3, "anim": "blur"}},
-    "goldword": {"name": "Gold Word", "look": {
-        "font": "serifblack", "size": 1.25, "bold": False, "text": "#E9C46A", "accent": "#FFF1C9",
-        "grad_a": "#FFE7A8", "grad_b": "#B98326",
-        "glow": "#5A3A00", "glow_w": 0.12, "outline": "#140C00", "outline_w": 0.02,
-        "hl": "colour", "mode": "word", "words": 1, "anim": "zoom"}},
-    "sweep": {"name": "Sweep", "look": {"grad_a": "#FFFFFF", "grad_b": "#D3D9E3", 
-        "font": "sansblack", "size": 1.05, "bold": False, "text": "#FFFFFF", "accent": "#A6F1FF", "acc_b": "#2EA8FF",
-        "outline": "#000000", "outline_w": 0.035, "shadow": "#000000", "shadow_w": 0.025,
-        "hl": "fill", "mode": "line", "words": 3, "anim": "pop"}},
-    "limepunch": {"name": "Lime Punch", "look": {"grad_a": "#FFFFFF", "grad_b": "#D3D9E3", 
-        "font": "sanscondblack", "size": 1.2, "bold": False, "text": "#FFFFFF", "accent": "#DBFF85", "acc_b": "#6CC424",
-        "outline": "#000000", "outline_w": 0.035, "shadow": "#000000", "shadow_w": 0.03,
-        "hl": "colour", "mode": "line", "words": 2, "anim": "snap"}},
-    "hotpink": {"name": "Hot Pink", "look": {"grad_a": "#FFFFFF", "grad_b": "#D3D9E3", 
-        "font": "sansblack", "size": 1.05, "bold": False, "text": "#FFFFFF", "accent": "#FFA6CA", "acc_b": "#DE2F78",
-        "glow": "#C2185B", "glow_w": 0.08, "outline": "#000000", "outline_w": 0.03,
-        "hl": "colour", "mode": "line", "words": 3, "anim": "bounce"}},
+    "comic": {"name": "Comic", "look": {
+        "font": "washra", "size": 1.12, "text": "#FFFFFF", "accent": "#FF9A7A", "acc_b": "#F0533A",
+        "outline_w": 0.05, "shadow_w": 0.06, "hl": "colour", "mode": "line", "words": 2, "anim": "pop"}},
+    "sweep": {"name": "Sweep", "look": {
+        "font": "sansblack", "size": 1.05, "bold": False, "text": "#FFFFFF", "accent": "#7FE3FF",
+        "outline_w": 0.05, "shadow_w": 0.06, "hl": "fill", "mode": "line", "words": 3, "anim": "pop"}},
+    "arch": {"name": "Arch", "look": {
+        "font": "sansblack", "size": 1.1, "bold": False, "text": "#FFFFFF", "accent": "#FFE29A", "acc_b": "#F2A23A",
+        "grad_a": "#FFFFFF", "grad_b": "#D5DBE5", "outline_w": 0.05, "shadow_w": 0.06,
+        "hl": "colour", "mode": "arch", "arc": 16.0, "words": 3, "anim": "pop"}},
+
+    # colour
+    "gradient": {"name": "Gradient", "look": {
+        "font": "sansblack", "size": 1.06, "bold": False, "text": "#FFFFFF", "accent": "#FFFFFF",
+        "grad_a": "#FFD36B", "grad_b": "#FF5F3D", "outline_w": 0.05, "shadow_w": 0.06,
+        "hl": "colour", "mode": "line", "words": 3, "anim": "pop"}},
     "ocean": {"name": "Ocean", "look": {
         "font": "sansblack", "size": 1.05, "bold": False, "text": "#FFFFFF", "accent": "#FFFFFF",
-        "grad_a": "#8FF0FF", "grad_b": "#3B82F6", "outline": "#00142B", "outline_w": 0.03, "shadow": "#000000", "shadow_w": 0.02,
-        "hl": "none", "mode": "line", "words": 3, "anim": "fadeup"}},
+        "grad_a": "#9AF2FF", "grad_b": "#2F7BF6", "outline_w": 0.05, "shadow_w": 0.06,
+        "hl": "colour", "mode": "line", "words": 3, "anim": "fadeup"}},
     "fire": {"name": "Fire", "look": {
         "font": "sansblack", "size": 1.1, "bold": False, "text": "#FFFFFF", "accent": "#FFFFFF",
-        "grad_a": "#FFE08A", "grad_b": "#FF5A1F", "glow": "#B32400", "glow_w": 0.09,
-        "outline": "#1F0500", "outline_w": 0.025,
-        "hl": "none", "mode": "line", "words": 2, "anim": "rampup"}},
-    "ice": {"name": "Ice", "look": {"grad_a": "#FFFFFF", "grad_b": "#B5E0FF", 
-        "font": "sansmedium", "size": 1.0, "bold": False, "text": "#F2FAFF", "accent": "#9BDBFF",
-        "glow": "#1E88E5", "glow_w": 0.16, "outline": "#06243A", "outline_w": 0.015,
+        "grad_a": "#FFE9A0", "grad_b": "#FF4F1A", "glow": "#9E1F00", "glow_w": 0.1,
+        "hl": "colour", "mode": "line", "words": 2, "anim": "rampup"}},
+    "hotpink": {"name": "Hot Pink", "look": {
+        "font": "sansblack", "size": 1.05, "bold": False, "text": "#FFFFFF", "accent": "#FFA6CA", "acc_b": "#DE2F78",
+        "glow": "#B0124F", "glow_w": 0.1, "hl": "colour", "mode": "line", "words": 3, "anim": "bounce"}},
+    "story": {"name": "Story", "look": {
+        "font": "menberemedium", "size": 1.0, "bold": False, "text": "#FFF8EE", "accent": "#FFC48A", "acc_b": "#F08A3C",
+        "grad_a": "#FFF8EE", "grad_b": "#EBD2AE", "outline_w": 0.05, "shadow_w": 0.06,
+        "hl": "colour", "mode": "line", "words": 4, "anim": "fade"}},
+
+    # neon
+    "neonglow": {"name": "Neon Glow", "look": {
+        "font": "sansmedium", "size": 1.02, "bold": False, "text": "#FFFFFF", "accent": "#FFFFFF",
+        "grad_a": "#FFFFFF", "grad_b": "#A8EBFF", "glow": "#1FA8FF", "glow_w": 0.2,
+        "hl": "colour", "mode": "line", "words": 3, "anim": "fade"}},
+    "flicker": {"name": "Flicker", "look": {
+        "font": "sansmedium", "size": 1.02, "bold": False, "text": "#FFFFFF", "accent": "#FFC2C4",
+        "grad_a": "#FFFFFF", "grad_b": "#FFC9CC", "glow": "#FF2D3A", "glow_w": 0.16,
+        "hl": "colour", "mode": "line", "words": 3, "anim": "flicker"}},
+    "ice": {"name": "Ice", "look": {
+        "font": "sansmedium", "size": 1.0, "bold": False, "spacing": 0.03, "text": "#FFFFFF", "accent": "#FFFFFF",
+        "grad_a": "#FFFFFF", "grad_b": "#B8E2FF", "glow": "#1E7FE0", "glow_w": 0.14,
         "hl": "colour", "mode": "line", "words": 3, "anim": "blurzoom"}},
     "retrowave": {"name": "Retro Wave", "look": {
         "font": "sansblack", "size": 1.05, "bold": False, "text": "#FFFFFF", "accent": "#FFFFFF",
-        "grad_a": "#FF7AD9", "grad_b": "#6FE6FF", "glow": "#6D3FD6", "glow_w": 0.14,
-        "hl": "none", "mode": "line", "words": 3, "anim": "glow"}},
+        "grad_a": "#FF8AD8", "grad_b": "#7CE8FF", "glow": "#6D3FD6", "glow_w": 0.14,
+        "hl": "colour", "mode": "line", "words": 3, "anim": "glow"}},
     "hacker": {"name": "Hacker", "look": {
-        "font": "hibur", "size": 0.9, "text": "#7CFF9B", "accent": "#E6FFE9",
-        "glow": "#00B33C", "glow_w": 0.1,
+        "font": "hibur", "size": 0.95, "text": "#8DFFA9", "accent": "#FFFFFF", "glow": "#00501C", "glow_w": 0.16,
         "hl": "colour", "mode": "line", "words": 4, "anim": "typewriter"}},
-    "minimal": {"name": "Minimal", "look": {
-        "font": "sansmedium", "size": 0.86, "bold": False, "text": "#FFFFFF", "accent": "#FFFFFF",
-        "outline": "#000000", "outline_w": 0.02, "shadow": "#000000", "shadow_w": 0.02,
-        "hl": "none", "mode": "reveal", "words": 5, "anim": "fade"}},
-    "documentary": {"name": "Documentary", "look": {
-        "font": "serifmedium", "size": 0.86, "bold": False, "text": "#FFFFFF", "accent": "#E2B755",
-        "box": "#000000", "box_a": 0.5, "box_r": 0.1,
-        "hl": "colour", "mode": "line", "words": 5, "anim": "fade"}},
-    "newsbar": {"name": "News Bar", "look": {
-        "font": "sansmedium", "size": 0.9, "bold": False, "text": "#FFFFFF", "accent": "#FFD27A",
-        "box": "#B3122E", "box_a": 0.94, "box_r": 0.1,
-        "hl": "colour", "mode": "line", "words": 4, "anim": "slide"}},
+
+    # gold
+    "luxgold": {"name": "Luxury Gold", "look": {
+        "font": "serifblack", "size": 1.0, "bold": False, "spacing": 0.03, "text": "#E9C46A", "accent": "#FFF6DA",
+        "grad_a": "#FFEDB5", "grad_b": "#B07A1E", "glow": "#4A2E00", "glow_w": 0.1, "outline_w": 0.05, "shadow_w": 0.06,
+        "hl": "colour", "mode": "reveal", "words": 3, "anim": "fadeup"}},
+    "royal": {"name": "Royal", "look": {
+        "font": "serifmedium", "size": 1.0, "bold": False, "spacing": 0.06, "text": "#F3E3B5", "accent": "#FFFFFF",
+        "grad_a": "#FFF3CF", "grad_b": "#CFA24C", "glow": "#3A2400", "glow_w": 0.12, "outline_w": 0.05, "shadow_w": 0.06,
+        "hl": "colour", "mode": "reveal", "words": 3, "anim": "blur"}},
+    "goldword": {"name": "Gold Word", "look": {
+        "font": "serifblack", "size": 1.26, "bold": False, "spacing": 0.02, "text": "#E9C46A", "accent": "#FFF6DA",
+        "grad_a": "#FFEDB5", "grad_b": "#B07A1E", "glow": "#4A2E00", "glow_w": 0.12, "outline_w": 0.05, "shadow_w": 0.06,
+        "hl": "colour", "mode": "word", "words": 1, "anim": "zoom"}},
+    "archgold": {"name": "Arch Gold", "look": {
+        "font": "serifblack", "size": 1.08, "bold": False, "text": "#E9C46A", "accent": "#FFF6DA",
+        "grad_a": "#FFEDB5", "grad_b": "#B07A1E", "outline_w": 0.05, "shadow_w": 0.06,
+        "hl": "colour", "mode": "arch", "arc": 16.0, "words": 3, "anim": "pop"}},
+    "goldbox": {"name": "Gold Box", "look": {
+        "font": "serifmedium", "size": 0.95, "bold": False, "spacing": 0.03, "text": "#F6F1E7", "accent": "#F3DA9A",
+        "acc_b": "#C99A3E", "box": "#0B0A08", "box_a": 0.78, "box_r": 0.3, "box_pad": 0.28,
+        "hl": "colour", "mode": "line", "words": 3, "anim": "slide"}},
+    "goldchips": {"name": "Gold Chips", "look": {
+        "font": "sansmedium", "size": 0.95, "bold": False, "text": "#F6F1E7", "accent": "#C9922E",
+        "box": "#14100A", "box_a": 0.88, "box_r": 0.42, "hl": "colour", "mode": "chip", "words": 3, "anim": "pop"}},
+
+    # boxes
+    "glass": {"name": "Glass Box", "look": {
+        "font": "sansmedium", "size": 0.95, "bold": False, "text": "#FFFFFF", "accent": "#9FDBFF",
+        "box": "#0B0F14", "box_a": 0.55, "box_r": 0.42, "box_pad": 0.3,
+        "hl": "colour", "mode": "line", "words": 3, "anim": "fade"}},
+    "paperink": {"name": "Paper", "look": {
+        "font": "serifmedium", "size": 0.88, "bold": False, "text": "#1A1A1E", "accent": "#B3261E",
+        "box": "#FAF7F0", "box_a": 0.97, "box_r": 0.22, "box_pad": 0.28,
+        "hl": "colour", "mode": "line", "words": 4, "anim": "fade"}},
     "sticker": {"name": "Sticker", "look": {
         "font": "sansblack", "size": 1.0, "bold": False, "text": "#111111", "accent": "#E11D48",
-        "box": "#FFFFFF", "box_a": 0.97, "box_r": 0.4, "box_pad": 0.26,
+        "box": "#FFFFFF", "box_a": 0.98, "box_r": 0.45, "box_pad": 0.26,
         "hl": "colour", "mode": "line", "words": 3, "anim": "pop"}},
+    "newsbar": {"name": "News Bar", "look": {
+        "font": "sansmedium", "size": 0.9, "bold": False, "text": "#FFFFFF", "accent": "#FFD27A",
+        "box": "#B3122E", "box_a": 0.95, "box_r": 0.12, "box_pad": 0.24,
+        "hl": "colour", "mode": "line", "words": 4, "anim": "slide"}},
+    "chips": {"name": "Chips", "look": {
+        "font": "sansmedium", "size": 0.92, "bold": False, "text": "#FFFFFF", "accent": "#6F5BFF",
+        "box": "#12151C", "box_a": 0.82, "box_r": 0.42, "hl": "colour", "mode": "chip", "words": 3, "anim": "pop"}},
     "candychips": {"name": "Candy Chips", "look": {
-        "font": "menberemedium", "size": 0.95, "bold": False, "text": "#FFFFFF", "accent": "#7B6CFF",
-        "box": "#FF7EB3", "box_a": 0.94, "box_r": 0.5,
-        "hl": "colour", "mode": "chip", "words": 3, "anim": "bounce"}},
-    "goldchips": {"name": "Gold Chips", "look": {
-        "font": "sansmedium", "size": 0.95, "bold": False, "text": "#FFFFFF", "accent": "#C9922E",
-        "box": "#14100A", "box_a": 0.9, "box_r": 0.42,
-        "hl": "colour", "mode": "chip", "words": 3, "anim": "pop"}},
-    "archgold": {"name": "Arch Gold", "look": {"grad_a": "#FFF1C9", "grad_b": "#D9AE57", 
-        "font": "serifblack", "size": 1.08, "bold": False, "text": "#FFFFFF", "accent": "#E9C46A",
-        "outline": "#140C00", "outline_w": 0.03, "shadow": "#000000", "shadow_w": 0.025,
-        "hl": "colour", "mode": "arch", "arc": 13.0, "words": 3, "anim": "pop"}},
-    "kineticice": {"name": "Kinetic Ice", "look": {"grad_a": "#FFFFFF", "grad_b": "#D3D9E3", 
-        "font": "sanscondblack", "size": 1.0, "bold": False, "text": "#FFFFFF", "accent": "#D2EEFF", "acc_b": "#4C9BFF", "row_fonts": ["sanscondblack", "sanslight"],
-        "outline": "#000000", "outline_w": 0.02, "shadow": "#000000", "shadow_w": 0.025,
-        "hl": "none", "mode": "kinetic", "words": 4, "anim": "auto"}},
-    "reelsblue": {"name": "Reels Blue", "look": {
-        "font": "sansblack", "size": 1.0, "bold": False, "text": "#FFFFFF", "accent": "#9AD8FF", "acc_b": "#2F6BFF", "small_font": "sansmedium",
-        "glow": "#0B3D91", "glow_w": 0.09, "outline": "#000000", "outline_w": 0.02, "shadow": "#000000", "shadow_w": 0.02,
-        "hl": "none", "mode": "reels", "words": 4, "anim": "auto"}},
-    "duogold": {"name": "Two Line Gold", "look": {"grad_a": "#FFFFFF", "grad_b": "#D3D9E3", 
-        "font": "serifblack", "size": 1.02, "bold": False, "text": "#FFFFFF", "accent": "#FFEBB0", "acc_b": "#C08A2B",
-        "outline": "#000000", "outline_w": 0.03, "shadow": "#000000", "shadow_w": 0.025,
-        "hl": "colour", "mode": "line", "words": 5, "rows": 2, "anim": "fadeup",
-        "wrap": 0.72, "line_gap": 1.12, "stagger": 0.09, "exit": 90}},
+        "font": "menberemedium", "size": 0.95, "bold": False, "text": "#FFFFFF", "accent": "#6F5BFF",
+        "box": "#FF7EB3", "box_a": 0.94, "box_r": 0.5, "hl": "colour", "mode": "chip", "words": 3, "anim": "bounce"}},
+
+    # hand
     "brush": {"name": "Brush", "look": {
-        "font": "tint", "size": 1.1, "text": "#FFFFFF", "accent": "#FFB86B",
-        "outline": "#000000", "outline_w": 0.025, "shadow": "#000000", "shadow_w": 0.03,
-        "hl": "colour", "mode": "line", "words": 3, "anim": "wave"}},
+        "font": "tint", "size": 1.14, "text": "#FFFFFF", "accent": "#FFC48A", "acc_b": "#F08A3C", "glow": "#2A1A0A", "glow_w": 0.12,
+        "outline_w": 0.05, "shadow_w": 0.06, "hl": "colour", "mode": "line", "words": 3, "anim": "wave"}},
     "handwritten": {"name": "Handwritten", "look": {
-        "font": "fantuwua", "size": 1.05, "text": "#FFFFFF", "accent": "#FF8FAB",
-        "shadow": "#000000", "shadow_w": 0.04,
-        "hl": "colour", "mode": "reveal", "words": 4, "anim": "fade"}},
+        "font": "fantuwua", "size": 1.1, "text": "#FFFFFF", "accent": "#FFB3C6", "glow": "#2A0A14", "glow_w": 0.12,
+        "outline_w": 0.05, "shadow_w": 0.06, "hl": "colour", "mode": "reveal", "words": 4, "anim": "fade"}},
+}
+
+# 1.94.84: the stacked looks were removed; a project or preset that still names
+# one opens with the closest one-line look
+TEMPLATE_ALIASES = {
+    "reels": "boldpop", "reelsgold": "luxgold", "reelsblue": "ocean",
+    "kinetic": "boldpop", "kineticpop": "boldpop", "kineticice": "ice",
+    "duo": "creator", "duogold": "royal",
 }
 
 
 def template(tid):
     """A template's look with the defaults filled in (None for an unknown id)."""
+    tid = TEMPLATE_ALIASES.get(tid, tid)
     t = TEMPLATES.get(tid)
     if not t:
         return None
@@ -2369,9 +2357,13 @@ def _tpl_arch(txts, font, size, width, height, o, look, bottom):
     R = (total / float(max(1, n - 1))) / step if n > 1 else 1e6
     cx, cy = _tpl_pos(size, width, height, o, bottom)
     out = []
+    at = 0.0
     for i in range(n):
-        a = (i - (n - 1) / 2.0) * step
+        # 1.94.84: each word right after the one before it along the curve
+        mid = at + ws[i] / 2.0
+        a = (mid - total / 2.0) / R
         out.append((cx + R * math.sin(a), cy - R * (1 - math.cos(a)), ws[i], -math.degrees(a)))
+        at += ws[i] + sp
     return out
 
 
@@ -2477,123 +2469,6 @@ def _row_spans(row, g, e, shown):
     return merged
 
 
-def mode_small(look):
-    return look.get("mode") == "reels"
-
-
-def _accent_index(g, txts, font, size, look):
-    """The word a caption leans on: the one the editor starred (★), else the
-    longest (on the screen) — usually the word that carries the meaning."""
-    for i, w in enumerate(g):
-        if w[0].startswith(EM):
-            return i
-    widths = [_tpl_width([x], font, size, look) for x in txts]
-    return max(range(len(txts)), key=lambda i: widths[i])
-
-
-def _fn_tag(fid):
-    """An inline font change to one of our weights (never made Bold by libass)."""
-    fam = FONTS.get(fid)
-    return ("\\fn%s\\b0" % fam) if fam else ""
-
-
-def _tpl_reels(g, txts, font, size, look, width, height, o, bottom, tcol_a, acol_a, s0, e):
-    """1.73 Reels emphasis: the words before the big one sit small above its
-    left edge, the words after it small below its right edge; the big word
-    pops in, glowing. (Our own layout, in the spirit of Reels text packs.)"""
-    ai = _accent_index(g, txts, font, size, look)
-    sfid = look.get("small_font") or ""
-    sfont = FONTS.get(sfid, font)
-    small = max(8, int(size * (0.56 if sfid else 0.62)))
-    big = int(size * (1.8 if sfid else 1.6))
-    bw = _tpl_width([txts[ai]], font, big, look)
-    if bw > width * 0.84:
-        big = max(small + 2, int(big * width * 0.84 / bw))
-        bw = _tpl_width([txts[ai]], font, big, look)
-    before, after = txts[:ai], txts[ai + 1:]
-    cx, cy = _tpl_pos(size, width, height, o, bottom)
-    # the block's middle stays where one line would be; rows around it
-    yb = cy - big * 0.50 - small * 0.42
-    ya = cy + big * 0.50 + small * 0.42
-    if not after:
-        cy, yb = cy + small * 0.45, cy + small * 0.45 - big * 0.50 - small * 0.42
-    if not before:
-        cy, ya = cy - small * 0.45, cy - small * 0.45 + big * 0.50 + small * 0.42
-    out = []
-    fade = "\\fad(160,120)"
-    left = cx - bw / 2.0
-    right = cx + bw / 2.0
-    if before:
-        sw = _tpl_width(before, sfont, small, look)
-        an, x = (4, left) if sw <= bw * 1.05 else (5, cx)
-        out.append("Dialogue: 0,%s,%s,R,,0,0,0,,%s{\\an%d\\pos(%d,%d)\\fs%d%s%s}%s" % (
-            _ts(s0), _ts(e), IN, an, round(x), round(yb), small, _fn_tag(sfid), fade, " ".join(t.lstrip(EM) for t in before)))
-    # the big word: pops in (a little blur that sharpens), in the accent colour
-    pop = "\\fscx45\\fscy45\\blur5\\t(0,200,0.55,\\fscx112\\fscy112\\blur0)\\t(200,300,1.3,\\fscx100\\fscy100)"
-    out.append("Dialogue: 0,%s,%s,S,,0,0,0,,%s{\\an5\\pos(%d,%d)\\fs%d\\1c%s&\\fad(90,120)%s}%s" % (
-        _ts(s0), _ts(e), IN, round(cx), round(cy), big, acol_a, pop, txts[ai].lstrip(EM)))
-    if after:
-        sw = _tpl_width(after, sfont, small, look)
-        an, x = (6, right) if sw <= bw * 1.05 else (5, cx)
-        out.append("Dialogue: 0,%s,%s,R,,0,0,0,,%s{\\an%d\\pos(%d,%d)\\fs%d%s%s}%s" % (
-            _ts(s0), _ts(e), _cont(0), an, round(x), round(ya), small, _fn_tag(sfid), fade, " ".join(t.lstrip(EM) for t in after)))
-    return out
-
-
-def _kinetic_rows(n):
-    """How many words on each row of a kinetic block (at most 3 rows)."""
-    r = min(3, n)
-    base, extra = divmod(n, r)
-    return [base + (1 if i < extra else 0) for i in range(r)]
-
-
-def _tpl_kinetic(g, txts, font, size, look, width, height, o, bottom, tcol_a, acol_a, s0, e):
-    """1.73 kinetic typography: the caption as 1-3 rows, each row scaled so
-    every row is exactly as wide as the block — short words become big. The
-    row with the word the caption leans on is in the accent colour. Rows open
-    one after the other (stretched in from flat)."""
-    counts = _kinetic_rows(len(txts))
-    rows, k = [], 0
-    for c in counts:
-        rows.append(list(range(k, k + c)))
-        k += c
-    target = width * (0.62 if height > width else 0.44)
-    rf = [f for f in (look.get("row_fonts") or []) if f in FONTS]
-    rfid = [rf[n % len(rf)] if rf else "" for n in range(len(rows))]
-    sizes, widths = [], []
-    for n, r in enumerate(rows):
-        w = _tpl_width([txts[i] for i in r], FONTS.get(rfid[n], font), size, look) or 1.0
-        f = max(0.55, min(2.6, target / w))
-        sizes.append(size * f)
-        widths.append(w * f)
-    gap = size * 0.06
-    total = sum(sz * 0.98 for sz in sizes) + gap * (len(rows) - 1)
-    room = height * 0.40
-    if total > room:
-        f = room / total
-        sizes = [sz * f for sz in sizes]
-        total = room
-    ai = _accent_index(g, txts, font, size, look)
-    cx, cy = _tpl_pos(size, width, height, o, bottom)
-    # the block ends where a one-line caption would end
-    top = cy + size * 0.59 - total
-    if top < height * 0.04:
-        top = height * 0.04
-    out = []
-    y = top
-    for n, (r, sz) in enumerate(zip(rows, sizes)):
-        h = sz * 0.98
-        col = acol_a if ai in r else tcol_a
-        delay = int(70 * n)
-        ent = "\\fscy6\\t(%d,%d,0.45,\\fscy100)" % (delay, delay + 210)
-        alpha = "\\alpha&HFF&\\t(%d,%d,\\alpha&H00&)" % (delay, delay + 1)
-        out.append("Dialogue: 0,%s,%s,S,,0,0,0,,%s{\\an5\\pos(%d,%d)\\fs%d%s\\1c%s&\\fad(0,140)%s%s}%s" % (
-            _ts(s0), _ts(e), IN if n == 0 else _cont(0), round(cx), round(y + h / 2.0), max(8, int(round(sz))),
-            _fn_tag(rfid[n]) if rfid[n] != look["font"] else "", col, alpha, ent, " ".join(txts[i].lstrip(EM) for i in r)))
-        y += h + gap
-    return out
-
-
 def _tpl_script(words, look, width, height, o):
     """Draw a caption template. Returns (dialogue lines, style lines)."""
     h = float(height)
@@ -2618,9 +2493,6 @@ def _tpl_script(words, look, width, height, o):
     styles = ["Style: S,%s,%d,%s,%s,%s,%s,%d,0,0,0,100,100,%.1f,0,1,%.1f,%.1f,%d,%d,%d,%d,1" % (
         font, size, tcol_a, acol_a, _ass_color(look["outline"], BLACK), _ass_color(look["shadow"], BLACK),
         bold, spc, bord, shad, align, ml, mr, mv)]
-    if mode_small(look):
-        # the small words of a Reels caption: like S, never glowing
-        styles.append(styles[0].replace("Style: S,", "Style: R,", 1))
     if look["glow"]:
         styles.append("Style: G,%s,%d,&HFF000000,&HFF000000,%s,&H00000000,%d,0,0,0,100,100,%.1f,0,1,%.1f,0,%d,%d,%d,%d,1" % (
             font, size, _ass_color(look["glow"], CYAN), bold, spc, size * look["glow_w"], align, ml, mr, mv))
@@ -2629,10 +2501,15 @@ def _tpl_script(words, look, width, height, o):
         bc = _ass_color_a(box_col, look["box_a"], BLACK)
         styles.append("Style: B,%s,%d,%s,%s,%s,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1" % (
             font, size, bc, bc, bc))
-        if look["mode"] == "chip":
-            ac = _ass_color_a(acol_hex, 1.0, BLACK)
-            styles.append("Style: C,%s,%d,%s,%s,%s,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1" % (
-                font, size, ac, ac, ac))
+    if look["mode"] == "chip":
+        ac = _ass_color_a(acol_hex, 1.0, BLACK)
+        styles.append("Style: C,%s,%d,%s,%s,%s,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1" % (
+            font, size, ac, ac, ac))
+        if not box_col:
+            # 1.94.84 pill: the spoken word's text on its pill (no halo on the pill)
+            kt = _ass_color(look.get("pill_text") or "#111111", BLACK)
+            styles.append("Style: K,%s,%d,%s,%s,&H00000000,&H00000000,%d,0,0,0,100,100,%.1f,0,1,0,0,%d,%d,%d,%d,1" % (
+                font, size, kt, kt, bold, spc, align, ml, mr, mv))
     mode = look["mode"]
     NW = 1 if mode == "word" else (o["words"] or look["words"])
     groups = _phrases(words, NW, o)
@@ -2710,50 +2587,79 @@ def _tpl_script(words, look, width, height, o):
                     _ts(s0), _ts(e), IN + anim, round(cx), round(cy), tag, x.lstrip(EM),
                     "{\\fscx100\\fscy100}" if big else ""))
         elif mode == "chip":
-            places = _place(txts, font, size, width, height, o, bottom, gap=0.9)
-            pad = size * look["box_pad"]
-            for i, x in enumerate(txts):
-                cx, cy, tw = places[i]
-                pw = tw + 2 * pad
-                ph = size * 1.10
-                lines.append("Dialogue: 0,%s,%s,B,,0,0,0,,%s{\\an7\\pos(%d,%d)\\bord0\\shad0\\fad(110,80)\\p1}%s" % (
-                    _ts(s0), _ts(e), IN if i == 0 else _cont(0),
-                    round(cx - pw / 2), round(cy - ph / 2), _pill(pw, ph, ph * 0.32)))
+            pill = not box_col
+            gap = 0.9 if not pill else 0.55
+            # 1.94.84: always ONE line - a phrase too wide is drawn smaller, not broken
+            sz = size
+            if o.get("lines") != 2:
+                sp = _text_w(" ", font, size) + size * gap * 0.25
+                full = sum(_text_w(x.lstrip(EM), font, size) for x in txts) + sp * (len(txts) - 1)
+                if full > width * 0.86:
+                    sz = max(8, int(size * width * 0.86 / full))
+            fs = ("\\fs%d" % sz) if sz != size else ""
+            places = _place(txts, font, sz, width, height, o, bottom, gap=gap)
+            pad = sz * look["box_pad"]
+            ph = sz * 1.10
+            if not pill:
+                for i, x in enumerate(txts):
+                    cx, cy, tw = places[i]
+                    pw = tw + 2 * pad
+                    lines.append("Dialogue: 0,%s,%s,B,,0,0,0,,%s{\\an7\\pos(%d,%d)\\bord0\\shad0\\fad(110,80)\\p1}%s" % (
+                        _ts(s0), _ts(e), IN if i == 0 else _cont(0),
+                        round(cx - pw / 2), round(cy - ph / 2), _pill(pw, ph, ph * 0.32)))
+            spans = []
             for i, w in enumerate(g):
                 ws = s0 if i == 0 else w[1]
                 we = g[i + 1][1] if i + 1 < len(g) else e
+                spans.append((ws, we))
                 if we <= ws:
                     continue
                 cx, cy, tw = places[i]
                 pw = tw + 2 * pad
-                ph = size * 1.10
                 lines.append("Dialogue: 1,%s,%s,C,,0,0,0,,%s{\\an7\\pos(%d,%d)\\bord0\\shad0\\p1}%s" % (
-                    _ts(ws), _ts(we), _cont(ws - s0),
+                    _ts(ws), _ts(we), (IN if pill and i == 0 else _cont(ws - s0)),
                     round(cx - pw / 2), round(cy - ph / 2), _pill(pw, ph, ph * 0.32)))
             for i, x in enumerate(txts):
                 cx, cy, tw = places[i]
-                lines.append("Dialogue: 2,%s,%s,S,,0,0,0,,%s{\\an5\\pos(%d,%d)\\fad(110,80)}%s" % (
-                    _ts(s0), _ts(e), IN if i == 0 else _cont(0), round(cx), round(cy), x.lstrip(EM)))
-        elif mode == "reels":
-            lines += _tpl_reels(g, txts, font, size, look, width, height, o, bottom, tcol_a, acol_a, s0, e)
-        elif mode == "kinetic":
-            lines += _tpl_kinetic(g, txts, font, size, look, width, height, o, bottom, tcol_a, acol_a, s0, e)
+                word = x.lstrip(EM).upper() if look["upper"] else x.lstrip(EM)
+                if not pill:
+                    lines.append("Dialogue: 2,%s,%s,S,,0,0,0,,%s{\\an5\\pos(%d,%d)%s\\fad(110,80)}%s" % (
+                        _ts(s0), _ts(e), IN if i == 0 else _cont(0), round(cx), round(cy), fs, word))
+                    continue
+                # the pill: the word in its own colour while it is said, plain before and after
+                ws, we = spans[i]
+                parts = [(s0, ws, "S"), (ws, we, "K"), (we, e, "S")]
+                first = True
+                for a_, b_, st_ in parts:
+                    if b_ - a_ <= 0.01:
+                        continue
+                    lead = IN if (i == 0 and first and a_ <= s0 + 0.001) else _cont(a_ - s0)
+                    lines.append("Dialogue: 2,%s,%s,%s,,0,0,0,,%s{\\an5\\pos(%d,%d)%s}%s" % (
+                        _ts(a_), _ts(b_), st_, lead, round(cx), round(cy), fs, word))
+                    first = False
         else:  # arch
-            places = _tpl_arch(txts, font, size, width, height, o, look, bottom)
+            # 1.94.84: every word is its own line (a line has ONE position: the
+            # whole phrase was drawn from the first word's place and ran off the
+            # frame), and the curve is never wider than the frame allows
+            sz = size
+            sp = _text_w(" ", font, size)
+            full = sum(_text_w(x.lstrip(EM), font, size) for x in txts) + sp * (len(txts) - 1)
+            if full > width * 0.78:
+                sz = max(8, int(size * width * 0.78 / full))
+            fs = ("\\fs%d" % sz) if sz != size else ""
+            places = _tpl_arch(txts, font, sz, width, height, o, look, bottom)
             for i, w in enumerate(g):
                 ws = s0 if i == 0 else w[1]
                 we = g[i + 1][1] if i + 1 < len(g) else e
                 if we <= ws:
                     continue
-                cells = []
                 for j, x in enumerate(txts):
                     cx, cy, tw, rot = places[j]
                     col = acol_a if j == i else tcol_a
-                    cells.append("{\\1c%s&\\an5\\pos(%d,%d)\\frz%.2f}%s" % (
-                        col, round(cx), round(cy), rot, x.lstrip(EM)))
-                body = " ".join(cells)
-                lines.append("Dialogue: 0,%s,%s,S,,0,0,0,,%s%s" % (
-                    _ts(ws), _ts(we), (IN + "{\\an5}") if i == 0 else _cont(ws - s0), body))
+                    lead = IN if (i == 0 and j == 0) else _cont(ws - s0)
+                    # (the turn in its own block: the entrance code clears the first block's \\frz)
+                    lines.append("Dialogue: 0,%s,%s,S,,0,0,0,,%s{\\an5\\pos(%d,%d)%s}{\\frz%.2f\\1c%s&}%s" % (
+                        _ts(ws), _ts(we), lead, round(cx), round(cy), fs, rot, col, x.lstrip(EM)))
     if look["glow"]:
         # the glow layer: the same text, blurred and thick-outlined, behind the
         # words (the same trick the neon style uses)
