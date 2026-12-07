@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.94.82');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.94.83');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -2607,8 +2607,8 @@ await t('4f0. 1.94.39 the panel Customize: four sections (one open at a time), a
     assert.strictEqual(p.evalVm('styleOpts("bounce").lines'), 2);
     // Highlight word: a colour dot, on / off
     secs().find((b) => b.dataset.sec === 'emph').fire('click');
-    find(p.els('styleOpts'), (n) => n.dataset && n.dataset.value === '#FF3B30').fire('click');
-    assert.strictEqual(p.evalVm('styleOpts("bounce").color'), '#FF3B30');
+    find(p.els('styleOpts'), (n) => n.dataset && n.dataset.value === '#FF5A5F').fire('click');
+    assert.strictEqual(p.evalVm('styleOpts("bounce").color'), '#FF5A5F');
     rows().find((r) => /Highlight|ማጉላት/.test(label(r))).children[1].children.find((b) => b.dataset.value === 'off').fire('click');
     assert.strictEqual(p.evalVm('styleOpts("bounce").emph'), 'off');
     // 1.94.40 Outline & shadow: Auto until moved, then the editor's own
@@ -2677,7 +2677,7 @@ await t('4f. caption styles (1.11): strip, choice remembered, styled layer place
     // the templates (1.66): their own group, their own font, the choice is remembered
     const tpl = Array.from(chips).find((b) => b.dataset.style === 'boldpop');
     assert.ok(tpl, 'the templates are in the strip');
-    assert.strictEqual(p.evalVm('styleOpts("boldpop").font'), 'yebse', 'a template starts on its own font');
+    assert.strictEqual(p.evalVm('styleOpts("boldpop").font'), 'sansblack', 'a template starts on its own font');
     tpl.fire('click');
     assert.strictEqual(p.evalVm('STYLE'), 'boldpop');
     assert.strictEqual(JSON.parse(storage.getItem('amh.settings')).style, 'boldpop', 'the template is remembered');
@@ -2813,7 +2813,7 @@ await t('4g. customize (1.12): colour, size, position, words, box remembered per
     assert.deepStrictEqual(JSON.parse(p.evalVm('JSON.stringify(__live)')), [{ size: 1.45 }], 'the Studio sees it while it moves');
     assert.strictEqual(rows[1].children[1].children[1].textContent, '145%');
     sizeIn.fire('change');
-    pick(3, '#FF3B30');
+    pick(3, '#FF5A5F');
     pick(7, 'slide');
     pick(5, 'off');
     pick(0, 'serif');
@@ -2823,7 +2823,7 @@ await t('4g. customize (1.12): colour, size, position, words, box remembered per
     rows[6].children[1].fire('click');                       // Box switch on
     await settle();
     const saved = JSON.parse(storage.getItem('amh.settings')).styleOpts.bold;
-    assert.deepStrictEqual(saved, { color: '#FF3B30', text: '', size: 1.45, pos: 'safe', y: null, words: 2, box: true, font: 'serif', anim: 'slide', emph: 'off', lines: 2, outline: null, outline_col: '', shadow: null, box_col: '', box_a: null, box_r: null }, 'remembered for this style');
+    assert.deepStrictEqual(saved, { color: '#FF5A5F', text: '', size: 1.45, pos: 'safe', y: null, words: 2, box: true, font: 'serif', anim: 'slide', emph: 'off', lines: 2, outline: null, outline_col: '', shadow: null, box_col: '', box_a: null, box_r: null }, 'remembered for this style');
     j = last();
     assert.deepStrictEqual(j.opts, saved, 'the preview follows every change');
     assert.ok(Array.from(p.els('styleOpts').children[2].children[1].children).find((b) => b.dataset.value === 'safe').classList.contains('active'));
