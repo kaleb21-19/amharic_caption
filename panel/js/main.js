@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.94.86';
+const APP_VERSION = '1.94.87';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -517,6 +517,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.94.87': {
+    banner: {
+      am: '⬆ ✨ የፓነሉ የመጀመሪያ ገጽ በአዲስ ፕሮፌሽናል መልክ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ ✨ The first screen of the panel has a new professional look — your license stays the same.',
+    },
+    items: [
+      { am: '✨ ምርጫዎቹ (ክሊፕ፣ ቃላት፣ የቪዲዮ ቅርጽ) እንደ አስተካክል ገጹ በአንድ ዓይነት ዘመናዊ መልክ', en: '✨ The choices (clip, words, video shape) in the same modern style as the Customize page' },
+      { am: '▶ «ካፕሽን ፍጠር» ቁልፉ ትልቅ እና ግልጽ ሆኗል', en: '▶ The «Generate Captions» button is bigger and clearer' },
+      { am: '🏷 የፕሮግራሙ ስም ሁልጊዜ በአንድ መስመር ይታያል', en: '🏷 The program name always shows on one line' },
+      { am: '💳 የፈቃድ መግዣው ሳጥን የተረጋጋ እና ለማንበብ ቀላል ሆኗል', en: '💳 The license box is calmer and easier to read' },
+    ],
+  },
   '1.94.86': {
     banner: {
       am: '⬆ 📝 ካፕሽኖችን ማረም ቀለለ፦ እያንዳንዱ ካፕሽን በሙሉ ስፋት፣ በትልቅ እና ግልጽ ፊደል — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
