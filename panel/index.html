@@ -1239,6 +1239,81 @@
   html:not(.amh-studio) .custom-nav button:disabled { color: var(--color-text-disabled); cursor: default; }
   html:not(.amh-studio) #review.customizing .style-strip { flex: 1 1 auto; min-height: 0; margin-top: 0; }
   html:not(.amh-studio) #review.customizing .style-strip > .style-custom { flex: 1 1 auto; min-height: 0; max-height: none; }
+  /* ═══ 1.94.85 elite Customize (owner: "everything professional, elite level") ═══
+     One row of icon tabs instead of ▸ headers; fonts as tiles that show their
+     own letters; animations as chips; bigger colour swatches with a ring; a
+     calm slider with its value in a chip; Reset / Save pinned at the bottom. */
+  html:not(.amh-studio) .style-custom.sc-compact { padding: var(--space-4) var(--space-4) 0; }
+  html:not(.amh-studio) .sc-compact .cc-tabs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--space-1); margin: 0 0 var(--space-4);
+    padding: var(--space-1); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); background: var(--color-bg-sunken); }
+  html:not(.amh-studio) .sc-compact .cc-tabs .cc-sec { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--space-1);
+    width: auto; min-width: 0; min-height: 44px; margin: 0; padding: var(--space-2) var(--space-1); border: 1px solid transparent; border-radius: var(--radius-md);
+    background: transparent; color: var(--color-text-secondary); font-size: var(--font-size-xs); font-weight: var(--font-weight-semibold); text-align: center; cursor: pointer; }
+  html:not(.amh-studio) .sc-compact .cc-tabs .cc-sec svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  html:not(.amh-studio) .sc-compact .cc-tabs .cc-tab-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  html:not(.amh-studio) .sc-compact .cc-tabs .cc-sec:hover { color: var(--color-text-primary); background: var(--color-bg-hover); }
+  html:not(.amh-studio) .sc-compact .cc-tabs .cc-sec.open { color: var(--color-accent); background: var(--color-bg-raised); border-color: var(--color-accent-border); }
+  html:not(.amh-studio) .sc-compact .cc-row { min-height: 36px; gap: var(--space-4); padding: var(--space-2) 0; }
+  html:not(.amh-studio) .sc-compact .cc-row + .cc-row { border-top: 1px solid var(--color-border-subtle); }
+  html:not(.amh-studio) .sc-compact .cc-label { flex: 0 0 72px; font-size: var(--font-size-xs); font-weight: var(--font-weight-semibold); color: var(--color-text-secondary); }
+  html:not(.amh-studio) .sc-compact .cc-row.cc-stack { flex-direction: column; align-items: stretch; gap: var(--space-3); }
+  html:not(.amh-studio) .sc-compact .cc-row.cc-stack > .cc-label { flex: 0 0 auto; }
+  /* fonts: a tile each, its name under ሰላም drawn in that font */
+  html:not(.amh-studio) .sc-compact .cc-fonts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); max-height: 204px; overflow-y: auto;
+    padding: var(--space-1); margin: calc(-1 * var(--space-1)); }
+  html:not(.amh-studio) .sc-compact .cc-font { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); min-width: 0; padding: var(--space-3) var(--space-2) var(--space-2);
+    border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); background: var(--color-bg-raised); color: var(--color-text-primary); cursor: pointer; }
+  html:not(.amh-studio) .sc-compact .cc-font:hover { border-color: var(--color-border-control); background: var(--color-bg-hover); }
+  html:not(.amh-studio) .sc-compact .cc-font.active { border-color: var(--color-accent); background: var(--color-accent-soft); box-shadow: 0 0 0 1px var(--color-accent); }
+  html:not(.amh-studio) .sc-compact .cc-fsample { font-size: var(--font-size-xl); line-height: 1.25; white-space: nowrap; }
+  html:not(.amh-studio) .sc-compact .cc-fname { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-size-xs); color: var(--color-text-secondary); }
+  html:not(.amh-studio) .sc-compact .cc-font.active .cc-fname { color: var(--color-accent); }
+  html:not(.amh-studio) .sc-compact .cc-stack .sc-addfont, html:not(.amh-studio) .sc-compact .cc-stack > button:last-child:not(.cc-font) { align-self: flex-start; }
+  /* colours: round swatches, the chosen one ringed; "any colour" is the last swatch */
+  html:not(.amh-studio) .sc-compact .cc-dots { gap: var(--space-3); flex-wrap: wrap; }
+  html:not(.amh-studio) .sc-compact .cc-dot { width: 24px; height: 24px; border: 1px solid var(--color-swatch-ring); }
+  html:not(.amh-studio) .sc-compact .cc-dot:hover { border-color: var(--color-text-secondary); }
+  html:not(.amh-studio) .sc-compact .cc-dot.active { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  /* "the style's own colour": a neutral swatch with a slash (was a rainbow, which read as "any colour") */
+  html:not(.amh-studio) .sc-compact .cc-dot.auto { background: linear-gradient(135deg, transparent 44%, var(--color-text-secondary) 44%, var(--color-text-secondary) 56%, transparent 56%), var(--color-bg-sunken); }
+  /* "any colour": the chosen colour inside a rainbow ring */
+  html:not(.amh-studio) .sc-compact .cc-pick { width: 26px; height: 26px; border-radius: var(--radius-round); overflow: hidden; border: 0; padding: 0;
+    background: conic-gradient(#ff3b30, #ffc857, #3ddc97, #4c9bff, #7b6cff, #ff6fa8, #ff3b30); }   /* content: the colour wheel */
+  html:not(.amh-studio) .sc-compact .cc-pick::-webkit-color-swatch-wrapper { padding: var(--space-1); }
+  html:not(.amh-studio) .sc-compact .cc-fonts::-webkit-scrollbar { width: 6px; }
+  html:not(.amh-studio) .sc-compact .cc-fonts::-webkit-scrollbar-thumb { border-radius: var(--radius-pill); background: var(--color-border-control); }
+  html:not(.amh-studio) .sc-compact .cc-fonts::-webkit-scrollbar-track { background: transparent; }
+  html:not(.amh-studio) .sc-compact .cc-label { flex-basis: 84px; }
+  html:not(.amh-studio) .sc-compact .cc-pick::-webkit-color-swatch { border: 0; border-radius: var(--radius-round); }
+  /* sliders: a thin track, a round thumb, the value in a chip */
+  html:not(.amh-studio) .sc-compact .cc-range { -webkit-appearance: none; appearance: none; height: 20px; background: transparent; cursor: pointer; }
+  html:not(.amh-studio) .sc-compact .cc-range::-webkit-slider-runnable-track { height: 16px; background: linear-gradient(var(--color-border-control), var(--color-border-control)) center / 100% 4px no-repeat; }
+  html:not(.amh-studio) .sc-compact .cc-range::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: var(--radius-round);
+    background: var(--color-text-primary); border: 3px solid var(--color-accent); }
+  html:not(.amh-studio) .sc-compact .cc-range.cc-isauto::-webkit-slider-thumb { background: var(--color-bg-sunken); border-color: var(--color-text-secondary); }
+  html:not(.amh-studio) .sc-compact .cc-val { flex: 0 0 auto; min-width: 44px; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); background: var(--color-bg-sunken);
+    text-align: center; font-variant-numeric: tabular-nums; color: var(--color-text-primary); }
+  /* choices: a segmented control */
+  html:not(.amh-studio) .sc-compact .cc-seg { gap: var(--space-1); padding: var(--space-1); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); background: var(--color-bg-sunken); flex-wrap: wrap; }
+  html:not(.amh-studio) .sc-compact .cc-seg .cc-opt { height: 26px; border-radius: var(--radius-sm); background: transparent; }
+  html:not(.amh-studio) .sc-compact .cc-seg .cc-opt + .cc-opt { border-left: 0; }
+  html:not(.amh-studio) .sc-compact .cc-seg .cc-opt.active { background: var(--color-accent); color: var(--color-text-on-accent); }
+  /* animations: chips */
+  html:not(.amh-studio) .sc-compact .cc-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+  html:not(.amh-studio) .sc-compact .cc-chips .cc-opt { height: 28px; padding: 0 var(--space-4); border: 1px solid var(--color-border-subtle); border-radius: var(--radius-pill);
+    background: var(--color-bg-raised); color: var(--color-text-primary); }
+  html:not(.amh-studio) .sc-compact .cc-chips .cc-opt:hover { border-color: var(--color-border-control); background: var(--color-bg-hover); }
+  html:not(.amh-studio) .sc-compact .cc-chips .cc-opt.active { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-text-on-accent); }
+  /* the foot: always in reach, Save is the main action */
+  html:not(.amh-studio) .sc-compact .cc-foot { position: sticky; bottom: 0; z-index: 1; display: flex; flex-wrap: nowrap; gap: var(--space-3); align-items: center;
+    margin: var(--space-4) calc(-1 * var(--space-4)) 0; padding: var(--space-3) var(--space-4); border-top: 1px solid var(--color-border-subtle); background: var(--color-bg-raised); }
+  html:not(.amh-studio) .sc-compact .cc-foot .cc-reset { flex: 0 0 auto; width: 30px; height: 30px; padding: 0; border: 1px solid var(--color-border-control); border-radius: var(--radius-sm);
+    text-align: center; font-size: var(--font-size-md); color: var(--color-text-secondary); }
+  html:not(.amh-studio) .sc-compact .cc-foot .cc-reset:hover { color: var(--color-text-primary); border-color: var(--color-accent); }
+  html:not(.amh-studio) .sc-compact .cc-foot .cc-name { flex: 1 1 auto; min-width: 0; height: 30px; }
+  html:not(.amh-studio) .sc-compact .cc-foot .cc-save { flex: 0 0 auto; height: 30px; padding: 0 var(--space-4); border-color: var(--color-accent); background: var(--color-accent);
+    color: var(--color-text-on-accent); font-weight: var(--font-weight-semibold); }
+  html:not(.amh-studio) .sc-compact .cc-foot .cc-save:hover:not(:disabled) { background: var(--color-accent-hover); border-color: var(--color-accent-hover); }
 </style>
 </head>
 <body>
@@ -1604,7 +1679,7 @@
   </div>
   <div class="sel-cap-bar" id="selCapBar" style="display:none;"></div>
   <div class="panel-footer">
-    <span>v<span id="panelVersion">1.94.84</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
+    <span>v<span id="panelVersion">1.94.85</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
     <span class="foot-links">
       <a href="#" id="recentLink" title="Reopen captions you placed" data-i18n="recent.link" data-i18n-title="recent.linkTitle">🕘 Recent</a>
       <a href="#" id="feedbackLink" title="Send us an idea, a problem or a question" data-i18n="fb.link" data-i18n-title="fb.linkTitle">💡 Ideas</a>

@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.94.84';
+const APP_VERSION = '1.94.85';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -517,6 +517,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.94.85': {
+    banner: {
+      am: '⬆ ⚙ አዲስ የአስተካክል ገጽ፦ ሁሉም ማስተካከያዎች በአንድ ንክኪ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ ⚙ A new Customize page: every setting one tap away — your license stays the same.',
+    },
+    items: [
+      { am: '⚙ አስተካክል በስድስት ትሮች፦ ጽሑፍ፣ ማጉላት፣ ጠርዝ፣ ሳጥን፣ አቀማመጥ፣ እንቅስቃሴ — ሁሉም በአንድ ንክኪ', en: '⚙ Customize in six tabs: Text, Highlight, Outline, Box, Layout, Motion — each one tap away' },
+      { am: '🔤 እያንዳንዱ ፊደል ሰላም ብሎ በራሱ መልክ ይታያል — ከመምረጥዎ በፊት ያዩታል', en: '🔤 Every font shows ሰላም in its own letters — see it before you pick it' },
+      { am: '🎬 እንቅስቃሴዎች እንደ ቁልፍ፦ የተለመዱት መጀመሪያ፣ ሌሎቹ ከታች', en: '🎬 Animations as buttons: the common ones first, the rest below' },
+      { am: '🎨 ትልልቅ የቀለም ምርጫዎች፣ እና ማንኛውም ቀለም ከቀለም ክበቡ', en: '🎨 Bigger colour swatches, and any colour from the colour wheel' },
+    ],
+  },
   '1.94.84': {
     banner: {
       am: '⬆ ✨ የካፕሽን ቴምፕሌቶች፦ ሁሉም በአንድ መስመር፣ በአዲስ ፕሮፌሽናል ዲዛይን — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
@@ -9342,6 +9354,15 @@ function customizeHere() { return PANEL_CUSTOMIZE !== null ? !!PANEL_CUSTOMIZE :
 // No preview picture, no tabs, nothing to save: the look shows on the
 // timeline after Place. The same settings as the Studio's big box.
 const ANIM_COMMON = ['auto', 'none', 'fade', 'pop', 'slide', 'typewriter'];   // 1.94.38
+// 1.94.85 the Customize tabs: id, name, icon (24 x 24, drawn with the text colour)
+const CC_TABS = [
+  ['text', 'Text', '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>'],
+  ['emph', 'Highlight', '<path d="m14 4 6 6-9 9H5v-6z"/><path d="M4 21h16"/>'],
+  ['outline', 'Outline', '<path d="M6 19 11 5h2l5 14M8.2 13h7.6"/><circle cx="12" cy="12" r="10" stroke-dasharray="2.5 2.5"/>'],
+  ['box', 'Box', '<rect x="3" y="7" width="18" height="10" rx="3"/><path d="M8 12h8"/>'],
+  ['place', 'Layout', '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 15h10M9 18h6"/>'],
+  ['motion', 'Motion', '<path d="M4 12h9M4 7h5M4 17h5"/><path d="m15 7 5 5-5 5"/>'],
+];
 let STYLE_SECTION = 'text';          // 1.94.39: the open Customize section
 const OUTLINE_COLORS = ['', '#000000', '#FFFFFF', '#1A1A2E'];          // 1.94.40 ('' = the look's own)
 const BOX_COLORS = ['', '#000000', '#FFFFFF', '#FFC857', '#FF6FA8', '#4C9BFF'];
@@ -9474,7 +9495,9 @@ function renderCompactCustom(wrap, opts) {
     const r = el('input', 'cc-range');
     r.type = 'range'; r.min = min; r.max = max; r.step = step; r.value = value;
     const v = el('span', 'cc-val', autoLabel ? L('Auto') : fmt(value));
+    if (autoLabel) r.classList.add('cc-isauto');      // 1.94.85: a hollow handle = the style's own value
     r.addEventListener('input', () => {
+      r.classList.remove('cc-isauto');
       v.textContent = fmt(Number(r.value));
       if (liveKey) { const o2 = {}; o2[liveKey] = Number(r.value) / (liveScale || 100); lcDraw(o2); }   // 1.94.42 while it moves
     });
@@ -9493,40 +9516,87 @@ function renderCompactCustom(wrap, opts) {
     }
     return r;
   };
-  const section = (id, label) => {
-    const isOpen = STYLE_SECTION === id;
-    const b = el('button', 'cc-sec' + (isOpen ? ' open' : ''), (isOpen ? '▾ ' : '▸ ') + L(label));
+  // 1.94.85 (owner: "everything professional, elite level"): the six groups
+  // are one row of icon tabs - every group one tap away, one group on screen
+  // (was a list of ▸ headers that opened one at a time and pushed the rest down)
+  if (!CC_TABS.some((t) => t[0] === STYLE_SECTION)) STYLE_SECTION = 'text';
+  const bar = el('div', 'cc-tabs');
+  bar.setAttribute('role', 'tablist');
+  CC_TABS.forEach(([id, label, icon]) => {
+    const on = STYLE_SECTION === id;
+    const b = el('button', 'cc-sec' + (on ? ' open' : ''));
     b.type = 'button';
     b.dataset.sec = id;
-    b.addEventListener('click', () => { STYLE_SECTION = isOpen ? '' : id; renderStyleCustom(); });
-    opts.appendChild(b);
-    return isOpen;
-  };
-  if (section('text', 'Text')) {
+    b.setAttribute('role', 'tab');
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + icon + '</svg>';
+    b.appendChild(el('span', 'cc-tab-name', L(label)));
+    b.addEventListener('click', () => { if (STYLE_SECTION !== id) { STYLE_SECTION = id; renderStyleCustom(); } });
+    bar.appendChild(b);
+  });
+  opts.appendChild(bar);
+  const section = (id) => STYLE_SECTION === id;
+  if (section('text')) {
+    // every font as a tile that shows ሰላም in its own letters (a name alone
+    // does not show how an Amharic font looks)
     const fr = line('Font');
-    pick(fr, fontChoices(), o.font, 'font');
+    fr.classList.add('cc-stack');
+    const grid = el('div', 'cc-fonts');
+    grid.setAttribute('role', 'listbox');
+    let active = null;
+    const later = [];
+    fontChoices().forEach(([v, t]) => {
+      const b = el('button', 'cc-font' + (v === o.font ? ' active' : ''));
+      b.type = 'button';
+      b.dataset.value = v;
+      b.title = t;
+      b.setAttribute('role', 'option');
+      b.setAttribute('aria-selected', v === o.font ? 'true' : 'false');
+      const sample = el('span', 'cc-fsample', 'ሰላም');
+      if (FONT_LOADED[v] !== undefined) fontSample(sample, v);
+      else if (v === o.font) later.unshift([sample, v]);
+      else later.push([sample, v]);
+      b.appendChild(sample);
+      b.appendChild(el('span', 'cc-fname', t));
+      b.addEventListener('click', () => setStyleOpt('font', v));
+      grid.appendChild(b);
+      if (v === o.font) active = b;
+    });
+    fr.appendChild(grid);
     addFontButton(fr);
+    // 1.94.85: 30 font files are ~19 MB - read one at a time between frames
+    // (the chosen one first), never all at once while Premiere waits
+    const step = () => {
+      const it = later.shift();
+      if (!it) return;
+      fontSample(it[0], it[1]);
+      setTimeout(step, 16);
+    };
+    if (later.length) setTimeout(step, 0);
+    if (active && typeof active.scrollIntoView === 'function' && grid.scrollHeight > grid.clientHeight) {
+      try { grid.scrollTop = Math.max(0, active.offsetTop - grid.offsetTop - (grid.clientHeight - active.offsetHeight) / 2); } catch (e) {}
+    }
     slider(line('Size'), 60, 180, 5, Math.round(sizeNum(o.size) * 100), (x) => x + '%', (x) => setStyleOpt('size', x / 100), false, 'size');
     const tr = line('Colour');
     dots(tr, TEXT_COLORS, o.text, 'text');
     anyColour(tr, o.text, 'text');
   }
-  if (section('emph', 'Highlight word')) {
+  if (section('emph')) {
+    seg(line('Highlight'), [['auto', L('On')], ['off', L('Off')]], o.emph, (v) => setStyleOpt('emph', v));
     const cr = line('Colour');
     dots(cr, STYLE_COLORS, o.color, 'color');
     anyColour(cr, o.color, 'color');
-    seg(line('Highlight'), [['auto', L('On')], ['off', L('Off')]], o.emph, (v) => setStyleOpt('emph', v));
   }
   // 1.94.40 Outline & shadow, Box
   const pctOf = (x) => Math.round(x * 100);
-  if (section('outline', 'Outline & shadow')) {
+  if (section('outline')) {
     slider(line('Outline'), 0, 15, 1, o.outline === null ? 0 : pctOf(o.outline), (x) => x + '%', (x) => setStyleOpt('outline', x / 100), o.outline === null, 'outline');
     const oc = line('Colour');
     dots(oc, OUTLINE_COLORS, o.outline_col, 'outline_col');
     anyColour(oc, o.outline_col || '#000000', 'outline_col');
     slider(line('Shadow'), 0, 15, 1, o.shadow === null ? 0 : pctOf(o.shadow), (x) => x + '%', (x) => setStyleOpt('shadow', x / 100), o.shadow === null, 'shadow');
   }
-  if (section('box', 'Box')) {
+  if (section('box')) {
     seg(line('Box'), [[true, L('On')], [false, L('Off')]], o.box, (v) => setStyleOpt('box', v === true || v === 'true'));
     const bc = line('Colour');
     dots(bc, BOX_COLORS, o.box_col, 'box_col');
@@ -9536,7 +9606,7 @@ function renderCompactCustom(wrap, opts) {
       slider(line('Roundness'), 0, 60, 5, o.box_r === null ? 0 : pctOf(o.box_r), (x) => x + '%', (x) => setStyleOpt('box_r', x / 100), o.box_r === null, 'box_r');
     }
   }
-  if (section('place', 'Place & lines')) {
+  if (section('place')) {
     seg(line('Position'), [['bottom', L('Bottom')], ['middle', L('Middle')], ['top', L('Top')], ['safe', 'TikTok']], o.y === null ? o.pos : '',
       (v) => setStyleOpt('pos', v));
     const yNow = o.y !== null ? o.y : ({ bottom: 0.9, middle: 0.55, top: 0.2, safe: 0.7 })[o.pos] || 0.9;
@@ -9544,20 +9614,29 @@ function renderCompactCustom(wrap, opts) {
     seg(line('Words per caption'), [[0, L('Auto')], [1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']], o.words, (v) => setStyleOpt('words', Number(v)));
     seg(line('Lines'), [[1, '1'], [2, '2']], o.lines, (v) => setStyleOpt('lines', Number(v)));
   }
-  if (section('motion', 'Motion')) {
-    // 1.94.38: the six used most first, the rest grouped under More (one click, a shorter list to read)
-    const an = pick(line('Animation'), [], o.anim, 'anim');
-    [[L('Common'), STYLE_ANIMS.filter(([id]) => ANIM_COMMON.indexOf(id) >= 0)],
-     [L('More'), STYLE_ANIMS.filter(([id]) => ANIM_COMMON.indexOf(id) < 0)]].forEach(([label, list]) => {
-      const g = el('optgroup');
-      g.label = label;
-      list.forEach(([v, t]) => { const op = el('option', '', L(t)); op.value = v; if (v === o.anim) op.selected = true; g.appendChild(op); });
-      an.appendChild(g);
+  if (section('motion')) {
+    // 1.94.85: every animation is a chip - the six used most first, then the rest
+    [['Common', STYLE_ANIMS.filter(([id]) => ANIM_COMMON.indexOf(id) >= 0)],
+     ['More', STYLE_ANIMS.filter(([id]) => ANIM_COMMON.indexOf(id) < 0)]].forEach(([label, list]) => {
+      const r = line(label);
+      r.classList.add('cc-stack');
+      const box = el('div', 'cc-chips');
+      box.dataset.group = label === 'Common' ? 'common' : 'more';
+      list.forEach(([v, t]) => {
+        const b = el('button', 'cc-opt' + (v === o.anim ? ' active' : ''), L(t));
+        b.type = 'button';
+        b.dataset.value = v;
+        b.addEventListener('click', () => setStyleOpt('anim', v));
+        box.appendChild(b);
+      });
+      r.appendChild(box);
     });
   }
   const foot = el('div', 'cc-foot');
-  const reset = el('button', 'cc-reset', '↺ ' + L('Reset'));
+  const reset = el('button', 'cc-reset', '↺');
   reset.type = 'button';
+  reset.title = L('Reset') + ' — ' + L('Back to the style’s own');
+  reset.setAttribute('aria-label', L('Reset'));
   reset.addEventListener('click', resetStyleOpts);
   foot.appendChild(reset);
   // 1.94.35: keep a look for the next video (it becomes a ★ tile at the start of the strip)
@@ -9747,6 +9826,10 @@ function fontFace(id) {
     FONT_LOADED[id] = fam;
   } catch (e) {}
   return FONT_LOADED[id];
+}
+function fontSample(sample, id) {
+  const fam = fontFace(id);
+  if (fam) sample.style.fontFamily = '"' + fam + '", "AMH Ethiopic", sans-serif';
 }
 function fontSamples(row) {
   const box = row && row.children && row.children[1];

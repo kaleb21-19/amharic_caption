@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.94.84');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.94.85');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -1850,12 +1850,14 @@ await t('4f2. 1.94.35 Premiere styling: the star tip once, a labelled Customize,
     assert.ok(name && save, 'Save as My style is in the Premiere box');
     // 1.94.38: Animation in two groups - the six used most, then More (every animation still there)
     p.evalVm("STYLE_SECTION = 'motion'; renderStyleCustom()");      // 1.94.39: in its own section
-    const sels = []; const walk = (n) => { if (n.tagName === 'SELECT') sels.push(n); (n.children || []).forEach(walk); }; walk(p.els('styleOpts'));
-    const anim = sels.find((x) => (x.children || []).some((g) => g.tagName === 'OPTGROUP'));
-    assert.ok(anim, 'the animation list is grouped');
-    assert.strictEqual(anim.children.length, 2);
-    assert.strictEqual(anim.children[0].children.length, 6, 'six common ones first');
-    assert.strictEqual(anim.children[0].children.length + anim.children[1].children.length, p.evalVm('STYLE_ANIMS.length'), 'none lost');
+    // 1.94.85: chips, not a drop-down - the six common ones, then the rest
+    const groups = []; const walk = (n) => { if (n.className === 'cc-chips') groups.push(n); (n.children || []).forEach(walk); }; walk(p.els('styleOpts'));
+    assert.deepStrictEqual(groups.map((g) => g.dataset.group), ['common', 'more'], 'the animations in two groups');
+    assert.strictEqual(groups[0].children.length, 6, 'six common ones first');
+    assert.strictEqual(groups[0].children.length + groups[1].children.length, p.evalVm('STYLE_ANIMS.length'), 'none lost');
+    groups[1].children.find((b) => b.dataset.value === 'bounce').fire('click');
+    assert.strictEqual(p.evalVm('styleOpts(STYLE).anim'), 'bounce', 'a chip picks the animation');
+    p.evalVm("STYLE_SECTION = 'motion'; renderStyleCustom()");
     name.value = 'My channel';
     save.fire('click');
     assert.strictEqual(p.evalVm('myStyles().length'), 1, 'saved');
@@ -2574,13 +2576,23 @@ await t('4f0. 1.94.39 the panel Customize: four sections (one open at a time), a
     p.els('styleCustomToggle').fire('click');
     assert.notStrictEqual(p.els('styleCustom').style.display, 'none', 'open');
     const kids = () => Array.from(p.els('styleOpts').children);
-    const secs = () => kids().filter((r) => r.className && r.className.indexOf('cc-sec') === 0);
+    // 1.94.85: the six sections are one row of icon tabs
+    const bar = () => kids().find((r) => r.className === 'cc-tabs');
+    const secs = () => Array.from(bar().children).filter((r) => r.className && r.className.indexOf('cc-sec') === 0);
     assert.deepStrictEqual(secs().map((b) => b.dataset.sec), ['text', 'emph', 'outline', 'box', 'place', 'motion'], 'six sections (1.94.40)');
-    const rows = () => kids().filter((r) => r.className === 'cc-row');
+    assert.strictEqual(secs().filter((b) => b.getAttribute('aria-selected') === 'true').map((b) => b.dataset.sec).join(), 'text', 'one tab chosen');
+    const rows = () => kids().filter((r) => r.className && r.className.split(' ')[0] === 'cc-row');
     const label = (r) => r.children[0].textContent;
     assert.deepStrictEqual(rows().map(label).map((x) => x.replace(/[^A-Za-z ]/g, '').trim()).filter(Boolean).length, 3, 'Text open: font, size, colour');
     const find = (n, test) => { if (test(n)) return n; for (const c of (n.children || [])) { const x = find(c, test); if (x) return x; } return null; };
     // the size slider (was S / M / L / XL)
+    // 1.94.85: every font is a tile that shows its own letters
+    const tiles = []; const walkF = (n) => { if (n.className && n.className.split(' ')[0] === 'cc-font') tiles.push(n); (n.children || []).forEach(walkF); }; walkF(p.els('styleOpts'));
+    assert.strictEqual(tiles.length, p.evalVm('fontChoices().length'), 'a tile for every font');
+    assert.strictEqual(tiles.filter((b) => /active/.test(b.className)).length, 1, 'the chosen font is marked');
+    assert.ok(tiles.every((b) => b.children[0].textContent === 'ሰላም'), 'each tile shows ሰላም');
+    tiles.find((b) => b.dataset.value === 'serif').fire('click');
+    assert.strictEqual(p.evalVm('styleOpts("bounce").font'), 'serif', 'a tile picks the font');
     const size = find(p.els('styleOpts'), (n) => n.className === 'cc-range');
     assert.ok(size && Number(size.min) === 60 && Number(size.max) === 180, 'a 60-180 % slider');
     size.value = '135';
