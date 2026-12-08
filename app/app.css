@@ -944,3 +944,27 @@ html.amh-studio .style-chips .st-shortgrp { grid-column: 1 / -1; margin-top: 10p
 .ed-time-tot { font-size: 12px; color: var(--text-secondary); }
 /* the Premiere word tip floats over the Studio's timeline: the Studio's Script has its own (★ / Ctrl+B) */
 html.amh-studio #starTip { display: none !important; }
+
+/* ═══ 1.94.98 the preview and the Media tab look like a real editor's ═══ */
+/* one control bar under the picture: time | play | shape · level · full screen */
+html.amh-studio #review #appPreview { padding: 8px 10px 6px; gap: 6px; }
+.ed-transport { display: grid; grid-template-columns: minmax(max-content, 1fr) auto minmax(max-content, 1fr); align-items: center; gap: 10px; padding: 2px 4px 0; }
+.ed-tleft { display: flex; align-items: center; min-width: 0; }
+.ed-tmid { display: flex; align-items: center; gap: 6px; }
+.ed-tright { display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-width: 0; }
+.ed-tright .ed-fmt button { height: 26px; padding: 0 9px; }
+.ed-tright .ed-meter { width: 64px; }
+/* the bar fits the preview's own width (the side panels make it narrow) */
+html.amh-studio #review #appPreview { container-type: inline-size; }
+@container (max-width: 600px) { .ed-tright .ed-meter { display: none; } }
+@container (max-width: 480px) { .ed-tmid .ed-tbtn { display: none; } .ed-tright .ed-fmt button { padding: 0 7px; } .ed-transport { gap: 6px; } }
+@container (max-width: 340px) { .ed-time-now { font-size: 14px; } .ed-time-tot { display: none; } }
+/* the Media tab: a real picture of each video, quieter cards */
+.ed-mgrid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+.ed-mitem { background: #141c19; transition: border-color .12s; }
+.ed-mitem:hover { border-color: #3a4a43; }
+.ed-mthumb { height: auto; aspect-ratio: 16 / 9; background: #0b100e; }
+.ed-mthumb .ed-mpic { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ed-mthumb.has-pic { font-size: 0; }
+.ed-mthumb b { z-index: 1; font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.ed-mname { padding: 8px 8px 0; font-weight: 600; font-size: 12px; }
