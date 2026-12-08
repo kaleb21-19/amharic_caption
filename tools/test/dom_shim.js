@@ -189,6 +189,7 @@ const KNOWN = [
   // license
   'machineIdSection', 'machineIdDisplay', 'machineIdCopy', 'machineMismatch', 'machineUnsaved',
   'licensedNote', 'licenseInput', 'licenseActivate', 'licenseStatus', 'trialBanner',
+  'licenseKeyField', 'licenseKeyOpen',
   'renewBox', 'renewTitle', 'renewSub', 'renewBtn', 'renewNote',
   'buyBtn', 'buyPending', 'bankDetails', 'bankBox', 'buyQrCard', 'buyQr', 'buyQrStatus', 'buyQrPc', 'buyQrClose',
   'revUndo', 'revMemory', 'memoryPanel',

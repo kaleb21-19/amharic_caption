@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.94.95';
+const APP_VERSION = '1.94.96';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -517,6 +517,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.94.96': {
+    banner: {
+      am: '⬆ 💳 ቀላል የፈቃድ ካርድ፦ ሦስቱ ዋጋዎች በአንድ እይታ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ 💳 A simpler license card: the three prices at a glance — your license stays the same.',
+    },
+    items: [
+      { am: '💳 1 ወር፣ 2 ወር እና 1 ዓመት ዋጋዎች በአንድ እይታ', en: '💳 1 month, 2 months and 1 year prices at a glance' },
+      { am: '🛒 አንድ የግዢ ቁልፍ እና አንድ አጭር መስመር — ረጅሙ ጽሑፍ ተወግዷል', en: '🛒 One Buy button and one short line — the long paragraph is gone' },
+      { am: '🔑 ኮድ ካለዎት «የማግበሪያ ኮድ አለኝ» ይጫኑ', en: '🔑 Have a code? Tap "I have an activation code"' },
+      { am: '⚡ ከክፍያ በኋላ ፓነሉ እንደቀድሞው በራሱ ይነቃል', en: '⚡ After paying, the panel still activates itself' },
+    ],
+  },
   '1.94.95': {
     banner: {
       am: '⬆ 📝 በአጭር ፓነል ላይ ለካፕሽኖቹ ተጨማሪ ቦታ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
@@ -2103,6 +2115,21 @@ function initSupport() {
   }
 }
 
+// 1.94.96: the code box opens on "I have an activation code" (or by itself
+// when a code is already typed in it)
+(function initLicenseKeyOpen() {
+  if (typeof document === 'undefined' || !document.getElementById) return;
+  const f = document.getElementById('licenseKeyField');
+  const b = document.getElementById('licenseKeyOpen');
+  const inp = document.getElementById('licenseInput');
+  if (!f || !b) return;
+  if (inp && String(inp.value || '').trim() && f.classList) f.classList.remove('lk-folded');
+  b.addEventListener('click', (e) => {
+    if (e && e.preventDefault) e.preventDefault();
+    if (f.classList) f.classList.remove('lk-folded');
+    try { if (inp) inp.focus(); } catch (err) {}
+  });
+})();
 // ── simple buying: Buy → pay in Telegram → this panel activates itself ──────
 // The Buy button opens the bot with a /start link carrying this Machine ID and
 // a random secret (nonce) kept here. Telegram keeps a /start link through the
@@ -2161,6 +2188,8 @@ async function checkPendingBuy() {
       setPendingBuy(null); showBuyPending(''); return;    // already this key (picked up by the daily check)
     }
     if (input) input.value = r.key;
+    const kf = document.getElementById('licenseKeyField');   // 1.94.96: show the code if activation needs a hand
+    if (kf && kf.classList) kf.classList.remove('lk-folded');
     await activateLicense();
     const now = getLicense();
     if (LICENSED && now && canonicalPanelKey(now.key) === canonicalPanelKey(r.key)) { setPendingBuy(null); showBuyPending(''); }
