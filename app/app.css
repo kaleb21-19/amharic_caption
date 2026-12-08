@@ -1012,3 +1012,13 @@ details.st-ednote > div { margin-top: 4px; }
 .st-expadv { margin: 0 0 4px; }
 .st-expadv > summary { cursor: pointer; color: var(--text-secondary); font-size: var(--font-s); font-weight: 600; }
 .st-expadv[open] > summary { color: var(--text-primary); margin-bottom: 8px; }
+
+/* ═══ 1.95.4 Studio clean-up 5: sizes ═══ */
+/* a 720 px-tall laptop: the timeline gives the picture room (the lanes scroll; the grip still sets any height) */
+html.amh-editor .ed-lanes:not(.ed-lanes-cut) { max-height: min(300px, max(170px, calc(100vh - 470px))); }
+/* the side tabs stay on one line (at 1024 px "Clean up" broke in two and the icons jumped above the words) */
+.st-tab { white-space: nowrap; padding: 0 4px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1180px) { .st-tab .amh-ic { display: none; } }
+/* What's new: each line has its own icon - no dot before it too */
+html.amh-studio .whats-new .wn-list { list-style: none; padding-left: 0; }
+html.amh-studio .whats-new .wn-list li { padding-left: 1.5em; text-indent: -1.5em; }

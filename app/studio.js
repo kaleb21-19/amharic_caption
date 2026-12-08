@@ -693,6 +693,12 @@
   const projDir = () => path.join(typeof USER_CAPTIONS_DIR !== 'undefined' ? USER_CAPTIONS_DIR : path.join(os.homedir(), 'Documents', 'AmharicCaptions'), 'Studio');
   const chosenVideo = () => (window.__amhAppChosen && window.__amhAppChosen()) || null;
   let lastSaved = '';
+  // 1.95.4: never save a project half-opened. openProject waits for the
+  // captions before the editor loads the edit; a save in that gap wrote the
+  // file with no edit (the timeline lost) - or, from project to project, with
+  // the previous project's timeline. And an edit that is on disk is never
+  // replaced by "no edit" (the editor not built yet).
+  let projOpening = false, openedWithEdit = '';   // (the video whose project had an edit)
   // 1.76: what was last made from the open project (the library shows it) and its own name
   let projDone = null, projTitle = '';
   window.__amhMarkDone = (kind) => {
@@ -716,8 +722,10 @@
   let saveFailed = false;
   function saveProject(force) {
     if (!review.classList.contains('show') || !reviewOpen || (typeof REVIEW_LIVE !== 'undefined' && REVIEW_LIVE)) return false;
+    if (projOpening) return false;
     const p = currentProject();
     if (!p) return false;
+    if (!p.edit && openedWithEdit && openedWithEdit === p.video) return false;
     const sig = JSON.stringify([p.cues, p.style, p.styleOpts, p.cleanup, p.edit]);
     // (the file already holds exactly this: saved, whatever failed before)
     if (sig === lastSaved && !force) { saveFailed = false; return false; }
@@ -867,6 +875,11 @@
       renderRecent(tx('የዚህ ፕሮጀክት ቪዲዮ ተንቀሳቅሷል ወይም ተሰርዟል።', 'This project\'s video was moved or deleted.'));
       return false;
     }
+    projOpening = true;
+    try { return await openProjectNow(p); } finally { projOpening = false; }
+  }
+  async function openProjectNow(p) {
+    openedWithEdit = p.edit && Array.isArray(p.edit.clips) && p.edit.clips.length ? p.video : '';
     if (window.__amhAppChoose) window.__amhAppChoose(p.video, true);
     projDone = p.done || null; projTitle = p.title || '';
     // 1.94.5: a template look comes back too (only the older styles did), and

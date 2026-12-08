@@ -174,4 +174,13 @@ test('1.94.57 S2: a failed save / copy says why, in plain words (Node fs error c
   ['ENOSPC', 'EPERM', 'ENOENT', 'EROFS'].forEach((c) => assert.ok(/[ሀ-፿]/.test(S.fsReason(err(c)).am), c + ' has Amharic'));
 });
 
+test('1.95.4: a project is never saved half-opened (the timeline was lost)', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'app', 'studio.js'), 'utf8');
+  const save = src.slice(src.indexOf('function saveProject('), src.indexOf('const sig = JSON.stringify([p.cues', src.indexOf('function saveProject(')));
+  assert.ok(/if \(projOpening\) return false;/.test(save), 'no save while a project opens');
+  assert.ok(/!p\.edit && openedWithEdit && openedWithEdit === p\.video\) return false/.test(save), 'an edit on disk is not replaced by no edit');
+  const open = src.slice(src.indexOf('async function openProject('), src.indexOf('async function openProjectNow('));
+  assert.ok(/projOpening = true;[\s\S]*finally \{ projOpening = false; \}/.test(open), 'the flag always comes down');
+});
+
 console.log('ALL PASS  (' + passed + ' tests)');
