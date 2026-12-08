@@ -66,7 +66,7 @@
   function summary() {
     const c = cuts();
     const gone = c.reduce((n, x) => n + x.end - x.start, 0);
-    return c.length + ' ' + tx('ቁርጦች', 'cuts') + ' · ' + tx('የሚቆረጠው ', 'removes ') + fmt(gone) + ' · ' + tx('አዲስ ርዝመት ', 'new length ') + fmt(ST.dur() - gone);
+    return c.length + ' ' + tx('ቁርጦች', c.length === 1 ? 'cut' : 'cuts') + ' · ' + tx('የሚቆረጠው ', 'removes ') + fmt(gone) + ' · ' + tx('አዲስ ርዝመት ', 'new length ') + fmt(ST.dur() - gone);
   }
   // the captions of the cleaned video: times follow the cuts, cut words leave
   function cleanCues() {
@@ -161,8 +161,9 @@
       c.addEventListener('change', () => { it.on = c.checked; overrides[key(it)] = c.checked; render(); ST.drawSoon(); ST.saveSoon(); });
       row.appendChild(c);
       row.appendChild(el('span', 'st-cut-t', S.fmtClock(it.start, true)));
-      const what = el('span', 'st-cut-w', nm[it.kind] + (it.text ? ' «' + String(it.text).replace(/[*~]/g, '') + '»' : '') + ' · ' + (it.end - it.start).toFixed(1) + ' s');
-      what.title = tx('ያዳምጡ', 'Listen');
+      const what = el('span', 'st-cut-w', nm[it.kind] + (it.text ? ' «' + String(it.text).replace(/[*~]/g, '') + '»' : '') + ' · −' + (it.end - it.start).toFixed(1) + ' s');
+      if (it.kind === 'pause') what.title = tx('ያዳምጡ — ትንሽ ዝምታ ይቀራል፤ ይህን ያህል ብቻ ይቆረጣል', 'Listen — a little of the pause stays; this much is cut');
+      if (!what.title) what.title = tx('ያዳምጡ', 'Listen');
       what.addEventListener('click', (e) => { e.preventDefault(); ST.seek(Math.max(0, it.start - 1)); const v = video(); if (v) v.play().catch(() => {}); });
       row.appendChild(what);
       list.appendChild(row);
