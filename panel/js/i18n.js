@@ -191,6 +191,8 @@ const AM_TEXT = {
   'See all styles': 'ሁሉንም ስታይሎች ይመልከቱ',
   'Show as one row': 'በአንድ መስመር አሳይ',
   'words to check': 'ቃላት ይመልከቱ',
+  'Show the styles': 'ስታይሎቹን አሳይ',
+  'Fold the styles': 'ስታይሎቹን አጣጥፍ',
   'Play this caption': 'ይህን ካፕሽን አጫውት',
   'Plain: the exported video has no captions — only the .srt file.': 'መደበኛ፦ የሚላከው ቪዲዮ ካፕሽን የለውም — .srt ፋይሉ ብቻ።',
   'Free version adds a small tag — a license removes it.': 'ነጻው ስሪት ትንሽ ምልክት ይጨምራል — ፈቃድ ሲገዙ ይጠፋል።',

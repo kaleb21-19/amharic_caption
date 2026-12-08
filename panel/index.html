@@ -1524,6 +1524,16 @@
   html:not(.amh-studio) .style-head .style-more:hover { background: var(--color-bg-hover); }
   /* a choice is read in full on a narrow panel: two short lines instead of "Selected ..." */
   html:not(.amh-studio) .panel-body .seg button { height: auto; min-height: 26px; padding: var(--space-1) var(--space-2); white-space: normal; line-height: 1.2; overflow: visible; text-overflow: clip; }
+  /* ═══ 1.94.95 the style section folds to one line (more room for the captions) ═══ */
+  html:not(.amh-studio) .style-head .style-fold { flex: 0 1 auto; min-width: 0; height: 28px; margin: 0; padding: 0 var(--space-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    border: 1px solid var(--color-border-subtle); border-radius: var(--radius-pill); background: var(--color-bg-raised); color: var(--color-text-primary);
+    font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); cursor: pointer; }
+  html:not(.amh-studio) .style-head .style-fold:hover { border-color: var(--color-accent); }
+  html:not(.amh-studio) #review.customizing .style-fold { display: none; }
+  html:not(.amh-studio) #review:not(.customizing) .style-strip.st-folded .style-chips,
+  html:not(.amh-studio) #review:not(.customizing) .style-strip.st-folded .style-note,
+  html:not(.amh-studio) #review:not(.customizing) .style-strip.st-folded #styleMore { display: none; }
+  html:not(.amh-studio) #review:not(.customizing) .style-strip.st-folded .style-head { margin-bottom: 0; }
 </style>
 </head>
 <body>
@@ -1890,7 +1900,7 @@
   </div>
   <div class="sel-cap-bar" id="selCapBar" style="display:none;"></div>
   <div class="panel-footer">
-    <span>v<span id="panelVersion">1.94.94</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
+    <span>v<span id="panelVersion">1.94.95</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
     <span class="foot-links">
       <a href="#" id="recentLink" title="Reopen captions you placed" data-i18n="recent.link" data-i18n-title="recent.linkTitle">🕘 Recent</a>
       <a href="#" id="feedbackLink" title="Send us an idea, a problem or a question" data-i18n="fb.link" data-i18n-title="fb.linkTitle">💡 Ideas</a>
