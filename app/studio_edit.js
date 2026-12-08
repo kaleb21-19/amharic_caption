@@ -3642,7 +3642,8 @@
     // 🎨 colour - 1.95.0: ONE list of looks (the simple ones and the pro
     // grades were two pickers that stacked on each other); a look replaces
     // the other look, the pro grade's own settings stay
-    clipPane.appendChild(el('div', 'ed-sec', '🎨 ' + tx('መልክ', 'Look')));
+    const lookSec = el('div', 'ed-sec', '🎨 ' + tx('መልክ', 'Look'));
+    clipPane.appendChild(lookSec);
     const looks = el('div', 'ed-looks');
     const plookNow = c.col && c.col.plook;
     const curLook = plookNow ? '' : ((c.col && c.col.look) || 'none');
@@ -3720,7 +3721,8 @@
     // ⧓ the transition into this clip
     const i = clips.findIndex((x) => x.id === c.id);
     if (i < 1) return;
-    clipPane.appendChild(el('div', 'ed-sec', '⧓ ' + tx('ከቀደመው ክሊፕ ሽግግር', 'Transition from the clip before')));
+    const trSec = el('div', 'ed-sec', '⧓ ' + tx('ከቀደመው ክሊፕ ሽግግር', 'Transition from the clip before'));
+    clipPane.appendChild(trSec);
     const trow = el('div', 'st-seg ed-trans');
     const curT = c.tr && c.tr.type ? c.tr.type : 'none';
     TRN().forEach(([id, name]) => trow.appendChild(btn(curT === id ? 'on' : '', name, '', () => {
@@ -3753,6 +3755,11 @@
       clipPane.appendChild(ar);
       if (E.trDur(clips, i) < Number(r.value) - 0.01) clipPane.appendChild(el('div', 'st-note', tx('ክሊፑ አጭር ስለሆነ ሽግግሩ አጠረ።', 'Shortened to fit the clip.')));
     }
+    // 1.95.8: the transition (one click) above the looks - it was the last
+    // thing on the panel, under all the colour work
+    const trNodes = [];
+    for (let n = trSec; n; n = n.nextSibling) trNodes.push(n);
+    trNodes.forEach((n) => clipPane.insertBefore(n, lookSec));
   }
 
   // ── 🎞 B-roll (1.61): a photo or a video over the main video, made to look

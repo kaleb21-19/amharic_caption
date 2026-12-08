@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.7';
+const APP_VERSION = '1.95.8';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -517,6 +517,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.8': {
+    banner: {
+      am: '⬆ ✨ ሽግግሮች ቀላል ሆነው ይገኛሉ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ ✨ Transitions are easy to find — your license stays the same.',
+    },
+    items: [
+      { am: '⧓ «ከቀደመው ክሊፕ ሽግግር» ከመልኮቹ በላይ — ከታች መፈለግ አያስፈልግም', en: '⧓ «Transition from the clip before» sits above the looks — no scrolling to the bottom' },
+      { am: '▶ ሽግግር ሲመርጡ ማጫወቻው ወደ ቁርጡ ይሄዳል', en: '▶ Picking a transition takes the player to the cut' },
+      { am: '⧓ «ለሁሉም ቁርጦች» እና ርዝመቱ ከሽግግሩ ጋር አብረው', en: '⧓ «Apply to all cuts» and its length stay with it' },
+      { am: '🔎 ዙም፣ ሙዚቃና መነሻ ገጽ ተፈትሸዋል', en: '🔎 Zoom, music and the first-visit home checked' },
+    ],
+  },
   '1.95.7': {
     banner: {
       am: '⬆ ✨ ቀለል ያሉ ምስልና B-roll ቅንብሮች — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
