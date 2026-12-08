@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.94.94';
+const APP_VERSION = '1.94.95';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -517,6 +517,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.94.95': {
+    banner: {
+      am: '⬆ 📝 በአጭር ፓነል ላይ ለካፕሽኖቹ ተጨማሪ ቦታ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ 📝 More room for the captions on a short panel — your license stays the same.',
+    },
+    items: [
+      { am: '📝 ፓነሉ አጭር ሲሆን የስታይል ክፍሉ ወደ አንድ መስመር ይታጠፋል — ካፕሽኖቹ ይበዛሉ', en: '📝 On a short panel the style section folds to one line — more captions fit' },
+      { am: '🎨 የታጠፈው መስመር አሁን ያለውን ስታይል ያሳያል፤ ሲጫኑት ይከፈታል', en: '🎨 The folded line names the style in use; tap it to open' },
+      { am: '💾 የመረጡት (ክፍት ወይም የታጠፈ) ይታወሳል', en: '💾 Your choice (open or folded) is remembered' },
+      { am: '⚙ በአስተካክል ገጹ ሁሉም ነገር እንደቀድሞው ይታያል', en: '⚙ The Customize page still shows everything' },
+    ],
+  },
   '1.94.94': {
     banner: {
       am: '⬆ ✨ ፓነሉ ተጠርጓል፦ የማያስፈልጉ ጽሑፎች እና ቁልፎች ተወግደዋል፣ ምንም ነገር አይቆረጥም — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
@@ -8128,6 +8140,45 @@ let STYLE_MORE = false;
 // row, and ▦ "See all styles" lays every one out at once (a grid, with the
 // Templates and short-clip groups). The Studio keeps 8 first + More styles.
 function strip0() { return $('styleStrip'); }
+// 1.94.95 (owner: "do it" - more room for the captions on a short panel):
+// in Premiere / After Effects the style section can fold to one line that
+// names the style in use ("🎨 Caption style · Bold ▾"); a tap opens it. A
+// short panel starts folded, a tall one open; the editor's own choice is
+// remembered. The Customize page always shows everything.
+const STYLE_FOLD_H = 640;
+function styleFolded() {
+  let s = {};
+  try { s = loadSettings() || {}; } catch (e) {}
+  if (s.styleOpen === true) return false;
+  if (s.styleOpen === false) return true;
+  const h = typeof window !== 'undefined' ? Number(window.innerHeight) || 0 : 0;
+  return h > 0 && h < STYLE_FOLD_H;
+}
+function syncStyleFold(head) {
+  const strip = strip0();
+  if (!strip || !head || IS_APP_MODE()) return;
+  let b = $('styleFold');
+  if (!b && typeof document !== 'undefined' && document.createElement) {
+    b = document.createElement('button');
+    b.type = 'button';
+    b.id = 'styleFold';
+    b.className = 'style-fold';
+    b.addEventListener('click', () => {
+      saveSettings({ styleOpen: styleFolded() });
+      syncStyleFold(head);
+    });
+    const title = head.querySelector ? head.querySelector('.style-title') : null;
+    try { head.insertBefore(b, title ? title.nextSibling : head.firstChild); } catch (e) { return; }
+  }
+  if (!b) return;
+  const folded = styleFolded();
+  if (strip.classList) strip.classList.toggle('st-folded', folded);
+  const mine = activeMyStyle();
+  const name = mine ? mine.name : styleLabel(STYLE);
+  b.textContent = (folded ? name + ' ' : '') + (folded ? '▾' : '▴');
+  b.title = folded ? L('Show the styles') : L('Fold the styles');
+  b.setAttribute('aria-expanded', folded ? 'false' : 'true');
+}
 function syncStyleMore(chips) {
   const more = $('styleMore');
   const studio = IS_APP_MODE();
@@ -8160,6 +8211,7 @@ function syncStyleMore(chips) {
     more.style.display = total ? '' : 'none';
     more.textContent = STYLE_MORE ? '− ' + L('Show as one row') : '▦ ' + L('See all styles') + ' (' + total + ')';
     more.title = STYLE_MORE ? L('Show as one row') : L('See all styles') + ' (' + total + ')';
+    syncStyleFold(head);
   }
   more.setAttribute('aria-expanded', STYLE_MORE ? 'true' : 'false');
   if (!more.dataset.wired) {
