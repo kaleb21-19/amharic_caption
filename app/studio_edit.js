@@ -104,6 +104,22 @@
     stripQ.push(id);
     nextStrip();
   }
+  // 1.94.98: the Media card shows a real picture of the video (a frame a third
+  // of the way in, from the timeline's strip), not a 🎬
+  function paintThumb(id) {
+    const sp = STRIPS[id];
+    if (!sp || !sp.img) return;
+    let cvs = [];
+    try { cvs = Array.from(document.querySelectorAll('canvas.ed-mpic')).filter((c) => c.dataset.thumb === id); } catch (e) {}
+    cvs.forEach((cv) => {
+      const g = cv.getContext && cv.getContext('2d');
+      if (!g) return;
+      const k = Math.min(sp.n - 1, Math.floor(sp.n / 3));
+      const W = cv.width, H = cv.height, s = Math.max(W / sp.fw, H / sp.fh), dw = sp.fw * s, dh = sp.fh * s;
+      g.drawImage(sp.img, (k % sp.cols) * sp.fw, Math.floor(k / sp.cols) * sp.fh, sp.fw, sp.fh, (W - dw) / 2, (H - dh) / 2, dw, dh);
+      if (cv.parentNode) cv.parentNode.classList.add('has-pic');
+    });
+  }
   function nextStrip() {
     if (stripBusy || !stripQ.length) return;
     const id = stripQ.shift();
@@ -121,7 +137,7 @@
       const img = new Image();
       // the id must still be that file ("m1" is every new project's video; a
       // project without an edit makes its m1 twice) - by path, not by object
-      img.onload = () => { if (media[id] && media[id].path === m.path) { STRIPS[id] = { img, step, cols, fw, fh: STRIP_FH, n, path: m.path }; drawSoon(); } else if (STRIPS[id] === 'busy') { delete STRIPS[id]; loadStrip(id); } };
+      img.onload = () => { if (media[id] && media[id].path === m.path) { STRIPS[id] = { img, step, cols, fw, fh: STRIP_FH, n, path: m.path }; drawSoon(); paintThumb(id); } else if (STRIPS[id] === 'busy') { delete STRIPS[id]; loadStrip(id); } };
       img.onerror = () => { STRIPS[id] = 'none'; };
       try { img.src = APP.call('media', [out]); } catch (e) { STRIPS[id] = 'none'; }
     };
@@ -785,22 +801,29 @@
   fmtBar.appendChild(bSafe);
   buildSafe();
   stage.appendChild(safeEl);
-  if (pv) pv.insertBefore(fmtBar, pv.firstChild);
+  // 1.94.98: one control bar under the picture, like a real editor's monitor:
+  // the time on the left, play in the middle, the shape / safe area / level /
+  // full screen on the right (the shape buttons above the picture took its room)
   const transport = el('div', 'ed-transport');
-  const bStart = btn('ed-tbtn', '⏮', '', () => seek(0));
-  const bPlay = btn('ed-play', '▶', '', () => toggle());
-  const bEnd = btn('ed-tbtn', '⏭', '', () => seek(total()));
+  const bStart = btn('ed-tbtn', '⏮', tx('ወደ መጀመሪያው (Home)', 'To the start (Home)'), () => seek(0));
+  const bPlay = btn('ed-play', '▶', tx('አጫውት / አቁም (Space)', 'Play / pause (Space)'), () => toggle());
+  const bEnd = btn('ed-tbtn', '⏭', tx('ወደ መጨረሻው (End)', 'To the end (End)'), () => seek(total()));
   // 1.94.97: the current time big and bright (like a real editor's timecode), the length quiet
   const tTime = el('span', 'ed-time');
   const tNow = el('b', 'ed-time-now', '0:00.0');
   const tTot = el('span', 'ed-time-tot', ' / 0:00');
   tTime.appendChild(tNow); tTime.appendChild(tTot);
-  const bFull = btn('ed-tbtn', '⛶', '', () => { try { stage.requestFullscreen(); } catch (e) {} });
+  const bFull = btn('ed-tbtn', '⛶', tx('ሙሉ ማያ', 'Full screen'), () => { try { stage.requestFullscreen(); } catch (e) {} });
   meterEl = el('div', 'ed-meter');
   meterBar = el('div', 'ed-meter-bar');
   meterHold = el('div', 'ed-meter-hold');
   meterEl.appendChild(meterBar); meterEl.appendChild(meterHold);
-  [bStart, bPlay, bEnd, tTime, el('span', 'st-flex'), meterEl, bFull].forEach((x) => transport.appendChild(x));
+  meterEl.title = tx('የድምፅ መጠን', 'Sound level');
+  const tLeft = el('div', 'ed-tleft'), tMid = el('div', 'ed-tmid'), tRight = el('div', 'ed-tright');
+  tLeft.appendChild(tTime);
+  [bStart, bPlay, bEnd].forEach((x) => tMid.appendChild(x));
+  [fmtBar, meterEl, bFull].forEach((x) => tRight.appendChild(x));
+  [tLeft, tMid, tRight].forEach((x) => transport.appendChild(x));
   if (pv) pv.appendChild(transport);
   function syncPlay() { bPlay.textContent = playing ? '⏸' : '▶'; }
   // the canvas fits the space; the picture is placed exactly as the export will place it
@@ -2744,6 +2767,11 @@
       }
       const th = el('div', 'ed-mthumb', m.image ? '' : (m.video ? '🎬' : '♪'));
       if (m.image) { const im = el('img'); srcOf(im, id); th.appendChild(im); }
+      if (m.video && !m.image) {
+        const cv = el('canvas', 'ed-mpic');
+        cv.width = 320; cv.height = 180; cv.dataset.thumb = id;
+        th.appendChild(cv);
+      }
       th.appendChild(el('b', '', m.image ? '🖼' : S.fmtClock(m.dur)));
       it.appendChild(th);
       it.appendChild(el('div', 'ed-mname', m.name));
@@ -2788,6 +2816,7 @@
       grid.appendChild(it);
     });
     mediaPane.appendChild(grid);
+    Object.keys(media).forEach((id) => { if (media[id].video && !media[id].image) { loadStrip(id); paintThumb(id); } });
   }
   // 💬 captions for another file of the project: the same engine as the first
   // one; they belong to that file, so every clip of it shows them
@@ -3073,7 +3102,7 @@
   // the offer after a tall / square format is chosen for wide clips
   const rfOffer = el('div', 'ed-rfoffer');
   rfOffer.style.display = 'none';
-  if (pv) pv.insertBefore(rfOffer, fmtBar.nextSibling);
+  if (pv) pv.insertBefore(rfOffer, pv.firstChild);   // 1.94.98: the shape buttons moved into the control bar
   function wideClips() {
     const { w: W, h: H } = E.canvasSize(fmt);
     return clips.filter((c) => { const m = media[c.m]; return m && m.video && !E.rfOn(c) && E.rfWindow(m, c, W, H).ww < 0.9; });

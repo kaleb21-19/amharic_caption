@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.94.97';
+const APP_VERSION = '1.94.98';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -517,6 +517,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.94.98': {
+    banner: {
+      am: '⬆ 🖥 ስቱዲዮ፦ ትልቅ ቅድመ እይታ እና የቪዲዮ ምስሎች በሚዲያ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ 🖥 Studio: a bigger preview and real pictures in Media — your license stays the same.',
+    },
+    items: [
+      { am: '🖥 ቪዲዮው ትልቅ ሆኖ ይታያል — ሁሉም መቆጣጠሪያዎች ከሥሩ በአንድ መስመር', en: '🖥 The picture is bigger — every control in one bar under it' },
+      { am: '⏱ ሰዓቱ በግራ፣ ማጫወቻው በመሃል፣ ቅርጹ እና ሙሉ ማያ በቀኝ', en: '⏱ The time on the left, play in the middle, the shape and full screen on the right' },
+      { am: '🖼 በሚዲያ ውስጥ እያንዳንዱ ቪዲዮ የራሱን ምስል ያሳያል', en: '🖼 Each video in Media shows a picture of itself' },
+      { am: '📐 በትንሽ መስኮት አሞሌው ራሱን ያስተካክላል', en: '📐 In a small window the bar adapts by itself' },
+    ],
+  },
   '1.94.97': {
     banner: {
       am: '⬆ 🎬 ስቱዲዮ፦ የጊዜ መስመሩ እንደ እውነተኛ የኤዲቲንግ ሶፍትዌር — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
