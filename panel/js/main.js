@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.4';
+const APP_VERSION = '1.95.5';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -517,6 +517,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.5': {
+    banner: {
+      am: '⬆ ✨ ፎንቶቹን በራሳቸው ፊደል ይዩ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ ✨ See every font in its own letters — your license stays the same.',
+    },
+    items: [
+      { am: '🔤 በ«አስተካክል» እያንዳንዱ ፎንት «ሰላም» በራሱ ፊደል ያሳያል', en: '🔤 In Customize every font shows «ሰላም» in its own letters' },
+      { am: '📄 «ካፕሽኖቹን እንደገና ይከፋፍሉ» ለብቻው — ሁለት «ቃላት በአንድ ካፕሽን» አይታዩም', en: '📄 «Split the captions again» on its own — no second «Words per caption»' },
+      { am: '⌨ አቋራጮች፦ Ctrl+B እና Ctrl+D በጽሑፉ ውስጥ ምን እንደሚሰሩ ግልጽ ሆኗል', en: '⌨ Shortcuts: what Ctrl+B and Ctrl+D do in the script is clear' },
+      { am: '🎨 የፎንቶቹ ናሙና ሲታይ ብቻ ይጫናል — ስቱዲዮው አይዘገይም', en: '🎨 Font samples load only when shown — the Studio stays fast' },
+    ],
+  },
   '1.95.4': {
     banner: {
       am: '⬆ ✨ የስቱዲዮ ጥገና፦ ፕሮጀክት ሲከፈት ስራዎ አይጠፋም፣ በትንሽ ስክሪን ትልቅ ቪዲዮ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
@@ -10062,7 +10074,10 @@ function renderStyleCustom() {
   segRow(opts, 'Animation', STYLE_ANIMS.map(([id, name]) => [id, L(name)]), o.anim, 'anim', true);
   segRow(opts, 'Lines', [[1, '1'], [2, '2']], o.lines, 'lines');
   segRow(opts, 'Words per caption', [[0, L('Auto')], [1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']], o.words, 'words');
+  // 1.95.5: the Studio too - there each shipped font is already an @font-face
+  // ('AC <id>', loaded by the browser only when a sample shows it)
   if (!document.documentElement.classList.contains('amh-studio')) fontSamples(opts.firstChild);
+  else fontSamples(opts.firstChild, (id) => (FONT_FILES[id] ? 'AC ' + id : ''));
   const foot = document.createElement('div');
   foot.className = 'sc-foot';
   const reset = document.createElement('button');
@@ -10170,7 +10185,7 @@ function fontSample(sample, id) {
   const fam = fontFace(id);
   if (fam) sample.style.fontFamily = '"' + fam + '", "AMH Ethiopic", sans-serif';
 }
-function fontSamples(row) {
+function fontSamples(row, famOf) {
   const box = row && row.children && row.children[1];
   if (!box || !box.children) return;
   if (box.classList) box.classList.add('sc-fonts');
@@ -10181,7 +10196,7 @@ function fontSamples(row) {
     const sample = document.createElement('span');
     sample.className = 'sc-fsample';
     sample.textContent = 'ሰላም';
-    const fam = fontFace(b.dataset.value);
+    const fam = famOf ? famOf(b.dataset.value) : fontFace(b.dataset.value);
     if (fam) sample.style.fontFamily = '"' + fam + '", "Noto Sans Ethiopic", sans-serif';
     const n = document.createElement('span');
     n.className = 'sc-fname';

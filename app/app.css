@@ -1022,3 +1022,12 @@ html.amh-editor .ed-lanes:not(.ed-lanes-cut) { max-height: min(300px, max(170px,
 /* What's new: each line has its own icon - no dot before it too */
 html.amh-studio .whats-new .wn-list { list-style: none; padding-left: 0; }
 html.amh-studio .whats-new .wn-list li { padding-left: 1.5em; text-indent: -1.5em; }
+
+/* ═══ 1.95.5 Studio clean-up 6 ═══ */
+/* Customize: each font shows ሰላም in its own letters (a name alone does not show an Amharic font) */
+html.amh-studio .sc-seg.sc-fonts { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; flex: 1 1 100%; width: 100%; }
+html.amh-studio .sc-seg.sc-fonts .sc-opt { height: auto; min-height: 52px; padding: 6px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 8px; }
+html.amh-studio .sc-fsample { font-size: 19px; line-height: 1.25; color: var(--text-primary); }
+html.amh-studio .sc-fname { font-size: 10.5px; line-height: 1.2; color: var(--text-secondary); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* «Split the captions again»: one line until opened */
+.st-capfold > summary.st-capsec { cursor: pointer; list-style-position: inside; }

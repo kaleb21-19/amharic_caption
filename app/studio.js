@@ -169,7 +169,14 @@
   // list and the subtitle files, instantly (regroupCues)
   function renderCapPane() {
     capPane.textContent = '';
-    capPane.appendChild(el('div', 'st-capsec', tx('ዝርዝሩ እና የሰብታይትል ፋይሎች', 'The list and subtitle files')));
+    // 1.95.5: a second «Words per caption» under the style's own read as the
+    // same setting twice; this one splits the captions again (the list and
+    // the .srt files), so it says so and waits in a fold
+    const fold = el('details', 'st-capfold');
+    fold.open = CAPFOLD_OPEN;
+    fold.addEventListener('toggle', () => { CAPFOLD_OPEN = fold.open; });
+    fold.appendChild(el('summary', 'st-capsec', '📄 ' + tx('ካፕሽኖቹን እንደገና ይከፋፍሉ (ዝርዝሩና .srt)', 'Split the captions again (the list and .srt)')));
+    capPane.appendChild(fold);
     const seg = (label, opts, cur, set) => {
       const box = el('div', 'st-field');
       box.appendChild(el('div', 'st-lab', label));
@@ -179,17 +186,18 @@
         row.appendChild(b);
       });
       box.appendChild(row);
-      capPane.appendChild(box);
+      fold.appendChild(box);
     };
     const n = groupUnknown ? -1 : CAP === 'words' ? 1 : GROUP_SIZE;
     seg(tx('ቃላት በአንድ ካፕሽን', 'Words per caption'), [[1, '1 · ' + tx('ካራኦኬ', 'Karaoke')], [2, '2'], [3, '3'], [4, '4'], [5, '5']],
       n > 5 ? -1 : n, (v) => regroup(v, FORMAT));
     seg(tx('የመስመር ርዝመት', 'Line length'), [['v', '📱 ' + tx('አጭር', 'Short')], ['h', '🖥 ' + tx('መደበኛ', 'Normal')]],
       groupUnknown ? '' : FORMAT, (v) => regroup(CAP === 'words' ? 1 : GROUP_SIZE, v));
-    capPane.appendChild(el('div', 'st-note', tx('ወዲያውኑ ይቀየራል — እንደገና መጻፍ አያስፈልግም። ያደረጓቸው ለውጦች ይቆያሉ።',
+    fold.appendChild(el('div', 'st-note', tx('ወዲያውኑ ይቀየራል — እንደገና መጻፍ አያስፈልግም። ያደረጓቸው ለውጦች ይቆያሉ።',
       'Changes at once — nothing is transcribed again. Your edits stay.')));
   }
   let groupUnknown = false;          // an older project: its grouping was not saved
+  let CAPFOLD_OPEN = false;
   function regroup(n, fmt) {
     if (typeof reviewCues === 'undefined' || !reviewCues.length || (typeof REVIEW_LIVE !== 'undefined' && REVIEW_LIVE)) return;
     groupUnknown = false;
@@ -666,7 +674,7 @@
         [['M'], tx('🔖 ምልክት አድርግ / አንሳ (Shift+M፦ ወደሚቀጥለው)', '🔖 Add / remove a marker (Shift+M: go to the next)')],
         [['I', 'O'], tx('የሚላከው ክፍል መጀመሪያ / መጨረሻ (Alt+X፦ አጥፋ)', 'Start / end of the part to export (Alt+X: clear)')],
         [[C, 'Z'], tx('መልስ', 'Undo')], [[C, 'Y'], tx('እንደገና', 'Redo')]]],
-      [tx('ጽሑፍ (Script)', 'Script'), [
+      [tx('በጽሑፉ ውስጥ (ቃል ሲመረጥ)', 'In the script (a word selected)'), [   // 1.95.5: Ctrl+B / Ctrl+D mean something else here
         [[C, 'B'], tx('★ ቃሉን አጉላ', '★ Pop the word')], [[C, 'D'], tx('✂ ቃሉን ከቪዲዮው ቁረጥ', '✂ Cut the word from the video')],
         [['Enter'], tx('የተመረጠውን አርም', 'Fix the selected words')],
         [['F7'], tx('ቃላትን ፈትሽ — አጠራጣሪዎቹን አንድ በአንድ', 'Check words — the doubtful ones, one by one')],
