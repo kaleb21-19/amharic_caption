@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.94.91';
+const APP_VERSION = '1.94.92';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -517,6 +517,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.94.92': {
+    banner: {
+      am: '⬆ 🎨 ሁሉም 55 ስታይሎች ይታያሉ፣ እና ካፕሽን ሲጫኑ ድምፅ በራሱ አይጀምርም — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ 🎨 All 55 styles show, and clicking a caption no longer starts the sound by itself — your license stays the same.',
+    },
+    items: [
+      { am: '🎨 ሁሉም ስታይሎች ይታያሉ — «ሁሉንም ስታይሎች ይመልከቱ» በአንድ ገጽ ያሳያቸዋል', en: '🎨 Every style shows — «See all styles» lays them all out on one page' },
+      { am: '▶ ካፕሽን ለመስማት ከሰዓቱ በፊት ያለውን ▶ ይጫኑ፤ ■ ያቆማል', en: '▶ To hear a caption press the ▶ before its time; ■ stops it' },
+      { am: '✎ ካፕሽን ላይ ሲጫኑ ለማረም ብቻ ነው — ድምፅ በራሱ አይጀምርም', en: '✎ Clicking a caption is only for editing — no sound starts by itself' },
+      { am: '⚙ በአስተካክል ገጹም ሁሉም ስታይሎች አሉ', en: '⚙ All styles are on the Customize page too' },
+    ],
+  },
   '1.94.91': {
     banner: {
       am: '⬆ 🛡 ስቱዲዮ፦ Esc ቁልፍ ፕሮጀክቱን አይዘጋም — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
@@ -5905,6 +5917,26 @@ function renderReview(force) {
     tOut.className = 't'; tOut.value = ts(cue.end); tOut.title = L('End (m:ss.cc)');
     timeBox.appendChild(tIn);
     timeBox.appendChild(tOut);
+    // 1.94.92 (owner: "clicked, it follows the text and has sound - the user
+    // must control it"): a click into a caption only edits it; ▶ plays this
+    // caption from its start, ■ (the same button, or Esc) stops it. It is
+    // the row's last child (the times, text and tools keep their places);
+    // the CSS shows it before the times.
+    let rowPlay = null;
+    if (!IS_APP_MODE()) {
+      const play = rowPlay = document.createElement('button');
+      play.type = 'button';
+      play.className = 'row-play';
+      play.title = L('Play this caption') + ' / ' + L('Stop');
+      play.setAttribute('aria-label', L('Play this caption'));
+      play.innerHTML = '<svg class="rp-play" viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.5v9l7.5-4.5z" fill="currentColor"/></svg>' +
+        '<svg class="rp-stop" viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1.5" fill="currentColor"/></svg>';
+      play.addEventListener('click', (e) => {
+        if (e && e.stopPropagation) e.stopPropagation();
+        if (HEAR.a && !HEAR.a.paused && HEAR.row === i) { stopHearing(); return; }
+        hearFrom(i, 0);
+      });
+    }
 
     // Split, join and delete are one click, always visible (Premiere hides
     // its own in an overflow menu on a narrow panel and editors cannot find
@@ -6165,15 +6197,12 @@ function renderReview(force) {
     row.appendChild(timeBox);
     row.appendChild(textBox);
     row.appendChild(acts);
+    if (rowPlay) row.appendChild(rowPlay);
     // the timing editor of the caption being edited (it survives a re-render)
     if (TIMING_I === i) showTiming(i, row, tIn, tOut);
     // 1.54 (owner): the sound-wave timing strip no longer opens on every click
     // into the text — exact times stay in the time boxes; a click on a word
     // plays the video from that word instead (Premiere panel)
-    if (!IS_APP_MODE()) ta.addEventListener('click', () => {
-      if (ta.selectionStart !== ta.selectionEnd) return;      // selecting words: no sound
-      hearFrom(i, ta.selectionStart);
-    });
     // Click a caption row to jump the Premiere playhead to that caption's start.
     row.addEventListener('click', (e) => {
       const el = e.target;
@@ -6788,6 +6817,8 @@ function hearButton(on) {
     bar.insertBefore(b, bar.firstChild);
   }
   if (b) b.style.display = on ? '' : 'none';
+  const list = $('reviewList');
+  if (list && list.classList) list.classList.toggle('hear-on', !!on);
 }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && HEAR.a && !HEAR.a.paused) stopHearing(); });
 
@@ -8056,24 +8087,37 @@ function renderStyleStrip() {
 // covers the picture and tires; those are for short clips, grouped last)
 const STUDIO_TOP_STYLES = ['bold', 'highlight', 'glide', 'boldpop', 'creator', 'sweep', 'luxgold', 'hotpink'];
 let STYLE_MORE = false;
+// 1.94.92 (owner: "it should show all 55 captions but it shows 13"):
+// Premiere / After Effects hide no style any more - all of them are in the
+// row, and ▦ "See all styles" lays every one out at once (a grid, with the
+// Templates and short-clip groups). The Studio keeps 8 first + More styles.
 function syncStyleMore(chips) {
   const more = $('styleMore');
-  let extra = 0;
+  const studio = IS_APP_MODE();
+  let extra = 0, total = 0;
   Array.from(chips.children).forEach((b) => {
     if (b.dataset && b.dataset.my) { b.style.order = '-30'; return; }
     if (b.classList.contains('st-shortgrp')) { b.style.order = '999'; return; }
     if (!b.dataset || !b.dataset.style) return;
     // Premiere / After Effects: Plain (their own editable captions) is first and always there
-    if (b.dataset.style === 'plain' && !IS_APP_MODE()) { b.style.order = '-40'; b.classList.remove('st-extra'); return; }
+    if (b.dataset.style === 'plain' && !studio) { b.style.order = '-40'; b.classList.remove('st-extra'); return; }
+    total++;
     const top = STUDIO_TOP_STYLES.indexOf(b.dataset.style);
     b.style.order = top >= 0 ? String(top - 20) : '';
-    b.classList.toggle('st-extra', top < 0);
+    b.classList.toggle('st-extra', studio && top < 0);
     if (top < 0) extra++;
   });
-  chips.classList.toggle('st-few', !STYLE_MORE);
+  chips.classList.toggle('st-few', studio && !STYLE_MORE);
+  chips.classList.toggle('st-grid', !studio && STYLE_MORE);
   if (!more) return;
-  more.style.display = extra ? '' : 'none';
-  more.textContent = STYLE_MORE ? '− ' + L('Fewer styles') : '＋ ' + L('More styles') + ' (' + extra + ')';
+  if (studio) {
+    more.style.display = extra ? '' : 'none';
+    more.textContent = STYLE_MORE ? '− ' + L('Fewer styles') : '＋ ' + L('More styles') + ' (' + extra + ')';
+  } else {
+    more.style.display = total ? '' : 'none';
+    more.textContent = STYLE_MORE ? '− ' + L('Show as one row') : '▦ ' + L('See all styles') + ' (' + total + ')';
+  }
+  more.setAttribute('aria-expanded', STYLE_MORE ? 'true' : 'false');
   if (!more.dataset.wired) {
     more.dataset.wired = '1';
     more.addEventListener('click', () => { STYLE_MORE = !STYLE_MORE; syncStyleMore($('styleChips')); });
