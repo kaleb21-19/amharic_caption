@@ -354,6 +354,7 @@
   }
 
   // the Studio home: your CapCut projects
+  let ccOpen = false;
   function homeCard(note) {
     const anchor = document.getElementById('studioRecent');
     if (!anchor || !anchor.parentNode) return;
@@ -373,8 +374,13 @@
     card.textContent = '';
     card.style.display = list && list.length ? '' : 'none';
     if (!list || !list.length) return;
-    const head = el('div', 'st-home-h', '✏️ ' + tx('የCapCut ፕሮጀክቶችዎ — ካፕሽን ይጨምሩ', 'Your CapCut projects — add captions'));
+    // 1.95.2 (owner: "too many recent and CapCut"): one line on the home;
+    // the CapCut projects open under it on a click
+    if (typeof note === 'string' && note) ccOpen = true;
+    const head = btn('st-cc-head', '✏️ ' + tx('በCapCut ፕሮጀክት ላይ ካፕሽን ይጨምሩ', 'Add captions to a CapCut project') + ' · ' + list.length + (ccOpen ? ' ▴' : ' ▾'), '', () => { ccOpen = !ccOpen; homeCard(); });
+    head.setAttribute('aria-expanded', ccOpen ? 'true' : 'false');
     card.appendChild(head);
+    card.classList.toggle('st-cc-shut', !ccOpen);
     if (typeof note === 'string' && note) card.appendChild(el('div', 'st-ok', note));
     const style = typeof STYLE !== 'undefined' ? STYLE : 'plain';
     const sname = typeof styleLabel === 'function' ? styleLabel(style) : style;
