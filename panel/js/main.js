@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.94.96';
+const APP_VERSION = '1.94.97';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -517,6 +517,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.94.97': {
+    banner: {
+      am: '⬆ 🎬 ስቱዲዮ፦ የጊዜ መስመሩ እንደ እውነተኛ የኤዲቲንግ ሶፍትዌር — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ 🎬 Studio: the timeline now looks like a real editor’s — your license stays the same.',
+    },
+    items: [
+      { am: '🎬 ረጃጅም ትራኮች፣ በቀለም የተለዩ የትራክ ራሶች', en: '🎬 Taller tracks, track headers marked by colour' },
+      { am: '📏 ትክክለኛ የጊዜ ማስመሪያ ከትናንሽ ምልክቶች ጋር፣ ግልጽ የማጫወቻ ራስ', en: '📏 A real time ruler with fine ticks, a clear playhead' },
+      { am: '✂ የተመረጠው ክሊፕ ለመከርከም መያዣዎች አሉት፤ ሲጎትቱ ቢጫ መስመር የሚጣበቅበትን ያሳያል', en: '✂ The selected clip shows trim handles; a yellow line shows where a drag snaps' },
+      { am: '⏱ ያለው ሰዓት ትልቅና ግልጽ', en: '⏱ The current time, big and clear' },
+    ],
+  },
   '1.94.96': {
     banner: {
       am: '⬆ 💳 ቀላል የፈቃድ ካርድ፦ ሦስቱ ዋጋዎች በአንድ እይታ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
