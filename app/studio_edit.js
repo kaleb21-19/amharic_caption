@@ -4987,17 +4987,22 @@
       clipPane.appendChild(row);
     };
     seg(tx('አይነት', 'Kind'), [['title', tx('ርዕስ', 'Title')], ['lower', tx('ስም', 'Name')], ['box', tx('ሳጥን', 'Box')], ['plain', tx('ቀላል', 'Plain')]], it.preset || 'plain', 'preset');
-    seg(tx('ፊደል', 'Font'), [['sans', 'Sans'], ['menbere', 'Menbere'], ['serif', 'Serif'], ['abyssinica', 'Abyssinica'], ['yebse', 'Yebse'],
-      ['washra', 'WashRa'], ['agbalumo', 'Agbalumo'], ['tint', 'Tint'], ['fantuwua', 'Fantuwua'], ['jiret', 'Jiret'], ['hibur', 'Hibur'], ['gothic', 'Gothic'],
-      ['sanslight', 'Sans Light'], ['sansmedium', 'Sans Medium'], ['sansblack', 'Sans Black'], ['sanscond', 'Narrow'], ['sanscondblack', 'Narrow Black'],
-      ['seriflight', 'Serif Light'], ['serifmedium', 'Serif Medium'], ['serifblack', 'Serif Black'], ['serifcond', 'Serif Narrow'],
-      ['menberethin', 'Menbere Thin'], ['menberelight', 'Menbere Light'], ['menberemedium', 'Menbere Medium'], ['washrasb', 'WashRa SemiBold'],
-      ['zelan', 'Zelan'], ['hiwua', 'Hiwua'], ['wookianos', 'Wookianos'], ['goffer', 'Goffer'], ['gsans', 'Google Sans']],
-      it.font || 'sans', 'font');
-    const fontRow = clipPane.lastChild;
-    if (fontRow) fontRow.classList.add('ed-fonts');
-    // every font name drawn in its own letters
-    if (fontRow) Array.from(fontRow.children).forEach((b, k) => { const id = Object.keys(FONTFILES)[k]; if (id) b.style.fontFamily = "'AC " + id + "', serif"; });
+    // 1.95.5: the same names as the caption styles' fonts (Modern, Rounded…)
+    // and each a tile of «ሰላም» in its own letters - an English name drawn
+    // in an Amharic font did not show how its Amharic looks
+    clipPane.appendChild(el('div', 'ed-sec', tx('ፊደል', 'Font')));
+    const fontRow = el('div', 'ed-fonts');
+    const FONTN = (typeof fontChoices === 'function' ? fontChoices() : Object.keys(FONTFILES).map((k) => [k, k])).filter(([k]) => FONTFILES[k]);   // (the panel's list, in the editor's language)
+    const curF = it.font || 'sans';
+    FONTN.forEach(([v, name]) => {
+      const b = btn('ed-ftile' + (v === curF ? ' on' : ''), '', name, () => { change('text', () => { txt = txt.map((x) => (x.id === it.id ? Object.assign({}, x, { font: v }) : x)); }); });
+      const smp = el('span', 'ed-fsample', 'ሰላም');
+      smp.style.fontFamily = "'AC " + v + "', 'AMH Ethiopic', sans-serif";
+      b.appendChild(smp);
+      b.appendChild(el('span', 'ed-fname', name));
+      fontRow.appendChild(b);
+    });
+    clipPane.appendChild(fontRow);
     const row = el('div', 'ed-row');
     row.appendChild(el('span', 'ed-lab', tx('መጠን', 'Size')));
     const r = el('input'); r.type = 'range'; r.min = 0.02; r.max = 0.16; r.step = 0.002;

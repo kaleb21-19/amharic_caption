@@ -183,4 +183,11 @@ test('1.95.4: a project is never saved half-opened (the timeline was lost)', () 
   assert.ok(/projOpening = true;[\s\S]*finally \{ projOpening = false; \}/.test(open), 'the flag always comes down');
 });
 
+test('1.95.6: a project opened before the editor loaded waits for it (no timeline lost)', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'app', 'studio.js'), 'utf8');
+  const now = src.slice(src.indexOf('async function openProjectNow('), src.indexOf('async function openProjectNow(') + 200);
+  assert.ok(/^\s*async function openProjectNow\(p\) \{\s*await editorReady\(\);/.test(now), 'the editor first');
+  assert.ok(/attachEditor: \(e\) => \{[^}]*editorWaiters\.splice\(0\)\.forEach/.test(src), 'attaching the editor wakes the waiting open');
+});
+
 console.log('ALL PASS  (' + passed + ' tests)');

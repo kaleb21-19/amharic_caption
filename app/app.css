@@ -1031,3 +1031,13 @@ html.amh-studio .sc-fsample { font-size: 19px; line-height: 1.25; color: var(--t
 html.amh-studio .sc-fname { font-size: 10.5px; line-height: 1.2; color: var(--text-secondary); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* «Split the captions again»: one line until opened */
 .st-capfold > summary.st-capsec { cursor: pointer; list-style-position: inside; }
+
+/* ═══ 1.95.6 Studio clean-up 7 ═══ */
+/* a text's font: the same «ሰላም» tiles as the caption styles */
+.ed-fonts { display: grid !important; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 6px; }
+.ed-ftile { min-height: 52px; padding: 6px 4px; border: 1px solid var(--border); border-radius: 8px; background: #121a17; color: var(--text-primary);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; font: inherit; }
+.ed-ftile:hover { border-color: var(--accent); }
+.ed-ftile.on { background: var(--accent); border-color: var(--accent); color: #06110c; }
+.ed-fsample { font-size: 19px; line-height: 1.25; }
+.ed-fname { font-size: 10.5px; line-height: 1.2; opacity: .75; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
