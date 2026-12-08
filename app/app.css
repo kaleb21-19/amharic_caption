@@ -925,3 +925,22 @@ html.amh-studio .style-chips .st-shortgrp { grid-column: 1 / -1; margin-top: 10p
 .st-more[open] > summary::before { content: '▾ '; }
 .st-more > summary:hover { color: var(--accent); }
 .st-more > .st-card { margin-top: 8px; }
+
+/* ═══ 1.94.97 the timeline looks like a real editor's ═══ */
+.ed-lanes { grid-template-columns: 132px minmax(0, 1fr); }
+.ed-labels { background: #111816; }
+.ed-trk { position: relative; padding-left: 12px; gap: 3px; font-weight: 600; color: #b7c6be; border-bottom: 1px solid #1b2521; }
+.ed-trk::before { content: ''; position: absolute; left: 0; top: 3px; bottom: 4px; width: 3px; border-radius: 0 2px 2px 0; background: transparent; }
+.ed-trk-ruler { border-bottom: 1px solid #26332e; background: #18211d; }
+.ed-trk-cap::before { background: #3ddc84; }
+.ed-trk-tx::before { background: #c08a3d; }
+.ed-trk-ov::before { background: #8b6fc0; }
+.ed-trk-zm::before { background: #3fb6cc; }
+.ed-trk-main::before { background: #3d7fb0; }
+.ed-trk-au::before { background: #4fbf8a; }
+.ed-trk-b { width: 22px; height: 22px; line-height: 22px; font-size: 12px; }
+.ed-time { display: inline-flex; align-items: baseline; gap: 2px; font-variant-numeric: tabular-nums; }
+.ed-time-now { font-size: 17px; font-weight: 700; color: var(--text-primary); letter-spacing: .02em; }
+.ed-time-tot { font-size: 12px; color: var(--text-secondary); }
+/* the Premiere word tip floats over the Studio's timeline: the Studio's Script has its own (★ / Ctrl+B) */
+html.amh-studio #starTip { display: none !important; }
