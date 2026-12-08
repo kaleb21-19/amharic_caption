@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.0';
+const APP_VERSION = '1.95.1';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -517,6 +517,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.1': {
+    banner: {
+      am: '⬆ ✨ ስቱዲዮ ይበልጥ ተጠርጓል፦ አጭር የክሊፕ ፓነል፣ ሙሉ አማርኛ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ ✨ A tidier Studio: a shorter Clip panel, Amharic everywhere — your license stays the same.',
+    },
+    items: [
+      { am: '🎛 የቀለም ማስተካከያዎች በአንድ «ቀለሙን በትክክል ያስተካክሉ» ውስጥ — መልክ አንድ ጠቅታ ነው', en: '🎛 The exact colour tools sit in one «Fine-tune colour» — a look is one click' },
+      { am: '🌐 የቁልፎቹ ማብራሪያ በአማርኛም ይቀየራል', en: '🌐 Button tips switch language too' },
+      { am: '✂ ማጽዳት፦ የሚቆረጠው በሰከንድ (0.5 s) ይታያል', en: '✂ Clean up shows what is cut in seconds (0.5 s)' },
+      { am: '⌨ Tab ቁልፍ ከኤዲተሩ ጀርባ ወዳለው መነሻ አይሄድም', en: '⌨ Tab no longer wanders to the home page behind the editor' },
+    ],
+  },
   '1.95.0': {
     banner: {
       am: '⬆ ✨ ስቱዲዮ ተጠርጓል፦ አንድ የመልክ ዝርዝር፣ ግልጽ ቁልፎች — ፈቃድዎ እንደቀድሞው ይቀጥላል።',

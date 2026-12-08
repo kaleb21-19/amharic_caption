@@ -63,10 +63,11 @@
   const cuts = () => mergeRanges(items.filter((x) => x.on));
   const active = () => items.some((x) => x.on);
   const fmt = (s) => S.fmtClock(Math.round(s));
+  const secs = (s) => s < 60 ? s.toFixed(1) + ' s' : fmt(s);   // 1.95.1 a half-second pause is not «0:01»
   function summary() {
     const c = cuts();
     const gone = c.reduce((n, x) => n + x.end - x.start, 0);
-    return c.length + ' ' + tx('ቁርጦች', c.length === 1 ? 'cut' : 'cuts') + ' · ' + tx('የሚቆረጠው ', 'removes ') + fmt(gone) + ' · ' + tx('አዲስ ርዝመት ', 'new length ') + fmt(ST.dur() - gone);
+    return c.length + ' ' + tx('ቁርጦች', c.length === 1 ? 'cut' : 'cuts') + ' · ' + tx('የሚቆረጠው ', 'removes ') + secs(gone) + ' · ' + tx('አዲስ ርዝመት ', 'new length ') + fmt(ST.dur() - gone);
   }
   // the captions of the cleaned video: times follow the cuts, cut words leave
   function cleanCues() {
@@ -126,8 +127,8 @@
   function render() {
     pane.textContent = '';
     if (typeof reviewOpen === 'undefined' || !reviewOpen) return;
-    pane.appendChild(el('div', 'st-note', tx('ዝምታ፣ የተደገመ አባባልና እ… ድምፆች ይገኛሉ። የሚቆረጠውን ምልክት ያድርጉ — ቪዲዮዎ አይነካም፤ ሲልኩ ብቻ ይቆረጣል።',
-      'Pauses, repeated takes and እ… sounds are found. Tick what goes — your video is not touched; the cut happens when you export.')));
+    pane.appendChild(el('div', 'st-note', tx('ዝምታ፣ የተደገመ አባባልና እ… ድምፆች ይገኛሉ። የሚቆረጠውን ምልክት ያድርጉ — ሲልኩ ይቆረጣል፤ አሁኑኑ ለማየት ✂ ይጫኑ። ዋናው ቪዲዮ ፋይል አይነካም።',
+      'Pauses, repeated takes and እ… sounds are found. Tick what goes — it is cut when you export, or press ✂ to cut it on the timeline now. Your original file is never touched.')));
     const f = el('div', 'st-field');
     f.appendChild(el('div', 'st-lab', tx('ከዚህ የሚረዝሙ ዝምታዎች', 'Pauses longer than')));
     const seg = el('div', 'st-seg');
@@ -175,9 +176,6 @@
     ex.disabled = !active() || !window.__amhEditor;
     ex.addEventListener('click', () => {
       const list2 = cuts();
-      // the cut words leave the captions too
-      const drop = [];
-      items.forEach((it) => { if (it.on && it.words) it.words.forEach((w) => drop.push(w)); });
       window.__amhEditor.cutRanges(list2);
       overrides = {};
       analyze();

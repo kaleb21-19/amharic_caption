@@ -3691,11 +3691,24 @@
       clipPane.appendChild(row);
     };
     const pct = (v) => (v > 0 ? '+' : '') + Math.round(v * 100);
+    const fineFrom = clipPane.lastChild;   // 1.95.1 everything after the looks folds into one «Fine-tune colour»
     cslider(tx('ብርሃን', 'Brightness'), 'bright', -0.5, 0.5, 0.01, pct);
     cslider(tx('ንፅፅር', 'Contrast'), 'contrast', 0.5, 1.5, 0.01, (v) => pct(v - 1));
     cslider(tx('ቀለም ሙሌት', 'Saturation'), 'sat', 0, 2, 0.01, (v) => pct(v - 1));
     cslider(tx('ሙቀት', 'Temperature'), 'temp', -1, 1, 0.01, pct);
     proColourPane(c, set);
+    {
+      // 1.95.1 the clip panel was four screens long: a look is one click, the
+      // exact colour work waits in one fold (it stays open once opened)
+      const fine = el('details', 'ed-cfold ed-fine pro-only');
+      fine.open = !!CFOLD.fine;
+      fine.addEventListener('toggle', () => { CFOLD.fine = fine.open; });
+      fine.appendChild(el('summary', '', '🎛 ' + tx('ቀለሙን በትክክል ያስተካክሉ', 'Fine-tune colour')));
+      const moving = [];
+      for (let n = fineFrom.nextSibling; n; n = n.nextSibling) moving.push(n);
+      moving.forEach((n) => fine.appendChild(n));
+      clipPane.appendChild(fine);
+    }
     if (E.colorOn(c.col)) {
       const crow = el('div', 'st-row');
       crow.appendChild(btn('st-btn', '🎨 ' + tx('ለሁሉም ክሊፖች', 'Apply to all clips'), tx('ይህን ቀለም ለሁሉም ክሊፖች', 'Give every clip this colour'), () => change('colour', () => { const col = c.col; clips = clips.map((x) => Object.assign({}, x, { col })); })));
@@ -5066,11 +5079,13 @@
     cu.appendChild(curveCanvas(CURVE_CH, () => { const p = proOf(); return (p.curves && p.curves[CURVE_CH]) || [[0, 0], [1, 1]]; },
       (pts) => liveSet((p) => { p.curves = p.curves || {}; p.curves[CURVE_CH] = pts; }), liveEnd));
     cu.appendChild(el('div', 'st-note', tx('ጠቅ = ነጥብ ይጨምሩ · ይጎትቱ · ሁለቴ ጠቅ = ነጥቡን ያጥፉ', 'Click = add a point · drag · double-click = remove the point')));
-    // 🌈 HSL per colour
+    // 🌈 HSL per colour (1.95.1: the colour names in the editor's language)
+    const HSL_NAME = () => ({ red: tx('ቀይ', 'Red'), orange: tx('ብርቱካናማ', 'Orange'), yellow: tx('ቢጫ', 'Yellow'), green: tx('አረንጓዴ', 'Green'),
+      aqua: tx('ውሃ ሰማያዊ', 'Aqua'), blue: tx('ሰማያዊ', 'Blue'), purple: tx('ሐምራዊ', 'Purple'), magenta: tx('ደማቅ ሮዝ', 'Magenta') });
     const hs = fold('hsl', '🌈 ' + tx('ቀለም በቀለም (HSL)', 'Colour by colour (HSL)'), 'pro-only');
     const dots = el('div', 'ed-hsl-dots');
     E.HSL_BANDS.forEach(([b, h]) => {
-      const d = btn('ed-hsl-dot' + (HSLB === b ? ' on' : ''), '', b, () => { HSLB = b; renderInspector(); });
+      const d = btn('ed-hsl-dot' + (HSLB === b ? ' on' : ''), '', HSL_NAME()[b] || b, () => { HSLB = b; renderInspector(); });
       d.style.background = 'hsl(' + h + ',85%,55%)';
       if (P0.hsl && P0.hsl[b] && (P0.hsl[b].h || P0.hsl[b].s || P0.hsl[b].l)) d.classList.add('set');
       dots.appendChild(d);
@@ -5528,6 +5543,15 @@
     bUndo.title = tx('መልስ (Ctrl+Z)', 'Undo (Ctrl+Z)');
     bRedo.title = tx('እንደገና (Ctrl+Shift+Z)', 'Redo (Ctrl+Shift+Z)');
     bPlay.title = tx('አጫውት / አቁም (Space)', 'Play / pause (Space)');
+    // 1.95.1: these were set once, in the language the editor opened in
+    bStart.title = tx('ወደ መጀመሪያው (Home)', 'To the start (Home)');
+    bEnd.title = tx('ወደ መጨረሻው (End)', 'To the end (End)');
+    bFull.title = tx('ሙሉ ማያ', 'Full screen');
+    if (!playing) meterEl.title = tx('የድምፅ መጠን', 'Sound level');
+    grip.title = tx('ጊዜ መስመሩን ለማሳደግ / ለማሳነስ ይጎትቱ (ሁለቴ ጠቅ፦ ወደ ነበረበት)', 'Drag to make the timeline taller / shorter (double-click: back to normal)');
+    zOut.title = tx('ጊዜ መስመሩን አርቅ (−)', 'Zoom the timeline out (−)');
+    zIn.title = tx('ጊዜ መስመሩን አቅርብ (+)', 'Zoom the timeline in (+)');
+    zFit.title = tx('ሁሉንም አሳይ (Shift+Z)', 'Show it all (Shift+Z)');
     labelSig = '';
     renderLabels();
     bText.textContent = '＋ T ' + tx('ጽሑፍ እና ቴምፕሌቶች', 'Text & templates');
