@@ -555,7 +555,9 @@
     syncSend();
     tTitle.textContent = tx('ጽሑፍ', 'Text');
     memB.title = tx('ማስታወሻ (የተማራቸው ቃላት)', 'Memory (learned words)');
-    cliB.title = tx('ደንበኛ', 'Client');
+    cliB.title = tx('የደንበኛ ቃላት — ለእያንዳንዱ ደንበኛ የቃላት ዝርዝር', 'Client words — a word list for each client');
+    keysB.title = tx('የቁልፍ ሰሌዳ አቋራጮች (?)', 'Keyboard shortcuts (?)');
+    langB.title = AMH_LANG === 'am' ? 'Switch to English' : 'ወደ አማርኛ ቀይር';
     addB.title = tx('ካፕሽን ጨምር', 'Add a caption');
     cancelB.textContent = tx('አቁም', 'Cancel');
     busy.querySelector('.st-busy-ttl').textContent = tx('ቃላቱን እያዳመጠ ነው…', 'Listening to the words…');
@@ -564,7 +566,8 @@
     // short words on the chip; the full license line is its tooltip
     const licOn = typeof LICENSED !== 'undefined' && LICENSED;
     chip.textContent = licOn ? '✓ ' + tx('ፈቃድ አለው', 'Licensed') : '🔑 ' + tx('ፈቃድ', 'License');
-    chip.title = (lic && lic.textContent.trim()) || '';
+    // 1.95.0: never the panel's "…enter your key above" (there is no "above" here)
+    chip.title = licOn ? ((lic && lic.textContent.trim()) || '') : tx('ፈቃድ ይግዙ ወይም የማግበሪያ ኮድ ያስገቡ', 'Buy a license or enter your activation code');
     syncHead();
     renderCapPane();
     syncCapEdit();

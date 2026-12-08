@@ -1290,9 +1290,9 @@
   const bDup = btn('ed-tool', '', '', () => duplicate());
   const bUndo = btn('ed-tool', '↶', '', () => undoReview());
   const bRedo = btn('ed-tool', '↷', '', () => redo());
-  const zOut = btn('tl-btn', '−', '', () => { view = S.zoomAt(view, 0.625, S.timeToX(time(), view), total(), width()); drawSoon(); });
-  const zIn = btn('tl-btn', '+', '', () => { view = S.zoomAt(view, 1.6, S.timeToX(time(), view), total(), width()); drawSoon(); });
-  const zFit = btn('tl-btn', '⤢', '', () => { view = S.fitView(total(), width()); drawSoon(); });
+  const zOut = btn('tl-btn', '−', tx('ጊዜ መስመሩን አርቅ (−)', 'Zoom the timeline out (−)'), () => { view = S.zoomAt(view, 0.625, S.timeToX(time(), view), total(), width()); drawSoon(); });
+  const zIn = btn('tl-btn', '+', tx('ጊዜ መስመሩን አቅርብ (+)', 'Zoom the timeline in (+)'), () => { view = S.zoomAt(view, 1.6, S.timeToX(time(), view), total(), width()); drawSoon(); });
+  const zFit = btn('tl-btn', '⤢', tx('ሁሉንም አሳይ (Shift+Z)', 'Show it all (Shift+Z)'), () => { view = S.fitView(total(), width()); drawSoon(); });
   const hint = el('span', 'ed-hint', '');
   // 🧩 Simple / Pro (1.64): Simple hides the exact sliders (position X/Y,
   // colour grading, speed, exact zoom, music fades) — every choice made of
@@ -1377,7 +1377,7 @@
     pmenu.appendChild(el('div', 'st-note', tx('አንድ ጊዜ በመጫን ቪዲዮዎን ያጸዳል — ምን እንደሚደረግ ይምረጡ።', 'Cleans up your video in one click — choose what it does.')));
     const steps = [
       ['cuts', '✂ ' + tx('ዝምታ፣ የተደገመና እ… ድምፆችን አስወግድ', 'Remove pauses, repeated takes and እ… sounds'),
-        P.n ? P.n + ' ' + tx('ቦታዎች', 'places') + ' · −' + P.gone.toFixed(1) + ' ' + tx('ሰከንድ', 's') : tx('የሚወገድ የለም — አስቀድሞ ጥብቅ ነው', 'Nothing to remove — already tight'), P.n > 0],
+        P.n ? P.n + ' ' + tx('ቦታዎች', P.n === 1 ? 'place' : 'places') + ' · −' + P.gone.toFixed(1) + ' ' + tx('ሰከንድ', 's') : tx('የሚወገድ የለም — አስቀድሞ ጥብቅ ነው', 'Nothing to remove — already tight'), P.n > 0],
       ['clean', '🎙 ' + tx('ድምፁን አጽዳ', 'Clean the voice'), P.clean ? tx('ጫጫታና ጉምጉምታ ይቀንሳል', 'Less noise and hum') : tx('✓ አስቀድሞ በርቷል', '✓ Already on'), P.clean],
       ['loud', '🔊 ' + tx('እንደ TikTok እና YouTube ጮክ አድርግ', 'Loud like TikTok and YouTube'), P.loud ? '−14 LUFS' : tx('✓ አስቀድሞ በርቷል', '✓ Already on'), P.loud],
       ['zoom', '🔍 ' + tx('አስፈላጊ ቃላት ላይ ዙም', 'Zoom on the important words'),
@@ -3336,6 +3336,15 @@
     r2.appendChild(fz);
     r2.appendChild(btn('st-btn' + (c.revOf ? ' on' : ''), '⏪ ' + (c.revOf ? tx('ወደ ቀጥታ', 'Play forward') : tx('ወደኋላ', 'Reverse')), tx('ክሊፑን ወደኋላ አጫውት', 'Play the clip backwards'), () => reverseClip(c.id)));
     clipPane.appendChild(r2);
+    // ⏩ speed (1.95.0: before the ramps and in Simple too - a plain 2× is
+    // easier than a ramp, and Simple showed the ramps but not the speed)
+    clipPane.appendChild(el('div', 'ed-sec', '⏩ ' + tx('ፍጥነት', 'Speed')));
+    const srow = el('div', 'st-seg ed-speeds');
+    SPEEDS.forEach((k) => srow.appendChild(btn(E.speedOf(c) === k ? 'on' : '', k + '×', '', () => change('speed', () => {
+      const old = clips; clips = clips.map((x) => (x.id === c.id ? Object.assign({}, x, { speed: k }) : x)); follow(old);
+    }))));
+    clipPane.appendChild(srow);
+    if (E.speedOf(c) !== 1) clipPane.appendChild(el('div', 'st-note', tx('ድምፁ የራሱን ቅላጼ ይይዛል፤ ካፕሽኖቹ ከቃላቱ ጋር ይሄዳሉ።', 'The voice keeps its pitch; the captions stay on their words.')));
     // 🎢 speed ramps
     clipPane.appendChild(el('div', 'ed-sec', '🎢 ' + tx('የፍጥነት ኩርባ', 'Speed ramp')));
     const rg = el('div', 'ed-ramps simple-ok');
@@ -3627,19 +3636,20 @@
     ['vivid', tx('ደማቅ', 'Vivid')], ['cine', tx('ሲኒማ', 'Cinematic')], ['faded', tx('የደበዘዘ', 'Faded')]];
   function renderFx(c) {
     const set = (props) => { clips = clips.map((x) => (x.id === c.id ? Object.assign({}, x, props) : x)); };
-    // ⏩ speed
-    clipPane.appendChild(el('div', 'ed-sec pro-only', '⏩ ' + tx('ፍጥነት', 'Speed')));
-    const srow = el('div', 'st-seg ed-speeds pro-only');
-    SPEEDS.forEach((k) => srow.appendChild(btn(E.speedOf(c) === k ? 'on' : '', k + '×', '', () => change('speed', () => { const old = clips; set({ speed: k }); follow(old); }))));
-    clipPane.appendChild(srow);
-    if (E.speedOf(c) !== 1) clipPane.appendChild(el('div', 'st-note', tx('ድምፁ የራሱን ቅላጼ ይይዛል፤ ካፕሽኖቹ ከቃላቱ ጋር ይሄዳሉ።', 'The voice keeps its pitch; the captions stay on their words.')));
-    // 🎨 colour
-    clipPane.appendChild(el('div', 'ed-sec', '🎨 ' + tx('ቀለም', 'Colour')));
+    // 🎨 colour - 1.95.0: ONE list of looks (the simple ones and the pro
+    // grades were two pickers that stacked on each other); a look replaces
+    // the other look, the pro grade's own settings stay
+    clipPane.appendChild(el('div', 'ed-sec', '🎨 ' + tx('መልክ', 'Look')));
     const looks = el('div', 'ed-looks');
-    const curLook = (c.col && c.col.look) || 'none';
+    const plookNow = c.col && c.col.plook;
+    const curLook = plookNow ? '' : ((c.col && c.col.look) || 'none');
+    const proKeep = () => {                     // the pro settings made by hand (not by a look)
+      const z = clips.find((x) => x.id === c.id) || c;
+      return z.col && z.col.pro && !z.col.plook ? z.col.pro : null;
+    };
     LOOKN().forEach(([id, name]) => {
       const b = btn('ed-look' + (curLook === id ? ' on' : ''), '', '', () => change('colour', () => {
-        const pro = c.col && c.col.pro;
+        const pro = proKeep();
         set({ col: id === 'none' ? (pro ? { pro } : null) : Object.assign({ look: id }, E.LOOKS[id], pro ? { pro } : {}) });
       }));
       const sw = el('span', 'ed-lsw');
@@ -3647,6 +3657,18 @@
       const tint = (r, g, bb) => 'rgb(' + [0, 1, 2].map((k) => Math.round(255 * Math.max(0, Math.min(1, m[k * 3] * r + m[k * 3 + 1] * g + m[k * 3 + 2] * bb + o)))).join(',') + ')';
       sw.style.background = 'linear-gradient(90deg,' + tint(0.85, 0.55, 0.35) + ',' + tint(0.35, 0.6, 0.45) + ',' + tint(0.3, 0.45, 0.8) + ')';
       b.appendChild(sw); b.appendChild(el('span', '', name));
+      looks.appendChild(b);
+    });
+    // the pro looks in the same list (1.95.0)
+    Object.keys(E.PRO_LOOKS).forEach((k) => {
+      const b = btn('ed-look' + (plookNow === k ? ' on' : ''), '', '', () => change('colour', () => {
+        set({ col: { pro: JSON.parse(JSON.stringify(E.PRO_LOOKS[k].pro)), plook: k } });
+      }));
+      const f = E.gradeFn({ pro: E.PRO_LOOKS[k].pro });
+      const tint = (r, g, b2) => 'rgb(' + f(r, g, b2).map((v) => Math.round(v * 255)).join(',') + ')';
+      const sw = el('span', 'ed-lsw');
+      sw.style.background = 'linear-gradient(90deg,' + tint(0.85, 0.55, 0.35) + ',' + tint(0.35, 0.6, 0.45) + ',' + tint(0.3, 0.45, 0.8) + ')';
+      b.appendChild(sw); b.appendChild(el('span', '', tx(E.PRO_LOOKS[k].name[0], E.PRO_LOOKS[k].name[1])));
       looks.appendChild(b);
     });
     clipPane.appendChild(looks);
@@ -3669,11 +3691,24 @@
       clipPane.appendChild(row);
     };
     const pct = (v) => (v > 0 ? '+' : '') + Math.round(v * 100);
+    const fineFrom = clipPane.lastChild;   // 1.95.1 everything after the looks folds into one «Fine-tune colour»
     cslider(tx('ብርሃን', 'Brightness'), 'bright', -0.5, 0.5, 0.01, pct);
     cslider(tx('ንፅፅር', 'Contrast'), 'contrast', 0.5, 1.5, 0.01, (v) => pct(v - 1));
     cslider(tx('ቀለም ሙሌት', 'Saturation'), 'sat', 0, 2, 0.01, (v) => pct(v - 1));
     cslider(tx('ሙቀት', 'Temperature'), 'temp', -1, 1, 0.01, pct);
     proColourPane(c, set);
+    {
+      // 1.95.1 the clip panel was four screens long: a look is one click, the
+      // exact colour work waits in one fold (it stays open once opened)
+      const fine = el('details', 'ed-cfold ed-fine pro-only');
+      fine.open = !!CFOLD.fine;
+      fine.addEventListener('toggle', () => { CFOLD.fine = fine.open; });
+      fine.appendChild(el('summary', '', '🎛 ' + tx('ቀለሙን በትክክል ያስተካክሉ', 'Fine-tune colour')));
+      const moving = [];
+      for (let n = fineFrom.nextSibling; n; n = n.nextSibling) moving.push(n);
+      moving.forEach((n) => fine.appendChild(n));
+      clipPane.appendChild(fine);
+    }
     if (E.colorOn(c.col)) {
       const crow = el('div', 'st-row');
       crow.appendChild(btn('st-btn', '🎨 ' + tx('ለሁሉም ክሊፖች', 'Apply to all clips'), tx('ይህን ቀለም ለሁሉም ክሊፖች', 'Give every clip this colour'), () => change('colour', () => { const col = c.col; clips = clips.map((x) => Object.assign({}, x, { col })); })));
@@ -4351,7 +4386,7 @@
       sl(tx('አስተካክል (ኮምፕረሰር)', 'Even out (compressor)'), 'comp', 0, 1, 0.01, (v) => Math.round(v * 100) + '%');
     }
     box.appendChild(det);
-    if (!AC) box.appendChild(el('div', 'st-note', tx('▶ ሲጫወት ሜትሮቹ ይንቀሳቀሳሉ።', 'The meters move while it plays (▶).')));
+    if (!AC) box.appendChild(el('div', 'st-note pro-only', tx('▶ ሲጫወት ሜትሮቹ ይንቀሳቀሳሉ።', 'The meters move while it plays (▶).')));
     // the meters, while the mixer is on screen
     const peak = (an) => { an.getFloatTimeDomainData(MBUF); let pk = 0; for (let i = 0; i < an.fftSize; i++) { const a = Math.abs(MBUF[i]); if (a > pk) pk = a; } return pk > 0 ? 20 * Math.log10(pk) : -60; };
     let lastL = 0;
@@ -4382,7 +4417,7 @@
   const KBUF = new Float32Array(32768);
   function renderSound() {
     soundPane.textContent = '';
-    soundPane.appendChild(el('div', 'ed-sec', '🎚 ' + tx('ሚክሰር', 'Mixer')));
+    soundPane.appendChild(el('div', 'ed-sec pro-only', '🎚 ' + tx('ሚክሰር', 'Mixer')));   // 1.95.0: the faders are Pro; Simple keeps the voice EQ presets
     soundPane.appendChild(mixerEl());
     soundPane.appendChild(el('div', 'ed-sec', tx('የንግግር ድምፅ', 'Voice')));
     const cl = el('label', 'ed-check');
@@ -4656,7 +4691,9 @@
       }
     }
     tmenu.appendChild(grid);
-    tmenu.appendChild(el('div', 'st-note', tx('ካርዱ ላይ ሲያንዣብቡ ይንቀሳቀሳል — ይጫኑት፣ በማጫወቻው ቦታ ይገባል።', 'Each card plays its animation — click one to add it at the playhead.')));
+    tmenu.appendChild(el('div', 'st-note', TGROUP === 'basic'
+      ? tx('አንዱን ይጫኑ — በማጫወቻው ቦታ ይገባል።', 'Click one to add it at the playhead.')
+      : tx('ካርዱ ላይ ሲያንዣብቡ ይንቀሳቀሳል — ይጫኑት፣ በማጫወቻው ቦታ ይገባል።', 'Each card plays its animation — click one to add it at the playhead.')));
     // the thumbnails play (only while the gallery is open)
     cancelAnimationFrame(thumbRaf);
     const t0 = performance.now();
@@ -4995,25 +5032,7 @@
     };
     const pct = (v) => (v > 0 ? '+' : '') + Math.round(v * 100);
     const P0 = proOf();
-    // ✨ pro looks: one tap (made of the controls below, so every part can be changed)
-    const lk = fold('looks', '✨ ' + tx('ፕሮ መልኮች', 'Pro looks'));
-    const lrow = el('div', 'ed-looks');
-    [['none', tx('የለም', 'None')]].concat(Object.keys(E.PRO_LOOKS).map((k) => [k, tx(E.PRO_LOOKS[k].name[0], E.PRO_LOOKS[k].name[1])])).forEach(([k, name]) => {
-      const on = k === 'none' ? !E.proOn(c.col) : (c.col && c.col.plook === k);
-      const b = btn('ed-look' + (on ? ' on' : ''), '', '', () => change('colour', () => {
-        const z = clips.find((x) => x.id === c.id) || c;
-        const col = Object.assign({}, z.col || {});
-        if (k === 'none') { delete col.pro; delete col.plook; } else { col.pro = JSON.parse(JSON.stringify(E.PRO_LOOKS[k].pro)); col.plook = k; }
-        set({ col: Object.keys(col).length ? col : null });
-      }));
-      const f = E.gradeFn(k === 'none' ? {} : { pro: E.PRO_LOOKS[k].pro });
-      const tint = (r, g, b2) => 'rgb(' + f(r, g, b2).map((v) => Math.round(v * 255)).join(',') + ')';
-      const sw = el('span', 'ed-lsw');
-      sw.style.background = 'linear-gradient(90deg,' + tint(0.15, 0.17, 0.2) + ',' + tint(0.85, 0.6, 0.45) + ',' + tint(0.5, 0.5, 0.5) + ',' + tint(0.3, 0.55, 0.75) + ',' + tint(0.95, 0.95, 0.92) + ')';
-      b.appendChild(sw); b.appendChild(el('span', '', name));
-      lrow.appendChild(b);
-    });
-    lk.appendChild(lrow);
+    // (1.95.0: the pro looks are in the one 🎨 Look list above)
     // ☀ light and colour
     const lt = fold('light', '☀ ' + tx('ብርሃንና ቀለም', 'Light & colour'), 'pro-only');
     slider(lt, tx('ኤክስፖዠር', 'Exposure'), (p) => p.exp || 0, (p, v) => { p.exp = v; }, -2, 2, 0.05, (v) => (v > 0 ? '+' : '') + v.toFixed(2));
@@ -5060,11 +5079,13 @@
     cu.appendChild(curveCanvas(CURVE_CH, () => { const p = proOf(); return (p.curves && p.curves[CURVE_CH]) || [[0, 0], [1, 1]]; },
       (pts) => liveSet((p) => { p.curves = p.curves || {}; p.curves[CURVE_CH] = pts; }), liveEnd));
     cu.appendChild(el('div', 'st-note', tx('ጠቅ = ነጥብ ይጨምሩ · ይጎትቱ · ሁለቴ ጠቅ = ነጥቡን ያጥፉ', 'Click = add a point · drag · double-click = remove the point')));
-    // 🌈 HSL per colour
+    // 🌈 HSL per colour (1.95.1: the colour names in the editor's language)
+    const HSL_NAME = () => ({ red: tx('ቀይ', 'Red'), orange: tx('ብርቱካናማ', 'Orange'), yellow: tx('ቢጫ', 'Yellow'), green: tx('አረንጓዴ', 'Green'),
+      aqua: tx('ውሃ ሰማያዊ', 'Aqua'), blue: tx('ሰማያዊ', 'Blue'), purple: tx('ሐምራዊ', 'Purple'), magenta: tx('ደማቅ ሮዝ', 'Magenta') });
     const hs = fold('hsl', '🌈 ' + tx('ቀለም በቀለም (HSL)', 'Colour by colour (HSL)'), 'pro-only');
     const dots = el('div', 'ed-hsl-dots');
     E.HSL_BANDS.forEach(([b, h]) => {
-      const d = btn('ed-hsl-dot' + (HSLB === b ? ' on' : ''), '', b, () => { HSLB = b; renderInspector(); });
+      const d = btn('ed-hsl-dot' + (HSLB === b ? ' on' : ''), '', HSL_NAME()[b] || b, () => { HSLB = b; renderInspector(); });
       d.style.background = 'hsl(' + h + ',85%,55%)';
       if (P0.hsl && P0.hsl[b] && (P0.hsl[b].h || P0.hsl[b].s || P0.hsl[b].l)) d.classList.add('set');
       dots.appendChild(d);
@@ -5522,6 +5543,15 @@
     bUndo.title = tx('መልስ (Ctrl+Z)', 'Undo (Ctrl+Z)');
     bRedo.title = tx('እንደገና (Ctrl+Shift+Z)', 'Redo (Ctrl+Shift+Z)');
     bPlay.title = tx('አጫውት / አቁም (Space)', 'Play / pause (Space)');
+    // 1.95.1: these were set once, in the language the editor opened in
+    bStart.title = tx('ወደ መጀመሪያው (Home)', 'To the start (Home)');
+    bEnd.title = tx('ወደ መጨረሻው (End)', 'To the end (End)');
+    bFull.title = tx('ሙሉ ማያ', 'Full screen');
+    if (!playing) meterEl.title = tx('የድምፅ መጠን', 'Sound level');
+    grip.title = tx('ጊዜ መስመሩን ለማሳደግ / ለማሳነስ ይጎትቱ (ሁለቴ ጠቅ፦ ወደ ነበረበት)', 'Drag to make the timeline taller / shorter (double-click: back to normal)');
+    zOut.title = tx('ጊዜ መስመሩን አርቅ (−)', 'Zoom the timeline out (−)');
+    zIn.title = tx('ጊዜ መስመሩን አቅርብ (+)', 'Zoom the timeline in (+)');
+    zFit.title = tx('ሁሉንም አሳይ (Shift+Z)', 'Show it all (Shift+Z)');
     labelSig = '';
     renderLabels();
     bText.textContent = '＋ T ' + tx('ጽሑፍ እና ቴምፕሌቶች', 'Text & templates');

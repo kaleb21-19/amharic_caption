@@ -82,7 +82,9 @@ html.amh-studio .st-dropcard .app-drop { padding: 40px 24px; border-radius: 14px
 html.amh-studio .st-dropcard .app-drop-icon { font-size: 34px; }
 html.amh-studio .st-dropcard .app-drop-title { font-size: 17px; }
 html.amh-studio .st-dropcard .app-drop.has-file { padding: 40px 24px; }
-html.amh-studio .panel-body { max-width: 1040px; margin: 0 auto; }
+/* 1.95.0: the page scrolls at the window's edge (the scroll bar was in the middle
+   of the window, at the column's edge); the column stays 1040 px */
+html.amh-studio .panel-body { max-width: none; margin: 0; padding-left: max(16px, calc((100% - 1040px) / 2)); padding-right: max(16px, calc((100% - 1040px) / 2)); }
 .studio-recent { background: none; border: 0; padding: 0; }
 .st-home-h { font-size: 12px; letter-spacing: .03em; text-transform: uppercase; color: var(--text-secondary); margin: 6px 0 8px; }
 .studio-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
@@ -109,6 +111,8 @@ html.amh-studio .panel-body { max-width: 1040px; margin: 0 auto; }
 html.amh-studio #review .review-head, html.amh-studio #review #reviewSteps, html.amh-studio #review .review-foot,
 html.amh-studio #appPreviewToggle { display: none !important; }
 html.amh-studio #review.show { padding: 0; gap: 0; background: #0d1210; }
+/* 1.95.1 the home page sits under the editor: keep Tab and screen readers out of it */
+html.amh-studio body:has(> #review.show) > .panel-body, html.amh-studio body:has(> #review.show) > .panel-footer { visibility: hidden; }
 html.amh-studio #review .memory-panel { position: fixed; left: 14px; top: 100px !important; right: auto; z-index: 40; }
 
 .st-top { display: flex; align-items: center; gap: 8px; padding: 0 12px; height: 48px; border-bottom: 1px solid var(--border); background: #111816; }
@@ -812,6 +816,8 @@ html.amh-studio .st-pick { display: none; }
 .ed-canvas .ed-twin { position: absolute; max-width: none; max-height: none; pointer-events: none; }
 .ed-cfold { border-top: 1px solid #22302a; margin: 6px 0; padding-top: 4px; }
 .ed-cfold > summary { cursor: pointer; font-size: var(--font-s); color: var(--text-secondary); padding: 4px 0; user-select: none; }
+.ed-fine > summary { color: var(--text); font-weight: 600; }   /* 1.95.1 */
+.ed-fine .ed-cfold { margin-left: 8px; }
 .ed-wheels { display: flex; gap: 8px; justify-content: space-between; }
 .ed-wheel { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 1; min-width: 0; }
 .ed-wl { font-size: 11px; color: var(--text-secondary); }
@@ -968,3 +974,7 @@ html.amh-studio #review #appPreview { container-type: inline-size; }
 .ed-mthumb.has-pic { font-size: 0; }
 .ed-mthumb b { z-index: 1; font-size: 10.5px; font-variant-numeric: tabular-nums; }
 .ed-mname { padding: 8px 8px 0; font-weight: 600; font-size: 12px; }
+
+/* ═══ 1.95.0 Studio clean-up ═══ */
+/* Simple: the mixer's faders (M / S / L) are a Pro tool; the voice EQ presets stay */
+html.amh-simple .ed-mixer .ed-strips { display: none !important; }
