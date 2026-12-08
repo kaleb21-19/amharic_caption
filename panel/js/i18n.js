@@ -189,6 +189,8 @@ const AM_TEXT = {
   'For short clips (Reels, TikTok hooks) — 2-3 lines': 'ለአጭር ቅንጥቶች (Reels፣ TikTok hook) — 2-3 መስመሮች',
   'More styles': 'ተጨማሪ ስታይሎች',
   'Fewer styles': 'ያነሱ ስታይሎች',
+  'More fonts': 'ተጨማሪ ፊደሎች',
+  'Fewer fonts': 'ያነሱ ፊደሎች',
   'See all styles': 'ሁሉንም ስታይሎች ይመልከቱ',
   'Show as one row': 'በአንድ መስመር አሳይ',
   'words to check': 'ቃላት ይመልከቱ',

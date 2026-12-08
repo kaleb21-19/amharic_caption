@@ -837,6 +837,10 @@
   .sc-fname { font-size: var(--font-size-xs); line-height: 1.2; color: var(--text-secondary); font-weight: var(--font-weight-regular); }
   .sc-opt.active .sc-fsample, .sc-opt.active .sc-fname { color: var(--color-text-on-accent); }
   .sc-opt.active .sc-fname { font-weight: var(--font-weight-bold); }
+  /* 1.95.10: the other weights wait behind More fonts */
+  .sc-seg.sc-fonts:not(.sc-fall) .sc-opt.sc-fextra { display: none; }
+  .sc-fmore { grid-column: 1 / -1; background: none; border: 1px dashed var(--border); border-radius: var(--radius-md); color: var(--color-accent); font: inherit; font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); padding: var(--space-2); cursor: pointer; }
+  .sc-fmore:hover { border-color: var(--accent); }
   .sc-opts.tabbed .sc-swatches { gap: var(--space-4); }
   .sc-opts.tabbed .sc-sw { width: 26px; height: 26px; }
   .sc-opts.tabbed .sc-range { gap: var(--space-4); }
@@ -1916,7 +1920,7 @@
   </div>
   <div class="sel-cap-bar" id="selCapBar" style="display:none;"></div>
   <div class="panel-footer">
-    <span>v<span id="panelVersion">1.95.9</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
+    <span>v<span id="panelVersion">1.95.10</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
     <span class="foot-links">
       <a href="#" id="recentLink" title="Reopen captions you placed" data-i18n="recent.link" data-i18n-title="recent.linkTitle">🕘 Recent</a>
       <a href="#" id="feedbackLink" title="Send us an idea, a problem or a question" data-i18n="fb.link" data-i18n-title="fb.linkTitle">💡 Ideas</a>
