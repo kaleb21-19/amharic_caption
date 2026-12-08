@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.94.91');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.94.92');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -1450,7 +1450,7 @@ await t('4n3i. 1.94.5 a new Studio editor starts with a real style (Bold) and 3 
   } finally { p.close(); }
 });
 
-await t('4n3j. 1.94.5 the Studio shows 8 good styles first; + More styles shows the rest (1.94.6: Premiere too)', async () => {
+await t('4n3j. 1.94.5 the Studio shows 8 good styles first; + More styles shows the rest (1.94.92: Premiere shows all, as a grid on demand)', async () => {
   const p = loadPanel();
   try {
     await flush(5);
@@ -1474,8 +1474,18 @@ await t('4n3j. 1.94.5 the Studio shows 8 good styles first; + More styles shows 
   try {
     await flush(5);
     q.evalVm('STYLE_OK = true; STYLE_MORE = false; renderStyleStrip();');
-    assert.notStrictEqual(q.els('styleMore').style.display, 'none', '1.94.6: Premiere / After Effects too — 8 first, + More styles');
-    assert.ok(q.els('styleChips').classList.contains('st-few'));
+    // 1.94.92 (owner: "it should show all 55"): Premiere hides no style; the button lays them all out
+    const qc = q.els('styleChips');
+    assert.ok(!qc.classList.contains('st-few'), 'Premiere: no style hidden');
+    assert.strictEqual(qc.children.filter((c) => c.classList.contains('st-extra')).length, 0);
+    const n = qc.children.filter((c) => c.dataset.style && c.dataset.style !== 'plain' && !c.dataset.my).length;
+    assert.ok(n >= 55, 'every style: ' + n);
+    assert.ok(q.els('styleMore').textContent.indexOf('See all styles (' + n + ')') >= 0, q.els('styleMore').textContent);
+    q.els('styleMore').fire('click');
+    assert.ok(qc.classList.contains('st-grid') && !qc.classList.contains('st-few'), 'See all styles: the grid');
+    assert.match(q.els('styleMore').textContent, /Show as one row/);
+    q.els('styleMore').fire('click');
+    assert.ok(!qc.classList.contains('st-grid'), 'back to the row');
     const plainQ = q.els('styleChips').children.find((c) => c.dataset.style === 'plain');
     assert.ok(!plainQ.classList.contains('st-extra') && plainQ.style.order === '-40', 'Premiere: Plain first, never hidden');
     q.evalVm('syncClientButton();');
@@ -2306,6 +2316,24 @@ await t('4f6. 1.94.54 the Customize page: Customize takes the whole panel, ‹ �
     p.els('styleCustomToggle').fire('click');
     p.evalVm('closeReview(true)');
     assert.strictEqual(page(), false, 'never left on after the review closes');
+  } finally { p.close(); }
+});
+
+await t('4f6c. 1.94.92 a click into a caption never plays sound; the play button plays it', async () => {
+  const p = loadPanel({ realPanel: true });
+  try {
+    await flush(5);
+    p.evalVm(`globalThis.__h = []; hearFrom = (i, c) => { __h.push([i, c]); };
+      reviewOpen = true; reviewCues = [{ text: 'አንድ ሁለት', start: 0, end: 1 }, { text: 'ሶስት አራት', start: 1, end: 2 }]; renderReview();`);
+    const rows = p.els('reviewList').children;
+    const ta = rows[1].querySelector('textarea');
+    ta.selectionStart = ta.selectionEnd = 3;
+    ta.fire('click');
+    assert.strictEqual(p.evalVm('__h.length'), 0, 'no sound on a click into the text');
+    const play = rows[1].querySelector('.row-play');
+    assert.ok(play, 'each caption has a play button');
+    play.fire('click');
+    assert.strictEqual(p.evalVm('JSON.stringify(__h)'), '[[1,0]]', 'it plays this caption from its start');
   } finally { p.close(); }
 });
 

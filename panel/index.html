@@ -1229,7 +1229,6 @@
   html:not(.amh-studio) #review.customizing > .memory-panel, html:not(.amh-studio) #review.customizing > #reviewList,
   html:not(.amh-studio) #review.customizing > #reviewAdd, html:not(.amh-studio) #review.customizing #styleCustomToggle { display: none !important; }
   /* a short panel: the status line and "More styles" give their room to the settings */
-  @media (max-height: 700px) { html:not(.amh-studio) #review.customizing .style-more { display: none !important; } }
   html:not(.amh-studio) #review.customizing > .custom-bar { display: flex; align-items: center; gap: var(--space-3); flex: 0 0 auto; margin: 0 0 var(--space-3); }
   html:not(.amh-studio) #review.customizing .custom-title { font-size: var(--font-size-lg); font-weight: var(--font-weight-bold); flex: 1 1 auto; min-width: 0; }
   html:not(.amh-studio) #review.customizing .custom-nav { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--font-size-xs); color: var(--color-text-secondary); white-space: nowrap; }
@@ -1324,7 +1323,7 @@
     column-gap: var(--space-3); row-gap: var(--space-1); align-items: center; padding: var(--space-2) var(--space-4) var(--space-3);
     border: 1px solid transparent; border-radius: var(--radius-md); }
   html:not(.amh-studio) #reviewList .review-row + .review-row { margin-top: var(--space-1); }
-  html:not(.amh-studio) #reviewList .review-row > :not(.time-box):not(.text-box):not(.row-acts) { grid-column: 1 / -1; }
+  html:not(.amh-studio) #reviewList .review-row > :not(.time-box):not(.text-box):not(.row-acts):not(.row-play) { grid-column: 1 / -1; }
   html:not(.amh-studio) #reviewList .review-row:hover { background: var(--color-bg-hover); }
   html:not(.amh-studio) #reviewList .review-row:focus-within { background: var(--color-bg-raised); border-color: var(--color-accent-border); }
   html:not(.amh-studio) #reviewList .review-row.hearing { background: var(--color-accent-soft); box-shadow: inset 3px 0 0 var(--color-accent); }
@@ -1477,6 +1476,25 @@
   html:not(.amh-studio) #feedbackCard input { height: var(--control-height-md); padding-top: 0; padding-bottom: 0; }
   html:not(.amh-studio) #feedbackCard textarea:focus,
   html:not(.amh-studio) #feedbackCard input:focus { border-color: var(--color-accent); }
+  /* ═══ 1.94.92 all styles + ▶ under the editor's control ═══
+     Premiere: every style in the row (none hidden), ▦ See all styles lays
+     them out as a grid of three with their groups; the More button is there
+     on a short screen too. Each caption has a ▶ before its times: a click
+     into the text only edits (no sound), ▶ plays it, ■ stops. */
+  html:not(.amh-studio) .style-chips:not(.st-grid) .style-group { display: none; }
+  html:not(.amh-studio) .style-chips.st-grid { flex-wrap: wrap; overflow-x: visible; }
+  html:not(.amh-studio) .style-chips.st-grid .style-chip { width: calc((100% - 2 * var(--space-3)) / 3); }
+  html:not(.amh-studio) .style-chips.st-grid .style-group { flex: 0 0 100%; margin: var(--space-3) 0 0; padding: 0; border-left: 0; }
+  html:not(.amh-studio) #reviewList .review-row { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "play time acts" "text text text"; }
+  html:not(.amh-studio) #reviewList .review-row > .row-play { grid-area: play; }
+  html:not(.amh-studio) #reviewList .review-row .row-play { flex: none; width: 24px; height: 24px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
+    border: 1px solid var(--color-border-control); border-radius: var(--radius-round); background: transparent; color: var(--color-text-secondary); cursor: pointer; }
+  html:not(.amh-studio) #reviewList .review-row .row-play svg { width: 12px; height: 12px; }
+  html:not(.amh-studio) #reviewList .review-row .row-play:hover { border-color: var(--color-accent); color: var(--color-accent); }
+  html:not(.amh-studio) #reviewList .review-row .row-play .rp-stop { display: none; }
+  html:not(.amh-studio) #reviewList.hear-on .review-row.hearing .row-play { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-text-on-accent); }
+  html:not(.amh-studio) #reviewList.hear-on .review-row.hearing .row-play .rp-play { display: none; }
+  html:not(.amh-studio) #reviewList.hear-on .review-row.hearing .row-play .rp-stop { display: block; }
 </style>
 </head>
 <body>
@@ -1843,7 +1861,7 @@
   </div>
   <div class="sel-cap-bar" id="selCapBar" style="display:none;"></div>
   <div class="panel-footer">
-    <span>v<span id="panelVersion">1.94.91</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
+    <span>v<span id="panelVersion">1.94.92</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
     <span class="foot-links">
       <a href="#" id="recentLink" title="Reopen captions you placed" data-i18n="recent.link" data-i18n-title="recent.linkTitle">🕘 Recent</a>
       <a href="#" id="feedbackLink" title="Send us an idea, a problem or a question" data-i18n="fb.link" data-i18n-title="fb.linkTitle">💡 Ideas</a>
