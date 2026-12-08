@@ -109,7 +109,7 @@
   capHead.appendChild(capBack); capHead.appendChild(capName);
   stylePane.appendChild(capHead);
   // 1.45: what reaches CapCut / DaVinci — no surprises (STUDIO_DESIGN 8)
-  const edNote = el('div', 'st-ednote');
+  const edNote = el('details', 'st-ednote');   // 1.95.3: one line above the styles; the facts open on a click
   edNote.style.display = 'none';
   stylePane.appendChild(edNote);
   const strip = $('styleStrip');
@@ -351,6 +351,7 @@
   } catch (e) {}
   const saveExpOpts = () => { try { localStorage.setItem('amh_expopts', JSON.stringify({ fps: expOpts.fps, res: expOpts.res, q: expOpts.q, kind: expOpts.kind, dir: expOpts.dir })); } catch (e) {} };
   let useGpu = true;
+  let EXP_ADV_OPEN = false;   // 1.95.3 the export's ⚙ Settings line, opened by hand
   try { useGpu = localStorage.getItem('amh_gpu') !== '0'; } catch (e) {}
   let qList = null;
   const mins = (sec) => (sec < 60 ? Math.max(1, Math.round(sec)) + ' ' + tx('ሰከንድ', 's') : Math.round(sec / 60) + ' ' + tx('ደቂቃ', 'min'));
@@ -427,7 +428,15 @@
     const sizeLine = el('div', 'st-sub st-exp-size');
     const kindNote = el('div', 'st-sub st-exp-note');
     const dirLine = el('div', 'st-sub st-exp-dir');
-    set.appendChild(row1); set.appendChild(row2); set.appendChild(kindNote); set.appendChild(sizeLine); set.appendChild(dirLine);
+    // 1.95.3: a preset is one click; the exact settings wait in one line
+    // that says what they are (open by itself when one was changed)
+    const adv = el('details', 'st-expadv');
+    const advSum = el('summary', '');
+    adv.appendChild(advSum);
+    adv.open = EXP_ADV_OPEN || expOpts.kind !== 'h264' || expOpts.res !== 'auto' || expOpts.q !== 'auto';
+    adv.addEventListener('toggle', () => { EXP_ADV_OPEN = adv.open; });
+    adv.appendChild(row1); adv.appendChild(row2); adv.appendChild(kindNote);
+    set.appendChild(adv); set.appendChild(sizeLine); set.appendChild(dirLine);
     const NOTES = {
       prores: tx('ትልቅ ፋይል — ለቀጣይ ኤዲቲንግ የሚሆን ምርጥ ጥራት።', 'A big file — the best quality to keep editing on.'),
       alpha: tx('ቪዲዮ የለውም፤ ካፕሽኖቹና ጽሑፎቹ ብቻ፣ ከኋላቸው ምንም የለም — በPremiere፣ DaVinci ወይም Final Cut ውስጥ ከቪዲዮዎ በላይ ያድርጉት።',
@@ -440,6 +449,8 @@
       resSel.style.display = K.audio ? 'none' : '';
       fpsSel.style.display = K.audio ? 'none' : '';
       qSel.style.display = expOpts.kind === 'alpha' || expOpts.kind === 'wav' ? 'none' : '';
+      const KSHORT = { h264: 'MP4', hevc: 'MP4 H.265', prores: 'MOV ProRes', alpha: tx('ካፕሽን ብቻ', 'Captions only'), wav: 'WAV', mp3: 'MP3' };
+      advSum.textContent = '⚙ ' + tx('ቅንብሮች', 'Settings') + ' · ' + (KSHORT[expOpts.kind] || 'MP4') + (K.audio ? '' : ' · ' + (expOpts.res === 'auto' ? tx('መጠን እንደ ቅርጹ', 'size as the preset') : expOpts.res + 'p') + ' · ' + expOpts.fps + ' fps');
       kindNote.textContent = NOTES[expOpts.kind] || '';
       kindNote.style.display = NOTES[expOpts.kind] ? '' : 'none';
       // about how big, for what is picked
@@ -484,7 +495,7 @@
       pl.appendChild(el('span', '', '✂ ' + tx('የተመረጠውን ክፍል ብቻ', 'Only the marked part') + ' (' + S.fmtClock(part.a) + ' → ' + S.fmtClock(part.b) + ')'));
       v.c.appendChild(pl);
     }
-    v.c.appendChild(gpuRow);
+    adv.appendChild(gpuRow);
     gpuRow.textContent = tx('የግራፊክስ ካርድ እየተፈለገ ነው…', 'Looking for a graphics card…');
     editor.detectGpu().then((enc) => {
       gpuRow.textContent = '';
@@ -581,7 +592,7 @@
     if (!on) return;
     edNote.textContent = '';
     const name = ed === 'capcut' ? 'CapCut' : 'DaVinci';
-    edNote.appendChild(el('b', '', (ed === 'capcut' ? '✂️ ' : '🎞️ ') + tx('በ' + name + ' ውስጥ የሚደርሰው', 'What reaches ' + name)));
+    edNote.appendChild(el('summary', '', (ed === 'capcut' ? '✂️ ' : '🎞️ ') + tx('በ' + name + ' ውስጥ የሚደርሰው ምንድን ነው?', 'What reaches ' + name + '?')));
     edNote.appendChild(el('div', '', '✓ ' + tx('ፎንት · መጠን · ቀለም · ጠርዝ ወይም ሳጥን · ቦታ — እያንዳንዱ ካፕሽን የሚታረም ጽሑፍ ነው።',
       'Font · size · colour · outline or box · place — every caption is a text you can edit.')));
     edNote.appendChild(el('div', 'st-sub', ed === 'capcut'
