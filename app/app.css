@@ -1041,3 +1041,7 @@ html.amh-studio .sc-fname { font-size: 10.5px; line-height: 1.2; color: var(--te
 .ed-ftile.on { background: var(--accent); border-color: var(--accent); color: #06110c; }
 .ed-fsample { font-size: 19px; line-height: 1.25; }
 .ed-fname { font-size: 10.5px; line-height: 1.2; opacity: .75; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ═══ 1.95.9 Studio clean-up 10 ═══ */
+/* the word bar in the Script view wraps inside its column (Fix and Play were cut off past the edge) */
+.st-tb:not(.st-chk) { flex-wrap: wrap; max-width: calc(100% - 12px); }

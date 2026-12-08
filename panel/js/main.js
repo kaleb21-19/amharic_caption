@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.8';
+const APP_VERSION = '1.95.9';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -517,6 +517,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.9': {
+    banner: {
+      am: '⬆ ✨ በጽሑፍ ማረሚያው ሁሉም ቁልፎች ይታያሉ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ ✨ Every button shows in the Script view — your license stays the same.',
+    },
+    items: [
+      { am: '✎ ቃል ሲመርጡ «አርም» እና «አጫውት» ከአምዱ ውጭ አይቆረጡም', en: '✎ Pick a word: «Fix» and «Play» are no longer cut off past the column' },
+      { am: '💬 ዙም፣ B-roll እና አጫውት ምን እንደሚሰሩ ይናገራሉ', en: '💬 Zoom, B-roll and Play say what they do' },
+      { am: '🌐 ማብራሪያዎቹ በአማርኛም', en: '🌐 The tips in Amharic too' },
+      { am: '📏 የቃል ቁልፎቹ በጠባብ አምድ ሁለት መስመር ይሆናሉ', en: '📏 The word buttons take two lines in a narrow column' },
+    ],
+  },
   '1.95.8': {
     banner: {
       am: '⬆ ✨ ሽግግሮች ቀላል ሆነው ይገኛሉ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
