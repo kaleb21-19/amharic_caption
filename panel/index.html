@@ -1495,6 +1495,18 @@
   html:not(.amh-studio) #reviewList.hear-on .review-row.hearing .row-play { border-color: var(--color-accent); background: var(--color-accent); color: var(--color-text-on-accent); }
   html:not(.amh-studio) #reviewList.hear-on .review-row.hearing .row-play .rp-play { display: none; }
   html:not(.amh-studio) #reviewList.hear-on .review-row.hearing .row-play .rp-stop { display: block; }
+  /* ═══ 1.94.93 Customize: one calm scroll (owner: "weird things when the user edits and scrolls") ═══
+     Was: the settings box scrolled inside the page and the font list inside
+     that (the wheel moved the wrong list, tiles cut in half), and See all
+     styles squeezed the settings to 8 px with Discard / Place floating over
+     the tiles. Now the styles and the settings scroll together as one page;
+     the tabs stay on top and Reset / Save at the bottom while it scrolls;
+     every font shows in full. */
+  html:not(.amh-studio) #review.customizing { overflow: hidden; }
+  html:not(.amh-studio) #review.customizing .style-strip { display: block; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+  html:not(.amh-studio) #review.customizing .style-strip > .style-custom { overflow: visible; max-height: none; min-height: 0; }
+  html:not(.amh-studio) #review.customizing .sc-compact .cc-tabs { position: sticky; top: 0; z-index: 2; }
+  html:not(.amh-studio) .sc-compact .cc-fonts { max-height: none; overflow: visible; }
 </style>
 </head>
 <body>
@@ -1861,7 +1873,7 @@
   </div>
   <div class="sel-cap-bar" id="selCapBar" style="display:none;"></div>
   <div class="panel-footer">
-    <span>v<span id="panelVersion">1.94.92</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
+    <span>v<span id="panelVersion">1.94.93</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
     <span class="foot-links">
       <a href="#" id="recentLink" title="Reopen captions you placed" data-i18n="recent.link" data-i18n-title="recent.linkTitle">🕘 Recent</a>
       <a href="#" id="feedbackLink" title="Send us an idea, a problem or a question" data-i18n="fb.link" data-i18n-title="fb.linkTitle">💡 Ideas</a>
