@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.3';
+const APP_VERSION = '1.95.4';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -517,6 +517,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.4': {
+    banner: {
+      am: '⬆ ✨ የስቱዲዮ ጥገና፦ ፕሮጀክት ሲከፈት ስራዎ አይጠፋም፣ በትንሽ ስክሪን ትልቅ ቪዲዮ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ ✨ Studio fix: your work is safe while a project opens, a bigger picture on small screens — your license stays the same.',
+    },
+    items: [
+      { am: '🛡 ፕሮጀክት ሲከፈት የሚደረግ ማስቀመጥ የጊዜ መስመሩን አያጠፋም', en: '🛡 A save while a project opens no longer empties its timeline' },
+      { am: '🖥 በ720 ስክሪን ቪዲዮው ይበልጣል — የጊዜ መስመሩ ቦታ ይሰጣል', en: '🖥 On a 720 px screen the picture is bigger — the timeline makes room' },
+      { am: '📑 የቀኝ ትሮች (ካፕሽን፣ ክሊፕ፣ ድምፅ፣ ማጽዳት) በአንድ መስመር ይቀራሉ', en: '📑 The side tabs (Captions, Clip, Sound, Clean up) stay on one line' },
+      { am: '🧹 «አዲስ ነገር» ዝርዝሩ ያለ ተደጋጋሚ ነጥቦች', en: '🧹 The «What’s new» list without double bullets' },
+    ],
+  },
   '1.95.3': {
     banner: {
       am: '⬆ ✨ ቀላል መላኪያ፦ ቅርጽ ይምረጡ፣ ቪዲዮ ይስሩ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
