@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.94.93');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.94.94');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -2324,6 +2324,19 @@ await t('4f6. 1.94.54 the Customize page: Customize takes the whole panel, ‹ �
     p.els('styleCustomToggle').fire('click');
     p.evalVm('closeReview(true)');
     assert.strictEqual(page(), false, 'never left on after the review closes');
+  } finally { p.close(); }
+});
+
+await t('4f6d. 1.94.94 clean-up: no "Text ✓" with nothing to check (See all styles in the title line: checked in the real panel)', async () => {
+  const p = loadPanel({ realPanel: true });
+  try {
+    await flush(5);
+    p.evalVm(`reviewOpen = true; reviewCues = [{ text: 'አንድ ሁለት', start: 0, end: 1 }]; reviewDoubtCount = () => 0; syncReviewSteps();`);
+    assert.strictEqual(p.els('stepText').style.display, 'none', 'nothing to check: no chip');
+    p.evalVm(`reviewDoubtCount = () => 3; syncReviewSteps();`);
+    assert.notStrictEqual(p.els('stepText').style.display, 'none');
+    assert.strictEqual(p.els('stepText').textContent, '⚠ 3 words to check');
+    p.evalVm('STYLE_OK = true; STYLE_MORE = false; renderStyleStrip();');   // the move into the title line: checked in the real panel (the shim has no .style-head)
   } finally { p.close(); }
 });
 

@@ -1507,6 +1507,23 @@
   html:not(.amh-studio) #review.customizing .style-strip > .style-custom { overflow: visible; max-height: none; min-height: 0; }
   html:not(.amh-studio) #review.customizing .sc-compact .cc-tabs { position: sticky; top: 0; z-index: 2; }
   html:not(.amh-studio) .sc-compact .cc-fonts { max-height: none; overflow: visible; }
+  /* ═══ 1.94.94 clean-up pass (owner: "anything that confuses, takes space
+     without a function, any button or text - we remove it") ═══ */
+  /* the step hints repeated their titles ("Source · what to caption") */
+  html:not(.amh-studio) #srcHint, html:not(.amh-studio) #runHint { display: none; }
+  /* a problem in the header is read in full: the pills go under the name instead of being cut */
+  html:not(.amh-studio) .panel-header { flex-wrap: wrap; row-gap: var(--space-2); }
+  html:not(.amh-studio) .panel-header > div:last-child { flex: 1 1 auto; flex-wrap: wrap; justify-content: flex-end; row-gap: var(--space-2); }
+  html:not(.amh-studio) #statusPill, html:not(.amh-studio) #fontPill { flex: 0 0 auto; max-width: 100%; }
+  /* the style title line: name, then All styles and Customize; the note in full on its own line */
+  html:not(.amh-studio) .style-head { flex-wrap: wrap; row-gap: var(--space-1); }
+  html:not(.amh-studio) .style-head .style-title { flex: 1 1 auto; }
+  html:not(.amh-studio) .style-head .style-note { order: 9; flex: 0 0 100%; white-space: normal; overflow: visible; }
+  html:not(.amh-studio) .style-head .style-more { flex: 0 0 auto; width: auto; height: 28px; margin: 0; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-md);
+    background: transparent; color: var(--color-accent); font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); cursor: pointer; }
+  html:not(.amh-studio) .style-head .style-more:hover { background: var(--color-bg-hover); }
+  /* a choice is read in full on a narrow panel: two short lines instead of "Selected ..." */
+  html:not(.amh-studio) .panel-body .seg button { height: auto; min-height: 26px; padding: var(--space-1) var(--space-2); white-space: normal; line-height: 1.2; overflow: visible; text-overflow: clip; }
 </style>
 </head>
 <body>
@@ -1656,7 +1673,7 @@
       <div class="card-head">
         <div class="step-num">1</div>
         <span class="card-title" data-i18n="src.title">Source</span>
-        <span class="card-hint" data-i18n="src.hint">what to caption</span>
+        <span class="card-hint" id="srcHint" data-i18n="src.hint">what to caption</span>
       </div>
       <div class="seg" id="srcSeg" role="radiogroup" aria-label="What to caption">
         <button id="srcClip" data-src="clip" class="active" data-i18n="src.clip">Selected Clip</button>
@@ -1732,7 +1749,7 @@
       <div class="card-head">
         <div class="step-num">3</div>
         <span class="card-title" data-i18n="run.title">Generate</span>
-        <span class="card-hint" data-i18n="run.hint">transcribe &amp; review</span>
+        <span class="card-hint" id="runHint" data-i18n="run.hint">transcribe &amp; review</span>
       </div>
       <button id="runBtn" class="btn btn-primary" disabled data-i18n="run.button">▶ Generate Captions</button>
       <div class="progress-wrap" id="progWrap" style="display:none;">
@@ -1873,7 +1890,7 @@
   </div>
   <div class="sel-cap-bar" id="selCapBar" style="display:none;"></div>
   <div class="panel-footer">
-    <span>v<span id="panelVersion">1.94.93</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
+    <span>v<span id="panelVersion">1.94.94</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
     <span class="foot-links">
       <a href="#" id="recentLink" title="Reopen captions you placed" data-i18n="recent.link" data-i18n-title="recent.linkTitle">🕘 Recent</a>
       <a href="#" id="feedbackLink" title="Send us an idea, a problem or a question" data-i18n="fb.link" data-i18n-title="fb.linkTitle">💡 Ideas</a>
