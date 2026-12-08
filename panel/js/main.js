@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.94.93';
+const APP_VERSION = '1.94.94';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -517,6 +517,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.94.94': {
+    banner: {
+      am: '⬆ ✨ ፓነሉ ተጠርጓል፦ የማያስፈልጉ ጽሑፎች እና ቁልፎች ተወግደዋል፣ ምንም ነገር አይቆረጥም — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ ✨ The panel is cleaner: needless text and buttons are gone, nothing is cut off — your license stays the same.',
+    },
+    items: [
+      { am: '🧹 የማይሠሩ ወይም የሚደገሙ ጽሑፎች እና ቁልፎች ተወግደዋል', en: '🧹 Text and buttons that repeated or did nothing are gone' },
+      { am: '⚠ መታየት ያለባቸው ቃላት ሲኖሩ ብቻ «⚠ 3 ቃላት ይመልከቱ» ይታያል', en: '⚠ «⚠ 3 words to check» shows only when there are words to check' },
+      { am: '🎨 «ሁሉንም ስታይሎች» ከ«አስተካክል» አጠገብ — ለካፕሽኖቹ ተጨማሪ ቦታ', en: '🎨 «See all styles» sits next to «Customize» — more room for the captions' },
+      { am: '📏 በጠባብ ፓነል ላይም ምንም ጽሑፍ አይቆረጥም', en: '📏 Nothing is cut off, even on a narrow panel' },
+    ],
+  },
   '1.94.93': {
     banner: {
       am: '⬆ ⚙ የአስተካክል ገጹ በአንድ ጊዜ ይሸበለላል — ማስተካከል ቀላል ሆኗል፤ ፈቃድዎ እንደቀድሞው ይቀጥላል።',
@@ -1382,7 +1394,7 @@ function renderUpdateBanner() {
   if (txt && newer) {
     const news = newestWhatsNewBanner();
     txt.textContent = L('Version ' + latest.version + ' is available.') +
-      (news ? ' ' + wnText(news) : '');
+      (news ? ' ' + String(wnText(news)).replace(/^\s*⬆\s*/, '') : '');
   }
   const go = document.getElementById('updateGo');
   const now = document.getElementById('updateNow');
@@ -7432,7 +7444,9 @@ function syncReviewSteps() {
   try { marked = findTextCuts(reviewCues).length; } catch (e) {}
   void styles; void STEP_NUMS;
   const steps = [
-    ['stepText', true, L('Text') + (doubts ? ' · ⚠ ' + doubts : ' ✓'), doubts ? 'warn' : 'done'],
+    // 1.94.94 (owner: "anything that confuses or has no function goes"):
+    // "Text ✓" did nothing useful - it shows only when words wait for a check
+    ['stepText', doubts > 0, '⚠ ' + doubts + ' ' + L('words to check'), 'warn'],
     ['revSilence', tools, '🔇 ' + L('Clean silence'), ''],
     ['revCleanup', tools && !instantCutOn(), '✂ ' + L('Edit with text') + (marked ? ' · ' + marked : '') + (CLEAN && CLEAN.done ? ' ✓' : ''), marked ? 'warn' : (CLEAN && CLEAN.done ? 'done' : '')],
     ['revZoom', tools, '🔍', ZOOM && ZOOM.done ? 'done rzoom' : 'rzoom'],
@@ -8113,6 +8127,7 @@ let STYLE_MORE = false;
 // Premiere / After Effects hide no style any more - all of them are in the
 // row, and ▦ "See all styles" lays every one out at once (a grid, with the
 // Templates and short-clip groups). The Studio keeps 8 first + More styles.
+function strip0() { return $('styleStrip'); }
 function syncStyleMore(chips) {
   const more = $('styleMore');
   const studio = IS_APP_MODE();
@@ -8136,8 +8151,15 @@ function syncStyleMore(chips) {
     more.style.display = extra ? '' : 'none';
     more.textContent = STYLE_MORE ? '− ' + L('Fewer styles') : '＋ ' + L('More styles') + ' (' + extra + ')';
   } else {
+    // 1.94.94: in the style title line (was a whole dashed row under the styles)
+    const head = more.parentNode && strip0() ? strip0().querySelector('.style-head') : null;
+    const tog = $('styleCustomToggle');
+    if (head && more.parentNode !== head && typeof head.insertBefore === 'function') {
+      try { head.insertBefore(more, tog && tog.parentNode === head ? tog : null); } catch (e) {}
+    }
     more.style.display = total ? '' : 'none';
     more.textContent = STYLE_MORE ? '− ' + L('Show as one row') : '▦ ' + L('See all styles') + ' (' + total + ')';
+    more.title = STYLE_MORE ? L('Show as one row') : L('See all styles') + ' (' + total + ')';
   }
   more.setAttribute('aria-expanded', STYLE_MORE ? 'true' : 'false');
   if (!more.dataset.wired) {
