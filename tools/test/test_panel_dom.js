@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.94.92');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.94.93');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -1486,6 +1486,14 @@ await t('4n3j. 1.94.5 the Studio shows 8 good styles first; + More styles shows 
     assert.match(q.els('styleMore').textContent, /Show as one row/);
     q.els('styleMore').fire('click');
     assert.ok(!qc.classList.contains('st-grid'), 'back to the row');
+    // 1.94.93: on the Customize page a pick from the grid folds it back
+    q.els('review').classList.add('customizing');
+    q.els('styleMore').fire('click');
+    assert.ok(qc.classList.contains('st-grid'));
+    qc.children.find((c) => c.dataset.style === 'neon').fire('click');
+    assert.ok(!qc.classList.contains('st-grid'), 'a pick on the Customize page folds the grid');
+    assert.strictEqual(q.evalVm('STYLE'), 'neon');
+    q.els('review').classList.remove('customizing');
     const plainQ = q.els('styleChips').children.find((c) => c.dataset.style === 'plain');
     assert.ok(!plainQ.classList.contains('st-extra') && plainQ.style.order === '-40', 'Premiere: Plain first, never hidden');
     q.evalVm('syncClientButton();');

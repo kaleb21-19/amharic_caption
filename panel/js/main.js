@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.94.92';
+const APP_VERSION = '1.94.93';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -517,6 +517,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.94.93': {
+    banner: {
+      am: '⬆ ⚙ የአስተካክል ገጹ በአንድ ጊዜ ይሸበለላል — ማስተካከል ቀላል ሆኗል፤ ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ ⚙ The Customize page scrolls as one page — customizing is easier; your license stays the same.',
+    },
+    items: [
+      { am: '⚙ ስታይሎቹ እና ማስተካከያዎቹ በአንድ ገጽ አብረው ይሸበለላሉ', en: '⚙ The styles and the settings scroll together as one page' },
+      { am: '📌 ትሮቹ ከላይ፣ «አስቀምጥ» ከታች ሁልጊዜ ይታያሉ', en: '📌 The tabs stay on top and «Save» at the bottom' },
+      { am: '🔤 ሁሉም ፊደሎች ሙሉ በሙሉ ይታያሉ፤ መጠን እና ቀለም መጀመሪያ', en: '🔤 Every font shows in full; size and colour come first' },
+      { am: '🎨 ከ«ሁሉንም ስታይሎች» ሲመርጡ ማስተካከያዎቹ ወዲያው ከስሩ ናቸው', en: '🎨 Pick from «See all styles» and the settings are right below it' },
+    ],
+  },
   '1.94.92': {
     banner: {
       am: '⬆ 🎨 ሁሉም 55 ስታይሎች ይታያሉ፣ እና ካፕሽን ሲጫኑ ድምፅ በራሱ አይጀምርም — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
@@ -8006,7 +8018,17 @@ function renderStyleStrip() {
     const b = styleChip(id, styleLabel(id), id, () => {
       STYLE = id;
       saveSettings(id === 'plain' ? { style: id, plainChosen: true } : { style: id });
+      // 1.94.93: on the Customize page "See all styles" is a picker - a pick
+      // folds it back so the settings are right under the chosen style
+      const rv = $('review');
+      const folded = STYLE_MORE && !IS_APP_MODE() && !!(rv && rv.classList && rv.classList.contains('customizing'));
+      if (folded) STYLE_MORE = false;
       renderStyleStrip();
+      if (folded) {
+        const ss = $('styleStrip');
+        if (ss) ss.scrollTop = 0;
+        try { b.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) {}
+      }
       schedulePreview();
     });
     b.dataset.style = id;
@@ -9653,6 +9675,13 @@ function renderCompactCustom(wrap, opts) {
   opts.appendChild(bar);
   const section = (id) => STYLE_SECTION === id;
   if (section('text')) {
+    // 1.94.93 (owner: "weird things when the user edits and scrolls"): the
+    // quick settings first (size, colour), then every font in full - no list
+    // that scrolls inside the page, and the page never jumps by itself
+    slider(line('Size'), 60, 180, 5, Math.round(sizeNum(o.size) * 100), (x) => x + '%', (x) => setStyleOpt('size', x / 100), false, 'size');
+    const tr = line('Colour');
+    dots(tr, TEXT_COLORS, o.text, 'text');
+    anyColour(tr, o.text, 'text');
     // every font as a tile that shows ሰላም in its own letters (a name alone
     // does not show how an Amharic font looks)
     const fr = line('Font');
@@ -9689,13 +9718,6 @@ function renderCompactCustom(wrap, opts) {
       setTimeout(step, 16);
     };
     if (later.length) setTimeout(step, 0);
-    if (active && typeof active.scrollIntoView === 'function' && grid.scrollHeight > grid.clientHeight) {
-      try { grid.scrollTop = Math.max(0, active.offsetTop - grid.offsetTop - (grid.clientHeight - active.offsetHeight) / 2); } catch (e) {}
-    }
-    slider(line('Size'), 60, 180, 5, Math.round(sizeNum(o.size) * 100), (x) => x + '%', (x) => setStyleOpt('size', x / 100), false, 'size');
-    const tr = line('Colour');
-    dots(tr, TEXT_COLORS, o.text, 'text');
-    anyColour(tr, o.text, 'text');
   }
   if (section('emph')) {
     seg(line('Highlight'), [['auto', L('On')], ['off', L('Off')]], o.emph, (v) => setStyleOpt('emph', v));
