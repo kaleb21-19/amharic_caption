@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.5';
+const APP_VERSION = '1.95.6';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -517,6 +517,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.6': {
+    banner: {
+      am: '⬆ 🛡 ጥገና፦ ስቱዲዮው እንደተከፈተ ፕሮጀክት ሲከፍቱ የጊዜ መስመሩ ሙሉ ይመጣል — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ 🛡 Fix: a project opened right after the Studio starts comes with its whole timeline — your license stays the same.',
+    },
+    items: [
+      { am: '🛡 ስቱዲዮው እንደተከፈተ ፕሮጀክት ቢከፍቱ የጊዜ መስመሩ ባዶ አይሆንም፤ ለውጦችዎም ይቀመጣሉ', en: '🛡 A project opened in the Studio’s first second no longer shows an empty timeline; your changes are saved' },
+      { am: '🔤 የጽሑፍ ፎንቶች እንደ ካፕሽን ስታይሎቹ፦ «ሰላም» በራሱ ፊደል', en: '🔤 Text fonts like the caption styles: «ሰላም» in its own letters' },
+      { am: '🏷 የፎንቶቹ ስሞች በሁሉም ቦታ አንድ ናቸው (ዘመናዊ፣ ክብ፣ ክላሲክ…)', en: '🏷 The same font names everywhere (Modern, Rounded, Classic…)' },
+      { am: '🌐 የፎንት ስሞች በአማርኛም ይታያሉ', en: '🌐 Font names in Amharic too' },
+    ],
+  },
   '1.95.5': {
     banner: {
       am: '⬆ ✨ ፎንቶቹን በራሳቸው ፊደል ይዩ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',

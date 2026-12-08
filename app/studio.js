@@ -633,6 +633,11 @@
   // is attached these do nothing.
   const overlays = [];
   let editor = null;
+  // 1.95.6: a project clicked in the first second (the editor's script still
+  // loading) opened its captions without its timeline - and the next save
+  // wrote it without one. openProject now waits for the editor (at most 15 s).
+  const editorWaiters = [];
+  const editorReady = () => (editor ? Promise.resolve() : new Promise((r) => { editorWaiters.push(r); setTimeout(r, 15000); }));
   const drawSoon = () => { if (editor) editor.drawSoon(); };
   const draw = () => { if (editor) editor.draw(); };
   const seek = (t) => { if (editor) editor.seek(t); };
@@ -887,6 +892,7 @@
     try { return await openProjectNow(p); } finally { projOpening = false; }
   }
   async function openProjectNow(p) {
+    await editorReady();
     openedWithEdit = p.edit && Array.isArray(p.edit.clips) && p.edit.clips.length ? p.video : '';
     if (window.__amhAppChoose) window.__amhAppChoose(p.video, true);
     projDone = p.done || null; projTitle = p.title || '';
@@ -1322,5 +1328,5 @@
   }
   window.__amhStudio = { draw, drawSoon, saveProject, saveSoon, listProjects, openProject, renderRecent, openExport, closeSheet, showTab, regroup, goHome, openSample, sampleHere,
     addTab: (id, label, pane) => { addTab(id, label, pane); relabel(); showTab(tabNow); }, overlays, seek, dur, peaks,
-    attachEditor: (e) => { editor = e; if (e.onQueue) e.onQueue(onQueue); }, relabel, savedEl, projDir, chosenVideo, tx, thumbFor, openKeys };
+    attachEditor: (e) => { editor = e; if (e.onQueue) e.onQueue(onQueue); editorWaiters.splice(0).forEach((r) => r()); }, relabel, savedEl, projDir, chosenVideo, tx, thumbFor, openKeys };
 })();
