@@ -2841,10 +2841,13 @@
       }
       const used = clips.filter((c) => c.m === id).length + ovl.filter((o) => o.m === id).length + mus.filter((o) => o.m === id).length;
       const caps = (SRC[id] || []).length;
-      it.appendChild(el('div', 'ed-mmeta', (caps ? '✓ ' + tx('ካፕሽን አለው', 'captions') : tx('ካፕሽን የለውም', 'no captions')) + (used ? ' · ' + used + '× ' + tx('በጊዜ መስመሩ', 'on timeline') : '')));
       // 💬 captions for this file too (1.29.0)
       // (a song used only as music needs none)
       const onlyMusic = !m.video && !clips.some((c) => c.m === id) && mus.some((o) => o.m === id);
+      // 1.95.7: a photo or a song never gets captions - «no captions» on it was noise
+      const capInfo = m.image || onlyMusic ? '' : (caps ? '✓ ' + tx('ካፕሽን አለው', 'captions') : tx('ካፕሽን የለውም', 'no captions'));
+      const useInfo = used ? used + '× ' + tx('በጊዜ መስመሩ', 'on timeline') : tx('ገና አልተጨመረም', 'not on the timeline yet');
+      it.appendChild(el('div', 'ed-mmeta', [capInfo, useInfo].filter(Boolean).join(' · ')));
       if (!caps && m.audio && !m.image && !onlyMusic) {
         const job = CAPJOBS[id];
         if (job && job.busy) {
@@ -3935,9 +3938,11 @@
     clipPane.appendChild(sp);
     segRow(tx('እንቅስቃሴ በውስጡ', 'Motion inside'), BR_MOT, L.mot, 'mot');
     moPanel(o);
-    clipPane.appendChild(el('div', 'ed-sec', tx('ግልጽነትና ድምፅ', 'Opacity and sound')));
+    // 1.95.7: «Opacity and sound» stood alone in Simple (the opacity is Pro) and over a picture (no sound)
+    const hasVol = !m.image && m.audio;
+    clipPane.appendChild(el('div', 'ed-sec' + (hasVol ? '' : ' pro-only'), hasVol ? tx('ግልጽነትና ድምፅ', 'Opacity and sound') : tx('ግልጽነት', 'Opacity')));
     slider(tx('ግልጽነት', 'Opacity'), 'opacity', 0, 1, 0.01, 1, (v) => Math.round(v * 100) + '%');
-    if (!m.image && m.audio) { slider(tx('ድምፅ', 'Volume'), 'volume', 0, 2, 0.01, 0, (v) => (v ? Math.round(v * 100) + '%' : tx('ድምፅ የለም', 'muted'))); clipPane.lastChild.classList.add('simple-ok'); }
+    if (hasVol) { slider(tx('ድምፅ', 'Volume'), 'volume', 0, 2, 0.01, 0, (v) => (v ? Math.round(v * 100) + '%' : tx('ድምፅ የለም', 'muted'))); clipPane.lastChild.classList.add('simple-ok'); }
     sfxRow(o.sfx, (v) => setO({ sfx: v }));
     const row = el('div', 'st-row br-acts');
     row.appendChild(btn('st-btn primary', '▶ ' + tx('አሳይ', 'Preview'), '', () => {
@@ -3969,9 +3974,7 @@
   });
   function moPanel(o) {
     const M = E.moOf(o);
-    clipPane.appendChild(el('div', 'ed-sec', '🎬 ' + tx('ከመጀመሪያ → እስከ መጨረሻ', 'Start → End')));
-    clipPane.appendChild(el('div', 'st-note', tx('መጀመሪያና መጨረሻ ላይ እንዴት እንደሚታይ ይምረጡ — በመካከሉ በራሱ በለስላሳ ይንቀሳቀሳል። ኪፍሬም የለም።',
-      'Choose how it looks at its start and at its end — it moves smoothly in between by itself. No keyframes.')));
+    clipPane.appendChild(el('div', 'ed-sec', '🎬 ' + tx('በስክሪኑ ላይ ይንቀሳቀሳል', 'Moves on the screen')));   // («Motion inside» is the zoom / pan inside it)
     const setMo = (mo) => change('motion', () => { ovl = ovl.map((x) => (x.id === o.id ? Object.assign({}, x, { mo }) : x)); });
     const chips = el('div', 'br-chips');
     const names = MO_NAMES();
@@ -3983,6 +3986,11 @@
       }));
     });
     clipPane.appendChild(chips);
+    // 1.95.7: a ready motion is one click; 📍 Start / 🏁 End with its sliders
+    // (the hand-made motion) waits in one Pro fold
+    const fineFrom = clipPane.lastChild;
+    clipPane.appendChild(el('div', 'st-note', tx('መጀመሪያና መጨረሻ ላይ እንዴት እንደሚታይ ይምረጡ — በመካከሉ በራሱ በለስላሳ ይንቀሳቀሳል። ኪፍሬም የለም።',
+      'Choose how it looks at its start and at its end — it moves smoothly in between by itself. No keyframes.')));
     // 📍 Start / 🏁 End: which end the sliders set (the player goes there)
     const cur = M || { a: { x: 0, y: 0, s: 1, r: 0 }, b: { x: 0, y: 0, s: 1, r: 0 }, ease: 'smooth' };
     const sides = el('div', 'st-seg ed-mo-side');
@@ -4037,6 +4045,14 @@
       requestAnimationFrame(stop);
     }));
     clipPane.appendChild(acts);
+    const fine = el('details', 'ed-cfold ed-fine pro-only');
+    fine.open = !!CFOLD.mo;
+    fine.addEventListener('toggle', () => { CFOLD.mo = fine.open; });
+    fine.appendChild(el('summary', '', '🎛 ' + tx('እንቅስቃሴውን በእጅ ያስተካክሉ', 'Fine-tune the motion')));
+    const moving = [];
+    for (let n = fineFrom.nextSibling; n; n = n.nextSibling) moving.push(n);
+    moving.forEach((n) => fine.appendChild(n));
+    clipPane.appendChild(fine);
   }
 
   function renderMusicInspector(o) {

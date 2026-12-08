@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.6';
+const APP_VERSION = '1.95.7';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -517,6 +517,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.7': {
+    banner: {
+      am: '⬆ ✨ ቀለል ያሉ ምስልና B-roll ቅንብሮች — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ ✨ Simpler picture and B-roll settings — your license stays the same.',
+    },
+    items: [
+      { am: '🎬 ዝግጁ እንቅስቃሴ በአንድ ጠቅታ፤ በእጅ ማስተካከያው በ«ፕሮ» ውስጥ በአንድ ስር', en: '🎬 A ready motion in one click; the hand-made one in a single «Pro» fold' },
+      { am: '🖼 ለምስልና ለሙዚቃ «ካፕሽን የለውም» አይጻፍም', en: '🖼 Photos and songs no longer say «no captions»' },
+      { am: '📍 ገና ያልተጨመረ ሚዲያ «ገና አልተጨመረም» ይላል', en: '📍 Media not used yet says so' },
+      { am: '🧹 በቀላል ሁነታ ባዶ «ግልጽነትና ድምፅ» ርዕስ የለም', en: '🧹 No empty «Opacity and sound» heading in Simple' },
+    ],
+  },
   '1.95.6': {
     banner: {
       am: '⬆ 🛡 ጥገና፦ ስቱዲዮው እንደተከፈተ ፕሮጀክት ሲከፍቱ የጊዜ መስመሩ ሙሉ ይመጣል — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
