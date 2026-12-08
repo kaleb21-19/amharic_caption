@@ -4231,7 +4231,6 @@
   }
   function renderMySounds() {
     const lib = myLib();
-    soundPane.appendChild(el('div', 'ed-sec', '📁 ' + tx('የኔ ድምፆች', 'My sounds')));
     const head = el('div', 'st-row');
     const pick = btn('st-btn', lib.dir ? '📁 ' + tx('ሌላ አቃፊ', 'Another folder') : '📁 ' + tx('የድምፅ አቃፊዬን ምረጥ', 'Choose my sound folder'), '', async () => {
       const r = await chooseSoundFolder((i, n) => { pick.textContent = '⏳ ' + (i + 1) + ' / ' + n; });
@@ -4417,16 +4416,28 @@
   const KBUF = new Float32Array(32768);
   function renderSound() {
     soundPane.textContent = '';
-    soundPane.appendChild(el('div', 'ed-sec pro-only', '🎚 ' + tx('ሚክሰር', 'Mixer')));   // 1.95.0: the faders are Pro; Simple keeps the voice EQ presets
-    soundPane.appendChild(mixerEl());
-    soundPane.appendChild(el('div', 'ed-sec', tx('የንግግር ድምፅ', 'Voice')));
+    // 1.95.2 (owner: "the sound customization"): the one-click jobs first -
+    // clean the voice, a voice sound, loudness, effects, music; the mixer
+    // (faders, EQ dials, meters) waits in one Pro fold at the end
+    soundPane.appendChild(el('div', 'ed-sec', '🎙 ' + tx('የንግግር ድምፅ', 'Voice')));
     const cl = el('label', 'ed-check');
     const cb = el('input'); cb.type = 'checkbox'; cb.checked = !!snd.clean;
     cb.addEventListener('change', () => { change('sound', () => { snd = Object.assign({}, snd, { clean: cb.checked }); }); renderSound(); });
     cl.appendChild(cb);
     cl.appendChild(el('span', '', tx('ድምፁን አጽዳ — የጀርባ ጫጫታና ጉምጉምታ ይቀንሳል', 'Clean the voice — less background hiss and rumble')));
     soundPane.appendChild(cl);
-    soundPane.appendChild(el('div', 'ed-sec', tx('የድምፅ መጠን (loudness)', 'Loudness')));
+    {
+      // the voice's sound in one click (the voice strip's EQ presets)
+      const MV = E.mixOf(snd).voice;
+      const vrow = el('div', 'br-chips ed-vstyle');
+      ['flat', 'clear', 'warm', 'podcast', 'radio', 'phone'].forEach((k) => {
+        const P = E.MIX_PRESETS[k].v;
+        const on = ['lo', 'mid', 'hi', 'comp'].every((q) => Math.abs(MV[q] - P[q]) < 1e-6);
+        vrow.appendChild(btn('br-chip' + (on ? ' on' : ''), tx(E.MIX_PRESETS[k].name[0], E.MIX_PRESETS[k].name[1]), '', () => { change('mixer', () => setMix('voice', P)); renderSound(); }));
+      });
+      soundPane.appendChild(vrow);
+    }
+    soundPane.appendChild(el('div', 'ed-sec', '📢 ' + tx('የድምፅ መጠን (loudness)', 'Loudness')));
     const seg = el('div', 'st-seg ed-loud');
     [['off', tx('እንዳለ', 'As it is')], ['web', 'YouTube · TikTok'], ['tv', tx('ቲቪ', 'TV')]].forEach(([v, t]) => {
       seg.appendChild(btn((snd.loud || 'off') === v ? 'on' : '', t, '', () => { change('sound', () => { snd = Object.assign({}, snd, { loud: v }); }); renderSound(); }));
@@ -4461,7 +4472,7 @@
     const N = SFXNAME();
     E.SFX.forEach((k) => tryRow.appendChild(btn('br-chip', '＋ ' + N[k], tx('በመጫወቻው ቦታ ይገባል', 'Add at the playhead'), () => addSfxAt(k))));
     soundPane.appendChild(tryRow);
-    renderMySounds();
+    soundFold('mysounds', '📁 ' + tx('የኔ ድምፆች', 'My sounds'), '', renderMySounds);
     soundPane.appendChild(el('div', 'ed-sec', '♪ ' + tx('ሙዚቃ', 'Music')));
     if (!mus.length) {
       soundPane.appendChild(el('div', 'st-note', tx('ሙዚቃ ፋይል (mp3፣ wav፣ m4a) ወደ መስኮቱ ይጎትቱ ወይም ከ📁 ሚዲያ ያስገቡ — ከዋናው መስመር በታች ይገባል።', 'Drop a music file (mp3, wav, m4a) onto the window or import it in 📁 Media — it goes under the main track.')));
@@ -4471,7 +4482,22 @@
         soundPane.appendChild(b);
       });
     }
+    soundFold('mix', '🎚 ' + tx('ድምፁን በትክክል ያስተካክሉ (ሚክሰር)', 'Fine-tune sound (mixer)'), 'pro-only', () => soundPane.appendChild(mixerEl()));
     soundPane.appendChild(el('div', 'st-note', tx('ማጽዳትና loudness ሲላክ ይሠራሉ፤ ሚክሰሩ በሚጫወትም ሲላክም ይሠራል።', 'Cleaning and loudness are applied when you export; the mixer works both while playing and in the export.')));
+  }
+  // a closed fold on the Sound tab (remembered while the Studio is open);
+  // what fill() adds to soundPane goes inside it
+  function soundFold(id, title, cls, fill) {
+    const d = el('details', 'ed-cfold ed-fine' + (cls ? ' ' + cls : ''));
+    d.open = !!CFOLD[id];
+    d.addEventListener('toggle', () => { CFOLD[id] = d.open; });
+    d.appendChild(el('summary', '', title));
+    const from = soundPane.lastChild;
+    fill();
+    const moving = [];
+    for (let n = from ? from.nextSibling : soundPane.firstChild; n; n = n.nextSibling) moving.push(n);
+    moving.forEach((n) => d.appendChild(n));
+    soundPane.appendChild(d);
   }
 
   // ── 🇪🇹 Templates (1.62): the preview canvas, the gallery, ⚙ settings ──

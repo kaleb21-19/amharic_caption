@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.1';
+const APP_VERSION = '1.95.2';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -517,6 +517,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.2': {
+    banner: {
+      am: '⬆ ✨ ቀለል ያለ ስቱዲዮ፦ ንጹሕ መነሻ፣ በአንድ ጠቅታ የሚሠራ ድምፅ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ ✨ A calmer Studio: a tidy home, one-click sound — your license stays the same.',
+    },
+    items: [
+      { am: '🏠 መነሻው አዲሶቹን 8 ፕሮጀክቶች ብቻ ያሳያል — «ሁሉንም ፕሮጀክቶች ይዩ» ሁሉንም ይከፍታል', en: '🏠 The home shows your newest 8 projects — «See all projects» opens the rest' },
+      { am: '🎙 ድምፅ፦ ድምፁን አጽዳ፣ የድምፅ ዓይነት (Podcast፣ ሬዲዮ…)፣ loudness — በአንድ ጠቅታ፤ ሚክሰሩ በመጨረሻ', en: '🎙 Sound: clean voice, a voice sound (Podcast, Radio…), loudness — one click each; the mixer last' },
+      { am: '✏️ የCapCut ፕሮጀክቶች በአንድ መስመር — ሲጫኑ ይከፈታሉ', en: '✏️ CapCut projects in one line — they open on a click' },
+      { am: '🎬 «ካፕሽን ይስሩ» ካርዱ ለቀድሞ ተጠቃሚ አጭር ሆኗል', en: '🎬 A slimmer «Make captions» card once you have projects' },
+    ],
+  },
   '1.95.1': {
     banner: {
       am: '⬆ ✨ ስቱዲዮ ይበልጥ ተጠርጓል፦ አጭር የክሊፕ ፓነል፣ ሙሉ አማርኛ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',

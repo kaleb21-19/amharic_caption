@@ -978,3 +978,25 @@ html.amh-studio #review #appPreview { container-type: inline-size; }
 /* ═══ 1.95.0 Studio clean-up ═══ */
 /* Simple: the mixer's faders (M / S / L) are a Pro tool; the voice EQ presets stay */
 html.amh-simple .ed-mixer .ed-strips { display: none !important; }
+
+/* ═══ 1.95.2 Studio clean-up 3: the home ═══ */
+/* a returning editor: one slim start row (the big invitation and its feature chips are for the first visit) */
+html.amh-studio.amh-has-proj .st-dropcard .app-drop:not(.has-file) {
+  display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: "ic t cta" "ic s cta";
+  column-gap: 16px; row-gap: 2px; align-items: center; text-align: left; padding: 18px 22px;
+}
+html.amh-studio.amh-has-proj .st-dropcard .app-drop-icon { grid-area: ic; margin: 0; font-size: 26px; }
+html.amh-studio.amh-has-proj .st-dropcard .app-drop-title { grid-area: t; font-size: 18px; align-self: end; }
+html.amh-studio.amh-has-proj .st-dropcard .app-drop-sub { grid-area: s; margin: 0; align-self: start; }
+html.amh-studio.amh-has-proj .st-dropcard .app-drop-cta { grid-area: cta; margin: 0; }
+html.amh-studio.amh-has-proj .st-dropcard .app-drop-or,
+html.amh-studio.amh-has-proj .st-dropcard .app-drop-feats { display: none; }
+/* footage search lives behind the header's 🔎 (the same card opens there); not a second time on the home */
+html.amh-studio .panel-body > #searchCard { display: none; }
+.st-lib-less { display: block; margin: 12px auto 0; }
+/* the CapCut projects: one line until opened */
+.st-cc-head { display: block; width: 100%; text-align: left; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-card);
+  color: var(--text-primary); font: inherit; font-weight: 600; cursor: pointer; }
+.st-cc-head:hover { border-color: var(--accent); }
+.st-cchome.st-cc-shut > :not(.st-cc-head) { display: none !important; }
+.st-cchome:not(.st-cc-shut) .st-cc-head { margin-bottom: 10px; }

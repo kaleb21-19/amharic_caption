@@ -958,7 +958,10 @@
   // newest projects; older ones could not be found. Now: every project,
   // found by its name or by a word said in it, newest first in groups,
   // with what was made from it, and rename / show in folder / delete (↶).
-  const LIB = { q: '', sort: 'new', shown: 48 };
+  // 1.95.2 (owner: "too many recent"): the home shows the newest few, one
+  // tidy grid; every project (groups, sort, more) is one click away
+  const LIB = { q: '', sort: 'new', shown: 48, all: false };
+  const LIB_FEW = 8;
   const libAgo = (ms) => {
     const m = Math.max(0, Math.round((Date.now() - ms) / 60000));
     if (m < 60) return m < 2 ? tx('አሁን', 'just now') : tx('ከ' + m + ' ደቂቃ በፊት', m + ' min ago');
@@ -970,7 +973,7 @@
   const GROUP_NAMES = () => ({ today: tx('ዛሬ', 'Today'), week: tx('በዚህ ሳምንት', 'This week'), month: tx('በዚህ ወር', 'This month'), older: tx('የቆዩ', 'Older') });
   const DONE_NAMES = () => ({ srt: tx('SRT ተቀምጧል', 'SRT saved'), video: tx('ቪዲዮ ተሰርቷል', 'Video made'), capcut: tx('ወደ CapCut ተልኳል', 'Sent to CapCut'), davinci: tx('ወደ DaVinci ተልኳል', 'Sent to DaVinci') });
   const libFold = (t) => (typeof amhFold === 'function' ? amhFold(t) : String(t || '').toLowerCase().replace(/\s+/g, ''));
-  let libBody = null, libUndo = null;
+  let libBody = null, libUndo = null, sortEl = null;
   function libRead(file) { return JSON.parse(fs.readFileSync(path.join(projDir(), file), 'utf8')); }
   function libWrite(file, obj) { writeSafe(path.join(projDir(), file), JSON.stringify(obj)); }
   function libRename(p, nameEl) {
@@ -1076,6 +1079,16 @@
     }
     const list = S.libraryList(all, LIB.q, LIB.sort, libFold);
     if (!list.length) { libBody.appendChild(el('div', 'st-note', tx('ምንም አልተገኘም።', 'Nothing found.'))); return; }
+    const few = !LIB.all && !LIB.q;
+    libBody.classList.toggle('st-lib-few', few);
+    if (sortEl) sortEl.style.display = few ? 'none' : '';
+    if (few) {
+      const grid = el('div', 'studio-grid');
+      list.slice(0, LIB_FEW).forEach((p) => grid.appendChild(libCard(p)));
+      libBody.appendChild(grid);
+      if (list.length > LIB_FEW) libBody.appendChild(btn('st-btn st-lib-moreall', tx('ሁሉንም ፕሮጀክቶች ይዩ', 'See all projects') + ' (' + list.length + ')', '', () => { LIB.all = true; renderLibBody(all); }));
+      return;
+    }
     const groups = LIB.sort === 'new' && !LIB.q ? S.libraryGroups(list) : [{ key: '', items: list }];
     let left = LIB.shown;
     groups.forEach((g) => {
@@ -1089,12 +1102,14 @@
     if (list.length > LIB.shown) {
       libBody.appendChild(btn('st-btn st-lib-moreall', tx('ተጨማሪ አሳይ', 'Show more') + ' (' + (list.length - LIB.shown) + ')', '', () => { LIB.shown += 48; renderLibBody(all); }));
     }
+    if (LIB.all && !LIB.q && list.length > LIB_FEW) libBody.appendChild(btn('st-link st-lib-less', '↑ ' + tx('አዲሶቹን ብቻ አሳይ', 'Show only the newest'), '', () => { LIB.all = false; LIB.shown = 48; renderLibBody(all); recent.scrollIntoView({ block: 'nearest' }); }));
   }
 
   function renderRecent(note) {
     const items = listProjects();
     recent.textContent = '';
     recent.style.display = '';
+    document.documentElement.classList.toggle('amh-has-proj', !!items.length);   // 1.95.2 a returning editor: a slim start card
     if (!items.length) {               // a new user (1.47): how it works, no wizard
       const ed = editorNow();
       const to = ed === 'davinci' ? 'DaVinci' : ed === 'premiere' ? 'Premiere' : 'CapCut';
@@ -1142,6 +1157,7 @@
     });
     sort.addEventListener('change', () => { LIB.sort = sort.value; renderLibBody(all); });
     head.appendChild(sort);
+    sortEl = sort;
     recent.appendChild(head);
     if (note) recent.appendChild(el('div', 'hint studio-note', note));
     libBody = el('div', 'st-lib');
