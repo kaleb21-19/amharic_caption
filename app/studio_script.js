@@ -265,10 +265,11 @@
     const ra = a.getBoundingClientRect(), rz = z.getBoundingClientRect();
     return { left: ra.left, top: Math.min(ra.top, rz.top), bottom: Math.max(ra.bottom, rz.bottom) };
   }
-  function action(icon, label, key, fn) {
+  function action(icon, label, key, fn, tip) {
     const b = el('button', '', icon + ' ' + label);
     b.type = 'button';
     if (key) b.title = label + ' (' + key + ')';
+    else if (tip) b.title = tip;   // 1.95.9: Zoom / B-roll / Play said nothing
     b.addEventListener('mousedown', (e) => { e.preventDefault(); fn(); });
     return b;
   }
@@ -278,10 +279,10 @@
     bar.appendChild(action('★', tx('ጎልቶ', 'Pop'), 'Ctrl+B', star));
     if (editor()) bar.appendChild(action('✂', tx('ከቪዲዮው ቁረጥ', 'Cut from video'), 'Delete', cut));
     else if (window.__amhStudioCuts) bar.appendChild(action('✂', tx('ቁረጥ', 'Cut'), 'Ctrl+D', cut));
-    if (editor() && editor().addZoom) bar.appendChild(action('🔍', tx('ዙም', 'Zoom'), '', zoomHere));
-    if (editor() && editor().brollPicker) bar.appendChild(action('🎞', 'B-roll', '', brollHere));
+    if (editor() && editor().addZoom) bar.appendChild(action('🔍', tx('ዙም', 'Zoom'), '', zoomHere, tx('በዚህ ቃል ላይ ካሜራው ይቀርባል', 'The camera moves in on this word')));
+    if (editor() && editor().brollPicker) bar.appendChild(action('🎞', 'B-roll', '', brollHere, tx('በዚህ ቃል ላይ ምስል ወይም ቪዲዮ ያሳዩ', 'Show a photo or video over this word')));
     bar.appendChild(action('✎', tx('አርም', 'Fix'), 'Enter', () => openFix(current)));
-    bar.appendChild(action('▶', tx('አጫውት', 'Play'), '', play));
+    bar.appendChild(action('▶', tx('አጫውት', 'Play'), '', play, tx('ከዚህ ቃል ጀምሮ ያጫውቱ', 'Play from this word')));
     bar.style.display = '';
     place(rectOf(p));
   }
