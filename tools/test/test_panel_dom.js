@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.94.90');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.94.91');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -2306,6 +2306,20 @@ await t('4f6. 1.94.54 the Customize page: Customize takes the whole panel, â€¹ â
     p.els('styleCustomToggle').fire('click');
     p.evalVm('closeReview(true)');
     assert.strictEqual(page(), false, 'never left on after the review closes');
+  } finally { p.close(); }
+});
+
+await t('4f6b. 1.94.91 Escape in the Studio never closes the project (the panel still discards the review)', async () => {
+  const p = loadPanel({ realPanel: true });
+  try {
+    await flush(5);
+    const esc = () => p.evalVm(`document._listeners.keydown.forEach((f) => f({ key: 'Escape', target: document.body, preventDefault() {}, stopPropagation() {} }))`);
+    p.evalVm(`reviewOpen = true; reviewPlacing = false; REVIEW_LIVE = false; window.__amhApp = {};`);
+    esc();
+    assert.strictEqual(p.evalVm('reviewOpen'), true, 'the Studio: the project stays open');
+    p.evalVm(`delete window.__amhApp;`);
+    esc();
+    assert.strictEqual(p.evalVm('reviewOpen'), false, 'Premiere: Escape still discards the review');
   } finally { p.close(); }
 });
 
