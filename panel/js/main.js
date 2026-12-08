@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.2';
+const APP_VERSION = '1.95.3';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -517,6 +517,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.3': {
+    banner: {
+      am: '⬆ ✨ ቀላል መላኪያ፦ ቅርጽ ይምረጡ፣ ቪዲዮ ይስሩ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ ✨ Simpler export: pick a shape, make the video — your license stays the same.',
+    },
+    items: [
+      { am: '⬆ መላኪያ፦ ዝርዝር ቅንብሮቹ በአንድ «⚙ ቅንብሮች» መስመር ውስጥ — የሚያሳየው የተመረጠውን ነው', en: '⬆ Export: the exact settings sit in one «⚙ Settings» line that shows what is chosen' },
+      { am: '📏 የመላኪያ መስኮቱ ሳይሸበለል ይገባል', en: '📏 The export window fits without scrolling' },
+      { am: '✂️ «በCapCut ውስጥ የሚደርሰው» አንድ መስመር ሆኗል — የካፕሽን ስታይሎቹ ከፍ ብለዋል', en: '✂️ «What reaches CapCut» is one line — the caption styles sit higher' },
+      { am: '✏️ የCapCut መላኪያ ጽሑፍ አጭርና ግልጽ', en: '✏️ A shorter, clearer CapCut export text' },
+    ],
+  },
   '1.95.2': {
     banner: {
       am: '⬆ ✨ ቀለል ያለ ስቱዲዮ፦ ንጹሕ መነሻ፣ በአንድ ጠቅታ የሚሠራ ድምፅ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',

@@ -1000,3 +1000,15 @@ html.amh-studio .panel-body > #searchCard { display: none; }
 .st-cc-head:hover { border-color: var(--accent); }
 .st-cchome.st-cc-shut > :not(.st-cc-head) { display: none !important; }
 .st-cchome:not(.st-cc-shut) .st-cc-head { margin-bottom: 10px; }
+
+/* ═══ 1.95.3 Studio clean-up 4: the editor ═══ */
+/* "What reaches CapCut / DaVinci": one quiet line above the styles */
+details.st-ednote { display: block; padding: 7px 12px; background: none; border-left-width: 1px; }
+details.st-ednote > summary { cursor: pointer; color: var(--text-secondary); font-weight: 600; list-style-position: inside; }
+details.st-ednote[open] { background: var(--accent-soft); border-left: 3px solid var(--accent); }
+details.st-ednote[open] > summary { color: var(--text-primary); margin-bottom: 4px; }
+details.st-ednote > div { margin-top: 4px; }
+/* the export's exact settings: one line until opened */
+.st-expadv { margin: 0 0 4px; }
+.st-expadv > summary { cursor: pointer; color: var(--text-secondary); font-size: var(--font-s); font-weight: 600; }
+.st-expadv[open] > summary { color: var(--text-primary); margin-bottom: 8px; }

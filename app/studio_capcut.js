@@ -529,8 +529,8 @@
     const c = window.__amhAppChosen && window.__amhAppChosen();
     if (!c) return;
     const k = card('✏️', 'CapCut — ' + tx('የሚታረሙ ካፕሽኖች', 'editable captions'),
-      tx('አዲስ የCapCut ፕሮጀክት — ቪዲዮው እና በስታይሉ ያሉ ካፕሽኖች ውስጥ ሆነው። ወይም ቪዲዮው ወዳለበት ፕሮጀክትዎ ይጨምሩ።',
-        'A new CapCut project — the video and the styled captions already in it. Or add them to your own project that uses this video.'));
+      tx('አዲስ ፕሮጀክት ከቪዲዮውና ከካፕሽኖቹ ጋር — ወይም ወደ ራስዎ ፕሮጀክት።',
+        'A new project with the video and captions — or into your own.'));
     const show = () => {
       k.out.textContent = '';
       const r = projectsFor(c.path);
