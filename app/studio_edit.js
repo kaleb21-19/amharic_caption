@@ -1985,6 +1985,16 @@
       }
       ctx.globalAlpha = 1;
     });
+    // 1.94.99: how much a trim / roll changes, next to the cursor
+    if (drag && (drag.kind === 'trim' || drag.kind === 'roll') && drag.label) {
+      ctx.font = '600 11px "Segoe UI", sans-serif';
+      const tw = ctx.measureText(drag.label).width + 16;
+      const lx = Math.max(2, Math.min(w - tw - 2, drag.lx + 12));
+      const ly = Math.max(RULER + 2, mainTop - 26);
+      ctx.fillStyle = 'rgba(10,14,12,.92)'; rr(lx, ly, tw, 20, 5); ctx.fill();
+      ctx.strokeStyle = drag.kind === 'roll' ? '#ffd60a' : '#ffffff'; ctx.lineWidth = 1; rr(lx + 0.5, ly + 0.5, tw - 1, 19, 5); ctx.stroke();
+      ctx.fillStyle = '#ffffff'; ctx.textBaseline = 'middle'; ctx.fillText(drag.label, lx + 8, ly + 10);
+    }
     if (drag && drag.snapT != null) {
       const x = Math.round(S.timeToX(drag.snapT, view));
       ctx.fillStyle = '#ffd60a'; ctx.fillRect(x - 0.5, RULER, 1, h - RULER);
@@ -2097,6 +2107,15 @@
     drawNow(time(), w, LH);
   }
   function xy(e) { const r = canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+  // ⇆ 1.94.99: the two clips at the cut an edge hit is on (null at the
+  // start of the first clip or the end of the last)
+  function rollPair(hit) {
+    if (!hit || hit.lane !== 'main' || hit.edge === 'body') return null;
+    const i = clips.findIndex((c) => c.id === hit.id);
+    const ia = hit.edge === 'out' ? i : i - 1;
+    if (ia < 0 || ia >= clips.length - 1) return null;
+    return { a: clips[ia], b: clips[ia + 1] };
+  }
   function hitAt(p) {
     if (ZMON && p.y >= zmTop && p.y <= zmTop + ZM) {
       for (let k = zm.length - 1; k >= 0; k--) {
@@ -2206,10 +2225,17 @@
     } else if (hit && hit.lane === 'main') {
       const c = clips.find((x) => x.id === hit.id);
       if (sel !== hit.id) { sel = hit.id; renderInspector(); ST.showTab('clip'); }
-      if (hit.edge !== 'body') {
+      const rc = hit.edge !== 'body' && e.altKey ? rollPair(hit) : null;
+      if (rc) {
+        // ⇆ 1.94.99 Alt + drag on a cut: roll it (both clips change, the length stays)
         pushReviewUndo('trim');
         syncSrc();
-        drag = { kind: 'trim', id: hit.id, edge: hit.edge, x0: p.x, in0: c.in, out0: c.out, len: media[c.m] ? media[c.m].dur : Infinity, clips0: clips };
+        drag = { kind: 'roll', id: rc.a.id, x0: p.x, clips0: clips, lx: p.x, s0: L().find((x) => x.id === rc.b.id).s,
+          durA: media[rc.a.m] ? media[rc.a.m].dur : Infinity, durB: media[rc.b.m] ? media[rc.b.m].dur : Infinity };
+      } else if (hit.edge !== 'body') {
+        pushReviewUndo('trim');
+        syncSrc();
+        drag = { kind: 'trim', id: hit.id, edge: hit.edge, x0: p.x, in0: c.in, out0: c.out, len: media[c.m] ? media[c.m].dur : Infinity, clips0: clips, lx: p.x };
       } else {
         drag = { kind: 'move', id: hit.id, x0: p.x, moved: false, dropT: 0 };
         seek(S.xToTime(p.x, view));
@@ -2286,12 +2312,44 @@
         frame(); drawSoon(); return;
       }
       if (drag.kind === 'trim') {
-        const d = (p.x - drag.x0) / view.pps;
+        let d = (p.x - drag.x0) / view.pps;
+        // 1.94.99: the out edge snaps to the playhead and to other cuts (8 px)
+        drag.snapT = null;
+        if (drag.edge === 'out') {
+          const c0 = E.layout(drag.clips0).find((x) => x.id === drag.id);
+          if (c0) {
+            const want = c0.e + d;
+            const snaps = [time()].concat(E.layout(drag.clips0).filter((x) => x.id !== drag.id).map((x) => x.e));
+            const near = snaps.find((x) => Math.abs((x - want) * view.pps) < 8);
+            if (near != null) { d = near - c0.e; drag.snapT = near; }
+          }
+        }
         const k0 = E.speedOf(clips.find((x) => x.id === drag.id) || {});
         clips = E.trimClip(clips, drag.id, drag.edge, drag.edge === 'in' ? drag.in0 + d * k0 : drag.out0 + d * k0, drag.len);
         reviewCues = E.deriveCaptions(clips, SRC);
         const c = L().find((x) => x.id === drag.id);
-        if (c) { ET = drag.edge === 'in' ? c.s : Math.max(c.s, c.e - 0.04); seek(ET); }
+        if (c) {
+          ET = drag.edge === 'in' ? c.s : Math.max(c.s, c.e - 0.04); seek(ET);
+          const cc = clips.find((x) => x.id === drag.id);
+          const dd = drag.edge === 'in' ? (drag.in0 - cc.in) / k0 : (cc.out - drag.out0) / k0;   // + = longer
+          drag.lx = p.x;
+          drag.label = (dd >= 0 ? '+' : '−') + S.fmtClock(Math.abs(dd), true) + '  ·  ' + S.fmtClock(c.e - c.s, true)
+            + '   ' + tx('Alt፦ መገጣጠሚያውን አንቀሳቅስ', 'Alt: roll the cut');
+        }
+        drawSoon(); return;
+      }
+      if (drag.kind === 'roll') {
+        const d = (p.x - drag.x0) / view.pps;
+        clips = E.rollCut(drag.clips0, drag.id, d, drag.durA, drag.durB);
+        reviewCues = E.deriveCaptions(clips, SRC);
+        const i = clips.findIndex((x) => x.id === drag.id);
+        const nb = L()[i + 1];
+        if (nb) {
+          ET = nb.s; seek(ET);
+          const dd = nb.s - drag.s0;
+          drag.lx = p.x;
+          drag.label = '⇆ ' + (dd >= 0 ? '+' : '−') + S.fmtClock(Math.abs(dd), true) + '  ·  ' + tx('ርዝመቱ አይቀየርም', 'the length stays');
+        }
         drawSoon(); return;
       }
       if (drag.kind === 'move') {
@@ -2309,7 +2367,8 @@
     }
     if (e.target === canvas) {
       const hit = hitAt(p);
-      canvas.style.cursor = hit && hit.edge && hit.edge !== 'body' ? 'ew-resize' : (hit && (hit.lane === 'main' || hit.lane === 'ov' || hit.lane === 'tx' || hit.lane === 'mu') ? 'grab' : (hit ? 'pointer' : 'text'));
+      canvas.style.cursor = hit && hit.lane === 'main' && hit.edge !== 'body' && e.altKey && rollPair(hit) ? 'col-resize'
+        : hit && hit.edge && hit.edge !== 'body' ? 'ew-resize' : (hit && (hit.lane === 'main' || hit.lane === 'ov' || hit.lane === 'tx' || hit.lane === 'mu') ? 'grab' : (hit ? 'pointer' : 'text'));
       if (JSON.stringify(hit) !== JSON.stringify(hover)) { hover = hit; drawSoon(); }
     }
   });
@@ -2318,7 +2377,7 @@
     const d = drag;
     drag = null;
     if (d.kind === 'box') { if (d.moved) { renderInspector(); if (sel) ST.showTab('clip'); } }
-    else if (d.kind === 'trim') { if (d.clips0) follow(d.clips0); derive(); after(); }
+    else if (d.kind === 'trim' || d.kind === 'roll') { if (d.clips0) follow(d.clips0); derive(); after(); }
     else if (d.kind === 'ov') { after(); }
     else if (d.kind === 'cap') { renderReview(); ST.saveSoon(); }
     else if (d.kind === 'move' && d.moved && d.idx != null) {

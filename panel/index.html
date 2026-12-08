@@ -1535,14 +1535,19 @@
   html:not(.amh-studio) #review:not(.customizing) .style-strip.st-folded #styleMore { display: none; }
   html:not(.amh-studio) #review:not(.customizing) .style-strip.st-folded .style-head { margin-bottom: 0; }
   /* ═══ 1.94.96 the license card: prices at a glance, one button, the code box on request ═══ */
-  html:not(.amh-studio) .lic-plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin: 0 0 var(--space-3); }
-  html:not(.amh-studio) .lic-how { margin-top: var(--space-3); line-height: 1.5; }
-  html:not(.amh-studio) #licenseKeyField.lk-folded > .field-label,
-  html:not(.amh-studio) #licenseKeyField.lk-folded > .row { display: none; }
-  html:not(.amh-studio) #licenseKeyField:not(.lk-folded) > .lic-keyopen { display: none; }
-  html:not(.amh-studio) .lic-keyopen { height: 28px; margin: 0; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-md); background: transparent;
+  /* 1.94.99: in the Studio too (the rules were Premiere-only: the prices ran together, the code box stayed open) */
+  .lic-plans .tc-plan { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3) var(--space-2);
+    border: 1px solid var(--color-border-subtle); border-radius: var(--radius-md); background: var(--color-bg-sunken);
+    font-size: var(--font-size-md); font-weight: var(--font-weight-bold); color: var(--color-text-primary); white-space: nowrap; }
+  .lic-plans .tc-plan b { font-size: var(--font-size-xs); font-weight: var(--font-weight-regular); color: var(--color-text-secondary); }
+  .lic-plans { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); margin: 0 0 var(--space-3); }
+  .lic-how { margin-top: var(--space-3); line-height: 1.5; }
+  #licenseKeyField.lk-folded > .field-label,
+  #licenseKeyField.lk-folded > .row { display: none; }
+  #licenseKeyField:not(.lk-folded) > .lic-keyopen { display: none; }
+  .lic-keyopen { height: 28px; margin: 0; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-md); background: transparent;
     color: var(--color-accent); font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); cursor: pointer; }
-  html:not(.amh-studio) .lic-keyopen:hover { background: var(--color-bg-hover); }
+  .lic-keyopen:hover { background: var(--color-bg-hover); }
 </style>
 </head>
 <body>
@@ -1911,7 +1916,7 @@
   </div>
   <div class="sel-cap-bar" id="selCapBar" style="display:none;"></div>
   <div class="panel-footer">
-    <span>v<span id="panelVersion">1.94.98</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
+    <span>v<span id="panelVersion">1.94.99</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
     <span class="foot-links">
       <a href="#" id="recentLink" title="Reopen captions you placed" data-i18n="recent.link" data-i18n-title="recent.linkTitle">🕘 Recent</a>
       <a href="#" id="feedbackLink" title="Send us an idea, a problem or a question" data-i18n="fb.link" data-i18n-title="fb.linkTitle">💡 Ideas</a>

@@ -61,6 +61,25 @@
       return Object.assign({}, c, { out: r3(Math.min(mediaDur == null ? Infinity : mediaDur, Math.max(c.in + MIN, src))) });
     });
   }
+  // ⇆ 1.94.99 roll: the cut between clip a and the next one moves by d
+  // seconds of the edit - a ends later, the next starts later in its file;
+  // the edit keeps its length. d is held so both stay real (no clip under
+  // MIN, never past either file's ends).
+  function rollCut(clips, idA, d, durA, durB) {
+    const i = clips.findIndex((c) => c.id === idA);
+    if (i < 0 || i >= clips.length - 1) return clips;
+    const a = clips[i], b = clips[i + 1];
+    const ka = sp(a), kb = sp(b);
+    const DA = durA == null ? Infinity : durA;
+    const hi = Math.min((DA - a.out) / ka, (b.out - MIN - b.in) / kb);
+    const lo = Math.max(-(a.out - a.in - MIN) / ka, -b.in / kb);
+    const dd = Math.max(Math.min(lo, 0), Math.min(Math.max(hi, 0), Number(d) || 0));
+    if (!dd) return clips;
+    const out = clips.slice();
+    out[i] = Object.assign({}, a, { out: r3(a.out + dd * ka) });
+    out[i + 1] = Object.assign({}, b, { in: r3(b.in + dd * kb) });
+    return out;
+  }
   function moveClip(clips, id, toIndex) {
     const from = clips.findIndex((c) => c.id === id);
     if (from < 0) return clips;
@@ -2562,7 +2581,7 @@
     return { graph: parts.join(';'), w: W, h: H, duration: total(clips) };
   }
 
-  const api = { MIN, layout, total, locate, sourceToEdit, splitAt, removeClip, trimClip, moveClip, dropIndex, cutRange, moveRange, rangeState, insertClips, keptSegs, mapTime, followClips,
+  const api = { MIN, layout, total, locate, sourceToEdit, splitAt, removeClip, trimClip, rollCut, moveClip, dropIndex, cutRange, moveRange, rangeState, insertClips, keptSegs, mapTime, followClips,
     words, deriveCaptions, syncBack, FORMATS, videoShape, fmtForShape, trimRange, nextCut, stripTile, boxHits, capsOptsFor, canvasSize, placement, editGraph, ovLen, ovEnd, ovAt, ovMove, ovTrim,
     TFONTS, TPRESETS, assColor, textAnchor, textAss, setFontInfo, fontInfo, textSize, addFont, fontFacts,
     TITLE_ANIMS, TITLE_LOOKS, TITLE_BG, titleOf, titleLook, LOUD, MUS_DEFAULT, musicGain,

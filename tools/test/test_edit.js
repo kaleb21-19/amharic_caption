@@ -34,6 +34,18 @@ test('split, trim, delete, move — and cut a range out', () => {
   assert.deepStrictEqual(c.map((x) => [x.in, x.out]), [[0, 4], [6, 10]]);
   assert.strictEqual(E.trimClip(c, c[0].id, 'out', 99, 10)[0].out, 10, 'never past the end of the file');
   assert.strictEqual(E.trimClip(c, c[0].id, 'out', -5, 10)[0].out, 0.1, 'never shorter than 0.1 s');
+  // 1.94.99 roll: the cut moves, both clips change, the edit keeps its length
+  {
+    const r0 = [{ id: 'p', m: 'v', in: 0, out: 4 }, { id: 'q', m: 'w', in: 2, out: 6 }];
+    const r1 = E.rollCut(r0, 'p', 1, 10, 10);
+    assert.deepStrictEqual(r1.map((x) => [x.in, x.out]), [[0, 5], [3, 6]], 'roll right: a ends later, b starts later');
+    assert.strictEqual(E.total(r1), E.total(r0), 'the length stays');
+    assert.deepStrictEqual(E.rollCut(r0, 'p', -9, 10, 10).map((x) => [x.in, x.out]), [[0, 2], [0, 6]], 'held by b\'s file start');
+    assert.deepStrictEqual(E.rollCut(r0, 'p', 9, 4.5, 10).map((x) => [x.in, x.out]), [[0, 4.5], [2.5, 6]], 'held by a\'s file end');
+    assert.strictEqual(E.rollCut(r0, 'q', 1, 10, 10), r0, 'the last clip has no cut after it');
+    const r2 = E.rollCut([{ id: 'p', m: 'v', in: 0, out: 4, speed: 2 }, { id: 'q', m: 'w', in: 2, out: 6 }], 'p', 1, 10, 10);
+    assert.deepStrictEqual(r2.map((x) => [x.in, x.out]), [[0, 6], [3, 6]], 'a 2x clip uses 2 s of its file per second');
+  }
   c = E.moveClip(c, c[1].id, 0);
   assert.deepStrictEqual(c.map((x) => x.in), [6, 0]);
   assert.strictEqual(E.dropIndex(c, c[0].id, 0.5), 0);

@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.94.98';
+const APP_VERSION = '1.94.99';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -517,6 +517,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.94.99': {
+    banner: {
+      am: '⬆ ✂ ስቱዲዮ፦ እንደ እውነተኛ ኤዲተር መከርከም — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ ✂ Studio: trimming like a real editor — your license stays the same.',
+    },
+    items: [
+      { am: '✂ የክሊፕን ጫፍ ሲጎትቱ ምን ያህል እንደተቀየረ እና አዲሱ ርዝመት ይታያል', en: '✂ Dragging a clip’s edge shows how much it changes and its new length' },
+      { am: '⇆ Alt ይዘው መገጣጠሚያውን ይጎትቱ — ሁለቱም ክሊፖች ይቀየራሉ፣ ርዝመቱ አይቀየርም', en: '⇆ Alt + drag a cut: both clips change, the length stays' },
+      { am: '🧲 የክሊፑ መጨረሻ ወደ ማጫወቻው እና ወደ ሌሎች ቁርጦች ይጣበቃል', en: '🧲 A clip’s end snaps to the playhead and to other cuts' },
+      { am: '💳 በስቱዲዮ የፈቃድ ካርዱ ተስተካክሏል (ዋጋዎቹ ተለያይተው፣ የኮድ ሳጥኑ ሲጠየቅ ብቻ)', en: '💳 The Studio’s license card is fixed (the prices apart, the code box only on request)' },
+    ],
+  },
   '1.94.98': {
     banner: {
       am: '⬆ 🖥 ስቱዲዮ፦ ትልቅ ቅድመ እይታ እና የቪዲዮ ምስሎች በሚዲያ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
