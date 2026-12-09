@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.19';
+const APP_VERSION = '1.95.20';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.20': {
+    banner: {
+      am: '⬆ 📄 ያለዎትን የ.srt ካፕሽን በስቱዲዮ ውስጥ ይጠቀሙ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ 📄 Use the .srt captions you already have in the Studio — your license stays the same.',
+    },
+    items: [
+      { am: '📄 ሚዲያ → «.srt ይጠቀሙ»፦ ከዩቲዩብ፣ ከተርጓሚ ወይም ከቀድሞ ስራ ያለ ካፕሽን', en: '📄 Media → «Use an .srt»: captions from YouTube, a translator or earlier work' },
+      { am: '🖱 የ.srt ፋይሉን ወደ ስቱዲዮው ይጣሉት፦ ማጫወቻው ባለበት ክሊፕ ላይ ይገባል', en: '🖱 Drop the .srt on the Studio: it goes to the clip at the playhead' },
+      { am: '🏠 ቪዲዮውንና .srt ፋይሉን አብረው በመጀመሪያው ገጽ ላይ ይጣሉ', en: '🏠 Drop the video and its .srt together on the home screen' },
+      { am: '🎨 ሁሉም ስታይሎች፣ ስክሪፕቱና ኤክስፖርቱ ይጠቀሙበታል — ምንም ደቂቃ አይቀነስም', en: '🎨 Every style, the Script and the export use them — no minutes are used' },
+    ],
+  },
   '1.95.19': {
     banner: {
       am: '⬆ 🔀 ሽግግሮች እንደ ፕሮፌሽናል ኤዲተር ይሰማሉ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
