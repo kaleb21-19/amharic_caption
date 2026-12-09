@@ -276,7 +276,7 @@ const AM_TEXT = {
   'Open date & time settings': 'የቀንና ሰዓት ቅንብሩን ክፈት',
   'Open Windows Security': 'Windows Security ክፈት',
   'Windows Smart App Control stopped the transcription engine. Press «Open Windows Security», choose Smart App Control settings → Off, then restart Premiere.': 'Windows Smart App Control የጽሑፍ መቀየሪያውን አስቁሞታል። «Windows Security ክፈት»ን ይጫኑ፣ Smart App Control settings → Off ይምረጡ፣ ከዚያ Premiereን ዘግተው ይክፈቱ።',
-  'Windows or an antivirus blocked the transcription engine. Press «Open Windows Security»: at the blocked item choose Actions → Allow, then try again.': 'Windows ወይም አንቲቫይረስ የጽሑፍ መቀየሪያውን ከልክሎታል። «Windows Security ክፈት»ን ይጫኑ፤ በተከለከለው ላይ Actions → Allow ይምረጡ፣ ከዚያ እንደገና ይሞክሩ።',
+  'Windows could not start the transcription engine: an antivirus blocked it, or the install is damaged. Press «Open Windows Security» and Allow anything blocked. If nothing is listed there, install Amharic Captions again from your download.': 'Windows የጽሑፍ መቀየሪያውን ማስጀመር አልቻለም፦ አንቲቫይረስ ከልክሎታል ወይም ጭነቱ ተበላሽቷል። «Windows Security ክፈት»ን ይጫኑ፣ የተከለከለ ካለ Allow ይበሉ። ምንም ከሌለ Amharic Captionsን ካወረዱት ፋይል እንደገና ይጫኑ።',
   'Fix': 'አስተካክል',
   'Caption text': 'የካፕሽኑ ጽሑፍ',
   'Fix on the timeline': 'በታይምላይኑ ላይ አስተካክል',
