@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.9';
+const APP_VERSION = '1.95.10';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -517,6 +517,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.10': {
+    banner: {
+      am: '⬆ ✨ «አስተካክል» አጭርና ንጹህ ሆኗል — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ ✨ Customize is shorter and cleaner — your license stays the same.',
+    },
+    items: [
+      { am: '🔤 12ቱ ዋና ፊደሎች ይታያሉ — ሌሎቹ ውፍረቶች በ«ተጨማሪ ፊደሎች» ውስጥ', en: '🔤 The 12 main fonts show — the other weights wait behind «More fonts»' },
+      { am: '✓ የሚጠቀሙበት ፊደል ሁልጊዜ ይታያል', en: '✓ The font you use always shows' },
+      { am: '🧹 «ተጨማሪ ስታይሎች» ከአስተካክል ውስጥ ተነስቷል — «← ስታይሎች» ይመልስዎታል', en: '🧹 «More styles» left Customize — «← Styles» takes you back' },
+      { am: '📏 አስተካክል ከ1,547 ወደ 1,190 ፒክሰል አጠረ', en: '📏 Customize went from 1,547 to 1,190 px tall' },
+    ],
+  },
   '1.95.9': {
     banner: {
       am: '⬆ ✨ በጽሑፍ ማረሚያው ሁሉም ቁልፎች ይታያሉ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
@@ -10253,6 +10265,35 @@ function fontSamples(row, famOf) {
     b.appendChild(n);
     b.title = name;
   });
+  fontsFew(box);
+}
+// 1.95.10 (owner: "make the current state elite"): 29 font tiles made
+// Customize 1,500 px tall. The 12 main fonts (and ★ your own) show; the other
+// weights of the same fonts wait behind "＋ More fonts" - the font in use
+// always shows.
+const FONTS_MAIN = 12;
+let FONT_MORE = false;
+function fontsFew(box) {
+  const main = STYLE_FONTS.slice(0, FONTS_MAIN).map((f) => f[0]);
+  let extra = 0;
+  Array.from(box.children).forEach((b) => {
+    const v = b.dataset && b.dataset.value;
+    if (!v || !b.classList || main.indexOf(v) >= 0 || v.indexOf('u:') === 0 || !STYLE_FONTS.some((f) => f[0] === v)) return;
+    const on = b.classList.contains('active');
+    b.classList.toggle('sc-fextra', !on);
+    if (!on) extra++;
+  });
+  if (!extra || typeof box.appendChild !== 'function') return;
+  const more = document.createElement('button');
+  more.type = 'button';
+  more.className = 'sc-fmore';
+  const show = () => {
+    if (box.classList) box.classList.toggle('sc-fall', FONT_MORE);
+    more.textContent = FONT_MORE ? '− ' + L('Fewer fonts') : '＋ ' + L('More fonts') + ' (' + extra + ')';
+  };
+  more.addEventListener('click', () => { FONT_MORE = !FONT_MORE; show(); });
+  box.appendChild(more);
+  show();
 }
 
 // The preview picture as base64: the desktop app reads binary files through

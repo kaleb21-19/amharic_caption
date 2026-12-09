@@ -1045,3 +1045,7 @@ html.amh-studio .sc-fname { font-size: 10.5px; line-height: 1.2; color: var(--te
 /* ═══ 1.95.9 Studio clean-up 10 ═══ */
 /* the word bar in the Script view wraps inside its column (Fix and Play were cut off past the edge) */
 .st-tb:not(.st-chk) { flex-wrap: wrap; max-width: calc(100% - 12px); }
+
+/* ═══ 1.95.10 Studio clean-up 11 ═══ */
+/* Customize: "← Styles" goes back to the styles - More styles there was a second way */
+.st-capedit #styleMore { display: none !important; }
