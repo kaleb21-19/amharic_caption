@@ -424,8 +424,8 @@ def redeem_code(machine_id, code):
     if res.get("ok") is True and res.get("key"):
         return res["key"], "OK"
     return None, {
-        "used": "This activation code was already used on another computer. Contact @sumpak6 on Telegram.",
-        "revoked": "License revoked — contact @sumpak6 on Telegram",
+        "used": "This activation code was already used on another computer. Contact @AmharicCaptionPro on Telegram.",
+        "revoked": "License revoked — contact @AmharicCaptionPro on Telegram",
         "already_licensed": "This computer already has a license — paste your key from \"My key\" in the bot.",
         "throttled": "Too many attempts — wait ten minutes and try again.",
     }.get(res.get("reason"), "Activation code not found — check the letters in the bot message.")
@@ -457,12 +457,12 @@ def activate(machine_id, key):
         if reason == "expired":
             return False, "License expired"
         if reason == "revoked":
-            return False, "License revoked — contact @sumpak6 on Telegram"
+            return False, "License revoked — contact @AmharicCaptionPro on Telegram"
         if reason == "shared":
-            return False, "This key is used on other computers — contact @sumpak6 on Telegram"
+            return False, "This key is used on other computers — contact @AmharicCaptionPro on Telegram"
         if reason == "throttled":
             return False, "Too many attempts — wait one minute and try again."
-        return False, "Key not recognized — contact @sumpak6 on Telegram"
+        return False, "Key not recognized — contact @AmharicCaptionPro on Telegram"
     token = res.get("token")
     ok, info = verify_token(token, machine_id)
     if not ok:

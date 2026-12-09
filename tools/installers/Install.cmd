@@ -686,7 +686,7 @@ if "!LITE!"=="1" if "!KEPT_MODEL!"=="0" (
 echo   CapCut or DaVinci?  Open  Amharic Captions Studio  on your desktop,
 echo   drag your video in, review, then Save SRT.
 echo.
-echo   Help on Telegram: t.me/sumpak6
+echo   Help on Telegram: t.me/AmharicCaptionPro
 echo   Guide: START HERE.html in the folder you unzipped.
 echo.
 echo   Press any key to close this window.

@@ -425,7 +425,7 @@ function accountLines() {
     .join('\n');
 }
 let ALLOWED_ORIGIN = ''; // comma-separated CORS allow-list ('' => * open)
-const SUPPORT_URL = 'https://t.me/sumpak6';
+const SUPPORT_URL = 'https://t.me/AmharicCaptionPro';
 const SITE_URL = 'https://amharic-caption-pro.vercel.app';
 let WEBHOOK_SECRET = '';
 let API_KEY = ''; // Optional deployment-level gate; never a license security boundary.
@@ -4114,8 +4114,8 @@ async function placeOrder(uid, chatId, uname, privateChat, s) {
     await sendText(chatId, isDupe
       ? '⏳ ለዚህ ኮምፒውተር ትዕዛዝ ቀድሞውኑ በመጠባበቅ ላይ ነው — ቁልፍዎ በዚሁ ቻት ይደርሳል።\n' +
         '<i>An order for this computer is already waiting for approval — your key will arrive here.</i>'
-      : '⚠️ ትዕዛዝዎን ማስቀመጥ አልተቻለም። እባክዎ እንደገና ይሞክሩ፣ ወይም @sumpak6 ን ያግኙ።\n' +
-        '<i>We could not save your order. Please try again, or message @sumpak6.</i>');
+      : '⚠️ ትዕዛዝዎን ማስቀመጥ አልተቻለም። እባክዎ እንደገና ይሞክሩ፣ ወይም @AmharicCaptionPro ን ያግኙ።\n' +
+        '<i>We could not save your order. Please try again, or message @AmharicCaptionPro.</i>');
     return;
   }
   const meta = s.meta || {};
@@ -4308,8 +4308,8 @@ async function showMyKey(msg, chatId, messageId) {
       '🔑 <b>ቁልፌ / My Key</b>\n\n' +
       'በዚህ የቴሌግራም አካውንት የተመዘገበ ቁልፍ እስካሁን የለም።\n' +
       '<i>No key is linked to this Telegram account yet.</i>\n\n' +
-      'ክፍያዎ ሲረጋገጥ እዚህ ይታያል። ከፍለው ካላገኙት @sumpak6 ን ያግኙ።\n' +
-      '<i>It appears here once your payment is approved. Paid but nothing here? Message @sumpak6.</i>';
+      'ክፍያዎ ሲረጋገጥ እዚህ ይታያል። ከፍለው ካላገኙት @AmharicCaptionPro ን ያግኙ።\n' +
+      '<i>It appears here once your payment is approved. Paid but nothing here? Message @AmharicCaptionPro.</i>';
     const r = messageId ? await editText(chatId, messageId, text, MY_KEY_KB) : null;
     if (!r || !r.ok) await sendText(chatId, text, MY_KEY_KB);
     return;
@@ -4952,7 +4952,7 @@ async function revokeOrder(chatId, orderId, revoke) {
   await DB.prepare('UPDATE orders SET status=? WHERE id=?').bind(targetStatus, orderId).run();
   if (o.chat_id) {
     const msg = revoke
-      ? '⚠️ <b>ፈቃድዎ ተሰርዟል።</b> ለእገዛ @sumpak6 ን በቴሌግራም ያግኙ።\n<i>Your license was revoked. Contact @sumpak6 on Telegram for help.</i>'
+      ? '⚠️ <b>ፈቃድዎ ተሰርዟል።</b> ለእገዛ @AmharicCaptionPro ን በቴሌግራም ያግኙ።\n<i>Your license was revoked. Contact @AmharicCaptionPro on Telegram for help.</i>'
       : '✅ <b>ፈቃድዎ ተመልሷል።</b>\n<i>Your license has been restored.</i>';
     if (o.status_msg_id) {
       try { await editText(o.chat_id, o.status_msg_id, msg); } catch (e) {}

@@ -3800,7 +3800,7 @@ console.log('\n:: the "/" command menu and /support');
   await post(env, msg(970000301, { id: 970000301 }, { text: '/support' }));
   const reply = OUTBOUND.slice(n).find((x) => x.method === 'sendMessage');
   const kb = JSON.stringify(reply.body.reply_markup);
-  assert.ok(reply.body.text.includes('Support') && kb.includes('t.me/+') && kb.includes('t.me/sumpak6'), '/support: group + person');
+  assert.ok(reply.body.text.includes('Support') && kb.includes('t.me/+') && kb.includes('t.me/AmharicCaptionPro'), '/support: group + person');
   ok('"/" menu: the bot keeps its own command list (start, buy, mykey, help, support; invite only with referrals ON); /support offers the group and a person');
 }
 
