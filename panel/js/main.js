@@ -529,7 +529,7 @@ const WHATS_NEW = {
       { am: '🛡 «Windows Security ክፈት» — የሚያስፈልገውን ገጽ በቀጥታ ይከፍታል', en: '🛡 «Open Windows Security» — opens the page you need' },
       { am: '💬 Smart App Control ከሆነ በግልጽ ይነግርዎታል', en: '💬 Says so plainly when Smart App Control is the cause' },
       { am: '🧭 ምን እንደሚጫኑ ደረጃ በደረጃ ይናገራል', en: '🧭 Tells you exactly what to press' },
-      { am: '🧰 «የምርመራ ውጤት» Smart App Control ማብራቱን ያሳያል', en: '🧰 Diagnostics show whether Smart App Control is on' },
+      { am: '🧰 «የምርመራ ውጤት» ፕሮግራሙን በትክክል አስጀምሮ ምን እንደከለከለው ይናገራል', en: '🧰 Diagnostics now start the engine and say what blocks it' },
     ],
   },
   '1.95.10': {
@@ -11504,7 +11504,7 @@ function humanError(raw) {
   }
   if (kind === 'err_av_blocked' && !workerDllError && !t.includes('dll load failed')) {
     if (SAC_STATE === 'on') return 'Windows Smart App Control stopped the transcription engine. Press «Open Windows Security», choose Smart App Control settings → Off, then restart Premiere.';
-    if (process.platform === 'win32') return 'Windows or an antivirus blocked the transcription engine. Press «Open Windows Security»: at the blocked item choose Actions → Allow, then try again.';
+    if (process.platform === 'win32') return 'Windows could not start the transcription engine: an antivirus blocked it, or the install is damaged. Press «Open Windows Security» and Allow anything blocked. If nothing is listed there, install Amharic Captions again from your download.';
     return 'Windows or an antivirus blocked the transcription engine. Allow Amharic Captions in your antivirus, then try again.';
   }
   if (kind === 'err_engine_hang') {
@@ -11677,7 +11677,6 @@ async function reportChecks() {
     ' · python ' + (has(PYTHON) ? 'ok' : 'MISSING') + ' · ffmpeg ' + (has(FFMPEG) ? 'ok' : 'MISSING') +
     ' · model ' + (MODEL_MISSING ? 'MISSING' : 'ok') + ' · styles ' + (STYLE_OK ? 'ok' : 'off'));
   out.push('extension folder ' + (has(path.join(EXT_DIR, 'CSXS', 'manifest.xml')) ? 'ok' : 'WRONG') + ': ' + EXT_DIR);
-  if (process.platform === 'win32') out.push('smart app control: ' + (SAC_STATE || 'unknown'));
   if (IS_AE) out.push('After Effects code: ' + (AE_LOAD.ok ? 'loaded' : 'NOT loaded' + (AE_LOAD.err ? ' — ' + AE_LOAD.err : '')));
   out.push('live canvas: ' + (!liveCanvasOn() ? 'off' : LC.failed ? 'FAILED — ' + LC.failed : LC.draws ? LC.draws + ' draws, last ' + LC.lastMs + ' ms' : 'not used yet') +
     ' · renderer ' + (lcVendor() ? 'installed' : 'MISSING'));
@@ -11694,6 +11693,46 @@ async function reportChecks() {
       if (f && f.ok) out.push('smooth joins: ' + (f.fade || '') + (f.api ? ' · ' + f.api : ''));
     } catch (e) {}
   }
+  // the engine checks start programs (a few seconds): only after a run the engine itself failed
+  if (IS_WIN && LAST_FAIL && ['err_av_blocked', 'err_engine'].indexOf(LAST_FAIL.step) >= 0) (await engineChecks()).forEach((l) => out.push(l));
+  return out;
+}
+// 1.95.11 (a paying customer: "spawn UNKNOWN" with every check ok, Smart App
+// Control off - still blocked): "python ok" only meant the file EXISTS. Start
+// it for real and say why Windows refuses: the file (size, a real program?),
+// Windows' own words when cmd.exe starts it, the antivirus products Windows
+// knows, the system. One report names the cause - no photos back and forth.
+function runQuiet(file, args, opts) {
+  return new Promise((resolve) => {
+    const guard = setTimeout(() => resolve({ err: { code: 'TIMEOUT' }, out: '', errOut: '' }), 20000);
+    try {
+      execFile(file, args, Object.assign({ windowsHide: true, timeout: 15000 }, opts || {}), (err, so, se) => {
+        clearTimeout(guard);
+        resolve({ err, out: String(so || '').trim(), errOut: String(se || '').trim() });
+      });
+    } catch (e) { clearTimeout(guard); resolve({ err: e, out: '', errOut: '' }); }
+  });
+}
+async function engineChecks() {
+  const out = [];
+  try {
+    const st = fs.statSync(PYTHON);
+    let mz = '?';
+    try { const fd = nodeFs.openSync(PYTHON, 'r'); const b = Buffer.alloc(2); nodeFs.readSync(fd, b, 0, 2, 0); nodeFs.closeSync(fd); mz = b.toString('latin1') === 'MZ' ? 'program' : 'NOT a program'; } catch (e) { mz = 'unreadable (' + (e.code || e.message) + ')'; }
+    out.push('engine file: ' + st.size + ' bytes · ' + mz);
+  } catch (e) { out.push('engine file: ' + (e.code || e.message)); }
+  const direct = await runQuiet(PYTHON, ['-E', '-s', '-c', 'print(12345)']);
+  out.push('engine start: ' + (direct.out === '12345' ? 'ok' : 'FAILED ' + ((direct.err && (direct.err.code || direct.err.message)) || '') + (direct.errOut ? ' · ' + direct.errOut.slice(0, 200) : '')));
+  if (direct.out !== '12345') {
+    // cmd.exe prints Windows' own reason ("contains a virus", "not compatible",
+    // "blocked by your administrator"...) where Node only says UNKNOWN
+    const viaCmd = await runQuiet('cmd.exe', ['/d', '/s', '/c', '"' + '"' + PYTHON + '" -E -s -c "print(12345)"' + '"'], { windowsVerbatimArguments: true });
+    out.push('engine via cmd: ' + (viaCmd.out === '12345' ? 'ok' : (viaCmd.errOut || viaCmd.out || (viaCmd.err && viaCmd.err.message) || '').replace(/\s+/g, ' ').slice(0, 300)));
+  }
+  const av = await runQuiet('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+    'Get-CimInstance -Namespace root/SecurityCenter2 -ClassName AntiVirusProduct | ForEach-Object { $_.displayName }']);
+  out.push('antivirus: ' + ((av.out || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean).join(', ') || 'unknown'));
+  out.push('smart app control: ' + (SAC_STATE || 'unknown') + ' · windows ' + os.release() + ' ' + (process.env.PROCESSOR_ARCHITECTURE || os.arch()));
   return out;
 }
 function buildReport(extra) {
@@ -12553,6 +12592,8 @@ function setup() {
     } else {
       log('ERROR: ' + (r.error || 'unknown'));
     }
+    // 1.95.11: can the engine start at all (and if not, why)
+    if (IS_WIN) { log('── engine ──'); (await engineChecks()).forEach((l) => log(scrubReport(l))); }
   });
 
   // Disclosures
