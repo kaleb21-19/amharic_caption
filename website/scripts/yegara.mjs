@@ -6,7 +6,7 @@
 // Upload yegara-site.zip > Extract (hidden files: .htaccess).
 // Only directives LiteSpeed and Apache both support (no <If> blocks).
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -23,6 +23,27 @@ const ZIP = join(SITE, "yegara-site.zip");
 if (existsSync(OUT)) rmSync(OUT, { recursive: true, force: true });
 const next = join(SITE, "node_modules", "next", "dist", "bin", "next");
 execFileSync(process.execPath, [next, "build"], { cwd: SITE, stdio: "inherit", env: { ...process.env, SITE_EXPORT: "1", NEXT_PUBLIC_SITE_URL: URL_ARG.replace(/\/+$/, "") } });
+
+// Next on Windows writes the page-preload files inside a folder
+// (__next.install/__PAGE__.txt) while the page asks for the dotted name
+// (__next.install.__PAGE__.txt): a 404 on every page. Give them that name.
+function flatten(dir) {
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    if (!e.isDirectory()) continue;
+    const sub = join(dir, e.name);
+    flatten(sub);
+    if (!e.name.startsWith("__next.")) continue;
+    (function lift(from, name) {
+      for (const f of readdirSync(from, { withFileTypes: true })) {
+        const n = name + "." + f.name;
+        if (f.isDirectory()) lift(join(from, f.name), n);
+        else renameSync(join(from, f.name), join(dir, n));
+      }
+    })(sub, e.name);
+    rmSync(sub, { recursive: true, force: true });
+  }
+}
+flatten(OUT);
 
 // what Vercel does from next.config.mjs: HTTPS, the security headers, the old
 // /pricing and /faq links, the 404 page; plus cache rules
