@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.16';
+const APP_VERSION = '1.95.17';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.17': {
+    banner: {
+      am: '⬆ ⚡ ደካማ ኮምፒውተር ላይ ቅድመ እይታው ለስላሳ ይሆናል — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ ⚡ A smooth preview on slower PCs — your license stays the same.',
+    },
+    items: [
+      { am: '⚡ ቅድመ እይታው ሲቆራረጥ ስቱዲዮው ራሱ ቀላል ቅጂ ያዘጋጃል (4K፣ 60 fps፣ ትልልቅ የስልክ ቪዲዮዎች)', en: '⚡ When the preview stutters, the Studio makes light copies by itself (4K, 60 fps, big phone videos)' },
+      { am: '🎬 ኤክስፖርቱ ሁልጊዜ ዋናውን ፋይል በሙሉ ጥራት ይጠቀማል', en: '🎬 The export always uses the original files in full quality' },
+      { am: '⏩ ወደ ጊዜ መስመሩ መዝለልም ፈጣን ይሆናል', en: '⏩ Jumping around the timeline gets quicker too' },
+      { am: '▶ ቅጂው ሲደርስ ቪዲዮው ከነበረበት መጫወቱን ይቀጥላል (ቀድሞ ወደ 0:00 ይመለስ ነበር)', en: '▶ When a copy arrives the video keeps playing where it was (it went back to 0:00)' },
+    ],
+  },
   '1.95.16': {
     banner: {
       am: '⬆ 🎚 «የክሊፖቹን ድምፅ እኩል አድርግ» አሁን በጣም ዝቅተኛ ካሜራንም ያስተካክላል — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
