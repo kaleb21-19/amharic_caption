@@ -22,10 +22,10 @@ Add a line (with the date) when the owner decides something. Keep < 60 lines.
 - 2026-10-22 (owner): caption looks become a real TEMPLATE system - a look is data (font, size, colours, outline, shadow, glow, box, gradient, mode, how the spoken word is marked, motion) and one renderer draws every template. The 18 old styles keep their own code (byte-identical output, checked). The panel shows the 13 new templates in their own "Templates" group; every template is customizable like a style. The owner checks the looks on his own PC before the release (the gallery + a test runtime of junctions, not a change to his installed product).
 
 ## Money
-- Prices: 1 month ETB 500, 2 months ETB 900, Forever ETB 2,500. No yearly plan.
+- Prices (2026-12-09): 1 month ETB 500, 3 months ETB 1,200, 1 year ETB 2,500. The year deducts only the latest months payment, within 14 days.
 - Free trial: 30 minutes, valid 7 days, given by the Telegram bot (one per Telegram account and per computer).
 - Payment: bank transfer through the bot only. No Telebirr / Chapa for now.
-- Partners: owner-controlled; default reward 300 / buyer discount 200 on Forever only; 100 / 150 on short plans.
+- Partners (2026-12-09): owner-controlled; reward / buyer discount: 1 month 100 / 50, 3 months 200 / 100, 1 year 300 / 200. Discount = first purchase, once per computer.
 - Buyer referrals: OFF by default.
 
 ## Community / marketing

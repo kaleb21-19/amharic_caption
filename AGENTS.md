@@ -37,7 +37,7 @@ with the brief in §10 and reviews the reports. Other AIs do one task each.
 
 Amharic Captions Pro turns Amharic speech in a video into editable captions,
 **fully offline** on the editor's computer. Sold to Ethiopian video editors:
-Forever ETB 2,500 (or 1 month ETB 500 / 2 months ETB 900), bank transfer, through a
+1 year ETB 2,500 (or 1 month ETB 500 / 3 months ETB 1,200), bank transfer, through a
 Telegram bot; free trial 30 minutes for 7 days from the bot. Animated caption
 styles (`amh_styles.py`, 19 styles, 4 fonts, 8 animations). Live facts:
 `python tools/agent/facts.py`. Windows + macOS (Apple silicon and Intel).

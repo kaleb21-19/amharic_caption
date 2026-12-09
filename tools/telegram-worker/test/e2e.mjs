@@ -4095,7 +4095,7 @@ console.log('\n:: 1.10.12 plans: 1 month · 2 months · Forever, renewal, upgrad
   // 1 month from the panel's Buy
   await say(B, `/start m_${MID}_Nonce1234567890`);
   let t = lastTo(B);
-  assert.ok(t.body.text.includes('ETB 2,500') && kbOf(t).includes('plan:m1') && kbOf(t).includes('plan:m2'), '1 year shown first, 1 and 2 months one tap away');
+  assert.ok(t.body.text.includes('ETB 2,500') && kbOf(t).includes('plan:m1') && kbOf(t).includes('plan:m3') && !kbOf(t).includes('plan:m2'), '1 year shown first, 1 and 3 months one tap away; 2 months not offered');
   await tap(B, 'plan:m1');
   t = lastTo(B);
   assert.ok(t.body.text.includes('ETB 500') && t.body.text.includes('30 days from confirmation'), '1 month: ETB 500, 30 days');
@@ -4119,16 +4119,18 @@ console.log('\n:: 1.10.12 plans: 1 month · 2 months · Forever, renewal, upgrad
   assert.equal(row(env, 'SELECT expiry FROM customers WHERE machine_id=?', MID).expiry, exp1, 'a repeated Approve never extends twice');
   ok('plans: 1 month from the panel → ETB 500 → key that ends in 30 days (once)');
 
-  // renewal: 2 months added to the current end
+  // renewal: 3 months added to the current end
   await say(B, `/start m_${MID}_Nonce1234567891`);
   assert.ok(!lastTo(B).body.text.includes('already has a license'), 'a timed license can renew');
   await tap(B, 'plan:m2');
-  assert.ok(lastTo(B).body.text.includes('ETB 900'));
-  await photo(B, 'AgAC-plan-m2');
+  assert.ok(lastTo(B).body.text.includes('Choose a plan') && !lastTo(B).body.text.includes('ETB 900'), 'a 2-months button in an old message: the plan menu');
+  await tap(B, 'plan:m3');
+  assert.ok(lastTo(B).body.text.includes('ETB 1,200') && lastTo(B).body.text.includes('90 days from confirmation'));
+  await photo(B, 'AgAC-plan-m3');
   o = await approveLatest();
-  const exp2 = plusDays(fromYmd(exp1), 60);
+  const exp2 = plusDays(fromYmd(exp1), 90);
   c = row(env, 'SELECT * FROM customers WHERE machine_id=?', MID);
-  assert.ok(o.plan === 'm2' && o.amount_etb === 900 && c.expiry === exp2 && c.key === keyFor(MID, exp2), 'renewal adds 60 days to the current end');
+  assert.ok(o.plan === 'm3' && o.amount_etb === 1200 && c.expiry === exp2 && c.key === keyFor(MID, exp2), 'renewal adds 90 days to the current end');
   ok('plans: renewing adds to the current end date');
 
   // reminder 3 days before the end: once, with Renew / Forever
@@ -4146,15 +4148,31 @@ console.log('\n:: 1.10.12 plans: 1 month · 2 months · Forever, renewal, upgrad
   assert.ok(lastTo('973000099').body.text.includes('not bought with this Telegram account'));
   ok('plans: one reminder 3 days before the end, Renew / Forever buttons, only for the owner of that license');
 
-  // upgrade to the year: what was paid for the months is deducted; the year starts today
+  // upgrade to the year: the LATEST months payment (not all of them) is deducted, for 14 days
+  env.DB.prepare("UPDATE sales SET sold_at=datetime('now','-40 days') WHERE machine_id=? AND plan='m1'").bind(MID).run();
+  env.DB.prepare("UPDATE sales SET sold_at=datetime('now','-13 days') WHERE machine_id=? AND plan='m3'").bind(MID).run();
+  // months bought before the rule: every payment still counts, for 30 days
+  env.AMH_PLAN_RULES_FROM = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  await tap(B, 'renew:y1:' + MID);
+  assert.ok(lastTo(B).body.text.includes('ETB 800'), 'old customer, notice period: 500 + 1,200 deducted');
+  env.AMH_PLAN_RULES_FROM = new Date(Date.now() - 10 * 86400000).toISOString().slice(0, 10);
+  env.DB.prepare("UPDATE sales SET sold_at=datetime('now','-20 days') WHERE machine_id=? AND plan='m3'").bind(MID).run();
+  await tap(B, 'renew:y1:' + MID);
+  assert.ok(lastTo(B).body.text.includes('ETB 800'), 'still the notice period 10 days later');
+  env.AMH_PLAN_RULES_FROM = '2020-01-01';
   await tap(B, 'renew:y1:' + MID);
   t = lastTo(B);
-  assert.ok(t.body.text.includes('ETB 1,100') && t.body.text.includes('already paid is deducted'), '1 year after 500 + 900 → ETB 1,100');
+  assert.ok(t.body.text.includes('ETB 2,500') && !t.body.text.includes('deducted'), 'the new rule, 20 days after paying: the full price');
+  env.DB.prepare("UPDATE sales SET sold_at=datetime('now','-13 days') WHERE machine_id=? AND plan='m3'").bind(MID).run();
+  await tap(B, 'renew:y1:' + MID);
+  t = lastTo(B);
+  assert.ok(t.body.text.includes('ETB 1,300') && t.body.text.includes('already paid is deducted'), '1 year, 13 days after 3 months → ETB 1,300 (the older month is not deducted)');
+  ok('plans: the year deducts only the latest months payment, for 14 days; older customers keep the old rule 30 days');
   await photo(B, 'AgAC-plan-up');
   o = await approveLatest();
   c = row(env, 'SELECT * FROM customers WHERE machine_id=?', MID);
   const expY = plusDays(today, 365);
-  assert.ok(o.plan === 'y1' && o.amount_etb === 1100 && c.expiry === expY && c.key === keyFor(MID, expY), 'upgrade: ETB 1,100, a key for 365 days from today');
+  assert.ok(o.plan === 'y1' && o.amount_etb === 1300 && c.expiry === expY && c.key === keyFor(MID, expY), 'upgrade: ETB 1,300, a key for 365 days from today');
   // renewing the year: full price (the months were before it), added to the end
   await say(B, `/start m_${MID}_Nonce1234567892`);
   assert.ok(!lastTo(B).body.text.includes('already has a license'), 'a yearly license can renew');
@@ -4199,16 +4217,16 @@ console.log('\n:: 1.10.12 plans: 1 month · 2 months · Forever, renewal, upgrad
   assert.ok(lastTo(String(A)).body.text.includes('not found'));
   ok('plans: /setplan changes an approved order (year -> 1 month): new key from the approval day, ETB 500 counted, the panel takes it');
 
-  // from the phone: 2 months → an activation code that carries the end date
+  // from the phone: 3 months → an activation code that carries the end date
   const F = '973000002';
   await say(F, '/start');
   await tap(F, 'menu:pay');
-  await tap(F, 'plan:m2');
+  await tap(F, 'plan:m3');
   await photo(F, 'AgAC-plan-phone');
   const of = row(env, 'SELECT * FROM orders WHERE uid=? ORDER BY id DESC LIMIT 1', F);
   await cb(env, { id: A }, `approve:${of.id}`);
   const code = row(env, 'SELECT * FROM activation_codes WHERE order_id=?', of.id);
-  assert.ok(of.plan === 'm2' && of.amount_etb === 900 && code && code.expiry === plusDays(today, 60), 'phone order: 2 months, the code ends in 60 days');
+  assert.ok(of.plan === 'm3' && of.amount_etb === 1200 && code && code.expiry === plusDays(today, 90), 'phone order: 3 months, the code ends in 90 days');
   ok('plans: a phone buyer gets an activation code for the plan they paid');
 
   // /setplan on a phone order (owner 2026-12-07: paid ETB 500, sent as the year, approved):
@@ -4236,6 +4254,67 @@ console.log('\n:: 1.10.12 plans: 1 month · 2 months · Forever, renewal, upgrad
   const pr = await (await api(env, '/api/redeem', { method: 'POST', body: { mid: PMID, code: pc.code }, headers: { 'CF-Connecting-IP': '203.0.113.70' } })).json();
   assert.ok(pr.ok && pr.key === keyFor(PMID, plusDays(today, 30)), 'redeeming the code gives the 1-month key');
   ok('plans: /setplan on a phone order changes its unused activation code (year -> 1 month, ETB 500)');
+
+  // a partner's link on every plan: 450 / 1,100 / 2,300, rewards 100 / 200 / 300
+  await say(String(A), '/partner PLANS Plan Partner');
+  const book = async (uid, mid, plan, shown) => {
+    await say(uid, '/start r_PLANS');
+    await say(uid, `/start m_${mid}_Nonce${uid}`);
+    const menu = lastTo(uid);
+    await tap(uid, 'plan:' + plan);
+    assert.ok(lastTo(uid).body.text.includes('Amount: <b>ETB ' + shown + '</b>'), plan + ' through the link: ETB ' + shown);
+    await photo(uid, 'AgAC-pl-' + uid);
+    return { menu, o: row(env, 'SELECT * FROM orders WHERE uid=? ORDER BY id DESC LIMIT 1', uid) };
+  };
+  const got = [];
+  for (const [uid, mid, plan, shown] of [['973000011', 'aa11aa11aa11aa01', 'm1', '450'], ['973000012', 'aa11aa11aa11aa02', 'm3', '1,100'], ['973000013', 'aa11aa11aa11aa03', 'y1', '2,300']]) {
+    const { menu, o: po2 } = await book(uid, mid, plan, shown);
+    const m = JSON.stringify(menu.body);
+    assert.ok(m.includes('ETB 450') && m.includes('ETB 1,100') && m.includes('ETB 2,300'), 'the plan menu shows all three link prices');
+    await cb(env, { id: A }, `approve:${po2.id}`);
+    const rw = row(env, 'SELECT amount_etb FROM referral_rewards WHERE order_id=?', po2.id);
+    const sl = row(env, 'SELECT amount_etb FROM sales WHERE order_id=?', po2.id);
+    got.push([po2.amount_etb, po2.discount_etb, rw.amount_etb, sl.amount_etb]);
+  }
+  assert.deepEqual(got, [[450, 50, 100, 450], [1100, 100, 200, 1100], [2300, 200, 300, 2300]]);
+  ok('plans: a partner link gives 450 / 1,100 / 2,300 and the partner 100 / 200 / 300');
+
+  // the same computer, a new Telegram account: not a new customer
+  await say('973000014', '/start r_PLANS');
+  await say('973000014', '/start m_aa11aa11aa11aa01_Nonce973000014');
+  await tap('973000014', 'plan:m1');
+  assert.ok(!lastTo('973000014').body.text.includes('ETB 450'), 'no second discount on a computer that already bought');
+  // their first purchase made, the same account pays the normal price
+  await tap('973000011', 'plan:m1');
+  assert.ok(lastTo('973000011').body.text.includes('ETB 500'), 'a renewal: ETB 500');
+  ok('plans: the link discount is for the first purchase, once per computer');
+
+  // a partner with no discount gives none on the months; a low reward is never exceeded
+  await say(String(A), '/partner NODISC No Discount');
+  await say(String(A), '/partnerterms NODISC 150 0');
+  await say('973000015', '/start r_NODISC');
+  await say('973000015', '/start m_aa11aa11aa11aa05_Nonce973000015');
+  await tap('973000015', 'plan:m3');
+  assert.ok(lastTo('973000015').body.text.includes('ETB 1,200'));
+  await photo('973000015', 'AgAC-nd');
+  const nd = row(env, 'SELECT * FROM orders WHERE uid=?', '973000015');
+  assert.deepEqual([nd.amount_etb, nd.discount_etb, nd.reward_etb], [1200, 0, 150]);
+  ok('plans: the months never give more than the terms agreed with that partner');
+
+  // /setplan on a referred order keeps the link's price and reward of the new plan
+  const ry = row(env, 'SELECT * FROM orders WHERE uid=?', '973000013');
+  await say(String(A), `/setplan ${ry.id} m1`);
+  const rz = row(env, 'SELECT * FROM orders WHERE id=?', ry.id);
+  assert.deepEqual([rz.plan, rz.amount_etb, rz.discount_etb, rz.reward_etb, row(env, 'SELECT amount_etb FROM referral_rewards WHERE order_id=?', ry.id).amount_etb], ['m1', 450, 50, 100, 100]);
+  ok('plans: /setplan on a referred order corrects the price and the reward too');
+
+  // the partner's own page names every plan
+  const tok = row(env, "SELECT claim_token FROM partners WHERE code='PLANS'").claim_token;
+  await say('973000020', '/start p_' + tok);
+  await say('973000020', '/invite');
+  const pg = lastTo('973000020').body.text;
+  assert.ok(['450', '1,100', '2,300', '3 months'].every((x) => pg.includes(x)) && !pg.includes('2 months'), 'partner page: ' + pg);
+  ok('plans: the partner page shows what each plan costs and pays');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

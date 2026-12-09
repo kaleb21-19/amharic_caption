@@ -13,9 +13,9 @@ export const PRICE_NUM = "2500";
 export const PRICE_M1 = "ETB 500";
 export const PRICE_M1_AM = "500 ብር";
 export const PRICE_M1_NUM = "500";
-export const PRICE_M2 = "ETB 900";
-export const PRICE_M2_AM = "900 ብር";
-export const PRICE_M2_NUM = "900";
+export const PRICE_M3 = "ETB 1,200";
+export const PRICE_M3_AM = "1,200 ብር";
+export const PRICE_M3_NUM = "1200";
 
 // Official payment details. We publish these so buyers can always verify they
 // are paying the real seller — never pay anyone who claims to accept payment

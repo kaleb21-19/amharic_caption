@@ -11,7 +11,7 @@ import CountUp from "@/components/CountUp";
 import Spotlight from "@/components/Spotlight";
 import Tx from "@/components/Tx";
 import {
-  BOT_URL, ACCT_NAME, PRICE_NUM, PRICE_M1_NUM, PRICE_M2_NUM,
+  BOT_URL, ACCT_NAME, PRICE_NUM, PRICE_M1_NUM, PRICE_M3_NUM,
 } from "@/lib/site";
 
 // W2 (2026-11): the page redesigned to be read in seconds - short lines, one
@@ -128,7 +128,7 @@ export default function HomePage() {
   // "500 and 900 as clear and bold as 2,500").
   const plans = [
     { n: num(PRICE_M1_NUM), am: "1 ወር", en: "1 month", subAm: "30 ቀን", subEn: "30 days" },
-    { n: num(PRICE_M2_NUM), am: "2 ወር", en: "2 months", subAm: "60 ቀን", subEn: "60 days" },
+    { n: num(PRICE_M3_NUM), am: "3 ወር", en: "3 months", subAm: "90 ቀን", subEn: "90 days" },
     { n: num(PRICE_NUM), am: "1 ዓመት", en: "1 year", subAm: "365 ቀን — በወር ዝቅተኛው ዋጋ", subEn: "365 days — the lowest price per month", best: true },
   ];
 
@@ -316,8 +316,8 @@ export default function HomePage() {
               <p className="eyebrow"><Tx am="ዋጋ" en="Pricing" /></p>
               <h2><Tx am="በወር ይጀምሩ — ወይም ዓመቱን ይውሰዱ።" en="Start monthly — or take the year." /></h2>
               <p className="section-sub">
-                <Tx am="ሁሉም ባህሪያት በሶስቱም። በወር ጀምረው በኋላ ዓመቱን ሲገዙ የከፈሉት ይቀነሳል። በራሳቸው አይታደሱም።"
-                  en="Every feature in all three. Start monthly — take the year later and what you paid is deducted. Nothing renews by itself." />
+                <Tx am="ሁሉም ባህሪያት በሶስቱም። በወር ጀምረው በ14 ቀን ውስጥ ዓመቱን ሲገዙ የከፈሉት ይቀነሳል። በራሳቸው አይታደሱም።"
+                  en="Every feature in all three. Start with months — take the year within 14 days and what you paid is deducted. Nothing renews by itself." />
               </p>
             </div>
           </Reveal>
