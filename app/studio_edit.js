@@ -144,12 +144,14 @@
     if (fs.existsSync(out)) { show(); nextStrip(); return; }
     stripBusy = true;
     // key frames only (-skip_frame nokey) + fps: each tile shows the key frame at or before its time
-    execFile(FFMPEG, ['-v', 'error', '-y', '-threads', '1', '-skip_frame', 'nokey', '-i', m.path, '-an', '-sn',
-      '-vf', 'fps=1/' + step.toFixed(4) + ',scale=' + fw + ':' + STRIP_FH + ':force_original_aspect_ratio=increase,crop=' + fw + ':' + STRIP_FH + ',tile=' + cols + 'x' + rows,
-      '-frames:v', '1', '-q:v', '6', out], { timeout: 10 * 60 * 1000 }, (err) => {
-      stripBusy = false;
-      if (!err && fs.existsSync(out)) show(); else STRIPS[id] = 'none';
-      nextStrip();
+    // 1.95.15: a short clip with few key frames (one every 8+ s - many cameras)
+    // gives the tile too few pictures and ffmpeg writes nothing - then every frame
+    const run = (keys, done) => execFile(FFMPEG, ['-v', 'error', '-y', '-threads', '1'].concat(keys ? ['-skip_frame', 'nokey'] : [], ['-i', m.path, '-an', '-sn',
+      '-vf', 'fps=1/' + step.toFixed(4) + ',scale=' + fw + ':' + STRIP_FH + ':force_original_aspect_ratio=increase,crop=' + fw + ':' + STRIP_FH + ',tile=' + cols + 'x' + rows + ',format=yuvj420p',
+      '-frames:v', '1', '-q:v', '6', out]), { timeout: 10 * 60 * 1000 }, (err) => done(!err && fs.existsSync(out)));
+    run(true, (ok) => {
+      const fin = (ok2) => { stripBusy = false; if (ok2) show(); else STRIPS[id] = 'none'; nextStrip(); };
+      if (ok) fin(true); else run(false, fin);
     });
   }
   function loadPeaks(id) {
@@ -519,11 +521,23 @@
     bus = bus || 'voice';
     if (x._amhBus === bus) return;
     try {
-      if (!x._amhSrc) x._amhSrc = AC.createMediaElementSource(x);
-      else x._amhSrc.disconnect();
-      x._amhSrc.connect(BUS[bus].in);
+      // 1.95.14: a gain of its own - the clip's Volume (0-200 %) is heard in
+      // the preview too (it only reached the export)
+      if (!x._amhSrc) { x._amhSrc = AC.createMediaElementSource(x); x._amhGain = AC.createGain(); x._amhSrc.connect(x._amhGain); }
+      else x._amhGain.disconnect();
+      x._amhGain.connect(BUS[bus].in);
       x._amhBus = bus;
     } catch (e) {}
+  }
+  // each main player at its clip's volume (the twin at the clip it waits for)
+  function syncClipVol() {
+    const setG = (x, c) => {
+      if (!x || !x._amhGain || !c) return;
+      const g = c.volume == null ? 1 : Math.max(0, Math.min(2, Number(c.volume) || 0));
+      if (Math.abs(x._amhGain.gain.value - g) > 0.001) { try { x._amhGain.gain.setTargetAtTime(g, AC.currentTime, 0.01); } catch (e) { x._amhGain.gain.value = g; } }
+    };
+    setG(V(), L()[cur]);
+    if (vT && vT.dataset.prep) setG(vT, clips.find((c) => c.id === vT.dataset.prep));
   }
   let BUS = null, KAN = null;
   function busBuild() {
@@ -664,26 +678,48 @@
   stage.appendChild(mainLayer);
   // 1.95.12 Blurred back: the main clip's own frame, drawn small and blurred
   // behind it (no second video to keep in step - the export does the same)
-  const mainBg = document.createElement('canvas');
-  mainBg.className = 'ed-mainbg'; mainBg.width = 64; mainBg.height = 36; mainBg.style.display = 'none';
-  mainLayer.appendChild(mainBg);
-  const bgCtx = mainBg.getContext('2d');
-  function syncBg() {
-    const c = L()[cur] || L()[0];
-    const v = V();
+  // (one for each player: during a transition the other clip has its own,
+  // moving and fading with it - as the export mixes the whole frames)
+  const mkBg = () => {
+    const c = document.createElement('canvas');
+    c.className = 'ed-mainbg'; c.width = 64; c.height = 36; c.style.display = 'none';
+    mainLayer.appendChild(c);
+    return c;
+  };
+  const mainBg = mkBg(), mainBgB = mkBg();
+  function drawBg(cv, v, c) {
     const on = !!(c && c.fit === 'blur' && v && media[c.m] && media[c.m].video);
-    if (!on) { if (mainBg.style.display !== 'none') mainBg.style.display = 'none'; return; }
+    if (!on) { if (cv.style.display !== 'none') cv.style.display = 'none'; return; }
     const { w: W, h: H } = E.canvasSize(fmt);
     const bw = 64, bh = Math.max(2, Math.round(64 * H / W));
-    if (mainBg.height !== bh) mainBg.height = bh;
+    if (cv.height !== bh) cv.height = bh;
     if (v.readyState >= 2 && v.videoWidth) {
       const k = Math.max(bw / v.videoWidth, bh / v.videoHeight);
       const sw = bw / k, sh = bh / k;
-      try { bgCtx.drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, 0, 0, bw, bh); } catch (e) {}
+      try { cv.getContext('2d').drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, 0, 0, bw, bh); } catch (e) {}
     }
-    mainBg.style.filter = (v.style.filter ? v.style.filter + ' ' : '') + 'blur(' + Math.round(Math.max(6, (stageW() || 400) / 40)) + 'px) brightness(0.88)';
-    if (mainBg.style.display) mainBg.style.display = '';
+    cv.style.filter = (v.style.filter ? v.style.filter + ' ' : '') + 'blur(' + Math.round(Math.max(6, (stageW() || 400) / 40)) + 'px) brightness(0.88)';
+    if (cv.style.display) cv.style.display = '';
   }
+  function syncBg() {
+    drawBg(mainBg, V(), L()[cur] || L()[0]);
+    drawBg(mainBgB, vB, vB.style.display !== 'none' ? vB._clip : null);
+  }
+  // the blurred backs follow their clip's part of a transition
+  function bgFx(eA, eB, type, prog, W) {
+    const v = V();
+    const bA = eA === v ? mainBg : mainBgB, bB = eB === v ? mainBg : mainBgB;
+    const SC = ' scale(1.08)';
+    [bA, bB].forEach((b) => { b.style.opacity = ''; b.style.transform = ''; b.style.clipPath = ''; });
+    bB.style.zIndex = 2; bA.style.zIndex = 1;
+    if (type === 'fade') bB.style.opacity = prog;
+    else if (type === 'fadeblack' || type === 'fadewhite') { bA.style.opacity = prog < 0.5 ? 1 - 2 * prog : 0; bB.style.opacity = prog < 0.5 ? 0 : 2 * prog - 1; }
+    else if (type === 'slideleft') { bA.style.transform = 'translateX(' + (-prog * W) + 'px)' + SC; bB.style.transform = 'translateX(' + ((1 - prog) * W) + 'px)' + SC; }
+    else if (type === 'wipeleft') bB.style.clipPath = 'inset(0 0 0 ' + ((1 - prog) * 100) + '%)';
+    else if (type === 'circleopen') bB.style.clipPath = 'circle(' + (prog * 75) + '% at 50% 50%)';
+    else if (type === 'zoomin') { bA.style.zIndex = 2; bB.style.zIndex = 1; bA.style.transform = 'scale(' + (1.08 * (1 + prog)) + ')'; bA.style.opacity = 1 - prog; }
+  }
+  function bgFxOff() { [mainBg, mainBgB].forEach((b) => { b.style.opacity = ''; b.style.transform = ''; b.style.clipPath = ''; b.style.zIndex = ''; }); }
   const vB = document.createElement('video');           // the other clip, during a transition
   vB.className = 'ed-vb'; vB.muted = true; vB.playsInline = true; vB.preload = 'auto'; vB.style.display = 'none';
   mainLayer.appendChild(vB);
@@ -886,6 +922,7 @@
     v.style.visibility = '';
     posMain(time());
     syncBg();
+    syncClipVol();
     stage.classList.toggle('sel', !!sel && c.id === sel);
     colorTo(v, 'A', c.col);
     syncTrans(time());
@@ -1225,6 +1262,8 @@
     if (!hit) {
       if (vB.style.display !== 'none') { vB.style.display = 'none'; if (!vB.paused) vB.pause(); }
       resetFx(v); mainLayer.style.background = '';
+      bgFxOff();
+      if (mainBgB.style.display !== 'none') mainBgB.style.display = 'none';
       return;
     }
     const A = LL[hit.i - 1], B = LL[hit.i], cut = B.s, h = hit.d / 2;
@@ -1235,6 +1274,7 @@
     if (!om) return;
     const want = showB ? Math.max(0, B.in - (cut - t) * E.speedOf(B)) : Math.min(om.dur || Infinity, A.out + (t - cut) * E.speedOf(A));
     if (vB.dataset.m !== oc.m) { vB.dataset.m = oc.m; srcOf(vB, oc.m); }
+    vB._clip = oc;
     vB.style.display = '';
     vB.style.visibility = om.video ? '' : 'hidden';
     placeEl(vB, oc);
@@ -1254,6 +1294,8 @@
     else if (type === 'wipeleft') eB.style.clipPath = 'inset(0 0 0 ' + ((1 - prog) * 100) + '%)';
     else if (type === 'circleopen') eB.style.clipPath = 'circle(' + (prog * 75) + '% at 50% 50%)';
     else if (type === 'zoomin') { eA.style.zIndex = 2; eB.style.zIndex = 1; eA.style.transform = withPic(eA, 'scale(' + (1 + prog) + ')'); eA.style.opacity = 1 - prog; }
+    bgFx(eA, eB, type, prog, W);
+    drawBg(mainBgB, vB, oc);
   }
   // ♪ the music: one hidden <audio> per music item, at its time, with its
   // fades and ducked while a caption is on (the export ducks by the voice)
@@ -1329,7 +1371,7 @@
   const bRedo = btn('ed-tool', '↷', '', () => redo());
   const zOut = btn('tl-btn', '−', tx('ጊዜ መስመሩን አርቅ (−)', 'Zoom the timeline out (−)'), () => { view = S.zoomAt(view, 0.625, S.timeToX(time(), view), total(), width()); drawSoon(); });
   const zIn = btn('tl-btn', '+', tx('ጊዜ መስመሩን አቅርብ (+)', 'Zoom the timeline in (+)'), () => { view = S.zoomAt(view, 1.6, S.timeToX(time(), view), total(), width()); drawSoon(); });
-  const zFit = btn('tl-btn', '⤢', tx('ሁሉንም አሳይ (Shift+Z)', 'Show it all (Shift+Z)'), () => { view = S.fitView(total(), width()); drawSoon(); });
+  const zFit = btn('tl-btn', '⤢', tx('ሁሉንም አሳይ (Shift+Z)', 'Show it all (Shift+Z)'), () => { fitted = false; view = S.fitView(total(), width()); drawSoon(); });
   const hint = el('span', 'ed-hint', '');
   // 🧩 Simple / Pro (1.64): Simple hides the exact sliders (position X/Y,
   // colour grading, speed, exact zoom, music fades) — every choice made of
@@ -1644,6 +1686,7 @@
   const canvas = el('canvas');
   cwrap.appendChild(canvas);
   lanes.appendChild(labels); lanes.appendChild(cwrap);
+  lanes.addEventListener('scroll', () => drawSoon(), { passive: true });     // 1.95.15: the ruler on top
   // 1.94.61 (E1b): the bar above the timeline drags it taller / shorter, like
   // CapCut's - more picture or more tracks; remembered. Tracks beyond it scroll.
   const grip = el('div', 'ed-tlgrip');
@@ -1727,7 +1770,7 @@
   function packAll() { packRows(txt, 'tx'); packRows(ovl, 'ov'); packRows(mus, 'au'); }
   relayout();
   let view = { start: 0, pps: 50 };
-  let fitted = false;
+  let fitted = false, fitV = null, fitT = 0, fitW = 0;
   // 1.94.64 (E3): kept, not read each frame (the follow + draw read forced a layout: 3 ms a frame)
   let CWW = 0;
   try { new ResizeObserver(() => { CWW = cwrap.clientWidth; drawSoon(); }).observe(cwrap); } catch (e) {}
@@ -1740,6 +1783,7 @@
     syncSfx(t);
     if ((L()[cur] || {}).rf) posMain(t);
     syncBg();
+    syncClipVol();
     syncTrans(t);
     syncZoom(t);
     syncOverlays(t);
@@ -1815,8 +1859,18 @@
       canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
       canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
     }
-    if (!fitted && clips.length) { view = S.fitView(total(), w); fitted = true; }
-    view = S.clampView(view, total(), w);
+    // 1.95.15: while the whole edit is on show (nobody zoomed or scrolled), it
+    // stays on show as clips arrive (a multi-drop, photos) or the window grows
+    const T = total(), all = fitV && view.start === fitV.start && view.pps === fitV.pps;
+    // (and on opening, the main track is on show - in a short window it was
+    // below the empty text / picture tracks)
+    if (clips.length && !fitted) {
+      const bottom = Math.min(LH, musTop + MUS + 4), room = lanes.clientHeight;
+      if (room && bottom > room) lanes.scrollTop = Math.max(0, Math.min(bottom - room, mainTop - RULER - 2));
+    }
+    if (clips.length && (!fitted || (all && !drag && (T > fitT + 0.01 || w !== fitW)))) { view = S.fitView(T, w); fitted = true; fitT = T; fitW = w; fitV = null; }
+    view = S.clampView(view, T, w);
+    if (fitted && !fitV) fitV = { start: view.start, pps: view.pps };
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = '#0d1311'; ctx.fillRect(0, 0, w, h);
@@ -2134,6 +2188,15 @@
     ctx.moveTo(px - 6, 2); ctx.lineTo(px + 6, 2); ctx.lineTo(px + 6, RULER - 9); ctx.lineTo(px, RULER - 2); ctx.lineTo(px - 6, RULER - 9); ctx.closePath();
     ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(px - 0.5, 6, 1, RULER - 16);
+    // 1.95.15: the ruler (times, markers, the head) stays on top while the
+    // tracks scroll - a copy of its band at the top of what is on show
+    const st = lanes.scrollTop;
+    if (st > 0) {
+      const dpr = window.devicePixelRatio || 1, rh = Math.round(RULER * dpr);
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(canvas, 0, 0, canvas.width, rh, 0, Math.round(st * dpr), canvas.width, rh);
+      ctx.restore();
+    }
   }
   // a playback frame: the kept timeline + what moves; anything else changed
   // (an edit, hover, the view, the size) -> the full draw, which keeps it again
@@ -2155,6 +2218,7 @@
     return { a: clips[ia], b: clips[ia + 1] };
   }
   function hitAt(p) {
+    if (p.y - lanes.scrollTop < RULER) return null;      // the ruler on top (1.95.15)
     if (ZMON && p.y >= zmTop && p.y <= zmTop + ZM) {
       for (let k = zm.length - 1; k >= 0; k--) {
         const o = zm[k];
@@ -2286,7 +2350,7 @@
       // moves the playhead and a drag draws a box that selects what it touches
       // (Shift: adds to the selection), like CapCut / Premiere
       if (!e.shiftKey) { sel = null; picks = []; renderInspector(); }
-      drag = p.y < RULER ? { kind: 'seek' } : { kind: 'box', x0: p.x, y0: p.y, x1: p.x, y1: p.y, moved: false, base: e.shiftKey ? selected().map((x) => x.id) : [] };
+      drag = p.y - lanes.scrollTop < RULER ? { kind: 'seek' } : { kind: 'box', x0: p.x, y0: p.y, x1: p.x, y1: p.y, moved: false, base: e.shiftKey ? selected().map((x) => x.id) : [] };
       seek(S.xToTime(p.x, view));
     }
     frame(); drawSoon();
@@ -2698,7 +2762,7 @@
     else if (k === 'w' || k === 'W') trimToPlayhead('right');
     else if (k === '+' || k === '=') zoomKey(1.5);
     else if (k === '-' || k === '_') zoomKey(1 / 1.5);
-    else if (k === '\\' || ((k === 'z' || k === 'Z') && e.shiftKey)) { view = S.fitView(total(), width()); drawSoon(); }
+    else if (k === '\\' || ((k === 'z' || k === 'Z') && e.shiftKey)) { fitted = false; view = S.fitView(total(), width()); drawSoon(); }
     else if (k === 'ArrowUp') jumpCut(-1);
     else if (k === 'ArrowDown') jumpCut(1);
     else if (k === 'Delete' || k === 'Backspace') deleteSel();
@@ -2799,7 +2863,7 @@
     const c = L().find((x) => x.id === cid);
     sel = cid; renderInspector();
     if (c) seek(c.s);
-    view = S.fitView(total(), width());
+    fitted = false; view = S.fitView(total(), width());
     drawSoon();
     hint.textContent = '✓ ' + tx('በጊዜ መስመሩ ገብቷል', 'Added to the timeline') + ' — ' + tx('ክፍል', 'shot') + ' ' + (idx + 1) + ' / ' + clips.length;
     setTimeout(() => { if (/✓/.test(hint.textContent)) hint.textContent = ''; }, 4000);
@@ -2844,7 +2908,7 @@
       if (!clips.length) { fmt = E.fmtForShape(m.w, m.h); reframeAll(); }
       clips = clips.concat([Object.assign({ id: newId(), m: id, in: 0, out: Math.round(m.dur * 1000) / 1000 }, fitFor(m))]);
     });
-    view = S.fitView(total(), width());
+    fitted = false; view = S.fitView(total(), width());
     renderMedia();
   }
   function renderMedia() {
@@ -3457,6 +3521,48 @@
     const lc = L().find((x) => x.id === id);
     if (lc) seek(lc.s);
   }
+  // 🎚 1.95.14 Even out the clips: the loudness of each main clip with sound
+  // (ffmpeg ebur128 over its own part of the file), then one volume each so
+  // they all sit at the middle clip's level (-12 dB .. +6 dB). One ↶.
+  const LUFS = {};
+  const levelable = () => clips.filter((c) => { const m = media[c.m]; return m && m.audio && !m.image && m.made !== 'photo' && m.made !== 'freeze' && c.volume !== 0 && !OFFLINE[c.m]; });
+  function measureLufs(c) {
+    const m = media[c.m];
+    const key = c.m + '|' + c.in + '|' + c.out;
+    if (LUFS[key] !== undefined) return Promise.resolve(LUFS[key]);
+    return new Promise((resolve) => {
+      execFile(FFMPEG, ['-hide_banner', '-nostats', '-ss', String(c.in), '-t', String(Math.max(0.1, c.out - c.in)), '-i', m.path, '-vn', '-af', 'ebur128=framelog=quiet', '-f', 'null', '-'],
+        { timeout: 5 * 60 * 1000, maxBuffer: 8 * 1024 * 1024 }, (err, so, se) => {
+          const all = String(se || '').match(/I:\s+(-?[0-9.]+) LUFS/g);
+          const v = all && all.length ? parseFloat(all[all.length - 1].replace(/[^0-9.-]/g, '')) : NaN;
+          LUFS[key] = isFinite(v) && v > -50 ? v : null;       // silence / no sound: left as it is
+          resolve(LUFS[key]);
+        });
+    });
+  }
+  async function evenOut(b) {
+    const list = levelable();
+    const got = [];
+    for (let k = 0; k < list.length; k++) {
+      if (b) b.textContent = '⏳ ' + tx('እየለካሁ…', 'Measuring…') + ' ' + (k + 1) + ' / ' + list.length;
+      got.push(await measureLufs(list[k]));
+    }
+    const vals = got.filter((v) => v != null).sort((x, y) => x - y);
+    if (vals.length < 2) { renderSound(); return; }
+    const target = vals[Math.floor((vals.length - 1) / 2)];
+    const gain = {};
+    let most = 0;
+    list.forEach((c, k) => {
+      if (got[k] == null) return;
+      const db = Math.max(-12, Math.min(6, target - got[k]));
+      gain[c.id] = Math.round(Math.pow(10, db / 20) * 100) / 100;
+      most = Math.max(most, Math.abs(db));
+    });
+    change('even out', () => { clips = clips.map((c) => (gain[c.id] != null ? Object.assign({}, c, { volume: gain[c.id] }) : c)); });
+    after();
+    hint.textContent = '✓ ' + tx(Object.keys(gain).length + ' ክሊፖች እኩል ሆኑ (እስከ ' + Math.round(most) + ' dB)', Object.keys(gain).length + ' clips evened out (up to ' + Math.round(most) + ' dB)');
+    setTimeout(() => { if (/✓/.test(hint.textContent)) hint.textContent = ''; }, 5000);
+  }
   // a made clip (freeze / reverse): kept with the projects, made once
   const madeDir = () => path.join(ST.projDir(), 'made');
   function runMake(args, t0) {
@@ -3499,7 +3605,7 @@
       });
       sel = cid; picks = [];
       hint.textContent = '';
-      view = S.fitView(total(), width());
+      fitted = false; view = S.fitView(total(), width());
       after();
       return cid;
     } catch (e) {
@@ -3862,7 +3968,8 @@
       const ar = el('div', 'st-row');
       ar.appendChild(btn('st-btn', '⧓ ' + tx('ለሁሉም ቁርጦች', 'Apply to all cuts'), '', () => change('transition', () => {
         const tr = clips[i].tr;
-        clips = clips.map((x, k) => (k ? Object.assign({}, x, { tr: Object.assign({}, tr) }) : x));
+        // (1.95.13: never inside a 🎢 speed ramp - its pieces are one shot)
+        clips = clips.map((x, k) => (k && !(x.ramp && clips[k - 1].ramp && x.ramp.g === clips[k - 1].ramp.g) ? Object.assign({}, x, { tr: Object.assign({}, tr) }) : x));
       })));
       ar.appendChild(btn('st-btn', '▶ ' + tx('አሳይ', 'Preview'), '', () => { const LL = L(); seek(Math.max(0, LL[i].s - 1.2)).then(() => play()); }));
       clipPane.appendChild(ar);
@@ -3901,6 +4008,13 @@
     const look = { layout: 'full', ain: 'fade', aout: 'fade', ad: 0.35, mot: m && m.image ? 'in' : 'none' };
     LOOK_KEYS.forEach((k) => { if (s[k] != null) look[k] = s[k]; });
     if (m && !m.image && look.mot !== 'none' && !s.motVideo) look.mot = 'none';      // motion is for photos unless chosen for videos
+    // 1.95.13: a phone (tall) B-roll over a wide video - Full screen cut off
+    // two thirds of it; it shows whole, on its own blur (and the other way)
+    if (look.layout === 'full' && m && m.w && m.h) {
+      const { w: W, h: H } = E.canvasSize(fmt);
+      const r = (W / H) / (m.w / m.h);
+      if (r > 1.25 || r < 0.6) look.layout = 'blur';
+    }
     return look;
   }
   function rememberBroll(o) {
@@ -4579,6 +4693,14 @@
       seg.appendChild(btn((snd.loud || 'off') === v ? 'on' : '', t, '', () => { change('sound', () => { snd = Object.assign({}, snd, { loud: v }); }); renderSound(); }));
     });
     soundPane.appendChild(seg);
+    // 1.95.14: clips from different cameras / phones, one level
+    const lv = levelable();
+    if (new Set(lv.map((c) => c.m)).size >= 2) {
+      const er = el('div', 'st-row');
+      const eb = btn('st-btn', '🎚 ' + tx('የክሊፖቹን ድምፅ እኩል አድርግ', 'Even out the clips'), tx('እያንዳንዱን ክሊፕ ይለካል፤ ጮክ ያለውን ዝቅ፣ ቀስ ያለውን ከፍ ያደርጋል — ሁሉም እኩል ይሰማሉ', 'Measures each clip: the loud ones down, the quiet ones up — they all sound alike'), () => evenOut(eb));
+      er.appendChild(eb);
+      soundPane.appendChild(er);
+    }
     soundPane.appendChild(el('div', 'st-note', snd.loud === 'web' ? tx('−14 LUFS፦ YouTube፣ TikTok፣ Instagram የሚጠብቁት — ቪዲዮዎ ከሌሎቹ እኩል ይሰማል።', '−14 LUFS: what YouTube, TikTok and Instagram expect — your video sounds as loud as the others.')
       : (snd.loud === 'tv' ? tx('−23 LUFS፦ የቲቪ ስርጭት መስፈርት (EBU R128)።', '−23 LUFS: the broadcast TV standard (EBU R128).') : tx('ድምፁ እንዳለ ይላካል።', 'The sound is exported as it is.'))));
     soundPane.appendChild(el('div', 'ed-sec', '🔊 ' + tx('የድምፅ ውጤቶች', 'Sound effects')));
@@ -5749,19 +5871,27 @@
     // 9:16 project (and exports for Shorts / TikTok), not 16:9 with bars;
     // before, a new project kept 16:9 (or the last project's format)
     fmt = media[id].video ? E.fmtForShape(media[id].w, media[id].h) : '16:9';
-    built = true; fitted = false; cur = 0; ET = 0; sel = null;
+    built = true; fitted = false; fitV = null; cur = 0; ET = 0; sel = null;
     reviewCues = E.deriveCaptions(clips, SRC);
     renderReview();
     await seek(0);
     after(); renderMedia(); syncUndo();
     setLeft(!(reviewCues && reviewCues.length));     // 1.94.2: no captions yet → 📁 Media (Make captions)
     // the other files dropped with it
-    const more = pendingFiles; pendingFiles = [];
+    await addPending();
+    setTimeout(() => maybeGuide(false), 600);
+  }
+  // the other files dropped on the home with the first video, in their order
+  // (1.95.15: also when that video reopens its saved edit - they were lost)
+  async function addPending(skipKnown) {
+    const norm = (p) => String(p || '').replace(/\\/g, '/').toLowerCase();
+    const known = new Set(Object.keys(media).map((k) => norm(media[k].path)));
+    // a saved edit that already has a file keeps it once (the same files dropped again)
+    const more = pendingFiles.filter((p) => !skipKnown || !known.has(norm(p))); pendingFiles = [];
     const failed = [];
     for (const p of more) { try { await addAndPlace(p); } catch (e) { failed.push(path.basename(p)); } }
     if (failed.length) failNote('እነዚህ ፋይሎች አልገቡም፦ ' + failed.join('፣ '), 'These files were not added: ' + failed.join(', '));
     if (more.length) { await seek(0); after(); }
-    setTimeout(() => maybeGuide(false), 600);
   }
   function saveState() {
     if (!built) return null;
@@ -5775,11 +5905,12 @@
       Object.keys(media).forEach(loadPeaks);
       Object.keys(media).forEach(previewCopy);
       checkFiles();
-      built = true; fitted = false; cur = 0; ET = 0; sel = null;
+      built = true; fitted = false; fitV = null; cur = 0; ET = 0; sel = null;
       reviewCues = E.deriveCaptions(clips, SRC);
       renderReview();
       seek(0); after(); renderMedia(); syncUndo();
       setLeft(!(reviewCues && reviewCues.length));   // 1.94.2: no captions yet → 📁 Media (Make captions)
+      addPending(true);
       setTimeout(() => maybeGuide(false), 600);
     } else {
       built = false; media = {}; clips = []; ovl = []; txt = []; mus = []; snd = SND_NEW(); zm = []; trk = { tx: [], ov: [], au: [] }; SRC = {}; mk = []; io = null;
@@ -5789,7 +5920,7 @@
   }
   function reset() {
     pause();
-    built = false; media = {}; clips = []; ovl = []; txt = []; mus = []; snd = SND_NEW(); zm = []; trk = { tx: [], ov: [], au: [] }; SRC = {}; mk = []; io = null; sel = null; fitted = false; REDO.length = 0; opening = null;
+    built = false; media = {}; clips = []; ovl = []; txt = []; mus = []; snd = SND_NEW(); zm = []; trk = { tx: [], ov: [], au: [] }; SRC = {}; mk = []; io = null; sel = null; fitted = false; fitV = null; REDO.length = 0; opening = null;
     Object.keys(TXEL).forEach((id) => { TXEL[id].remove(); delete TXEL[id]; });
     Object.keys(OVEL).forEach((id) => { OVEL[id].remove(); delete OVEL[id]; });
     Object.keys(MUEL).forEach((id) => { MUEL[id].pause(); MUEL[id].remove(); delete MUEL[id]; });
