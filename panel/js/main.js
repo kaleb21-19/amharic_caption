@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.18';
+const APP_VERSION = '1.95.19';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.19': {
+    banner: {
+      am: '⬆ 🔀 ሽግግሮች እንደ ፕሮፌሽናል ኤዲተር ይሰማሉ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ 🔀 Transitions now sound like a pro editor’s — your license stays the same.',
+    },
+    items: [
+      { am: '🎧 የድምፅ ሽግግሩ አሁን «እኩል ኃይል» ነው፦ በመሃል ድምፁ አይቀንስም', en: '🎧 The sound cross-fade is now constant power: no dip in the middle' },
+      { am: '🎬 ኤክስፖርቱና ቅድመ እይታው አንድ ዓይነት ይሰማሉ', en: '🎬 The export and the preview sound the same' },
+      { am: '🖼 ክሊፑ ከሽግግሩ በፊት ካለቀ ቅድመ እይታው እንደ ኤክስፖርቱ የቆመ ምስል ያሳያል (ቀድሞ ተመሳሳይ ቅጽበት ይደጋገም ነበር)', en: '🖼 When a clip has no more footage at a transition, the preview holds a still frame like the export (the same moment repeated before)' },
+      { am: '✅ ስልክ፣ ካሜራ፣ ፎቶ፣ ቢ-ሮልና ሽግግሮች ያሉበት ፕሮጀክት ሙሉ በሙሉ ተፈትኗል', en: '✅ A full project with phone, camera, photo, B-roll and transitions was export-tested end to end' },
+    ],
+  },
   '1.95.18': {
     banner: {
       am: '⬆ 🔀 በሽግግሮች ላይ ድምፁ በቅድመ እይታውም ቀስ ብሎ ይቀላቀላል — ፈቃድዎ እንደቀድሞው ይቀጥላል።',

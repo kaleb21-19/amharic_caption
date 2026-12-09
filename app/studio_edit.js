@@ -1338,7 +1338,12 @@
     const oc = showB ? B : A;
     const om = media[oc.m];
     if (!om) return;
-    const want = showB ? Math.max(0, B.in - (cut - t) * E.speedOf(B)) : Math.min(om.dur || Infinity, A.out + (t - cut) * E.speedOf(A));
+    const raw = showB ? B.in - (cut - t) * E.speedOf(B) : A.out + (t - cut) * E.speedOf(A);
+    const want = showB ? Math.max(0, raw) : Math.min(om.dur || Infinity, raw);
+    // 1.95.19: no footage there (the file starts / ends at the cut): a still
+    // frame and no sound, as the export (tpad clone + silence) - it played the
+    // same 0.15 s again and again
+    const has = showB ? raw >= 0 : raw <= (om.dur || Infinity) - 0.04;
     if (vB.dataset.m !== oc.m) { vB.dataset.m = oc.m; srcOf(vB, oc.m); }
     vB._clip = oc;
     vB.style.display = '';
@@ -1346,11 +1351,12 @@
     placeEl(vB, oc);
     colorTo(vB, 'B', oc.col);
     try { vB.playbackRate = E.speedOf(oc) * SHUTTLE; } catch (x) {}
-    if (playing) { if (vB.paused) { try { vB.currentTime = want; } catch (x) {} vB.play().catch(() => {}); } else if (Math.abs(vB.currentTime - want) > 0.15) { try { vB.currentTime = want; } catch (x) {} } }
+    if (playing && has) { if (vB.paused) { try { vB.currentTime = want; } catch (x) {} vB.play().catch(() => {}); } else if (Math.abs(vB.currentTime - want) > 0.15) { try { vB.currentTime = want; } catch (x) {} } }
     else { if (!vB.paused) vB.pause(); if (Math.abs(vB.currentTime - want) > 0.03) { try { vB.currentTime = want; } catch (x) {} } }
     const eA = showB ? v : vB, eB = showB ? vB : v;      // outgoing, incoming
-    // the sound: a straight (tri) cross-fade over the whole transition
-    TRX = { mv: showB ? 1 - prog : prog, cb: oc, mb: showB ? prog : 1 - prog };
+    // the sound: a constant-power cross-fade over the whole transition (as the export's qsin)
+    const gOut = Math.cos(prog * Math.PI / 2), gIn = Math.sin(prog * Math.PI / 2);
+    TRX = { mv: showB ? gOut : gIn, cb: oc, mb: has ? (showB ? gIn : gOut) : 0 };
     syncClipVol();
     resetFx(eA); resetFx(eB);
     const W = stageW();

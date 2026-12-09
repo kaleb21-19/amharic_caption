@@ -240,7 +240,7 @@ test('transitions: centred on the cut, from the media past it (or the edge frame
   assert.ok(g.includes('[0:v]trim=start=9.5:end=16.4,'), 'B starts half before its start');
   assert.ok(g.includes('[0:v]trim=start=0:end=5.5,setpts=PTS-STARTPTS,fps=30,tpad=start_mode=clone:start_duration=0.4,'), 'a file start: the first frame is held');
   assert.ok(g.includes('adelay=400:all=1'), 'and silence under it');
-  assert.ok(g.includes('[v0][v1]xfade=transition=fade:duration=1:offset=5.5[jv1]') && g.includes('[a0][a1]acrossfade=d=1:c1=tri:c2=tri[ja1]'));
+  assert.ok(g.includes('[v0][v1]xfade=transition=fade:duration=1:offset=5.5[jv1]') && g.includes('[a0][a1]acrossfade=d=1:c1=qsin:c2=qsin[ja1]'));
   assert.ok(g.includes('xfade=transition=fadeblack:duration=0.8:offset=11.6[jv2]'), 'offsets add up (cut at 12 s)');
   assert.ok(g.includes('xfade=transition=wipeleft:duration=1:offset=16.5[v]'), 'the last one ends the video (cut at 17 s)');
   const mixed = E.editGraph([clips[0], Object.assign({}, clips[1], { tr: null }), clips[2]], media, '16:9', 30, []).graph;
