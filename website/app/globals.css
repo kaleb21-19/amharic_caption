@@ -292,17 +292,9 @@ code {
   letter-spacing: -0.02em;
 }
 .brand:hover { text-decoration: none; }
-.brand-mark {
-  display: block;
-  width: 32px; height: 32px;
-  border-radius: 9px;
-  overflow: hidden;
-  flex: none;
-}
-.brand-mark svg { display: block; width: 100%; height: 100%; }
-.brand-mark-sm { width: 26px; height: 26px; border-radius: 8px; }
-.brand-name { font-size: 0.98rem; white-space: nowrap; }
-.brand-name em { font-style: normal; color: var(--brand); }
+/* the owner's logo (public/brand/logo.svg, 1438.9 x 260) */
+.brand-logo { display: block; width: auto; height: 40px; flex: none; }
+@media (max-width: 479px) { .site-header .brand-logo { width: min(188px, 100vw - 180px); height: auto; } }
 
 .nav { display: none; align-items: center; gap: var(--s-5); }
 .nav a { color: var(--muted); font-size: var(--t-sm); font-weight: 600; }

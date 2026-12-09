@@ -1,7 +1,6 @@
 import Link from "next/link";
 import Tx from "@/components/Tx";
 import { BOT_URL, BOT_USERNAME, SUPPORT_URL, GROUP_URL, PRICE, PRICE_AM } from "@/lib/site";
-import BrandMark from "@/components/BrandMark";
 
 export default function Footer() {
   return (
@@ -9,13 +8,12 @@ export default function Footer() {
       <div className="container footer-grid">
         <div>
           <p className="footer-brand">
-            <BrandMark small />
-            Amharic Captions Pro
+            <img className="brand-logo" src="/brand/logo.svg" width="221" height="40" alt="Amharic Captions Pro" />
           </p>
           <p className="footer-tag">
             <Tx
-              am={`ለAdobe Premiere Pro እና After Effects የአማርኛ ካፕሽን። ሙሉ በሙሉ በኮምፒውተርዎ ላይ ይሰራል — upload የለም፣ ክላውድ የለም። ከ500 ብር በወር፣ ወይም ${PRICE_AM} ለ1 ዓመት።`}
-              en={`Amharic speech-to-text captions for Adobe Premiere Pro and After Effects. Runs entirely on your computer — no uploads, no cloud. From ETB 500 a month, or ${PRICE} a year.`}
+              am={`ለPremiere Pro፣ After Effects፣ CapCut እና DaVinci Resolve የአማርኛ ካፕሽን። ሙሉ በሙሉ በኮምፒውተርዎ ላይ ይሰራል — upload የለም፣ ክላውድ የለም። ከ500 ብር በወር፣ ወይም ${PRICE_AM} ለ1 ዓመት።`}
+              en={`Amharic speech-to-text captions for Premiere Pro, After Effects, CapCut and DaVinci Resolve. Runs entirely on your computer — no uploads, no cloud. From ETB 500 a month, or ${PRICE} a year.`}
             />
           </p>
         </div>

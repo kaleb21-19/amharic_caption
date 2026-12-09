@@ -53,7 +53,7 @@ const ethiopic = Noto_Sans_Ethiopic({
 
 export const metadata = {
   metadataBase: new URL(SITE_URL),
-  title: "Amharic Captions Pro — የአማርኛ ካፕሽን ለPremiere፣ After Effects፣ CapCut እና DaVinci | 100% Offline",
+  title: "Amharic Captions Pro — የአማርኛ ካፕሽን ለPremiere፣ After Effects፣ CapCut እና DaVinci",
   description:
     "የአማርኛ ካፕሽን በደቂቃዎች — ለPremiere Pro፣ After Effects፣ CapCut እና DaVinci Resolve፣ ያለ ኢንተርኔት። Amharic captions for Premiere Pro, After Effects, CapCut and DaVinci Resolve, made on your computer. No uploads, no internet needed. From ETB 500 a month, or ETB 2,500 a year. 30 minutes free to try.",
   openGraph: {
@@ -86,6 +86,7 @@ export default function RootLayout({ children }) {
         "@type": "Organization",
         name: "Amharic Captions Pro",
         url: SITE_URL,
+        logo: `${SITE_URL}/brand/icon-512.png`,
         sameAs: [BOT_URL, GROUP_URL, SUPPORT_URL],
         contactPoint: {
           "@type": "ContactPoint",

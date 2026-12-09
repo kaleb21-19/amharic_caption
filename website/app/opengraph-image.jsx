@@ -1,7 +1,11 @@
 // made once at build time (also needed for the static export: npm run build:yegara)
 export const dynamic = "force-static";
 import { ImageResponse } from "next/og";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { PRICE } from "@/lib/site";
+
+const LOGO = "data:image/png;base64," + readFileSync(join(process.cwd(), "app", "og-logo.png")).toString("base64");
 
 // Social preview card, generated at build time.
 //
@@ -35,30 +39,8 @@ export default function OgImage() {
           fontFamily: "sans-serif",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              width: 56,
-              height: 56,
-              borderRadius: 16,
-              background: "linear-gradient(145deg, #3ddc8a, #178a51)",
-              color: "#04150d",
-              fontSize: 24,
-              fontWeight: 800,
-            }}
-          >
-            AC
-          </div>
-          {/* Satori requires display:flex on any element with >1 child — a bare
-              text node plus a <span> counts as two and throws at render time. */}
-          <div style={{ display: "flex", gap: 10, fontSize: 28, fontWeight: 700, letterSpacing: -0.5 }}>
-            <span>Amharic Captions</span>
-            <span style={{ color: "#3ddc8a" }}>Pro</span>
-          </div>
-        </div>
+        {/* the owner's logo, 1438.9 x 260 */}
+        <img src={LOGO} width={387} height={70} alt="" />
 
         <div style={{ display: "flex", flexDirection: "column" }}>
           <div
