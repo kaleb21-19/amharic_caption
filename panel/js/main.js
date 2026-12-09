@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.17';
+const APP_VERSION = '1.95.18';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.18': {
+    banner: {
+      am: '⬆ 🔀 በሽግግሮች ላይ ድምፁ በቅድመ እይታውም ቀስ ብሎ ይቀላቀላል — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ 🔀 At transitions the sound now blends in the preview too — your license stays the same.',
+    },
+    items: [
+      { am: '🔀 በሽግግር ጊዜ የሚወጣው ክሊፕ ድምፅ ቀስ ብሎ ይጠፋል፣ የሚገባው ቀስ ብሎ ይመጣል', en: '🔀 At a transition the outgoing clip’s sound fades out as the next one fades in' },
+      { am: '🎧 ቅድመ እይታው አሁን እንደ ኤክስፖርቱ ይሰማል (ቀድሞ በመሃል ድንገት ይቆረጥ ነበር)', en: '🎧 The preview now sounds like the export (it was a sudden cut halfway)' },
+      { am: '🔊 የእያንዳንዱ ክሊፕ የድምፅ መጠን በሽግግሩም ይጠበቃል', en: '🔊 Each clip’s Volume is kept through the transition' },
+      { am: '✨ ሁሉም ሽግግሮች፦ ማደብዘዝ፣ ወደ ጥቁር፣ ወደ ነጭ፣ መንሸራተት፣ መጥረግ፣ ክብ፣ ዙም', en: '✨ Every transition: Dissolve, Dip to black / white, Slide, Wipe, Circle, Zoom' },
+    ],
+  },
   '1.95.17': {
     banner: {
       am: '⬆ ⚡ ደካማ ኮምፒውተር ላይ ቅድመ እይታው ለስላሳ ይሆናል — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
