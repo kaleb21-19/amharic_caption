@@ -588,14 +588,21 @@
     } catch (e) {}
   }
   // each main player at its clip's volume (the twin at the clip it waits for)
+  // 1.95.18: at a transition both clips are heard, one fading out as the
+  // other fades in - as the export's acrossfade (it was a hard cut halfway)
+  let TRX = null;           // { mv: V()'s share, cb: vB's clip, mb: vB's share }
   function syncClipVol() {
-    const setG = (x, c) => {
+    const setG = (x, c, k) => {
       if (!x || !x._amhGain || !c) return;
-      const g = c.volume == null ? 1 : Math.max(0, Math.min(4, Number(c.volume) || 0));
+      const g = (c.volume == null ? 1 : Math.max(0, Math.min(4, Number(c.volume) || 0))) * (k == null ? 1 : k);
       if (Math.abs(x._amhGain.gain.value - g) > 0.001) { try { x._amhGain.gain.setTargetAtTime(g, AC.currentTime, 0.01); } catch (e) { x._amhGain.gain.value = g; } }
     };
-    setG(V(), L()[cur]);
+    setG(V(), L()[cur], TRX ? TRX.mv : 1);
     if (vT && vT.dataset.prep) setG(vT, clips.find((c) => c.id === vT.dataset.prep));
+    // vB is heard only through its own gain (never at full, never twice)
+    const hear = !!(TRX && vB._amhGain && playing);
+    if (vB.muted === hear) vB.muted = !hear;
+    if (hear) setG(vB, TRX.cb, TRX.mb);
   }
   let BUS = null, KAN = null;
   function busBuild() {
@@ -654,7 +661,7 @@
       } catch (e) { AC = null; BUS = null; return; }
     }
     if (AC.state === 'suspended') AC.resume().catch(() => {});
-    meterOn(V(), 'voice'); meterOn(vT, 'voice');
+    meterOn(V(), 'voice'); meterOn(vT, 'voice'); meterOn(vB, 'voice');     // vB: 1.95.18 the sound cross-fades at a transition
     Object.keys(MUEL).forEach((k) => meterOn(MUEL[k], 'music'));
   }
   let peakHold = -60, peakAt = 0;
@@ -1318,6 +1325,7 @@
       if (d > 0 && Math.abs(t - LL[i].s) < d / 2) { hit = { i, d }; break; }
     }
     if (!hit) {
+      if (TRX) { TRX = null; syncClipVol(); }
       if (vB.style.display !== 'none') { vB.style.display = 'none'; if (!vB.paused) vB.pause(); }
       resetFx(v); mainLayer.style.background = '';
       bgFxOff();
@@ -1341,6 +1349,9 @@
     if (playing) { if (vB.paused) { try { vB.currentTime = want; } catch (x) {} vB.play().catch(() => {}); } else if (Math.abs(vB.currentTime - want) > 0.15) { try { vB.currentTime = want; } catch (x) {} } }
     else { if (!vB.paused) vB.pause(); if (Math.abs(vB.currentTime - want) > 0.03) { try { vB.currentTime = want; } catch (x) {} } }
     const eA = showB ? v : vB, eB = showB ? vB : v;      // outgoing, incoming
+    // the sound: a straight (tri) cross-fade over the whole transition
+    TRX = { mv: showB ? 1 - prog : prog, cb: oc, mb: showB ? prog : 1 - prog };
+    syncClipVol();
     resetFx(eA); resetFx(eB);
     const W = stageW();
     const type = clips[hit.i].tr.type;
