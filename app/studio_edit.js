@@ -1338,7 +1338,12 @@
     const oc = showB ? B : A;
     const om = media[oc.m];
     if (!om) return;
-    const want = showB ? Math.max(0, B.in - (cut - t) * E.speedOf(B)) : Math.min(om.dur || Infinity, A.out + (t - cut) * E.speedOf(A));
+    const raw = showB ? B.in - (cut - t) * E.speedOf(B) : A.out + (t - cut) * E.speedOf(A);
+    const want = showB ? Math.max(0, raw) : Math.min(om.dur || Infinity, raw);
+    // 1.95.19: no footage there (the file starts / ends at the cut): a still
+    // frame and no sound, as the export (tpad clone + silence) - it played the
+    // same 0.15 s again and again
+    const has = showB ? raw >= 0 : raw <= (om.dur || Infinity) - 0.04;
     if (vB.dataset.m !== oc.m) { vB.dataset.m = oc.m; srcOf(vB, oc.m); }
     vB._clip = oc;
     vB.style.display = '';
@@ -1346,11 +1351,12 @@
     placeEl(vB, oc);
     colorTo(vB, 'B', oc.col);
     try { vB.playbackRate = E.speedOf(oc) * SHUTTLE; } catch (x) {}
-    if (playing) { if (vB.paused) { try { vB.currentTime = want; } catch (x) {} vB.play().catch(() => {}); } else if (Math.abs(vB.currentTime - want) > 0.15) { try { vB.currentTime = want; } catch (x) {} } }
+    if (playing && has) { if (vB.paused) { try { vB.currentTime = want; } catch (x) {} vB.play().catch(() => {}); } else if (Math.abs(vB.currentTime - want) > 0.15) { try { vB.currentTime = want; } catch (x) {} } }
     else { if (!vB.paused) vB.pause(); if (Math.abs(vB.currentTime - want) > 0.03) { try { vB.currentTime = want; } catch (x) {} } }
     const eA = showB ? v : vB, eB = showB ? vB : v;      // outgoing, incoming
-    // the sound: a straight (tri) cross-fade over the whole transition
-    TRX = { mv: showB ? 1 - prog : prog, cb: oc, mb: showB ? prog : 1 - prog };
+    // the sound: a constant-power cross-fade over the whole transition (as the export's qsin)
+    const gOut = Math.cos(prog * Math.PI / 2), gIn = Math.sin(prog * Math.PI / 2);
+    TRX = { mv: showB ? gOut : gIn, cb: oc, mb: has ? (showB ? gIn : gOut) : 0 };
     syncClipVol();
     resetFx(eA); resetFx(eB);
     const W = stageW();
@@ -2968,6 +2974,8 @@
     addMusic(id, spot.t); spot.t += m.dur;
   }
   async function addAndPlace(p) {
+    // an .srt dropped on the home with its video: that video's captions
+    if (SRT.test(p)) { const c = clips[0]; if (c) useSrt(c.m, p); return; }
     const id = await addMedia(p);
     if (!id) return;
     const m = media[id];
@@ -3039,6 +3047,8 @@
             }
           }
           it.appendChild(btn('st-btn primary ed-mcapbtn', '💬 ' + tx('ካፕሽን ይስሩ', 'Make captions'), tx('ይህን ፋይል ወደ ጽሑፍ ቀይር', 'Turn this file\'s speech into captions'), () => makeCaptions(id)));
+          // 📄 1.95.20: or the captions it already has
+          it.appendChild(btn('st-btn ed-msrt', '📄 ' + tx('.srt ይጠቀሙ', 'Use an .srt'), tx('ያለዎትን የ.srt ካፕሽን ለዚህ ፋይል ያስገቡ (ወይም .srt ፋይሉን ወደዚህ ይጣሉ)', 'Bring in captions you already have for this file (or drop the .srt here)'), () => useSrt(id)));
         }
       }
       const row = el('div', 'ed-madd');
@@ -3240,9 +3250,48 @@
   // a video dropped while editing joins the project (never replaces it)
   const origDropped = window.__amhDropped;
   const IMG = /\.(png|jpe?g|webp|gif|bmp)$/i;
+  // 📄 1.95.20: captions from an .srt (YouTube, a translator, an earlier
+  // run) - a file's own captions, in its own time, as if made here: styles,
+  // the Script, the export use them. UTF-8 or UTF-16; <i> / {\an8} tags go.
+  const SRT = /\.srt$/i;
+  function readSrt(p) {
+    const b = fs.readFileSync(p);
+    let t = b[0] === 0xFF && b[1] === 0xFE ? b.toString('utf16le') : b.toString('utf8');
+    t = t.replace(/^﻿/, '');
+    const raw = typeof parseSrt === 'function' ? parseSrt(t) : [];
+    const cues = typeof normalizeCues === 'function' ? normalizeCues(raw) : raw;
+    return cues.map((c) => ({ start: Number(c.start), end: Number(c.end), text: String(c.text || '').replace(/<[^>]*>/g, '').replace(/\{\\[^}]*\}/g, '').trim() }))
+      .filter((c) => c.text && c.end > c.start);
+  }
+  function useSrt(id, p) {
+    const m = media[id];
+    if (!m) return false;
+    if (!p) { try { p = APP.call('dialog', ['open', tx('የ.srt ፋይል ይምረጡ', 'Choose an .srt file'), ['Subtitles (*.srt)']]); } catch (e) {} }
+    if (!p) return false;
+    let cues = [];
+    try { cues = readSrt(p); } catch (e) {}
+    if (!cues.length) { failNote('በዚህ ፋይል ካፕሽን አልተገኘም፦ ' + path.basename(p), 'No captions found in ' + path.basename(p)); return false; }
+    const first = !((typeof reviewCues !== 'undefined' && reviewCues) || []).some((q) => String(q.text || '').trim());
+    change('captions', () => { SRC[id] = cues; });
+    CAPJOBS[id] = { busy: false };
+    log(tx('✓ ካፕሽን ከ.srt ገብቷል፦ ', '✓ Captions from the .srt: ') + m.name + ' (' + cues.length + ')');
+    // timed for another (longer) video? said, not refused
+    if (m.dur && cues[cues.length - 1].end > m.dur + 2) {
+      failNote('እነዚህ ካፕሽኖች ከ«' + m.name + '» በላይ ይረዝማሉ — ለሌላ ቪዲዮ ሊሆኑ ይችላሉ', 'These captions run past the end of «' + m.name + '» — they may be for another video');
+    }
+    if (first) captionsReady(((typeof reviewCues !== 'undefined' && reviewCues) || []).length || cues.length);
+    renderMedia();
+    return true;
+  }
+  // the file a dropped .srt is for: the clip at the playhead, else the first with sound
+  const srtTarget = () => { const c = L()[cur]; if (c && media[c.m] && !media[c.m].image && media[c.m].made !== 'photo') return c.m; return Object.keys(media).find((k) => media[k].audio && !media[k].image) || null; };
   let pendingFiles = [];
   window.__amhDropped = (paths) => {
     if (typeof reviewOpen !== 'undefined' && reviewOpen && built) {
+      const srts = (paths || []).filter((p) => SRT.test(p));
+      paths = (paths || []).filter((p) => !SRT.test(p));
+      if (srts.length) { const tid = srtTarget(); if (tid) useSrt(tid, srts[0]); }
+      if (!paths.length) return;
       const spot = fileSpot();
       if (spot) {
         (paths || []).reduce((pr, p) => pr.then(async () => { const id = await addMedia(p); if (id) await placeAt(id, spot); }), Promise.resolve()).then(() => renderMedia());
@@ -3254,7 +3303,7 @@
     // 1.88: several files on the home: the first video opens the edit, the
     // others join it in their order (videos on the main track, pictures on top)
     const list = (paths || []).slice();
-    const first = list.find((p) => !IMG.test(p));
+    const first = list.find((p) => !IMG.test(p) && !SRT.test(p));
     if (!first) { log(tx('በቪዲዮ ይጀምሩ — ምስሎቹን ከዚያ ይጨምሩ።', 'Start with a video — then add the pictures.')); return; }
     pendingFiles = list.filter((p) => p !== first);
     if (origDropped) origDropped([first]);

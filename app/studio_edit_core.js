@@ -2510,7 +2510,9 @@
         if (D[i] > 0) {
           const type = clips[i].tr.type;
           parts.push('[' + cv + '][v' + i + ']xfade=transition=' + type + ':duration=' + D[i] + ':offset=' + r3(len - D[i]) + '[' + nv + ']');
-          parts.push('[' + ca + '][a' + i + ']acrossfade=d=' + D[i] + ':c1=tri:c2=tri[' + na + ']');
+          // 1.95.19: constant power (qsin) - as a pro editor's default; the
+          // straight (tri) one dipped ~5 dB in the middle of every transition
+          parts.push('[' + ca + '][a' + i + ']acrossfade=d=' + D[i] + ':c1=qsin:c2=qsin[' + na + ']');
           len = r3(len + seg[i] - D[i]);
         } else {
           // concat gives a 1/1000000 time base; xfade needs both inputs alike -> back to 1/fps
