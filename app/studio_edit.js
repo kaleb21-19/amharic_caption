@@ -519,11 +519,23 @@
     bus = bus || 'voice';
     if (x._amhBus === bus) return;
     try {
-      if (!x._amhSrc) x._amhSrc = AC.createMediaElementSource(x);
-      else x._amhSrc.disconnect();
-      x._amhSrc.connect(BUS[bus].in);
+      // 1.95.14: a gain of its own - the clip's Volume (0-200 %) is heard in
+      // the preview too (it only reached the export)
+      if (!x._amhSrc) { x._amhSrc = AC.createMediaElementSource(x); x._amhGain = AC.createGain(); x._amhSrc.connect(x._amhGain); }
+      else x._amhGain.disconnect();
+      x._amhGain.connect(BUS[bus].in);
       x._amhBus = bus;
     } catch (e) {}
+  }
+  // each main player at its clip's volume (the twin at the clip it waits for)
+  function syncClipVol() {
+    const setG = (x, c) => {
+      if (!x || !x._amhGain || !c) return;
+      const g = c.volume == null ? 1 : Math.max(0, Math.min(2, Number(c.volume) || 0));
+      if (Math.abs(x._amhGain.gain.value - g) > 0.001) { try { x._amhGain.gain.setTargetAtTime(g, AC.currentTime, 0.01); } catch (e) { x._amhGain.gain.value = g; } }
+    };
+    setG(V(), L()[cur]);
+    if (vT && vT.dataset.prep) setG(vT, clips.find((c) => c.id === vT.dataset.prep));
   }
   let BUS = null, KAN = null;
   function busBuild() {
@@ -908,6 +920,7 @@
     v.style.visibility = '';
     posMain(time());
     syncBg();
+    syncClipVol();
     stage.classList.toggle('sel', !!sel && c.id === sel);
     colorTo(v, 'A', c.col);
     syncTrans(time());
@@ -1767,6 +1780,7 @@
     syncSfx(t);
     if ((L()[cur] || {}).rf) posMain(t);
     syncBg();
+    syncClipVol();
     syncTrans(t);
     syncZoom(t);
     syncOverlays(t);
@@ -3484,6 +3498,48 @@
     const lc = L().find((x) => x.id === id);
     if (lc) seek(lc.s);
   }
+  // 🎚 1.95.14 Even out the clips: the loudness of each main clip with sound
+  // (ffmpeg ebur128 over its own part of the file), then one volume each so
+  // they all sit at the middle clip's level (-12 dB .. +6 dB). One ↶.
+  const LUFS = {};
+  const levelable = () => clips.filter((c) => { const m = media[c.m]; return m && m.audio && !m.image && m.made !== 'photo' && m.made !== 'freeze' && c.volume !== 0 && !OFFLINE[c.m]; });
+  function measureLufs(c) {
+    const m = media[c.m];
+    const key = c.m + '|' + c.in + '|' + c.out;
+    if (LUFS[key] !== undefined) return Promise.resolve(LUFS[key]);
+    return new Promise((resolve) => {
+      execFile(FFMPEG, ['-hide_banner', '-nostats', '-ss', String(c.in), '-t', String(Math.max(0.1, c.out - c.in)), '-i', m.path, '-vn', '-af', 'ebur128=framelog=quiet', '-f', 'null', '-'],
+        { timeout: 5 * 60 * 1000, maxBuffer: 8 * 1024 * 1024 }, (err, so, se) => {
+          const all = String(se || '').match(/I:\s+(-?[0-9.]+) LUFS/g);
+          const v = all && all.length ? parseFloat(all[all.length - 1].replace(/[^0-9.-]/g, '')) : NaN;
+          LUFS[key] = isFinite(v) && v > -50 ? v : null;       // silence / no sound: left as it is
+          resolve(LUFS[key]);
+        });
+    });
+  }
+  async function evenOut(b) {
+    const list = levelable();
+    const got = [];
+    for (let k = 0; k < list.length; k++) {
+      if (b) b.textContent = '⏳ ' + tx('እየለካሁ…', 'Measuring…') + ' ' + (k + 1) + ' / ' + list.length;
+      got.push(await measureLufs(list[k]));
+    }
+    const vals = got.filter((v) => v != null).sort((x, y) => x - y);
+    if (vals.length < 2) { renderSound(); return; }
+    const target = vals[Math.floor((vals.length - 1) / 2)];
+    const gain = {};
+    let most = 0;
+    list.forEach((c, k) => {
+      if (got[k] == null) return;
+      const db = Math.max(-12, Math.min(6, target - got[k]));
+      gain[c.id] = Math.round(Math.pow(10, db / 20) * 100) / 100;
+      most = Math.max(most, Math.abs(db));
+    });
+    change('even out', () => { clips = clips.map((c) => (gain[c.id] != null ? Object.assign({}, c, { volume: gain[c.id] }) : c)); });
+    after();
+    hint.textContent = '✓ ' + tx(Object.keys(gain).length + ' ክሊፖች እኩል ሆኑ (እስከ ' + Math.round(most) + ' dB)', Object.keys(gain).length + ' clips evened out (up to ' + Math.round(most) + ' dB)');
+    setTimeout(() => { if (/✓/.test(hint.textContent)) hint.textContent = ''; }, 5000);
+  }
   // a made clip (freeze / reverse): kept with the projects, made once
   const madeDir = () => path.join(ST.projDir(), 'made');
   function runMake(args, t0) {
@@ -4614,6 +4670,14 @@
       seg.appendChild(btn((snd.loud || 'off') === v ? 'on' : '', t, '', () => { change('sound', () => { snd = Object.assign({}, snd, { loud: v }); }); renderSound(); }));
     });
     soundPane.appendChild(seg);
+    // 1.95.14: clips from different cameras / phones, one level
+    const lv = levelable();
+    if (new Set(lv.map((c) => c.m)).size >= 2) {
+      const er = el('div', 'st-row');
+      const eb = btn('st-btn', '🎚 ' + tx('የክሊፖቹን ድምፅ እኩል አድርግ', 'Even out the clips'), tx('እያንዳንዱን ክሊፕ ይለካል፤ ጮክ ያለውን ዝቅ፣ ቀስ ያለውን ከፍ ያደርጋል — ሁሉም እኩል ይሰማሉ', 'Measures each clip: the loud ones down, the quiet ones up — they all sound alike'), () => evenOut(eb));
+      er.appendChild(eb);
+      soundPane.appendChild(er);
+    }
     soundPane.appendChild(el('div', 'st-note', snd.loud === 'web' ? tx('−14 LUFS፦ YouTube፣ TikTok፣ Instagram የሚጠብቁት — ቪዲዮዎ ከሌሎቹ እኩል ይሰማል።', '−14 LUFS: what YouTube, TikTok and Instagram expect — your video sounds as loud as the others.')
       : (snd.loud === 'tv' ? tx('−23 LUFS፦ የቲቪ ስርጭት መስፈርት (EBU R128)።', '−23 LUFS: the broadcast TV standard (EBU R128).') : tx('ድምፁ እንዳለ ይላካል።', 'The sound is exported as it is.'))));
     soundPane.appendChild(el('div', 'ed-sec', '🔊 ' + tx('የድምፅ ውጤቶች', 'Sound effects')));

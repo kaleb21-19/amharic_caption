@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.13';
+const APP_VERSION = '1.95.14';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.14': {
+    banner: {
+      am: '⬆ 🎚 የክሊፖቹን ድምፅ በአንድ ጠቅታ እኩል ያድርጉ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ 🎚 Even out the clips’ sound in one click — your license stays the same.',
+    },
+    items: [
+      { am: '🎚 ድምፅ → «የክሊፖቹን ድምፅ እኩል አድርግ»፦ የስልክና የካሜራ ድምፅ እኩል ይሰማሉ', en: '🎚 Sound → «Even out the clips»: phone and camera sound alike' },
+      { am: '🔊 የክሊፕ የድምፅ መጠን አሁን በቅድመ እይታውም ይሰማል (እስከ 200%)', en: '🔊 A clip’s Volume is now heard in the preview too (up to 200 %)' },
+      { am: '↶ አንድ መመለስ ሁሉንም ይመልሳል', en: '↶ One undo brings it all back' },
+      { am: '🎬 ክሊፖችን ማንቀሳቀስና መቁረጥ የድምፅ መጠናቸውን ይጠብቃል', en: '🎬 Moving and trimming clips keeps their volume' },
+    ],
+  },
   '1.95.13': {
     banner: {
       am: '⬆ 🎬 ሽግግሮችና B-roll በቅድመ እይታው እንደ ውጤቱ ይታያሉ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
