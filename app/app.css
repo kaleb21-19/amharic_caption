@@ -938,6 +938,8 @@ html.amh-studio .style-chips .st-shortgrp { grid-column: 1 / -1; margin-top: 10p
 .ed-trk { position: relative; padding-left: 12px; gap: 3px; font-weight: 600; color: #b7c6be; border-bottom: 1px solid #1b2521; }
 .ed-trk::before { content: ''; position: absolute; left: 0; top: 3px; bottom: 4px; width: 3px; border-radius: 0 2px 2px 0; background: transparent; }
 .ed-trk-ruler { border-bottom: 1px solid #26332e; background: #18211d; }
+/* 1.95.15: the ruler stays on top while the tracks scroll */
+.ed-lanes .ed-trk-ruler { position: sticky; top: 0; z-index: 3; }
 .ed-trk-cap::before { background: #3ddc84; }
 .ed-trk-tx::before { background: #c08a3d; }
 .ed-trk-ov::before { background: #8b6fc0; }

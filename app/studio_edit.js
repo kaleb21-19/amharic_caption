@@ -144,12 +144,14 @@
     if (fs.existsSync(out)) { show(); nextStrip(); return; }
     stripBusy = true;
     // key frames only (-skip_frame nokey) + fps: each tile shows the key frame at or before its time
-    execFile(FFMPEG, ['-v', 'error', '-y', '-threads', '1', '-skip_frame', 'nokey', '-i', m.path, '-an', '-sn',
-      '-vf', 'fps=1/' + step.toFixed(4) + ',scale=' + fw + ':' + STRIP_FH + ':force_original_aspect_ratio=increase,crop=' + fw + ':' + STRIP_FH + ',tile=' + cols + 'x' + rows,
-      '-frames:v', '1', '-q:v', '6', out], { timeout: 10 * 60 * 1000 }, (err) => {
-      stripBusy = false;
-      if (!err && fs.existsSync(out)) show(); else STRIPS[id] = 'none';
-      nextStrip();
+    // 1.95.15: a short clip with few key frames (one every 8+ s - many cameras)
+    // gives the tile too few pictures and ffmpeg writes nothing - then every frame
+    const run = (keys, done) => execFile(FFMPEG, ['-v', 'error', '-y', '-threads', '1'].concat(keys ? ['-skip_frame', 'nokey'] : [], ['-i', m.path, '-an', '-sn',
+      '-vf', 'fps=1/' + step.toFixed(4) + ',scale=' + fw + ':' + STRIP_FH + ':force_original_aspect_ratio=increase,crop=' + fw + ':' + STRIP_FH + ',tile=' + cols + 'x' + rows + ',format=yuvj420p',
+      '-frames:v', '1', '-q:v', '6', out]), { timeout: 10 * 60 * 1000 }, (err) => done(!err && fs.existsSync(out)));
+    run(true, (ok) => {
+      const fin = (ok2) => { stripBusy = false; if (ok2) show(); else STRIPS[id] = 'none'; nextStrip(); };
+      if (ok) fin(true); else run(false, fin);
     });
   }
   function loadPeaks(id) {
@@ -1369,7 +1371,7 @@
   const bRedo = btn('ed-tool', '↷', '', () => redo());
   const zOut = btn('tl-btn', '−', tx('ጊዜ መስመሩን አርቅ (−)', 'Zoom the timeline out (−)'), () => { view = S.zoomAt(view, 0.625, S.timeToX(time(), view), total(), width()); drawSoon(); });
   const zIn = btn('tl-btn', '+', tx('ጊዜ መስመሩን አቅርብ (+)', 'Zoom the timeline in (+)'), () => { view = S.zoomAt(view, 1.6, S.timeToX(time(), view), total(), width()); drawSoon(); });
-  const zFit = btn('tl-btn', '⤢', tx('ሁሉንም አሳይ (Shift+Z)', 'Show it all (Shift+Z)'), () => { view = S.fitView(total(), width()); drawSoon(); });
+  const zFit = btn('tl-btn', '⤢', tx('ሁሉንም አሳይ (Shift+Z)', 'Show it all (Shift+Z)'), () => { fitted = false; view = S.fitView(total(), width()); drawSoon(); });
   const hint = el('span', 'ed-hint', '');
   // 🧩 Simple / Pro (1.64): Simple hides the exact sliders (position X/Y,
   // colour grading, speed, exact zoom, music fades) — every choice made of
@@ -1684,6 +1686,7 @@
   const canvas = el('canvas');
   cwrap.appendChild(canvas);
   lanes.appendChild(labels); lanes.appendChild(cwrap);
+  lanes.addEventListener('scroll', () => drawSoon(), { passive: true });     // 1.95.15: the ruler on top
   // 1.94.61 (E1b): the bar above the timeline drags it taller / shorter, like
   // CapCut's - more picture or more tracks; remembered. Tracks beyond it scroll.
   const grip = el('div', 'ed-tlgrip');
@@ -1767,7 +1770,7 @@
   function packAll() { packRows(txt, 'tx'); packRows(ovl, 'ov'); packRows(mus, 'au'); }
   relayout();
   let view = { start: 0, pps: 50 };
-  let fitted = false;
+  let fitted = false, fitV = null, fitT = 0, fitW = 0;
   // 1.94.64 (E3): kept, not read each frame (the follow + draw read forced a layout: 3 ms a frame)
   let CWW = 0;
   try { new ResizeObserver(() => { CWW = cwrap.clientWidth; drawSoon(); }).observe(cwrap); } catch (e) {}
@@ -1856,8 +1859,18 @@
       canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
       canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
     }
-    if (!fitted && clips.length) { view = S.fitView(total(), w); fitted = true; }
-    view = S.clampView(view, total(), w);
+    // 1.95.15: while the whole edit is on show (nobody zoomed or scrolled), it
+    // stays on show as clips arrive (a multi-drop, photos) or the window grows
+    const T = total(), all = fitV && view.start === fitV.start && view.pps === fitV.pps;
+    // (and on opening, the main track is on show - in a short window it was
+    // below the empty text / picture tracks)
+    if (clips.length && !fitted) {
+      const bottom = Math.min(LH, musTop + MUS + 4), room = lanes.clientHeight;
+      if (room && bottom > room) lanes.scrollTop = Math.max(0, Math.min(bottom - room, mainTop - RULER - 2));
+    }
+    if (clips.length && (!fitted || (all && !drag && (T > fitT + 0.01 || w !== fitW)))) { view = S.fitView(T, w); fitted = true; fitT = T; fitW = w; fitV = null; }
+    view = S.clampView(view, T, w);
+    if (fitted && !fitV) fitV = { start: view.start, pps: view.pps };
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = '#0d1311'; ctx.fillRect(0, 0, w, h);
@@ -2175,6 +2188,15 @@
     ctx.moveTo(px - 6, 2); ctx.lineTo(px + 6, 2); ctx.lineTo(px + 6, RULER - 9); ctx.lineTo(px, RULER - 2); ctx.lineTo(px - 6, RULER - 9); ctx.closePath();
     ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillRect(px - 0.5, 6, 1, RULER - 16);
+    // 1.95.15: the ruler (times, markers, the head) stays on top while the
+    // tracks scroll - a copy of its band at the top of what is on show
+    const st = lanes.scrollTop;
+    if (st > 0) {
+      const dpr = window.devicePixelRatio || 1, rh = Math.round(RULER * dpr);
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(canvas, 0, 0, canvas.width, rh, 0, Math.round(st * dpr), canvas.width, rh);
+      ctx.restore();
+    }
   }
   // a playback frame: the kept timeline + what moves; anything else changed
   // (an edit, hover, the view, the size) -> the full draw, which keeps it again
@@ -2196,6 +2218,7 @@
     return { a: clips[ia], b: clips[ia + 1] };
   }
   function hitAt(p) {
+    if (p.y - lanes.scrollTop < RULER) return null;      // the ruler on top (1.95.15)
     if (ZMON && p.y >= zmTop && p.y <= zmTop + ZM) {
       for (let k = zm.length - 1; k >= 0; k--) {
         const o = zm[k];
@@ -2327,7 +2350,7 @@
       // moves the playhead and a drag draws a box that selects what it touches
       // (Shift: adds to the selection), like CapCut / Premiere
       if (!e.shiftKey) { sel = null; picks = []; renderInspector(); }
-      drag = p.y < RULER ? { kind: 'seek' } : { kind: 'box', x0: p.x, y0: p.y, x1: p.x, y1: p.y, moved: false, base: e.shiftKey ? selected().map((x) => x.id) : [] };
+      drag = p.y - lanes.scrollTop < RULER ? { kind: 'seek' } : { kind: 'box', x0: p.x, y0: p.y, x1: p.x, y1: p.y, moved: false, base: e.shiftKey ? selected().map((x) => x.id) : [] };
       seek(S.xToTime(p.x, view));
     }
     frame(); drawSoon();
@@ -2739,7 +2762,7 @@
     else if (k === 'w' || k === 'W') trimToPlayhead('right');
     else if (k === '+' || k === '=') zoomKey(1.5);
     else if (k === '-' || k === '_') zoomKey(1 / 1.5);
-    else if (k === '\\' || ((k === 'z' || k === 'Z') && e.shiftKey)) { view = S.fitView(total(), width()); drawSoon(); }
+    else if (k === '\\' || ((k === 'z' || k === 'Z') && e.shiftKey)) { fitted = false; view = S.fitView(total(), width()); drawSoon(); }
     else if (k === 'ArrowUp') jumpCut(-1);
     else if (k === 'ArrowDown') jumpCut(1);
     else if (k === 'Delete' || k === 'Backspace') deleteSel();
@@ -2840,7 +2863,7 @@
     const c = L().find((x) => x.id === cid);
     sel = cid; renderInspector();
     if (c) seek(c.s);
-    view = S.fitView(total(), width());
+    fitted = false; view = S.fitView(total(), width());
     drawSoon();
     hint.textContent = '✓ ' + tx('በጊዜ መስመሩ ገብቷል', 'Added to the timeline') + ' — ' + tx('ክፍል', 'shot') + ' ' + (idx + 1) + ' / ' + clips.length;
     setTimeout(() => { if (/✓/.test(hint.textContent)) hint.textContent = ''; }, 4000);
@@ -2885,7 +2908,7 @@
       if (!clips.length) { fmt = E.fmtForShape(m.w, m.h); reframeAll(); }
       clips = clips.concat([Object.assign({ id: newId(), m: id, in: 0, out: Math.round(m.dur * 1000) / 1000 }, fitFor(m))]);
     });
-    view = S.fitView(total(), width());
+    fitted = false; view = S.fitView(total(), width());
     renderMedia();
   }
   function renderMedia() {
@@ -3582,7 +3605,7 @@
       });
       sel = cid; picks = [];
       hint.textContent = '';
-      view = S.fitView(total(), width());
+      fitted = false; view = S.fitView(total(), width());
       after();
       return cid;
     } catch (e) {
@@ -5848,19 +5871,27 @@
     // 9:16 project (and exports for Shorts / TikTok), not 16:9 with bars;
     // before, a new project kept 16:9 (or the last project's format)
     fmt = media[id].video ? E.fmtForShape(media[id].w, media[id].h) : '16:9';
-    built = true; fitted = false; cur = 0; ET = 0; sel = null;
+    built = true; fitted = false; fitV = null; cur = 0; ET = 0; sel = null;
     reviewCues = E.deriveCaptions(clips, SRC);
     renderReview();
     await seek(0);
     after(); renderMedia(); syncUndo();
     setLeft(!(reviewCues && reviewCues.length));     // 1.94.2: no captions yet → 📁 Media (Make captions)
     // the other files dropped with it
-    const more = pendingFiles; pendingFiles = [];
+    await addPending();
+    setTimeout(() => maybeGuide(false), 600);
+  }
+  // the other files dropped on the home with the first video, in their order
+  // (1.95.15: also when that video reopens its saved edit - they were lost)
+  async function addPending(skipKnown) {
+    const norm = (p) => String(p || '').replace(/\\/g, '/').toLowerCase();
+    const known = new Set(Object.keys(media).map((k) => norm(media[k].path)));
+    // a saved edit that already has a file keeps it once (the same files dropped again)
+    const more = pendingFiles.filter((p) => !skipKnown || !known.has(norm(p))); pendingFiles = [];
     const failed = [];
     for (const p of more) { try { await addAndPlace(p); } catch (e) { failed.push(path.basename(p)); } }
     if (failed.length) failNote('እነዚህ ፋይሎች አልገቡም፦ ' + failed.join('፣ '), 'These files were not added: ' + failed.join(', '));
     if (more.length) { await seek(0); after(); }
-    setTimeout(() => maybeGuide(false), 600);
   }
   function saveState() {
     if (!built) return null;
@@ -5874,11 +5905,12 @@
       Object.keys(media).forEach(loadPeaks);
       Object.keys(media).forEach(previewCopy);
       checkFiles();
-      built = true; fitted = false; cur = 0; ET = 0; sel = null;
+      built = true; fitted = false; fitV = null; cur = 0; ET = 0; sel = null;
       reviewCues = E.deriveCaptions(clips, SRC);
       renderReview();
       seek(0); after(); renderMedia(); syncUndo();
       setLeft(!(reviewCues && reviewCues.length));   // 1.94.2: no captions yet → 📁 Media (Make captions)
+      addPending(true);
       setTimeout(() => maybeGuide(false), 600);
     } else {
       built = false; media = {}; clips = []; ovl = []; txt = []; mus = []; snd = SND_NEW(); zm = []; trk = { tx: [], ov: [], au: [] }; SRC = {}; mk = []; io = null;
@@ -5888,7 +5920,7 @@
   }
   function reset() {
     pause();
-    built = false; media = {}; clips = []; ovl = []; txt = []; mus = []; snd = SND_NEW(); zm = []; trk = { tx: [], ov: [], au: [] }; SRC = {}; mk = []; io = null; sel = null; fitted = false; REDO.length = 0; opening = null;
+    built = false; media = {}; clips = []; ovl = []; txt = []; mus = []; snd = SND_NEW(); zm = []; trk = { tx: [], ov: [], au: [] }; SRC = {}; mk = []; io = null; sel = null; fitted = false; fitV = null; REDO.length = 0; opening = null;
     Object.keys(TXEL).forEach((id) => { TXEL[id].remove(); delete TXEL[id]; });
     Object.keys(OVEL).forEach((id) => { OVEL[id].remove(); delete OVEL[id]; });
     Object.keys(MUEL).forEach((id) => { MUEL[id].pause(); MUEL[id].remove(); delete MUEL[id]; });

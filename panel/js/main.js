@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.14';
+const APP_VERSION = '1.95.15';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.15': {
+    banner: {
+      am: '⬆ 🎞 የክሊፖቹ ምስሎች ሁልጊዜ ይታያሉ፣ ጊዜ መስመሩ ሁሉንም ያሳያል — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ 🎞 Clip pictures always show, the timeline shows it all — your license stays the same.',
+    },
+    items: [
+      { am: '🎞 የአጭር ክሊፖች ምስሎች (ብዙ ካሜራዎች) አሁን በሚዲያና በጊዜ መስመሩ ይታያሉ', en: '🎞 Short clips from many cameras now show their pictures in Media and on the timeline' },
+      { am: '⤢ ብዙ ፋይሎች ሲጨመሩ ጊዜ መስመሩ ሙሉውን ቪዲዮ ያሳያል', en: '⤢ When several files arrive, the timeline keeps the whole video on show' },
+      { am: '📏 ትራኮቹ ሲሸበለሉ የሰዓት መስመሩ ከላይ ይቆያል፤ ሲከፈት ዋናው ትራክ ይታያል', en: '📏 The time ruler stays on top when the tracks scroll; the main track is on show when it opens' },
+      { am: '📂 የተቀመጠ ፕሮጀክት ሲከፈት አብረው የተጣሉት ፋይሎች አሁን ይጨመራሉ', en: '📂 Files dropped together with a video that reopens its saved edit are now added too' },
+    ],
+  },
   '1.95.14': {
     banner: {
       am: '⬆ 🎚 የክሊፖቹን ድምፅ በአንድ ጠቅታ እኩል ያድርጉ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
