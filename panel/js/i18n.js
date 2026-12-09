@@ -642,9 +642,9 @@ const AM_TEXT = {
   'Invalid key format': 'የቁልፉ ቅርጸት ልክ አይደለም',
   'Key is for a different machine': 'ቁልፉ የሌላ ኮምፒውተር ነው',
   'License expired': 'ፈቃዱ አብቅቷል',
-  'License revoked — contact @sumpak6 on Telegram': 'ፈቃዱ ተሰርዟል — በቴሌግራም @sumpak6 ያግኙ',
-  'This key is used on other computers — contact @sumpak6 on Telegram': 'ይህ ቁልፍ በሌሎች ኮምፒውተሮች ላይ እየተሰራበት ነው — በቴሌግራም @sumpak6 ያግኙ',
-  'Key not recognized — contact @sumpak6 on Telegram': 'ቁልፉ አልታወቀም — በቴሌግራም @sumpak6 ያግኙ',
+  'License revoked — contact @AmharicCaptionPro on Telegram': 'ፈቃዱ ተሰርዟል — በቴሌግራም @AmharicCaptionPro ያግኙ',
+  'This key is used on other computers — contact @AmharicCaptionPro on Telegram': 'ይህ ቁልፍ በሌሎች ኮምፒውተሮች ላይ እየተሰራበት ነው — በቴሌግራም @AmharicCaptionPro ያግኙ',
+  'Key not recognized — contact @AmharicCaptionPro on Telegram': 'ቁልፉ አልታወቀም — በቴሌግራም @AmharicCaptionPro ያግኙ',
   'Could not save the signed lease to this installation. Check folder permissions and try again.':
     'ፈቃዱን በዚህ ኮምፒውተር ላይ ማስቀመጥ አልተቻለም። የፎልደር ፈቃዶችን ፈትሸው እንደገና ይሞክሩ።',
   'Could not save the cached lease to this installation. Check folder permissions and try again.':
@@ -664,7 +664,7 @@ const AM_TEXT = {
   'Paste your activation code or license key first': 'መጀመሪያ የማግበሪያ ኮድ ወይም የፈቃድ ቁልፍ ያስገቡ',
   'Checking your activation code…': 'የማግበሪያ ኮድዎን በመፈተሽ ላይ…',
   'Activation code not found — check the letters in the bot message.': 'የማግበሪያ ኮዱ አልተገኘም — በቦቱ መልዕክት ያሉትን ፊደሎች ያረጋግጡ።',
-  'This activation code was already used on another computer. Contact @sumpak6 on Telegram.': 'ይህ ኮድ በሌላ ኮምፒውተር ላይ ተጠቅመውበታል። በቴሌግራም @sumpak6 ያግኙ።',
+  'This activation code was already used on another computer. Contact @AmharicCaptionPro on Telegram.': 'ይህ ኮድ በሌላ ኮምፒውተር ላይ ተጠቅመውበታል። በቴሌግራም @AmharicCaptionPro ያግኙ።',
   'This computer already has a license — use your key from “My Key” in the bot.': 'ይህ ኮምፒውተር ቀድሞውኑ ፈቃድ አለው — ከቦቱ «ቁልፌ» ያለውን ቁልፍ ይጠቀሙ።',
   'Cannot reach the license server (or too many tries) — check the internet and try again in a few minutes.': 'ከፈቃድ ሰርቨሩ ጋር መገናኘት አልተቻለም (ወይም ብዙ ሙከራ) — ኢንተርኔቱን ፈትሸው ከጥቂት ደቂቃ በኋላ ይሞክሩ።',
   '⏳ Payment received — waiting for confirmation. This panel activates itself.': '⏳ ክፍያዎ ደርሷል — እየተረጋገጠ ነው። ይህ ፓነል በራሱ ይነቃል።',

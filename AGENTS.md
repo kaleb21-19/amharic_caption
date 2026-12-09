@@ -55,7 +55,7 @@ styles (`amh_styles.py`, 19 styles, 4 fonts, 8 animations). Live facts:
 | CI / release | Tests, accuracy gate, builds, **real-Mac install test**, publish | `.github/workflows/build.yml`, `mac-smoke.yml` |
 
 Live: website https://amharic-caption-pro.vercel.app · bot @AmharicCaptionsBot ·
-support group @AmharicCaptionsPro · owner support @sumpak6 · license API
+support group @AmharicCaptionsPro · owner support @AmharicCaptionPro · license API
 `https://amharic-captions-bot.amhcaps.workers.dev`.
 
 Deeper docs: **`TESTING.md` Part A** (every test, CI, accuracy numbers, manual

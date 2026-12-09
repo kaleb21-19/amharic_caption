@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.22';
+const APP_VERSION = '1.95.23';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.23': {
+    banner: {
+      am: '⬆ 💬 የእገዛ አድራሻችን ተቀይሯል — አዲሱ @AmharicCaptionPro ነው። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ 💬 Our support address changed — it is now @AmharicCaptionPro — your license stays the same.',
+    },
+    items: [
+      { am: '💬 አዲሱ የቴሌግራም እገዛ፦ @AmharicCaptionPro', en: '💬 New Telegram support: @AmharicCaptionPro' },
+      { am: '⚠️ እባክዎ የድሮውን አድራሻ አይጠቀሙ', en: '⚠️ Please do not use the old address' },
+      { am: '💳 ክፍያ እንደቀድሞው በ@AmharicCaptionsBot ብቻ ነው', en: '💳 Payment is still only through @AmharicCaptionsBot' },
+      { am: '✅ ፈቃድዎ እንዳለ ይቀጥላል — ምንም ማድረግ አያስፈልግዎትም', en: '✅ Your license stays the same — nothing for you to do' },
+    ],
+  },
   '1.95.22': {
     banner: {
       am: '⬆ 💳 አዲስ የ3 ወር ፈቃድ በ1,200 ብር — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
@@ -2423,7 +2435,7 @@ function initSupport() {
     a.addEventListener('click', (e) => {
       e.preventDefault();
       const msg = encodeURIComponent('ሰላም! በአማርኛ ካፕሽን ፕሮ ላይ እገዛ እፈልጋለሁ።\nMachine ID: ' + MACHINE_ID);
-      const url = 'https://t.me/sumpak6?text=' + msg;
+      const url = 'https://t.me/AmharicCaptionPro?text=' + msg;
       try { window.__adobe_cep__ && window.cep.util.openURLInDefaultBrowser(url); }
       catch (err) { window.open(url, '_blank'); }
     });
@@ -2516,7 +2528,7 @@ async function checkPendingBuy() {
     hideBuyQr();
     showBuyPending('⚠️ The payment could not be confirmed — see the bot’s message in Telegram.', 'var(--err)');
   } else if (r.status === 'revoked') {
-    showBuyPending('License revoked — contact @sumpak6 on Telegram', 'var(--err)');
+    showBuyPending('License revoked — contact @AmharicCaptionPro on Telegram', 'var(--err)');
   } else {
     showBuyPending('After paying, send the screenshot to the bot in Telegram — this panel then activates itself.', 'var(--text-secondary)');
   }
@@ -3739,8 +3751,8 @@ async function activateLicense() {
     if (!red) { fail('Cannot reach the license server (or too many tries) — check the internet and try again in a few minutes.'); return; }
     if (!red.ok || !red.key) {
       fail({
-        used: 'This activation code was already used on another computer. Contact @sumpak6 on Telegram.',
-        revoked: 'License revoked — contact @sumpak6 on Telegram',
+        used: 'This activation code was already used on another computer. Contact @AmharicCaptionPro on Telegram.',
+        revoked: 'License revoked — contact @AmharicCaptionPro on Telegram',
         already_licensed: 'This computer already has a license — use your key from “My Key” in the bot.',
       }[red.reason] || 'Activation code not found — check the letters in the bot message.');
       return;
@@ -3772,10 +3784,10 @@ async function activateLicense() {
       const reason = serverResult.reason === 'expired'
         ? 'License expired'
         : serverResult.reason === 'revoked'
-        ? 'License revoked — contact @sumpak6 on Telegram'
+        ? 'License revoked — contact @AmharicCaptionPro on Telegram'
         : serverResult.reason === 'shared'
-        ? 'This key is used on other computers — contact @sumpak6 on Telegram'
-        : 'Key not recognized — contact @sumpak6 on Telegram';
+        ? 'This key is used on other computers — contact @AmharicCaptionPro on Telegram'
+        : 'Key not recognized — contact @AmharicCaptionPro on Telegram';
       if (licStatus) { licStatus.textContent = L(reason); licStatus.style.color = 'var(--err)'; }
       track('activate_fail');
       return;

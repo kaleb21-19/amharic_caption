@@ -35,7 +35,7 @@ export default function LegalPage() {
               <li>ቁልፉን ማጋራት፣ እንደገና መሸጥ ወይም በብዙ ኮምፒውተሮች ላይ መጠቀም አይፈቀድም።</li>
               <li>ካፕሽኖቹ ረቂቅ ናቸው፤ ከማተምዎ በፊት መገምገምና ማስተካከል የእርስዎ ኃላፊነት ነው።</li>
               <li>ፕሮግራሙ በኮምፒውተርዎ ላይ ካልሰራና ልናስተካክለው ካልቻልን፣ በገዙ በ14 ቀን ውስጥ ከጠየቁ ሙሉ ገንዘብዎ ይመለሳል።</li>
-              <li>መረጃዎ እንዲሰረዝ በቴሌግራም <a href={CONTACT_URL} target="_blank" rel="noopener">@sumpak6</a> ላይ መጠየቅ ይችላሉ።</li>
+              <li>መረጃዎ እንዲሰረዝ በቴሌግራም <a href={CONTACT_URL} target="_blank" rel="noopener">@AmharicCaptionPro</a> ላይ መጠየቅ ይችላሉ።</li>
               <li>የግብዣ ፕሮግራም ሲኖር፦ ጓደኛዎ በሊንክዎ ሲገዛ ሽልማቱ ከተጠባባቂው ጊዜ (አሁን 14 ቀን) በኋላ በባንክ ይላካል። ፕሮግራሙ በማንኛውም ጊዜ ሊቀየር ወይም ሊቆም ይችላል፤ ቀደም ብሎ የተገኘ ሽልማት ግን ይከፈላል።</li>
             </ul>
           </div>
@@ -152,7 +152,7 @@ export default function LegalPage() {
           <p>
             This agreement is governed by the laws of the Federal Democratic
             Republic of Ethiopia. Contact for any question: Telegram{" "}
-            <a href={CONTACT_URL} target="_blank" rel="noopener">@sumpak6</a>.
+            <a href={CONTACT_URL} target="_blank" rel="noopener">@AmharicCaptionPro</a>.
           </p>
 
           <h2 id="privacy">Privacy policy</h2>
@@ -263,7 +263,7 @@ export default function LegalPage() {
           <p>
             You may request deletion or correction of your license/order record
             at any time by messaging{" "}
-            <a href={CONTACT_URL} target="_blank" rel="noopener">@sumpak6</a> on
+            <a href={CONTACT_URL} target="_blank" rel="noopener">@AmharicCaptionPro</a> on
             Telegram. Removing your data deactivates the associated license key.
           </p>
 
@@ -282,7 +282,7 @@ export default function LegalPage() {
               supported Premiere version is not recognized) and we cannot
               resolve it within a reasonable time, you get a full refund. Ask
               within 14 days of purchase on{" "}
-              <a href={CONTACT_URL} target="_blank" rel="noopener">@sumpak6</a>,
+              <a href={CONTACT_URL} target="_blank" rel="noopener">@AmharicCaptionPro</a>,
               quoting your order.
             </li>
             <li>
@@ -299,7 +299,7 @@ export default function LegalPage() {
           </ul>
           <p>
             Questions? Message{" "}
-            <a href={CONTACT_URL} target="_blank" rel="noopener">@sumpak6</a>,
+            <a href={CONTACT_URL} target="_blank" rel="noopener">@AmharicCaptionPro</a>,
             or read the{" "}
             <Link href="/#faq">FAQ</Link>.
           </p>

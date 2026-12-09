@@ -67,6 +67,6 @@ profile; it is never sent anywhere.
 
 DELETION & YOUR RIGHTS
 Request deletion or correction of your license/order record any time via
-Telegram @sumpak6. Removing your data deactivates the associated key.
+Telegram @AmharicCaptionPro. Removing your data deactivates the associated key.
 
 Full version and refund policy: https://amharic-caption-pro.vercel.app/legal/

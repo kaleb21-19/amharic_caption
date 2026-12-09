@@ -30,7 +30,7 @@ reasonable cost of physically performing the distribution.
 To request the source, contact:
 
   KALEB TEGEGEN
-  Telegram: https://t.me/sumpak6
+  Telegram: https://t.me/AmharicCaptionPro
 
 Please state which platform build you received (macOS Apple Silicon, macOS
 Intel, or Windows) and the version shown in THIRD-PARTY-NOTICES.md, so we can

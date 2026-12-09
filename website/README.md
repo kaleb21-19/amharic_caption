@@ -23,7 +23,7 @@ Telegram bot (`@AmharicCaptionsBot`). Change it once there.
 
 - `SITE_NAME` / `SITE_URL` = brand + canonical base
 - `BOT_URL` = `https://t.me/AmharicCaptionsBot`
-- `SUPPORT_URL` = `https://t.me/sumpak6`
+- `SUPPORT_URL` = `https://t.me/AmharicCaptionPro`
 - `PRICE` = `ETB 2,500`
 - Payment = bank transfer to `KALEB TEGEGEN` (CBE `1000504159977` / Abyssinia `402393939` / Zemen `1031111343277015`),
   defined in `lib/site.js` as `ACCT_NAME` + `ACCOUNTS` and rendered by `components/BankCards.jsx`

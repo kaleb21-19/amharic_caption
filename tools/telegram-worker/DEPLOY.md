@@ -635,7 +635,7 @@ failed PINs. Kept for a year.
 - **Typed questions get answers** — Amharic, English and Amharic typed in Latin letters
   ("waga sint", "eske meche", "aysera"). While a buyer is paying, the answer also
   reminds them the screenshot is the only step left. Anything else → Questions +
-  "Ask a person" (@sumpak6).
+  "Ask a person" (@AmharicCaptionPro).
 - **Home screen by customer:** newcomer → the offer; paid and waiting → "Order #N,
   #k in line"; owner → "You own it" + My Key (no Pay button any more).
 - **One reminder:** someone who opened Pay and then went quiet for 3–24 h gets one

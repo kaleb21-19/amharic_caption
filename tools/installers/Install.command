@@ -453,7 +453,7 @@ fi
 echo "  CapCut or DaVinci?  Double-click  Amharic Captions Studio  on your Desktop"
 echo "  and drag a video into the window. An .srt file appears next to it."
 echo ""
-echo "  Help on Telegram: t.me/sumpak6"
+echo "  Help on Telegram: t.me/AmharicCaptionPro"
 echo "  Guide: START HERE.html in the folder you unzipped."
 echo ""
 press_enter
