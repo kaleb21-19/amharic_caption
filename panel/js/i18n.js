@@ -123,7 +123,7 @@ const AM_STATIC = {
   'at.t2':            'ከንግግሩ ስር ከፍ ያለ ሙዚቃ አለ? መጀመሪያ የሙዚቃውን ትራክ ያጥፉ (mute)።',
   'at.t3':            'ከዚያ አጠራጣሪ ቃላት ይደምቃሉ — አንድ በአንድ ያረጋግጡ (Enter = ትክክል)።',
   'at.go':            'ገባኝ — ካፕሽን ስራ',
-  'tc.plans':         '<span class="tc-plan"><b>1 ወር</b> 500 ብር</span><span class="tc-plan"><b>2 ወር</b> 900 ብር</span><span class="tc-plan"><b>1 ዓመት</b> 2,500 ብር</span>',
+  'tc.plans':         '<span class="tc-plan"><b>1 ወር</b> 500 ብር</span><span class="tc-plan"><b>3 ወር</b> 1,200 ብር</span><span class="tc-plan"><b>1 ዓመት</b> 2,500 ብር</span>',
   'tc.trust1':        'በኮምፒውተርዎ ላይ ካልሰራና ልናስተካክለው ካልቻልን? በ14 ቀን ውስጥ ሙሉ ገንዘብዎ ይመለሳል።',
   'tc.trust2':        'ለ<b>KALEB TEGEGEN</b> ብቻ፣ በ@AmharicCaptionsBot በኩል ይክፈሉ — ሌላ ማንም እኛ አይደለም።',
   'tc.trust3':        'ከክፍያው በኋላ ፈቃዱ በራሱ ይነቃል — ምንም መቅዳት አያስፈልግም።',
@@ -154,7 +154,7 @@ const AM_STATIC = {
   'foot.license':     'ፈቃድ ከ500 ብር ጀምሮ',
   'foot.licensed':    '✓ ፈቃድ አለዎት',
   'bq.title':        '💳 በቴሌግራም ይግዙ',
-  'bq.prices':        '<span class="tc-plan"><b>1 ወር</b> 500 ብር</span><span class="tc-plan"><b>2 ወር</b> 900 ብር</span><span class="tc-plan"><b>1 ዓመት</b> 2,500 ብር</span>',
+  'bq.prices':        '<span class="tc-plan"><b>1 ወር</b> 500 ብር</span><span class="tc-plan"><b>3 ወር</b> 1,200 ብር</span><span class="tc-plan"><b>1 ዓመት</b> 2,500 ብር</span>',
   'bq.sub':          '📱 ወይም በስልክዎ፦ ካሜራውን ከፍተው ወደዚህ ኮድ ያዙሩት — ቴሌግራም እዚያ ይከፈታል፦',
   'bq.s1':            'በቴሌግራም፦ ፕላንዎን ይምረጡና ይክፈሉ',
   'bq.s2':            'የክፍያውን ስክሪንሾት ለቦቱ ይላኩ',
@@ -286,8 +286,8 @@ const AM_TEXT = {
   'Could not fix it on the timeline': 'በታይምላይኑ ላይ ማስተካከል አልተቻለም',
   'A caption cannot be empty — delete it in the review instead.': 'ካፕሽን ባዶ ሊሆን አይችልም — በግምገማው ውስጥ ይሰርዙት።',
   'Your free trial has ended': 'የነጻ ሙከራ ጊዜዎ አብቅቷል',
-  'Renew in Telegram: 1 month, 2 months or 1 year (the lowest price per month). This panel updates itself.':
-    'በቴሌግራም ያድሱ፦ 1 ወር፣ 2 ወር ወይም 1 ዓመት (በወር ዝቅተኛው ዋጋ)። ፓነሉ በራሱ ይታደሳል።',
+  'Renew in Telegram: 1 month, 3 months or 1 year (the lowest price per month). This panel updates itself.':
+    'በቴሌግራም ያድሱ፦ 1 ወር፣ 3 ወር ወይም 1 ዓመት (በወር ዝቅተኛው ዋጋ)። ፓነሉ በራሱ ይታደሳል።',
   '🔁 Renew': '🔁 ያድሱ',
   'name written in English': 'ስሙ በእንግሊዝኛ ተጽፏል',
   'Try again': 'እንደገና ይሞክሩ',

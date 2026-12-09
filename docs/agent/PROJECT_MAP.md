@@ -90,7 +90,7 @@ the same PR that moves or renames the code. Keep this file under ~120 lines.
 - `tools/model.lock` :: — the only allowed model.bin hash
 
 ## Bot + license server — tools/telegram-worker/
-- `tools/telegram-worker/src/worker.js` :: `const PLANS` — 1 month 500 / 2 months 900 (+ partner rewards); Forever = AMH_PRICE_ETB
+- `tools/telegram-worker/src/worker.js` :: `const PLANS` — 1 month 500 / 3 months 1,200 (+ partner discount and reward); 1 year = AMH_PRICE_ETB
 - `tools/telegram-worker/src/worker.js` :: `const EVENT_NAMES` — allowed panel telemetry steps
 - `tools/telegram-worker/src/worker.js` :: `const ERROR_LABELS` — error names in admin stats
 - `tools/telegram-worker/migrations/0029_trial_week.sql` :: — latest migration (new ones: next number; migrate BEFORE deploy)

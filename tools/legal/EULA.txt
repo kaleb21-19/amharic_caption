@@ -8,12 +8,14 @@ Software"), you agree to this End User License Agreement with KALEB TEGEGEN
 1. GRANT OF LICENSE
    The Licensor grants you a non-exclusive, non-transferable, personal right to
    install and use the Software on a single licensed installation. You choose
-   the term when you buy: 1 year (ETB 2,500), 1 month (ETB 500) or 2 months
-   (ETB 900). A license ends 365, 30 or 60 days after the payment is approved
+   the term when you buy: 1 year (ETB 2,500), 1 month (ETB 500) or 3 months
+   (ETB 1,200). A license ends 365, 30 or 90 days after the payment is approved
    (a renewal adds to the current end); it never renews or charges by itself.
-   Buying the year after a monthly plan deducts what you paid for the monthly
-   plans since your last yearly purchase (at least ETB 500 is paid) and the
-   year starts on approval. Licenses sold as "Forever" before 27 November 2026
+   Buying the year within 14 days of paying for a 1- or 3-month plan deducts
+   that payment, and the year starts on approval. Monthly plans bought before
+   12 December 2026 keep the earlier rule (all monthly payments since your last
+   yearly purchase, at least ETB 500 to pay) until 10 January 2027; 2-month
+   plans already sold run their full 60 days. Licenses sold as "Forever" before 27 November 2026
    remain valid without an end date. If the seller explicitly issues a dated
    key before approval, that disclosed expiry applies.
 

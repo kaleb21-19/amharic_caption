@@ -478,6 +478,7 @@ function initEnv(env) {
   API_KEY_REQUIRED = String(env.AMH_REQUIRE_API_KEY || '') === '1';
   SIGN_KEY = env.AMH_LICENSE_SIGNING_KEY || '';
   ALLOWED_ORIGIN = env.AMH_ALLOWED_ORIGIN || '';
+  PLAN_RULES_FROM = env.AMH_PLAN_RULES_FROM || '2026-12-12';
   PRICE_ETB = parseInt(env.AMH_PRICE_ETB, 10) || parseInt(PRICE.replace(/[^\d]/g, ''), 10) || 2500;
   BLOCK_SHARED = String(env.AMH_BLOCK_SHARED || '').toLowerCase() === '1';
   SHARE_ALERT_HOSTS = parseInt(env.AMH_SHARE_ALERT_HOSTS, 10) || 2;
@@ -693,21 +694,33 @@ const heroKeyboard = (invite = false) => [
 // Amharic first, English under it. This is the screen where someone parts with
 // ETB 2,500, and it was English-only — the panel and the website both speak
 // Amharic, but the one moment that involves their money did not.
-// ── plans (1.10.12): 1 month · 2 months · Forever; 1 year since 2026-11-27 ──
-// The main offer (ETB 2,500, partner/referral discounts apply to it only). 1 and 2 months give a cheap first step; their key ends N days
+// ── plans: 1 month · 3 months · 1 year (2 months until 2026-12; Forever until 2026-11-27) ──
+// The main offer (ETB 2,500, partner/referral discounts below). 1 and 3 months give a cheap first step; their key ends N days
 // after approval (a renewal adds to the current end). Forever after a timed
-// plan costs what is left: the timed plans already paid are deducted (never
-// below ETB 500). Partners earn a smaller reward on the short plans.
+// plan: see upgradePrice (14 days). Partners earn a smaller reward on the short plans.
 const PLANS = {
-  m1: { days: 30, etb: 500, reward: 100, am: '1 ወር', en: '1 month' },
-  m2: { days: 60, etb: 900, reward: 150, am: '2 ወር', en: '2 months' },
+  m1: { days: 30, etb: 500, reward: 100, discount: 50, am: '1 ወር', en: '1 month' },
+  // not offered since 2026-12 (3 months took its place): kept for the licenses
+  // and orders already made, and for /setplan
+  m2: { days: 60, etb: 900, reward: 150, discount: 0, am: '2 ወር', en: '2 months', old: true },
+  m3: { days: 90, etb: 1200, reward: 200, discount: 100, am: '3 ወር', en: '3 months' },
 };
+// `discount` / `reward`: what a partner's (or inviter's) link gives on that
+// plan - never more than the terms agreed with that partner for the year, so a
+// partner set to "no discount" gives none on the months either.
+function planOffer(offer, plan) {
+  const p = PLANS[plan];
+  if (!offer || !p) return offer;
+  const discount = Math.min(p.discount, Math.max(offer.discount || 0, 0));
+  return Object.assign({}, offer, { discount, reward: Math.min(p.reward, Math.max(offer.reward || 0, 0)), price: p.etb - discount });
+}
 // Yearly (owner, 2026-11-27): the main plan is 1 year for ETB 2,500 (the
 // referral / partner discounts and the "what you paid for months is deducted"
 // upgrade apply to it, as they did to Forever). 'forever' stays ONLY for
 // orders booked before the switch (they keep forever, like every Forever key
 // already sold: expiry 00000000 is never touched).
 const MAIN = 'y1';
+let PLAN_RULES_FROM = '2026-12-12';   // AMH_PLAN_RULES_FROM overrides it
 const MAIN_DAYS = 365;
 const planLabel = (p) => (PLANS[p] ? `${PLANS[p].am} / ${PLANS[p].en}` : p === 'forever' ? 'ለዘለቄታው / Forever' : '1 ዓመት / 1 year');
 const ymd = (d) => d.toISOString().slice(0, 10).replace(/-/g, '');
@@ -736,16 +749,28 @@ async function currentLicense(mid) {
   catch (e) { return null; }
 }
 const isTimedLicense = (c) => !!(c && c.key && !c.revoked && c.expiry && c.expiry !== '00000000');
+// The year after months (owner, 2026-12): the LATEST months payment is deducted
+// when it is at most 14 days old. Before that every month ever paid was
+// deducted without a limit, so paying by the month and upgrading cost the same
+// as the year and lasted longer. Months bought before PLAN_RULES_FROM keep the
+// old rule for 30 days from that day.
+const UPGRADE_DAYS = 14;
 async function upgradePrice(mid) {
+  const timed = Object.keys(PLANS).map((k) => `'${k}'`).join(', ');
+  // only months paid AFTER the last year (or Forever) are ever deducted
+  const since = `machine_id = ? AND status = 'sold' AND plan IN (${timed}) AND sold_at > COALESCE((SELECT MAX(sold_at) FROM sales ` +
+    `WHERE machine_id = ? AND status = 'sold' AND plan NOT IN (${timed})), '')`;
   let paid = 0;
   try {
-    const r = await DB.prepare(
-      "SELECT COALESCE(SUM(amount_etb), 0) AS s FROM sales WHERE machine_id = ? AND status = 'sold' AND plan IN ('m1', 'm2') " +
-      // yearly: a renewal of the year pays the full price - only months paid
-      // AFTER the last year (or Forever) are deducted
-      "AND sold_at > COALESCE((SELECT MAX(sold_at) FROM sales WHERE machine_id = ? AND status = 'sold' AND plan NOT IN ('m1', 'm2')), '')"
-    ).bind(mid, mid).first();
-    paid = r ? r.s : 0;
+    // one day of grace: the price seen on the last evening is still right next morning
+    const last = await DB.prepare(
+      `SELECT amount_etb AS s FROM sales WHERE ${since} AND sold_at >= datetime('now', ?) ORDER BY sold_at DESC, order_id DESC LIMIT 1`
+    ).bind(mid, mid, `-${UPGRADE_DAYS + 1} days`).first();
+    paid = last ? last.s : 0;
+    const old = await DB.prepare(
+      `SELECT COALESCE(SUM(amount_etb), 0) AS s FROM sales WHERE ${since} AND sold_at < ? AND datetime('now') < datetime(?, '+30 days')`
+    ).bind(mid, mid, PLAN_RULES_FROM, PLAN_RULES_FROM).first();
+    paid = Math.max(paid, old ? old.s : 0);
   } catch (e) { /* 0028 not applied */ }
   return Math.max(PRICE_ETB - paid, 500);
 }
@@ -756,7 +781,7 @@ async function setPlan(uid, plan) {
 }
 // What this buyer pays for `plan` (renewal / upgrade aware when the computer is known).
 async function planPrice(plan, offer, mid) {
-  if (PLANS[plan]) return PLANS[plan].etb;
+  if (PLANS[plan]) return offer ? planOffer(offer, plan).price : PLANS[plan].etb;
   if (isTimedLicense(await currentLicense(mid))) return upgradePrice(mid);
   return offer ? offer.price : PRICE_ETB;
 }
@@ -772,36 +797,44 @@ function planMenuText(offer = null, foreverPrice = null) {
       ? ` <s>ETB ${money(PRICE_ETB)}</s> · የጓደኛ ቅናሽ / friend discount`
       : ' · የከፈሉት ተቀንሷል / what you paid is deducted')
     : '';
+  const monthLine = (k) => {
+    const o = planOffer(offer, k);
+    const cut = o && o.discount > 0;
+    return `📅 <b>${PLANS[k].am} · ${PLANS[k].en} — ETB ${money(cut ? o.price : PLANS[k].etb)}</b>${cut ? ` <s>ETB ${money(PLANS[k].etb)}</s>` : ''}\n`;
+  };
   return (
     '💳 <b>ፈቃድ ይግዙ · Buy a license</b>\n\n' +
     'ፕላን ይምረጡ — ሁሉም ፕላኖች ሙሉ ፕሮግራሙን ይሰጣሉ።\n' +
     '<i>Choose a plan — every plan is the full program: unlimited captions, Premiere, After Effects, CapCut and DaVinci.</i>\n\n' +
     `⭐ <b>1 ዓመት · 1 year — ETB ${money(fp)}</b>${foreverNote}\n` +
     '      365 ቀን — በወር ዝቅተኛው ዋጋ · <i>365 days — the lowest price per month</i>\n\n' +
-    `📅 <b>2 ወር · 2 months — ETB ${money(PLANS.m2.etb)}</b>\n` +
-    `📅 <b>1 ወር · 1 month — ETB ${money(PLANS.m1.etb)}</b>\n` +
+    monthLine('m3') + monthLine('m1') +
     '      <i>በራሳቸው አይታደሱም · they never renew or charge by themselves</i>\n\n' +
+    `💡 በወር ጀምረው በ${UPGRADE_DAYS} ቀን ውስጥ ወደ 1 ዓመት ካሳደጉ፣ የከፈሉት ይቀነስልዎታል።\n` +
+    `<i>Start with months: move to 1 year within ${UPGRADE_DAYS} days and what you paid is deducted.</i>\n\n` +
     '🔒 ከከፈሉ በኋላ ስክሪንሾቱን ይልካሉ — ካረጋገጥን በኋላ ፈቃዱ እዚሁ ይደርሳል።\n' +
     '<i>After paying you send the screenshot; your license arrives here once we confirm.</i>'
   );
 }
-const planMenuKeyboard = (fromPanel = false, foreverPrice = PRICE_ETB) => [
+const monthPrice = (k, offer) => { const o = planOffer(offer, k); return o ? o.price : PLANS[k].etb; };
+const planMenuKeyboard = (fromPanel = false, foreverPrice = PRICE_ETB, offer = null) => [
   [{ text: `⭐ 1 ዓመት · 1 year — ETB ${money(foreverPrice)}`, callback_data: 'plan:y1' }],
-  [{ text: `2 ወር · ETB ${money(PLANS.m2.etb)}`, callback_data: 'plan:m2' },
-   { text: `1 ወር · ETB ${money(PLANS.m1.etb)}`, callback_data: 'plan:m1' }],
+  [{ text: `3 ወር · ETB ${money(monthPrice('m3', offer))}`, callback_data: 'plan:m3' },
+   { text: `1 ወር · ETB ${money(monthPrice('m1', offer))}`, callback_data: 'plan:m1' }],
   ...(fromPanel ? [] : [[{ text: '🎁 መጀመሪያ በነጻ ልሞክር · Try free first', url: `${SITE_URL}/install` }]]),
 ];
 
 function payText(offer = null, plan = MAIN, price = null) {
   const p = PLANS[plan];
-  const amount = p ? p.etb : (price != null ? price : (offer && offer.discount > 0 ? offer.price : PRICE_ETB));
+  const full = p ? p.etb : PRICE_ETB;
+  const amount = price != null ? price : (offer && offer.discount > 0 ? offer.price : full);
   const term = p
     ? `📅 ${p.days} ቀን — ካረጋገጥን ቀን ጀምሮ · <i>${p.days} days from confirmation</i>\n`
     : plan === 'forever' ? '♾ ለዘለቄታው · <i>forever, one payment</i>\n'
       : '📅 1 ዓመት (365 ቀን) — ካረጋገጥን ቀን ጀምሮ · <i>1 year (365 days) from confirmation</i>\n';
-  const note = !p && amount < PRICE_ETB
+  const note = amount < full
     ? (offer && offer.discount > 0 && amount === offer.price
-      ? `🎁 የጓደኛ ቅናሽ · <i>friend discount</i> (<s>ETB ${money(PRICE_ETB)}</s>)\n`
+      ? `🎁 የጓደኛ ቅናሽ · <i>friend discount</i> (<s>ETB ${money(full)}</s>)\n`
       : '🔁 የከፈሉት ተቀንሷል · <i>what you already paid is deducted</i>\n')
     : '';
   return (
@@ -1129,6 +1162,11 @@ async function referralEligible(uid, mid, r, partnerUid) {
   if (partnerUid && partnerUid === String(uid)) return false;
   if (await isBuyer(uid)) return false;
   if (mid) {
+    // a computer that already bought is not a new customer, whatever Telegram
+    // account asks (a new account every month would get the discount every month)
+    const bought = await DB.prepare("SELECT 1 AS x FROM sales WHERE machine_id = ? AND status = 'sold' LIMIT 1")
+      .bind(String(mid).toLowerCase()).first();
+    if (bought) return false;
     const ownerUid = isPartnerKey(r.referrer_uid) ? partnerUid : r.referrer_uid;
     if (ownerUid) {
       const own = await DB.prepare('SELECT 1 AS x FROM customers WHERE uid = ? AND machine_id = ?')
@@ -1344,6 +1382,18 @@ async function partnerTerms(p) {
   };
 }
 
+// "1 month 450 / you earn 100" for every plan, from this partner's own terms.
+function partnerPlanRows(discount, reward) {
+  const main = { discount, reward, price: PRICE_ETB - discount };
+  const keys = [...Object.keys(PLANS).filter((k) => !PLANS[k].old), MAIN];
+  return keys.map((k) => ({ am: PLANS[k] ? PLANS[k].am : '1 ዓመት', en: PLANS[k] ? PLANS[k].en : '1 year', full: PLANS[k] ? PLANS[k].etb : PRICE_ETB, ...planOffer(main, k) }));
+}
+function partnerPlanText(discount, reward) {
+  return partnerPlanRows(discount, reward).map((x) =>
+    `• <b>${x.am} · ${x.en}</b> — ` + (x.discount > 0 ? `<s>${money(x.full)}</s> ` : '') + `${money(x.price)} ብር → ` +
+    `እርስዎ / you <b>${money(x.reward)} ብር</b>`).join('\n') + '\n';
+}
+
 function partnerTermsText(p) {
   return `friend −${money(p.discount_etb)} ብር · ${money(p.reward_etb)} ብር/sale` +
     (p.tier_after > 0 && p.tier_reward > 0 ? ` (${money(p.tier_reward)} after ${p.tier_after} sales)` : '');
@@ -1364,11 +1414,11 @@ async function showPartner(p, uid, chatId, messageId) {
   const acct = await partnerAccount(p);
   const hold = refTerms(await getSettings()).hold;
   const link = refLink(p.code);
-  const offer = pt.discount > 0
-    ? `👥 በሊንክዎ የሚገዙ <b>${money(pt.discount)} ብር ቅናሽ</b> ያገኛሉ፤ እርስዎ በእያንዳንዱ ሽያጭ <b>${money(pt.reward)} ብር</b> ያገኛሉ።\n` +
-      `<i>People who buy through your link get ${money(pt.discount)} ብር off; you earn ${money(pt.reward)} ብር per sale.</i>`
-    : `👥 በሊንክዎ በሚደረግ በእያንዳንዱ ሽያጭ <b>${money(pt.reward)} ብር</b> ያገኛሉ።\n` +
-      `<i>You earn ${money(pt.reward)} ብር for every sale through your link.</i>`;
+  const offer = (pt.discount > 0
+    ? '👥 በሊንክዎ የሚገዙ የሚከፍሉት፣ እና እርስዎ የሚያገኙት፦\n<i>What people pay through your link, and what you earn:</i>\n'
+    : '👥 በሊንክዎ በሚደረግ በእያንዳንዱ ሽያጭ የሚያገኙት፦\n<i>What you earn for every sale through your link:</i>\n') +
+    partnerPlanText(pt.discount, pt.reward) +
+    '<i>ቅናሹ ለአዲስ ደንበኞች የመጀመሪያ ግዢ ነው · the discount is for a new customer\'s first purchase.</i>';
   let tierLine = '';
   if (p.tier_after > 0 && p.tier_reward > 0) {
     tierLine = pt.tier
@@ -1591,9 +1641,9 @@ async function adminPartnerTerms(chatId, code, reward, discount, after, tierRewa
       ? ` · ${money(np.tier_reward)} ብር after ${np.tier_after} sales` : '';
     await sendText(np.uid,
       '🤝 <b>የአጋር ውሎችዎ ተሻሽለዋል · Your partner terms were updated</b>\n\n' +
-      `• በእያንዳንዱ ሽያጭ፦ <b>${money(np.reward_etb)} ብር</b>${tierAm}\n` +
-      `• ገዢዎች የሚያገኙት ቅናሽ፦ <b>${money(np.discount_etb)} ብር</b> (ETB ${money(PRICE_ETB - np.discount_etb)} ይከፍላሉ)\n` +
-      `<i>Per sale: ${money(np.reward_etb)} ብር${tierEn} · buyers get ${money(np.discount_etb)} ብር off (pay ETB ${money(PRICE_ETB - np.discount_etb)})</i>\n\n` +
+      `• በእያንዳንዱ የ1 ዓመት ሽያጭ፦ <b>${money(np.reward_etb)} ብር</b>${tierAm}\n` +
+      `• የ1 ዓመት ገዢዎች የሚያገኙት ቅናሽ፦ <b>${money(np.discount_etb)} ብር</b> (ETB ${money(PRICE_ETB - np.discount_etb)} ይከፍላሉ)\n` +
+      `<i>Per 1-year sale: ${money(np.reward_etb)} ብር${tierEn} · buyers get ${money(np.discount_etb)} ብር off (pay ETB ${money(PRICE_ETB - np.discount_etb)})</i>\n\n` +
       'ቀደም ያሉ ሽያጮች ሽልማታቸውን ይዘው ይቀጥላሉ።\n<i>Sales already made keep their rewards.</i>',
       [[{ text: '🤝 የአጋር ገጽ · Partner page', callback_data: 'ref:invite' }]]);
   }
@@ -2014,6 +2064,7 @@ async function adminPartnerCard(chatId, messageId, code) {
     `${who}\n` +
     `📅 Partner since ${fmtDate(p.created_at)}` + (f.last_sale ? ` · last sale ${fmtDate(f.last_sale)}` : '') + '\n' +
     `📋 Terms: <b>${money(p.reward_etb)} ብር</b>/sale · buyer −${money(p.discount_etb)} ብር (pays ETB ${money(PRICE_ETB - p.discount_etb)})${tierLine}\n` +
+    `   months: ${partnerPlanRows(f.pt.discount, f.pt.reward).slice(0, -1).map((x) => `${x.en} ${money(x.price)} → ${money(x.reward)} ብር`).join(' · ')}\n` +
     (f.acct
       ? `🏦 Bank: <code>${esc(f.acct.details)}</code> (${f.acct.byOwner ? 'entered by you' : 'updated'} ${fmtDate(f.acct.updated_at)})\n`
       : `🏦 Bank: ⚠️ no payout account yet — ${p.uid ? 'ask them (✉️) or' : ''} set it: <code>/partnerbank ${esc(p.code)} …</code>\n`) +
@@ -2528,12 +2579,12 @@ async function handleMessage(msg, env) {
   }
 
   // admin: the plan of an APPROVED order (owner 2026-11-28: a buyer chose the
-  // year, paid ETB 500, and was approved by mistake) → /setplan ORDERID m1|m2|y1
+  // year, paid ETB 500, and was approved by mistake) → /setplan ORDERID m1|m3|y1 (m2: the old 2 months)
   if (privateChat && isAdmin(user.id)) {
-    const sp = text.match(/^\/setplan\s+(\d+)\s+(m1|m2|y1)$/i);
+    const sp = text.match(/^\/setplan\s+(\d+)\s+(m1|m2|m3|y1)$/i);
     if (sp) { await setOrderPlan(chatId, user.id, sp[1], sp[2].toLowerCase()); return; }
     if (/^\/setplan\b/i.test(text)) {
-      await sendText(chatId, 'ℹ️ <code>/setplan ORDER m1</code> — change an approved order to 1 month (<code>m2</code> = 2 months, <code>y1</code> = 1 year). ' +
+      await sendText(chatId, 'ℹ️ <code>/setplan ORDER m1</code> — change an approved order to 1 month (<code>m3</code> = 3 months, <code>y1</code> = 1 year). ' +
         'The key gets the new end date (counted from the approval); the buyer\'s panel picks it up by itself.');
       return;
     }
@@ -2991,8 +3042,8 @@ function groupWelcomeNew(names, chatId) {
 }
 
 const GROUP_FAQ = {
-  price: () => `💰 <b>${PRICE}</b> ለ1 ዓመት — ወይም 1 ወር ETB ${money(PLANS.m1.etb)} · 2 ወር ETB ${money(PLANS.m2.etb)}። ዝማኔዎች በነጻ።\n` +
-    `<i>${PRICE} for 1 year — or 1 month ETB ${money(PLANS.m1.etb)} · 2 months ETB ${money(PLANS.m2.etb)}. Free updates.</i>\n\n` +
+  price: () => `💰 <b>${PRICE}</b> ለ1 ዓመት — ወይም 1 ወር ETB ${money(PLANS.m1.etb)} · 3 ወር ETB ${money(PLANS.m3.etb)}። ዝማኔዎች በነጻ።\n` +
+    `<i>${PRICE} for 1 year — or 1 month ETB ${money(PLANS.m1.etb)} · 3 months ETB ${money(PLANS.m3.etb)}. Free updates.</i>\n\n` +
     `🏦 ክፍያ በ @AmharicCaptionsBot ብቻ — ለ <b>${ACCT_NAME}</b>።\n` +
     `<i>Pay only through @AmharicCaptionsBot, to ${ACCT_NAME}.</i>`,
   trial: async () => {
@@ -3494,9 +3545,9 @@ const FAQ = {
     btn: '💰 ዋጋው ስንት ነው? · Price',
     text: () => `💰 <b>ዋጋ / Price</b>\n\n` +
       `• <b>1 ዓመት — ${PRICE}</b> ⭐\n` +
-      `• 1 ወር — ETB ${money(PLANS.m1.etb)}\n• 2 ወር — ETB ${money(PLANS.m2.etb)}\n` +
-      `<i>1 year ${PRICE} · 1 month ETB ${money(PLANS.m1.etb)} · 2 months ETB ${money(PLANS.m2.etb)}. ` +
-      'Start with a month — later take the year and what you paid for the months is deducted.</i>\n\n' +
+      `• 1 ወር — ETB ${money(PLANS.m1.etb)}\n• 3 ወር — ETB ${money(PLANS.m3.etb)}\n` +
+      `<i>1 year ${PRICE} · 1 month ETB ${money(PLANS.m1.etb)} · 3 months ETB ${money(PLANS.m3.etb)}. ` +
+      `Start with months — take the year within ${UPGRADE_DAYS} days and what you paid is deducted.</i>\n\n` +
       '✅ ለአንድ ኮምፒውተር · ዝማኔዎች በነጻ\n<i>For one computer · updates are free.</i>\n\n' +
       '🏦 ክፍያ በባንክ ዝውውር (CBE፣ አቢሲኒያ፣ ዘመን) — «ክፍያ» ይንኩ።\n<i>Bank transfer (CBE, Abyssinia, Zemen) — tap Pay.</i>',
     kb: () => [[{ text: '💳 ክፍያ · Pay', callback_data: 'menu:pay' }]],
@@ -3892,7 +3943,7 @@ async function startPanelPurchase(uid, chatId, mid, nonce) {
   if (offer && price === offer.price) await quoteOffer(uid, offer);
   await sendText(chatId,
     '🖥 <b>ኮምፒውተርዎ ተገናኝቷል ✅</b> — ምንም መጻፍ አያስፈልግም።\n<i>Your computer is connected — nothing to type.</i>\n\n' +
-    planMenuText(offer, price), planMenuKeyboard(true, price));
+    planMenuText(offer, price), planMenuKeyboard(true, price, offer));
 }
 
 // ── payment-screenshot fraud signals ────────────────────────────────────────
@@ -4079,12 +4130,12 @@ async function placeOrder(uid, chatId, uname, privateChat, s) {
   // Referral terms are locked onto the order now (price, discount, reward), so
   // changing the amounts or switching the programme off later never changes an
   // order in flight.
-  // Plans (1.10.12): a short plan has its own price and partner reward (no
-  // discount); Forever after a short plan costs what is left (no discount).
+  // Plans: the months have their own price, discount and reward (planOffer);
+  // the year after months costs what is left (no link discount).
   const upgrade = !PLANS[plan] && isTimedLicense(curLic);
   let offer = upgrade ? null : await orderOffer(uid, mid);
   if (offer && PLANS[plan]) {
-    offer = Object.assign({}, offer, { discount: 0, reward: PLANS[plan].reward, price: PLANS[plan].etb });
+    offer = planOffer(offer, plan);
   }
   let amountEtb = PLANS[plan] ? PLANS[plan].etb : upgrade ? await upgradePrice(mid) : PRICE_ETB;
   if (offer) {
@@ -4141,7 +4192,7 @@ async function placeOrder(uid, chatId, uname, privateChat, s) {
         ? `Machine ID: <code>${esc(mid)}</code>${s.nonce ? ' · 🖥 from the panel (activates itself)' : ''}\n`
         : '📱 <b>Paid from the phone</b> — no Machine ID; approving sends an activation code.\n') +
       `User: @${esc(uname)} (id ${esc(uid)})\nSource: ${privateChat ? 'DM' : 'Group'}\n` +
-      `📦 Plan: <b>${esc(planLabel(plan))}</b>${upgrade ? ' (upgrade — timed plans already paid are deducted)' : ''}\n` +
+      `📦 Plan: <b>${esc(planLabel(plan))}</b>${upgrade && amountEtb < PRICE_ETB ? ' (upgrade — the months just paid are deducted)' : ''}\n` +
       (offer ? `👥 <b>Referred${offer.partner ? ` via partner ${esc(offer.partner)}` : ''}</b> — expect <b>ETB ${money(amountEtb)}</b> (discount ${money(offer.discount)})\n` : '') +
       (flag ? `\n${esc(flag)}\n` : '') + '\n' +
       `✔ Check your bank app shows <b>ETB ${money(amountEtb)}</b> received, then Approve or Decline:`;
@@ -4770,13 +4821,39 @@ async function revokeMid(chatId, mid, revoke) {
 // that plan and its price (the sales numbers are right), the buyer is told in
 // the bot. Their panel takes the new key on its next check (validate: an
 // authentic key of THIS computer replaced by another one returns the new key).
+// A referred order keeps its link when its plan is changed: the price and the
+// reward of the new plan. null = not referred.
+async function setPlanTerms(o, plan) {
+  if (!o.referrer_uid) return null;
+  const main = { discount: 200, reward: 300, price: PRICE_ETB - 200 };
+  try {
+    if (isPartnerKey(o.referrer_uid)) {
+      const p = await partnerByCode(String(o.referrer_uid).slice('partner:'.length));
+      if (p) { const t = await partnerTerms(p); main.discount = t.discount; main.reward = t.reward; }
+    } else {
+      const g = refTerms(await getSettings()); main.discount = g.discount; main.reward = g.reward;
+    }
+  } catch (e) { /* the normal terms */ }
+  main.price = PRICE_ETB - main.discount;
+  return planOffer(main, plan);
+}
+async function saveSetPlanTerms(o, plan) {
+  const t = await setPlanTerms(o, plan);
+  if (!t) return;
+  try {
+    await DB.prepare('UPDATE orders SET discount_etb=?, reward_etb=? WHERE id=?').bind(t.discount, t.reward, o.id).run();
+    // a reward already paid out is never rewritten
+    await DB.prepare("UPDATE referral_rewards SET amount_etb=? WHERE order_id=? AND status='earned'").bind(t.reward, o.id).run();
+  } catch (e) { log('warn', 'setplan_terms_failed', { orderId: o.id, err: String((e && e.message) || e) }); }
+}
 async function setOrderPlan(chatId, adminUid, orderId, plan) {
   if (!(await requireUnlock(adminUid, chatId, null, 'Change a plan'))) return false;
   const o = await DB.prepare('SELECT * FROM orders WHERE id=?').bind(orderId).first();
   if (!o) { await sendText(chatId, `⚠️ Order <b>#${orderId}</b> not found.`); return false; }
   if (o.status !== 'approved') { await sendText(chatId, `⚠️ Order <b>#${orderId}</b> is ${esc(o.status)} — only an approved order. (Before approving, choose the plan in the bot or use /setexpiry.)`); return false; }
   const days = PLANS[plan] ? PLANS[plan].days : MAIN_DAYS;
-  const price = PLANS[plan] ? PLANS[plan].etb : PRICE_ETB;
+  const terms = await setPlanTerms(o, plan);
+  const price = terms ? terms.price : PLANS[plan] ? PLANS[plan].etb : PRICE_ETB;
   // the approval day in Ethiopian time (key_issued_at is UTC), like planExpiry
   const iss = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/.test(String(o.key_issued_at || '')) ? new Date(String(o.key_issued_at).replace(' ', 'T').slice(0, 19) + 'Z') : null;
   const eat = iss && !isNaN(iss.getTime()) ? new Date(iss.getTime() + 3 * 3600 * 1000) : null;
@@ -4794,6 +4871,7 @@ async function setOrderPlan(chatId, adminUid, orderId, plan) {
   const key = await keyFor(mid, expiry);
   await DB.prepare('UPDATE customers SET key=?, expiry=? WHERE machine_id=?').bind(key, expiry, mid).run();
   await DB.prepare('UPDATE orders SET plan=?, expiry=?, amount_etb=? WHERE id=?').bind(plan, expiry, price, orderId).run();
+  await saveSetPlanTerms(o, plan);
   try { await DB.prepare('UPDATE sales SET plan=?, amount_etb=? WHERE order_id=?').bind(plan, price, orderId).run(); } catch (e) {}
   try { await kvDel('val:' + mid + ':' + canonicalLicenseKey(c.key)); } catch (e) {}
   // the key it replaced may still be in the panel: validate hands it the new one
@@ -4838,6 +4916,7 @@ async function setCodePlan(chatId, adminUid, o, plan, expiry, price) {
     return false;
   }
   await DB.prepare('UPDATE orders SET plan=?, expiry=?, amount_etb=? WHERE id=?').bind(plan, expiry, price, orderId).run();
+  await saveSetPlanTerms(o, plan);
   try { await DB.prepare('UPDATE sales SET plan=?, amount_etb=? WHERE order_id=?').bind(plan, price, orderId).run(); } catch (e) {}
   await audit(adminUid, 'setplan', `#${orderId} ${code} ${plan} ${expiry}`);
   log('info', 'order_setplan', { orderId, code, plan, expiry });
@@ -5137,7 +5216,7 @@ async function adminHelp(chatId) {
     '<code>/revoke-mid ID</code> · <code>/unrevoke-mid ID</code> — kill / restore a key\n' +
     '<code>/revoke ORDER</code> · <code>/unrevoke ORDER</code> — same, by order number\n' +
     '<code>/setexpiry ORDER YYYYMMDD</code> — time-limited key (before approving)\n' +
-    '<code>/setplan ORDER m1</code> — change an APPROVED order to 1 month (m2, y1); a phone order too, before its code is used\n\n' +
+    '<code>/setplan ORDER m1</code> — change an APPROVED order to 1 month (m3, y1); a phone order too, before its code is used\n\n' +
     '<b>Partners</b>\n' +
     '<code>/partner CODE name</code> — new partner · <code>/partners</code> — list\n' +
     '<code>/partnerterms CODE reward discount</code> — their amounts\n' +
@@ -5870,8 +5949,8 @@ async function nudgeTrialDone(mid) {
   if (!r || !r.meta || r.meta.changes < 1) return;
   await sendText(g.uid,
     '🎬 <b>ነጻ ደቂቃዎችዎን ተጠቅመዋል።</b>\n' +
-    `ውጤቱ ከወደዱት፦ 1 ወር ETB ${money(PLANS.m1.etb)} · 2 ወር ETB ${money(PLANS.m2.etb)} · 1 ዓመት ETB ${money(PRICE_ETB)}።\n` +
-    `<i>You have used your free minutes. If you liked the result: 1 month ETB ${money(PLANS.m1.etb)} · 2 months ETB ${money(PLANS.m2.etb)} · 1 year ETB ${money(PRICE_ETB)}.</i>`,
+    `ውጤቱ ከወደዱት፦ 1 ወር ETB ${money(PLANS.m1.etb)} · 3 ወር ETB ${money(PLANS.m3.etb)} · 1 ዓመት ETB ${money(PRICE_ETB)}።\n` +
+    `<i>You have used your free minutes. If you liked the result: 1 month ETB ${money(PLANS.m1.etb)} · 3 months ETB ${money(PLANS.m3.etb)} · 1 year ETB ${money(PRICE_ETB)}.</i>`,
     trialBuyKb());
 }
 
@@ -5895,8 +5974,8 @@ async function remindTrialWeek() {
       if (ended) {
         await sendText(g.uid,
           '⌛ <b>የነጻ ሙከራ ጊዜዎ አብቅቷል።</b>\n' +
-          `ካፕሽኖቹ ከወደዱት፦ 1 ወር ETB ${money(PLANS.m1.etb)} · 2 ወር ETB ${money(PLANS.m2.etb)} · 1 ዓመት ETB ${money(PRICE_ETB)}።\n` +
-          `<i>Your free trial time has ended. If you liked the captions: 1 month ETB ${money(PLANS.m1.etb)} · 2 months ETB ${money(PLANS.m2.etb)} · 1 year ETB ${money(PRICE_ETB)}.</i>`,
+          `ካፕሽኖቹ ከወደዱት፦ 1 ወር ETB ${money(PLANS.m1.etb)} · 3 ወር ETB ${money(PLANS.m3.etb)} · 1 ዓመት ETB ${money(PRICE_ETB)}።\n` +
+          `<i>Your free trial time has ended. If you liked the captions: 1 month ETB ${money(PLANS.m1.etb)} · 3 months ETB ${money(PLANS.m3.etb)} · 1 year ETB ${money(PRICE_ETB)}.</i>`,
           trialBuyKb());
       } else {
         await sendText(g.uid,
@@ -5909,7 +5988,7 @@ async function remindTrialWeek() {
 }
 
 // 3 days before a timed license ends, and on the day it ends: one message
-// each, with Renew buttons: 1 month · 2 months · 1 year (6-hourly cron).
+// each, with Renew buttons: 1 month · 3 months · 1 year (6-hourly cron).
 async function remindRenewals() {
   try {
     const today = ymd(todayEatDate());
@@ -5931,11 +6010,11 @@ async function remindRenewals() {
         (ended
           ? '⌛ <b>ፈቃድዎ አብቅቷል።</b>\n<i>Your license has ended.</i>\n\n'
           : `⏳ <b>ፈቃድዎ ${lastDay(r.expiry)} ያበቃል።</b>\n<i>Your license ends on ${lastDay(r.expiry)}.</i>\n\n`) +
-        'ለመቀጠል ያድሱ — 1 ወር፣ 2 ወር ወይም 1 ዓመት (በወር ዝቅተኛው ዋጋ)።\n' +
-        '<i>Renew to keep going — 1 month, 2 months or 1 year (the lowest price per month).</i>',
+        'ለመቀጠል ያድሱ — 1 ወር፣ 3 ወር ወይም 1 ዓመት (በወር ዝቅተኛው ዋጋ)።\n' +
+        '<i>Renew to keep going — 1 month, 3 months or 1 year (the lowest price per month).</i>',
         [
           [{ text: `🔁 1 ወር · ETB ${money(PLANS.m1.etb)}`, callback_data: `renew:m1:${r.machine_id}` },
-           { text: `2 ወር · ETB ${money(PLANS.m2.etb)}`, callback_data: `renew:m2:${r.machine_id}` }],
+           { text: `3 ወር · ETB ${money(PLANS.m3.etb)}`, callback_data: `renew:m3:${r.machine_id}` }],
           [{ text: `⭐ 1 ዓመት · 1 year · ETB ${money(up)}`, callback_data: `renew:y1:${r.machine_id}` }],
         ]);
     }
@@ -6574,12 +6653,13 @@ async function handleCallback(cb) {
     const parts = data.split(':');
     const plan = PLANS[parts[1]] ? parts[1] : MAIN;   // (an old 'plan:forever' button: the year)
     let known = await getFsm(fromUid);
-    if (data === 'plan:menu') {
+    const retired = !!(PLANS[parts[1]] && PLANS[parts[1]].old);   // a 2-months button in an old message: choose again
+    if (data === 'plan:menu' || (retired && parts[0] === 'plan')) {
       const mm = known && known.mid;
       const off = await referralOffer(fromUid, mm);
       const fp = await planPrice(MAIN, off, mm);
       const mt = planMenuText(off, fp);
-      const mk = planMenuKeyboard(!!(known && known.nonce), fp);
+      const mk = planMenuKeyboard(!!(known && known.nonce), fp, off);
       const rr = await editText(chatId, messageId, mt, mk);
       if (!rr || !rr.ok) await sendText(chatId, mt, mk);
       return;
@@ -6597,12 +6677,18 @@ async function handleCallback(cb) {
     } else if (!(known && known.step === 'payout')) {
       await setFsm(fromUid, { step: 'photo', mid: known && known.mid, nonce: known && known.nonce, hint: 1 });
     }
-    await setPlan(fromUid, plan);
     const mid = known && known.mid;
-    const offer = plan === MAIN ? await referralOffer(fromUid, mid) : null;
+    if (retired) {
+      const up = await planPrice(MAIN, null, mid);
+      await sendText(chatId, planMenuText(null, up), planMenuKeyboard(true, up));
+      return;
+    }
+    await setPlan(fromUid, plan);
+    const offer = await referralOffer(fromUid, mid);
+    const shown = planOffer(offer, plan);
     const price = await planPrice(plan, offer, mid);
-    if (offer && price === offer.price) await quoteOffer(fromUid, offer);
-    const pt = payText(offer, plan, price);
+    if (offer && price === shown.price) await quoteOffer(fromUid, offer);   // (the year's terms: the months follow from them)
+    const pt = payText(shown, plan, price);
     const kb = payKeyboard(!!(known && known.nonce), plan);
     const r = parts[0] === 'plan' ? await editText(chatId, messageId, pt, kb) : null;
     if (!r || !r.ok) await sendText(chatId, pt, kb);
@@ -6633,7 +6719,7 @@ async function handleCallback(cb) {
       const payPrice = await planPrice(MAIN, payOffer, known && known.mid);
       if (payOffer && payPrice === payOffer.price) await quoteOffer(fromUid, payOffer);
       const pt = planMenuText(payOffer, payPrice);
-      const kb = planMenuKeyboard(!!(known && known.nonce), payPrice);
+      const kb = planMenuKeyboard(!!(known && known.nonce), payPrice, payOffer);
       const r = await editText(chatId, messageId, pt, kb);
       // Same fallback as showMenu: an edit that fails must not leave the buyer
       // staring at an unchanged screen after tapping Pay.

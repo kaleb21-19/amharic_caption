@@ -662,7 +662,21 @@ To turn it on:
    **Delete messages** and **Manage topics** (Manage topics lets it post the welcome
    in the closed Announcements topic). Nothing else is needed.
 
-## Plans: 1 month · 2 months · Forever (migration 0028, 1.10.12)
+## Plans since 1.95.22: 1 month 500 · 3 months 1,200 · 1 year 2,500
+
+No migration. **`npm.cmd run deploy` first, then merge** (the panel and website
+show the prices the bot must already charge).
+
+- Link price / partner reward: 450 / 100, 1,100 / 200, 2,300 / 300. The months
+  never give more than the terms set for that partner.
+- The discount is for a first purchase, once per Telegram account and computer
+  (a phone order has no computer yet, so only the account is checked there).
+- The year deducts only the latest months payment, within 14 days. Months
+  bought before `AMH_PLAN_RULES_FROM` (default 2026-12-12) keep the old rule for
+  30 days.
+- 2 months are no longer offered; those sold keep their time.
+
+## Plans until 1.95.21: 1 month · 2 months · Forever (migration 0028, 1.10.12)
 
 Order: `npm.cmd run migrate` (adds orders.plan, sales.plan,
 customers.renew_nudged), then `npm.cmd run deploy`, then merge.

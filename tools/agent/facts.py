@@ -39,6 +39,7 @@ def main():
     w = read("tools/telegram-worker/src/worker.js")
     forever = re.search(r'AMH_PRICE_ETB = "(\d+)"', read("tools/telegram-worker/wrangler.toml"))
     plans = re.findall(r"(m\d): \{ days: (\d+), etb: (\d+), reward: (\d+)", w)
+    plans = [x for x in plans if not re.search(x[0] + r": \{[^}]*old: true", w)]   # no longer offered
     st = read("amh_styles.py")
     styles = re.search(r"STYLES = \(([^)]*)\)", st, re.S).group(1)
     styles = re.findall(r'"(\w+)"', styles)

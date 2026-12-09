@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.21';
+const APP_VERSION = '1.95.22';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.22': {
+    banner: {
+      am: '⬆ 💳 አዲስ የ3 ወር ፈቃድ በ1,200 ብር — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ 💳 New: a 3-month license for ETB 1,200 — your license stays the same.',
+    },
+    items: [
+      { am: '💳 3 ወር በ1,200 ብር — በ2 ወሩ ምትክ', en: '💳 3 months for ETB 1,200, in place of the 2 months' },
+      { am: '✅ ቀደም ብለው የገዙት ፈቃድ ሙሉ ጊዜውን ይሠራል', en: '✅ A license you already bought runs its full time' },
+      { am: '⭐ በወር ጀምረው በ14 ቀን ውስጥ ወደ 1 ዓመት ካሳደጉ የከፈሉት ይቀነሳል', en: '⭐ Start with months; move to 1 year within 14 days and what you paid is deducted' },
+      { am: '🎁 በአጋር ሊንክ ሲገዙ በሁሉም ፕላኖች ቅናሽ አለ', en: '🎁 Buying through a partner’s link: a discount on every plan' },
+    ],
+  },
   '1.95.21': {
     banner: {
       am: '⬆ 🎬 ስቱዲዮው ብዙ ቪዲዮዎችን፣ ፎቶዎችንና ሽግግሮችን እንደ ፕሮፌሽናል ያስተናግዳል — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
@@ -3694,7 +3706,7 @@ function renderRenewBox() {
   const t = document.getElementById('renewTitle');
   if (t) t.textContent = title;
   const s = document.getElementById('renewSub');
-  if (s) s.textContent = L('Renew in Telegram: 1 month, 2 months or 1 year (the lowest price per month). This panel updates itself.');
+  if (s) s.textContent = L('Renew in Telegram: 1 month, 3 months or 1 year (the lowest price per month). This panel updates itself.');
   const b = document.getElementById('renewBtn');
   if (b) b.textContent = L('🔁 Renew');
 }
