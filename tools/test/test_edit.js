@@ -998,4 +998,20 @@ test('1.94.63 E2b: a caption height dragged in the shape of the project is not c
   const o = { y: 0.5 }; E.capsOptsFor(o, '16:9', '9:16'); assert.strictEqual(o.y, 0.5, 'the options of the project are not changed');
 });
 
+test('1.95.12: a phone clip in a wide edit - Fill / Whole / Blurred back, same in preview maths and export', () => {
+  const m = { idx: 0, video: true, audio: true, w: 1080, h: 1920, dur: 10 };
+  const fill = E.placement(m, {}, 1920, 1080);
+  assert.strictEqual(fill.sw, 1920, 'Fill: as wide as the frame (cut top and bottom)');
+  const blur = E.placement(m, { fit: 'blur' }, 1920, 1080);
+  assert.deepStrictEqual([blur.sw, blur.sh, blur.x], [608, 1080, 656], 'Blurred back: the whole picture, in the middle');
+  assert.deepStrictEqual(E.placement(m, { fit: 'contain' }, 1920, 1080), blur, 'Whole: the same place');
+  assert.strictEqual(E.rfOn({ rf: { mode: 'center' }, fit: 'blur' }), false, 'no face framing on a whole picture');
+  assert.strictEqual(E.rfOn({ rf: { mode: 'center' } }), true);
+  const g = E.editGraph([{ id: 'a', m: 'p', in: 0, out: 10, fit: 'blur' }], { p: m }, '16:9', 30, [], {}).graph;
+  assert.ok(/split=2\[sa0\]\[sb0\]/.test(g) && /boxblur/.test(g) && /\[b0\]\[s0\]overlay=656:0/.test(g), 'export: the blurred copy behind the whole picture');
+  assert.ok(!/color=c=black:s=1920x1080:r=30:d=10\[b0\]/.test(g), 'no black frame under it');
+  const g2 = E.editGraph([{ id: 'a', m: 'p', in: 0, out: 10 }], { p: m }, '16:9', 30, [], {}).graph;
+  assert.ok(!/boxblur/.test(g2) && /color=c=black/.test(g2), 'Fill: as before');
+});
+
 console.log('ALL PASS  (' + passed + ' tests)');

@@ -877,7 +877,8 @@
     const pd = picOn(clip) ? picDims(media, clip, W, H) : null;
     const mw = pd ? pd.w : (media.w || W), mh = pd ? pd.h : (media.h || H);
     const fit = clip.fit || (media.image ? 'contain' : 'cover');
-    const k = (fit === 'contain' ? Math.min(W / mw, H / mh) : Math.max(W / mw, H / mh)) * (Number(clip.scale) || 1);
+    // 1.95.12: 'blur' = the whole picture (as contain) on a blurred copy of itself
+    const k = (fit === 'contain' || fit === 'blur' ? Math.min(W / mw, H / mh) : Math.max(W / mw, H / mh)) * (Number(clip.scale) || 1);
     const sw = Math.max(2, Math.round(mw * k / 2) * 2), sh = Math.max(2, Math.round(mh * k / 2) * 2);
     return { sw, sh, x: Math.round((W - sw) / 2 + (Number(clip.x) || 0) * W), y: Math.round((H - sh) / 2 + (Number(clip.y) || 0) * H) };
   }
@@ -956,7 +957,7 @@
     return { cx, cy, win };
   }
   // (1.72: a cropped or turned clip is not face-framed — the faces were found in the whole picture)
-  const rfOn = (c) => !!(c && c.rf && c.rf.mode && c.rf.mode !== 'off' && !picOn(c));
+  const rfOn = (c) => !!(c && c.rf && c.rf.mode && c.rf.mode !== 'off' && !picOn(c) && (!c.fit || c.fit === 'cover'));
   // the picture's place at file second s ({ sw, sh, x, y }), framed
   function rfPlace(m, c, W, H, s) {
     if (!rfOn(c)) return placement(m, c, W, H);
@@ -2464,8 +2465,18 @@
         const p = placement(m, c, W, H);
         const rx = rfOn(c) ? rfExpr(m, c, W, H, tin, holdA, k) : null;      // 📱 framed (1.63)
         const hold = (holdA > 0.001 || holdB > 0.001) ? ',tpad=' + [holdA > 0.001 ? 'start_mode=clone:start_duration=' + holdA : '', holdB > 0.001 ? 'stop_mode=clone:stop_duration=' + holdB : ''].filter(Boolean).join(':') : '';
-        parts.push('[' + m.idx + ':v]trim=start=' + tin + ':end=' + tout + ',setpts=' + (k === 1 ? 'PTS-STARTPTS' : '(PTS-STARTPTS)/' + r3(k)) + ',fps=' + fps + hold + picFilter(m, c) + ',scale=' + p.sw + ':' + p.sh + ',setsar=1' + colorFilter(c.col) + '[s' + i + ']');
-        parts.push('color=c=black:s=' + W + 'x' + H + ':r=' + fps + ':d=' + d + '[b' + i + ']');
+        const src = '[' + m.idx + ':v]trim=start=' + tin + ':end=' + tout + ',setpts=' + (k === 1 ? 'PTS-STARTPTS' : '(PTS-STARTPTS)/' + r3(k)) + ',fps=' + fps + hold + picFilter(m, c);
+        if (c.fit === 'blur') {
+          // 1.95.12 Blurred back: the same frames, filling the frame, blurred
+          // small (fast even from 4K) and scaled back up, behind the whole picture
+          const bw = evenN(W / 8), bh = evenN(H / 8);
+          parts.push(src + colorFilter(c.col) + ',split=2[sa' + i + '][sb' + i + ']');
+          parts.push('[sa' + i + ']scale=' + p.sw + ':' + p.sh + ',setsar=1[s' + i + ']');
+          parts.push('[sb' + i + ']scale=' + bw + ':' + bh + ':force_original_aspect_ratio=increase,crop=' + bw + ':' + bh + ',boxblur=6:2,scale=' + W + ':' + H + ',setsar=1,eq=brightness=-0.06[b' + i + ']');
+        } else {
+          parts.push(src + ',scale=' + p.sw + ':' + p.sh + ',setsar=1' + colorFilter(c.col) + '[s' + i + ']');
+          parts.push('color=c=black:s=' + W + 'x' + H + ':r=' + fps + ':d=' + d + '[b' + i + ']');
+        }
         parts.push('[b' + i + '][s' + i + ']overlay=' + (rx ? "'" + rx.x + "':'" + rx.y + "'" : p.x + ':' + p.y) + ':shortest=1,format=yuv420p[v' + i + ']');
       } else {
         parts.push('color=c=black:s=' + W + 'x' + H + ':r=' + fps + ':d=' + d + ',format=yuv420p[v' + i + ']');
