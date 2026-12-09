@@ -28,6 +28,24 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 STAGE="${ROOT}/tools/stage"
 
+# 1.95.21: a GitHub build image without `unzip` or `file` stopped build-win
+# with exit 127 ("command not found"). Python's own zipfile / a header read
+# stand in, only when the real command is missing (tools/ci_fallbacks.py).
+HOSTPY=""
+for c in python3 python py; do     # (Windows' python3 may be the Store's empty stand-in)
+  if command -v "$c" >/dev/null 2>&1 && "$c" -c "import zipfile" >/dev/null 2>&1; then HOSTPY="$(command -v "$c")"; break; fi
+done
+if [[ -n "$HOSTPY" ]]; then
+  if ! command -v unzip >/dev/null 2>&1; then
+    echo "  [note] no unzip on this machine - using Python's zipfile"
+    unzip() { "$HOSTPY" "$ROOT/tools/ci_fallbacks.py" unzip "$@"; }
+  fi
+  if ! command -v file >/dev/null 2>&1; then
+    echo "  [note] no file command on this machine - reading the binary header with Python"
+    file() { "$HOSTPY" "$ROOT/tools/ci_fallbacks.py" file "$@"; }
+  fi
+fi
+
 PBS_RELEASE="20260825"
 PBS_BASE="https://github.com/astral-sh/python-build-standalone/releases/download/${PBS_RELEASE}"
 

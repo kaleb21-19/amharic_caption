@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.20';
+const APP_VERSION = '1.95.21';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.21': {
+    banner: {
+      am: '⬆ 🎬 ስቱዲዮው ብዙ ቪዲዮዎችን፣ ፎቶዎችንና ሽግግሮችን እንደ ፕሮፌሽናል ያስተናግዳል — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ 🎬 The Studio now handles several videos, photos and transitions like a pro editor — your license stays the same.',
+    },
+    items: [
+      { am: '📱 የስልክ ቪዲዮና ፎቶ በሰፊ ቪዲዮ ውስጥ፦ «የደበዘዘ ዳራ» በራሱ ይመረጣል', en: '📱 A phone video or photo in a wide edit gets a «Blurred back» by itself' },
+      { am: '🔀 ሽግግሮች፦ ድምፁ በእኩል ኃይል ይቀላቀላል፣ ቅድመ እይታው እንደ ኤክስፖርቱ ይሰማል', en: '🔀 Transitions: the sound blends at constant power, the preview sounds like the export' },
+      { am: '🎚 «የክሊፖቹን ድምፅ እኩል አድርግ»፦ ስልክና ካሜራ በአንድ ጠቅታ እኩል ይሰማሉ', en: '🎚 «Even out the clips»: phone and camera sound alike in one click' },
+      { am: '⚡ ደካማ ኮምፒውተር ላይ ቅድመ እይታው ለስላሳ ይሆናል፤ 📄 ያለዎትን .srt ይጠቀሙ', en: '⚡ A smooth preview on slower PCs; 📄 use the .srt captions you already have' },
+    ],
+  },
   '1.95.20': {
     banner: {
       am: '⬆ 📄 ያለዎትን የ.srt ካፕሽን በስቱዲዮ ውስጥ ይጠቀሙ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
