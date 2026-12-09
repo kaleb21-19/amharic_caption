@@ -664,26 +664,48 @@
   stage.appendChild(mainLayer);
   // 1.95.12 Blurred back: the main clip's own frame, drawn small and blurred
   // behind it (no second video to keep in step - the export does the same)
-  const mainBg = document.createElement('canvas');
-  mainBg.className = 'ed-mainbg'; mainBg.width = 64; mainBg.height = 36; mainBg.style.display = 'none';
-  mainLayer.appendChild(mainBg);
-  const bgCtx = mainBg.getContext('2d');
-  function syncBg() {
-    const c = L()[cur] || L()[0];
-    const v = V();
+  // (one for each player: during a transition the other clip has its own,
+  // moving and fading with it - as the export mixes the whole frames)
+  const mkBg = () => {
+    const c = document.createElement('canvas');
+    c.className = 'ed-mainbg'; c.width = 64; c.height = 36; c.style.display = 'none';
+    mainLayer.appendChild(c);
+    return c;
+  };
+  const mainBg = mkBg(), mainBgB = mkBg();
+  function drawBg(cv, v, c) {
     const on = !!(c && c.fit === 'blur' && v && media[c.m] && media[c.m].video);
-    if (!on) { if (mainBg.style.display !== 'none') mainBg.style.display = 'none'; return; }
+    if (!on) { if (cv.style.display !== 'none') cv.style.display = 'none'; return; }
     const { w: W, h: H } = E.canvasSize(fmt);
     const bw = 64, bh = Math.max(2, Math.round(64 * H / W));
-    if (mainBg.height !== bh) mainBg.height = bh;
+    if (cv.height !== bh) cv.height = bh;
     if (v.readyState >= 2 && v.videoWidth) {
       const k = Math.max(bw / v.videoWidth, bh / v.videoHeight);
       const sw = bw / k, sh = bh / k;
-      try { bgCtx.drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, 0, 0, bw, bh); } catch (e) {}
+      try { cv.getContext('2d').drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, 0, 0, bw, bh); } catch (e) {}
     }
-    mainBg.style.filter = (v.style.filter ? v.style.filter + ' ' : '') + 'blur(' + Math.round(Math.max(6, (stageW() || 400) / 40)) + 'px) brightness(0.88)';
-    if (mainBg.style.display) mainBg.style.display = '';
+    cv.style.filter = (v.style.filter ? v.style.filter + ' ' : '') + 'blur(' + Math.round(Math.max(6, (stageW() || 400) / 40)) + 'px) brightness(0.88)';
+    if (cv.style.display) cv.style.display = '';
   }
+  function syncBg() {
+    drawBg(mainBg, V(), L()[cur] || L()[0]);
+    drawBg(mainBgB, vB, vB.style.display !== 'none' ? vB._clip : null);
+  }
+  // the blurred backs follow their clip's part of a transition
+  function bgFx(eA, eB, type, prog, W) {
+    const v = V();
+    const bA = eA === v ? mainBg : mainBgB, bB = eB === v ? mainBg : mainBgB;
+    const SC = ' scale(1.08)';
+    [bA, bB].forEach((b) => { b.style.opacity = ''; b.style.transform = ''; b.style.clipPath = ''; });
+    bB.style.zIndex = 2; bA.style.zIndex = 1;
+    if (type === 'fade') bB.style.opacity = prog;
+    else if (type === 'fadeblack' || type === 'fadewhite') { bA.style.opacity = prog < 0.5 ? 1 - 2 * prog : 0; bB.style.opacity = prog < 0.5 ? 0 : 2 * prog - 1; }
+    else if (type === 'slideleft') { bA.style.transform = 'translateX(' + (-prog * W) + 'px)' + SC; bB.style.transform = 'translateX(' + ((1 - prog) * W) + 'px)' + SC; }
+    else if (type === 'wipeleft') bB.style.clipPath = 'inset(0 0 0 ' + ((1 - prog) * 100) + '%)';
+    else if (type === 'circleopen') bB.style.clipPath = 'circle(' + (prog * 75) + '% at 50% 50%)';
+    else if (type === 'zoomin') { bA.style.zIndex = 2; bB.style.zIndex = 1; bA.style.transform = 'scale(' + (1.08 * (1 + prog)) + ')'; bA.style.opacity = 1 - prog; }
+  }
+  function bgFxOff() { [mainBg, mainBgB].forEach((b) => { b.style.opacity = ''; b.style.transform = ''; b.style.clipPath = ''; b.style.zIndex = ''; }); }
   const vB = document.createElement('video');           // the other clip, during a transition
   vB.className = 'ed-vb'; vB.muted = true; vB.playsInline = true; vB.preload = 'auto'; vB.style.display = 'none';
   mainLayer.appendChild(vB);
@@ -1225,6 +1247,8 @@
     if (!hit) {
       if (vB.style.display !== 'none') { vB.style.display = 'none'; if (!vB.paused) vB.pause(); }
       resetFx(v); mainLayer.style.background = '';
+      bgFxOff();
+      if (mainBgB.style.display !== 'none') mainBgB.style.display = 'none';
       return;
     }
     const A = LL[hit.i - 1], B = LL[hit.i], cut = B.s, h = hit.d / 2;
@@ -1235,6 +1259,7 @@
     if (!om) return;
     const want = showB ? Math.max(0, B.in - (cut - t) * E.speedOf(B)) : Math.min(om.dur || Infinity, A.out + (t - cut) * E.speedOf(A));
     if (vB.dataset.m !== oc.m) { vB.dataset.m = oc.m; srcOf(vB, oc.m); }
+    vB._clip = oc;
     vB.style.display = '';
     vB.style.visibility = om.video ? '' : 'hidden';
     placeEl(vB, oc);
@@ -1254,6 +1279,8 @@
     else if (type === 'wipeleft') eB.style.clipPath = 'inset(0 0 0 ' + ((1 - prog) * 100) + '%)';
     else if (type === 'circleopen') eB.style.clipPath = 'circle(' + (prog * 75) + '% at 50% 50%)';
     else if (type === 'zoomin') { eA.style.zIndex = 2; eB.style.zIndex = 1; eA.style.transform = withPic(eA, 'scale(' + (1 + prog) + ')'); eA.style.opacity = 1 - prog; }
+    bgFx(eA, eB, type, prog, W);
+    drawBg(mainBgB, vB, oc);
   }
   // ♪ the music: one hidden <audio> per music item, at its time, with its
   // fades and ducked while a caption is on (the export ducks by the voice)
@@ -3862,7 +3889,8 @@
       const ar = el('div', 'st-row');
       ar.appendChild(btn('st-btn', '⧓ ' + tx('ለሁሉም ቁርጦች', 'Apply to all cuts'), '', () => change('transition', () => {
         const tr = clips[i].tr;
-        clips = clips.map((x, k) => (k ? Object.assign({}, x, { tr: Object.assign({}, tr) }) : x));
+        // (1.95.13: never inside a 🎢 speed ramp - its pieces are one shot)
+        clips = clips.map((x, k) => (k && !(x.ramp && clips[k - 1].ramp && x.ramp.g === clips[k - 1].ramp.g) ? Object.assign({}, x, { tr: Object.assign({}, tr) }) : x));
       })));
       ar.appendChild(btn('st-btn', '▶ ' + tx('አሳይ', 'Preview'), '', () => { const LL = L(); seek(Math.max(0, LL[i].s - 1.2)).then(() => play()); }));
       clipPane.appendChild(ar);
@@ -3901,6 +3929,13 @@
     const look = { layout: 'full', ain: 'fade', aout: 'fade', ad: 0.35, mot: m && m.image ? 'in' : 'none' };
     LOOK_KEYS.forEach((k) => { if (s[k] != null) look[k] = s[k]; });
     if (m && !m.image && look.mot !== 'none' && !s.motVideo) look.mot = 'none';      // motion is for photos unless chosen for videos
+    // 1.95.13: a phone (tall) B-roll over a wide video - Full screen cut off
+    // two thirds of it; it shows whole, on its own blur (and the other way)
+    if (look.layout === 'full' && m && m.w && m.h) {
+      const { w: W, h: H } = E.canvasSize(fmt);
+      const r = (W / H) / (m.w / m.h);
+      if (r > 1.25 || r < 0.6) look.layout = 'blur';
+    }
     return look;
   }
   function rememberBroll(o) {

@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.12';
+const APP_VERSION = '1.95.13';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.13': {
+    banner: {
+      am: '⬆ 🎬 ሽግግሮችና B-roll በቅድመ እይታው እንደ ውጤቱ ይታያሉ — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ 🎬 Transitions and B-roll look in the preview as they export — your license stays the same.',
+    },
+    items: [
+      { am: '⧓ ሽግግር ወደ ደብዛዛ-ጀርባ ክሊፕ ሲገባ ጀርባውም አብሮ ይደበዝዛል — ድንገት አይዘልም', en: '⧓ A transition into a Blurred back clip fades its blur in too — no jump at the cut' },
+      { am: '🎞 የስልክ B-roll በሰፊ ቪዲዮ ላይ ሙሉ ይታያል፣ ጀርባው ደብዝዞ', en: '🎞 A phone B-roll over a wide video shows whole, on its own blur' },
+      { am: '🖼 የቪዲዮ B-roll «ደብዛዛ ጀርባ» በቅድመ እይታው ጥቁር አይሆንም', en: '🖼 A video B-roll on «Blurred back» is no longer black at the sides in the preview' },
+      { am: '🎢 «ለሁሉም ቁርጦች» ሽግግር የፍጥነት ለውጥን አያበላሽም', en: '🎢 «Apply to all cuts» no longer breaks a speed ramp' },
+    ],
+  },
   '1.95.12': {
     banner: {
       am: '⬆ 🎬 ብዙ ቪዲዮና ፎቶ በአንድ ላይ — ስልክ ቪዲዮ አይቆረጥም — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
