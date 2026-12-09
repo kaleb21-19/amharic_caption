@@ -228,6 +228,60 @@
       else log(tx('ይህ ፋይል በቅድመ እይታ ላይታይ ይችላል — ኤክስፖርቱ ግን ይሰራል፦ ', 'This file may not show in the preview — the export still works: ') + m.name);
     });
   }
+  // ── ⚡ light preview copies (1.95.17) ───────────────────────────────────
+  // A slow PC drops frames on 4K / 60 fps / big phone files. While playing,
+  // the preview counts the frames it dropped; more than 15 % over 3 s and the
+  // project's big videos each get a 540p copy (key frame every half second,
+  // so scrubbing is quick too), made one at a time in the background. The
+  // preview switches to each copy when it is ready - the export always reads
+  // the original files, in full quality. Automatic: nothing to learn.
+  let lag = null, lightOn = false;
+  const lightQ = [];
+  let lightBusy = false;
+  const hasPv = (m) => { try { return !!m.pv && fs.existsSync(m.pv); } catch (e) { return false; } };
+  const bigVideo = (m) => !!m && m.video && !m.image && !m.made && Math.min(m.w || 0, m.h || 0) > 600;
+  const lightPath = (m) => path.join(os.tmpdir(), 'amh_light_' + crypto.createHash('sha1').update(m.path + '|' + (m.dur || 0)).digest('hex').slice(0, 12) + '.mp4');
+  function watchLag() {
+    const v = V();
+    if (lightOn || !playing || !v || !v.getVideoPlaybackQuality || v.paused) { lag = null; return; }
+    const id = v.dataset.m, m = media[id];
+    // (a light copy on show is small; a remembered one may be gone - temp clean-up)
+    if (!bigVideo(m) || (v.videoWidth && Math.min(v.videoWidth, v.videoHeight) <= 600)) { lag = null; return; }
+    const q = v.getVideoPlaybackQuality(), now = performance.now();
+    if (!lag || lag.id !== id || lag.v !== v || q.totalVideoFrames < lag.n) { lag = { id, v, t: now, d: q.droppedVideoFrames, n: q.totalVideoFrames }; return; }
+    if (now - lag.t < 3000) return;
+    const d = q.droppedVideoFrames - lag.d, n = q.totalVideoFrames - lag.n;
+    lag = null;
+    if (n >= 30 && d / n > 0.15) lightPreview();
+  }
+  function lightPreview() {
+    if (lightOn) return;
+    lightOn = true;
+    const ids = Object.keys(media).filter((id) => bigVideo(media[id]) && !hasPv(media[id]) && !OFFLINE[id]);
+    // the clip on show first, then the timeline's order
+    const order = L().map((c) => c.m).concat(ovl.map((o) => o.m), ids);
+    order.forEach((id) => { if (ids.indexOf(id) >= 0 && lightQ.indexOf(id) < 0) lightQ.push(id); });
+    if (!lightQ.length) return;
+    hint.textContent = '⚡ ' + tx('ቅድመ እይታው በዚህ ኮምፒውተር ይቆራረጣል — ቀላል የቅድመ እይታ ቅጂዎችን በማዘጋጀት ላይ (ኤክስፖርቱ ሙሉ ጥራት ይቀራል)', 'The preview stutters on this PC — making light preview copies (the export keeps full quality)');
+    setTimeout(() => { if (/⚡/.test(hint.textContent)) hint.textContent = ''; }, 9000);
+    nextLight();
+  }
+  function nextLight() {
+    if (lightBusy || !lightQ.length) return;
+    const id = lightQ.shift(), m = media[id];
+    if (!m || hasPv(m)) { nextLight(); return; }
+    const out = lightPath(m);
+    if (fs.existsSync(out)) { useCopy(id, out); nextLight(); return; }
+    lightBusy = true;
+    const tmp = out.replace(/\.mp4$/, '.part.mp4');
+    execFile(FFMPEG, ['-v', 'error', '-y', '-i', m.path, '-map', '0:v:0', '-map', '0:a:0?', '-vf', (m.w || 16) >= (m.h || 9) ? 'scale=-2:540' : 'scale=540:-2', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '26', '-g', '15', '-pix_fmt', 'yuv420p',
+      '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', tmp], { timeout: 60 * 60 * 1000 }, (err) => {
+      lightBusy = false;
+      try { if (!err && fs.existsSync(tmp)) fs.renameSync(tmp, out); else fs.unlinkSync(tmp); } catch (e) {}
+      if (!err && fs.existsSync(out) && media[id] === m) useCopy(id, out);
+      nextLight();
+    });
+  }
   // ── 📂 files that were moved or renamed (1.71) ──────────────────────────
   // Shown red on the timeline and in Media with "📂 Find"; the export names
   // them instead of failing with ffmpeg's English. Finding one also finds
@@ -291,6 +345,10 @@
   function useCopy(id, out) {
     const m = media[id];
     if (!m) return;
+    // 1.95.17: the time first (before the player loses its file) - it went
+    // back to 0:00 and stopped when a copy arrived while playing
+    const t0 = built ? time() : 0, was = playing;
+    if (was) pause();
     m.pv = out;
     delete urls[id];
     if (vT && vT.dataset.m === id) resetTwin();
@@ -298,7 +356,7 @@
     if (v && v.dataset.m === id) { v.dataset.m = ''; v.removeAttribute('src'); }
     document.querySelectorAll('video, audio').forEach((x) => { if (x !== v && x.dataset && x.dataset.m === id) { x.dataset.m = ''; srcOf(x, id); } });
     ovl.forEach((o) => { if (o.m === id && OVEL[o.id]) { OVEL[o.id].remove(); delete OVEL[o.id]; } });
-    if (built) seek(time());
+    if (built) seek(t0).then(() => { if (was && !playing) play(); });
   }
 
   // ── the edit and the captions ──────────────────────────────────────────
@@ -1784,6 +1842,7 @@
     if ((L()[cur] || {}).rf) posMain(t);
     syncBg();
     syncClipVol();
+    watchLag();
     syncTrans(t);
     syncZoom(t);
     syncOverlays(t);
