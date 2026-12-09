@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.10';
+const APP_VERSION = '1.95.11';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -457,7 +457,10 @@ function noteEngineLine(line) {
 const MEMORY_RE = /memoryerror|bad_alloc|out of memory|not enough memory|cannot allocate|insufficient memory|paging file is too small/i;
 // ffmpeg found no sound in the file (a stock video without audio)
 const NO_AUDIO_RE = /does not contain any stream|matches no streams|no audio stream|contains no audio/i;
-const BLOCKED_RE = /access is denied|permissionerror|\[winerror 5\]|operation not permitted|winerror 225|virus/i;
+// 1.95.11: "spawn UNKNOWN" (a paying customer, 2026-12-09): Windows refused to
+// START the engine - Smart App Control or an antivirus blocking an unsigned
+// program (libuv has no name for that Windows error). It fell into "other".
+const BLOCKED_RE = /access is denied|permissionerror|\[winerror 5\]|operation not permitted|winerror 225|virus|spawn (unknown|eperm|eacces)\b|winerror 4551|winerror 1260/i;
 // 1.94.4: an Amharic message (L() of an English one) is classified by its
 // English words — in the Amharic panel these all fell into "other"
 let AM_TO_EN = null;
@@ -517,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.11': {
+    banner: {
+      am: '⬆ 🛡 Windows ፕሮግራሙን ሲያግድ አሁን በአንድ ቁልፍ ይስተካከላል — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ 🛡 When Windows blocks the engine, one button now shows the fix — your license stays the same.',
+    },
+    items: [
+      { am: '🛡 «Windows Security ክፈት» — የሚያስፈልገውን ገጽ በቀጥታ ይከፍታል', en: '🛡 «Open Windows Security» — opens the page you need' },
+      { am: '💬 Smart App Control ከሆነ በግልጽ ይነግርዎታል', en: '💬 Says so plainly when Smart App Control is the cause' },
+      { am: '🧭 ምን እንደሚጫኑ ደረጃ በደረጃ ይናገራል', en: '🧭 Tells you exactly what to press' },
+      { am: '🧰 «የምርመራ ውጤት» Smart App Control ማብራቱን ያሳያል', en: '🧰 Diagnostics show whether Smart App Control is on' },
+    ],
+  },
   '1.95.10': {
     banner: {
       am: '⬆ ✨ «አስተካክል» አጭርና ንጹህ ሆኗል — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
@@ -3767,6 +3782,29 @@ if (!nodeRequire) {
 }
 
 const { execFile, spawn } = nodeRequire('child_process');
+// 1.95.11: Windows 11 Smart App Control blocks programs without a publisher
+// signature - our engine - and has no "Allow" (it can only be turned off).
+// Read once at start (on / off / eval / ''), so a blocked run names it.
+let SAC_STATE = '';
+function checkSmartAppControl() {
+  if (process.platform !== 'win32') return;
+  try {
+    execFile('reg', ['query', 'HKLM\\SYSTEM\\CurrentControlSet\\Control\\CI\\Policy', '/v', 'VerifiedAndReputablePolicyState'],
+      { windowsHide: true, timeout: 8000 }, (err, out) => {
+        const m = /VerifiedAndReputablePolicyState\s+REG_DWORD\s+0x([0-9a-f]+)/i.exec(String(out || ''));
+        if (!m) { SAC_STATE = err ? '' : 'off'; return; }
+        const v = parseInt(m[1], 16);
+        SAC_STATE = v === 1 ? 'on' : v === 2 ? 'eval' : 'off';
+      });
+  } catch (e) {}
+}
+setTimeout(checkSmartAppControl, 2500);
+function openWindowsSecurity() {
+  // Smart App Control lives under App & browser control; an antivirus block
+  // is listed (with Allow) in Protection history
+  const page = SAC_STATE === 'on' ? 'windowsdefender://appbrowser' : 'windowsdefender://protectionhistory';
+  try { spawn('cmd.exe', ['/c', 'start', '', page], { detached: true, stdio: 'ignore', windowsHide: true }).unref(); } catch (e) {}
+}
 const crypto = nodeRequire('crypto');
 const fs = nodeRequire('fs');
 const os = nodeRequire('os');
@@ -11465,6 +11503,8 @@ function humanError(raw) {
     return 'Your computer ran out of memory. Close other programs (Chrome, other editors), then try again.';
   }
   if (kind === 'err_av_blocked' && !workerDllError && !t.includes('dll load failed')) {
+    if (SAC_STATE === 'on') return 'Windows Smart App Control stopped the transcription engine. Press «Open Windows Security», choose Smart App Control settings → Off, then restart Premiere.';
+    if (process.platform === 'win32') return 'Windows or an antivirus blocked the transcription engine. Press «Open Windows Security»: at the blocked item choose Actions → Allow, then try again.';
     return 'Windows or an antivirus blocked the transcription engine. Allow Amharic Captions in your antivirus, then try again.';
   }
   if (kind === 'err_engine_hang') {
@@ -11563,6 +11603,8 @@ function showRunFix(step) {
   };
   // 1.94.76: the computer clock (3 stops in 30 days): the settings page in one tap
   if (step === 'err_clock') add('🕒 ' + L('Open date & time settings'), 'fix_clock', openClockSettings);
+  // 1.95.11: the engine was blocked - the right Windows Security page in one tap
+  if (step === 'err_av_blocked' && process.platform === 'win32') add('🛡 ' + L('Open Windows Security'), 'fix_av', openWindowsSecurity);
   if (RUN_FIX_SELECTION.indexOf(step) >= 0 && SOURCE !== 'whole') {
     add('▶ ' + L(IS_AE ? 'Caption the whole comp instead' : 'Caption the whole edit instead'), 'fix_whole', () => { pickSource('whole'); run(); });
   }
@@ -11635,6 +11677,7 @@ async function reportChecks() {
     ' · python ' + (has(PYTHON) ? 'ok' : 'MISSING') + ' · ffmpeg ' + (has(FFMPEG) ? 'ok' : 'MISSING') +
     ' · model ' + (MODEL_MISSING ? 'MISSING' : 'ok') + ' · styles ' + (STYLE_OK ? 'ok' : 'off'));
   out.push('extension folder ' + (has(path.join(EXT_DIR, 'CSXS', 'manifest.xml')) ? 'ok' : 'WRONG') + ': ' + EXT_DIR);
+  if (process.platform === 'win32') out.push('smart app control: ' + (SAC_STATE || 'unknown'));
   if (IS_AE) out.push('After Effects code: ' + (AE_LOAD.ok ? 'loaded' : 'NOT loaded' + (AE_LOAD.err ? ' — ' + AE_LOAD.err : '')));
   out.push('live canvas: ' + (!liveCanvasOn() ? 'off' : LC.failed ? 'FAILED — ' + LC.failed : LC.draws ? LC.draws + ' draws, last ' + LC.lastMs + ' ms' : 'not used yet') +
     ' · renderer ' + (lcVendor() ? 'installed' : 'MISSING'));
