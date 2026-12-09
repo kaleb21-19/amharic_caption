@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.11';
+const APP_VERSION = '1.95.12';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.12': {
+    banner: {
+      am: '⬆ 🎬 ብዙ ቪዲዮና ፎቶ በአንድ ላይ — ስልክ ቪዲዮ አይቆረጥም — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ 🎬 Many videos and photos together — phone videos no longer cut off — your license stays the same.',
+    },
+    items: [
+      { am: '📱 የስልክ (ቁመታዊ) ቪዲዮ በሰፊ ቪዲዮ ውስጥ ሙሉ ይታያል፣ ጀርባው ራሱ ደብዝዞ', en: '📱 A phone (tall) video in a wide edit shows whole, on a blurred copy of itself' },
+      { am: '▣ ክሊፕ → ፍሬም፦ ሙሉ ገጽ · ደብዛዛ ጀርባ · ሙሉውን — ለሁሉም ተመሳሳይ ክሊፖች በአንድ ጊዜ', en: '▣ Clip → Framing: Fill · Blurred back · Whole — for all clips of that shape at once' },
+      { am: '🖼 ፎቶዎች በዋናው መስመር ላይ በቅደም ተከተል (4 ሰከንድ፣ እስከ 20 ይዘረጋሉ)', en: '🖼 Photos go on the main track, in order (4 s, stretch up to 20)' },
+      { am: '📁 ሚዲያው «በጊዜ መስመሩ» ያለውን ወዲያው ያሳያል', en: '📁 Media shows at once what is on the timeline' },
+    ],
+  },
   '1.95.11': {
     banner: {
       am: '⬆ 🛡 Windows ፕሮግራሙን ሲያግድ አሁን በአንድ ቁልፍ ይስተካከላል — ፈቃድዎ እንደቀድሞው ይቀጥላል።',

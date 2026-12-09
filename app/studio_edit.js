@@ -335,7 +335,19 @@
     mk = E.followClips(old, clips, mk, true, skip);
     if (io) { const r = E.followClips(old, clips, [io], false, skip); io = r.length ? r[0] : null; }
   }
-  function after() { frame(); renderInspector(); if (typeof renderSound === 'function') renderSound(); drawSoon(); ST.saveSoon(); }
+  function after() { frame(); renderInspector(); if (typeof renderSound === 'function') renderSound(); drawSoon(); ST.saveSoon(); mediaSoon(); }
+  // 1.95.12: the Media cards say how often each file is used - they stayed
+  // «not on the timeline yet» after a B-roll was added (redrawn only on import)
+  let mediaT = 0;
+  function mediaSoon() {
+    clearTimeout(mediaT);
+    mediaT = setTimeout(() => {
+      if (typeof mediaPane === 'undefined' || !mediaPane.offsetParent) return;
+      const top = mediaPane.scrollTop;
+      renderMedia();
+      mediaPane.scrollTop = top;
+    }, 250);
+  }
 
   // ── undo / redo for the edit too ───────────────────────────────────────
   const origPush = window.pushReviewUndo;
@@ -650,6 +662,28 @@
   try { new ResizeObserver(() => { STW = stage.clientWidth; STH = stage.clientHeight; }).observe(stage); } catch (e) {}
   const mainLayer = el('div', 'ed-mainlayer');
   stage.appendChild(mainLayer);
+  // 1.95.12 Blurred back: the main clip's own frame, drawn small and blurred
+  // behind it (no second video to keep in step - the export does the same)
+  const mainBg = document.createElement('canvas');
+  mainBg.className = 'ed-mainbg'; mainBg.width = 64; mainBg.height = 36; mainBg.style.display = 'none';
+  mainLayer.appendChild(mainBg);
+  const bgCtx = mainBg.getContext('2d');
+  function syncBg() {
+    const c = L()[cur] || L()[0];
+    const v = V();
+    const on = !!(c && c.fit === 'blur' && v && media[c.m] && media[c.m].video);
+    if (!on) { if (mainBg.style.display !== 'none') mainBg.style.display = 'none'; return; }
+    const { w: W, h: H } = E.canvasSize(fmt);
+    const bw = 64, bh = Math.max(2, Math.round(64 * H / W));
+    if (mainBg.height !== bh) mainBg.height = bh;
+    if (v.readyState >= 2 && v.videoWidth) {
+      const k = Math.max(bw / v.videoWidth, bh / v.videoHeight);
+      const sw = bw / k, sh = bh / k;
+      try { bgCtx.drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, 0, 0, bw, bh); } catch (e) {}
+    }
+    mainBg.style.filter = (v.style.filter ? v.style.filter + ' ' : '') + 'blur(' + Math.round(Math.max(6, (stageW() || 400) / 40)) + 'px) brightness(0.88)';
+    if (mainBg.style.display) mainBg.style.display = '';
+  }
   const vB = document.createElement('video');           // the other clip, during a transition
   vB.className = 'ed-vb'; vB.muted = true; vB.playsInline = true; vB.preload = 'auto'; vB.style.display = 'none';
   mainLayer.appendChild(vB);
@@ -772,6 +806,8 @@
     const v = V();
     wrapEl.appendChild(stage);
     if (v) { mainLayer.insertBefore(v, vB); v.controls = false; v.removeAttribute('controls'); }
+    // 1.95.12: a paused seek shows its frame later - the blurred back follows it
+    if (v) ['seeked', 'loadeddata'].forEach((ev) => v.addEventListener(ev, () => syncBg()));
     const cap = $('appCap');
     if (cap) stage.appendChild(cap);
   }
@@ -849,6 +885,7 @@
     if (!m || !m.video) { v.style.visibility = 'hidden'; return; }
     v.style.visibility = '';
     posMain(time());
+    syncBg();
     stage.classList.toggle('sel', !!sel && c.id === sel);
     colorTo(v, 'A', c.col);
     syncTrans(time());
@@ -1702,6 +1739,7 @@
     const t = time();
     syncSfx(t);
     if ((L()[cur] || {}).rf) posMain(t);
+    syncBg();
     syncTrans(t);
     syncZoom(t);
     syncOverlays(t);
@@ -2757,7 +2795,7 @@
     const cid = newId();
     const old = clips;
     idx = Math.max(0, Math.min(clips.length, idx == null ? clips.length : idx));
-    change('add clip', () => { clips = clips.slice(0, idx).concat([{ id: cid, m: id, in: 0, out: Math.round(m.dur * 1000) / 1000 }], clips.slice(idx)); follow(old); });
+    change('add clip', () => { clips = clips.slice(0, idx).concat([Object.assign({ id: cid, m: id, in: 0, out: Math.round(m.dur * 1000) / 1000 }, fitFor(m))], clips.slice(idx)); follow(old); });
     const c = L().find((x) => x.id === cid);
     sel = cid; renderInspector();
     if (c) seek(c.s);
@@ -2771,10 +2809,10 @@
   function addToTimeline(id) {
     const m = media[id];
     if (!m) return;
-    if (m.image) { addOverlay(id); return; }
     if (!m.video) { addMusic(id); return; }
     const LL = L(), t = time();
     const i = LL.findIndex((x) => t < x.e - 1e-3);
+    if (m.image) { photoMain(id, i < 0 ? clips.length : i + 1); return; }      // 1.95.12 (On top = over the video)
     insertMain(id, i < 0 ? clips.length : i + 1);
   }
   // where a drop on the timeline lands: the main track (at a cut), a picture track or a sound track
@@ -2790,6 +2828,7 @@
     const m = media[id];
     if (!m || !spot) return;
     if (spot.kind === 'main' && m.video && !m.image) { insertMain(id, spot.idx); spot.idx++; return; }
+    if (spot.kind === 'main' && m.image) { const at = spot.idx; spot.idx++; return photoMain(id, at); }      // 1.95.12
     if (spot.kind === 'au' && m.audio && !m.image) { addMusic(id, spot.t); spot.t += m.dur; return; }
     if (m.image || m.video) { addOverlay(id, spot.t, spot.kind === 'ov' ? spot.row : null); spot.t += m.image ? 5 : Math.min(5, m.dur); return; }
     addMusic(id, spot.t); spot.t += m.dur;
@@ -2798,12 +2837,12 @@
     const id = await addMedia(p);
     if (!id) return;
     const m = media[id];
-    if (m.image) { addOverlay(id); renderMedia(); return; }
+    if (m.image) { await photoMain(id, clips.length); renderMedia(); return; }      // 1.95.12: in order (was: all on top at 0:00)
     if (!m.video) { addMusic(id); renderMedia(); return; }
     change('add clip', () => {
       // 1.94.56: the first video on an empty timeline sets the shape
       if (!clips.length) { fmt = E.fmtForShape(m.w, m.h); reframeAll(); }
-      clips = clips.concat([{ id: newId(), m: id, in: 0, out: Math.round(m.dur * 1000) / 1000 }]);
+      clips = clips.concat([Object.assign({ id: newId(), m: id, in: 0, out: Math.round(m.dur * 1000) / 1000 }, fitFor(m))]);
     });
     view = S.fitView(total(), width());
     renderMedia();
@@ -2817,7 +2856,7 @@
     const grid = el('div', 'ed-mgrid');
     Object.keys(media).forEach((id) => {
       const m = media[id];
-      if (m.sfx) return;            // a sound effect (＋ in 🔊 Sound) is not a file the editor brought
+      if (m.sfx || m.made === 'photo') return;            // a sound effect (＋ in 🔊 Sound) / a photo's still clip is not a file the editor brought
       const it = el('div', 'ed-mitem');
       {
         it.draggable = true;
@@ -2839,7 +2878,7 @@
         it.appendChild(el('div', 'ed-mcap err', '⚠ ' + tx('ፋይሉ ተንቀሳቅሷል ወይም ተሰርዟል', 'The file was moved or deleted')));
         it.appendChild(btn('st-btn primary ed-mcapbtn', '📂 ' + tx('ፋይሉን ፈልግ', 'Find the file'), m.path, () => findFile(id)));
       }
-      const used = clips.filter((c) => c.m === id).length + ovl.filter((o) => o.m === id).length + mus.filter((o) => o.m === id).length;
+      const used = clips.filter((c) => c.m === id || (media[c.m] && media[c.m].from === id)).length + ovl.filter((o) => o.m === id).length + mus.filter((o) => o.m === id).length;
       const caps = (SRC[id] || []).length;
       // 💬 captions for this file too (1.29.0)
       // (a song used only as music needs none)
@@ -2871,7 +2910,7 @@
       const row = el('div', 'ed-madd');
       // 🎬 1.90: the one thing most people want, said plainly
       const capShown = !!it.querySelector('.ed-mcapbtn');
-      if (m.video && !m.image) it.appendChild(btn('st-btn ed-maddtl' + (capShown || used ? '' : ' primary'), '＋ ' + tx('ወደ ጊዜ መስመሩ', 'Add to the timeline'), tx('ከማጫወቻው ክፍል በኋላ (ማጫወቻው መጨረሻ ላይ ከሆነ በመጨረሻ) — ወይም ወደ ጊዜ መስመሩ ይጎትቱት', 'After the shot at the playhead (at the end when the playhead is there) — or drag it onto the timeline'), () => { addToTimeline(id); renderMedia(); }));
+      if (m.video) it.appendChild(btn('st-btn ed-maddtl' + (capShown || used ? '' : ' primary'), '＋ ' + tx('ወደ ጊዜ መስመሩ', 'Add to the timeline'), tx('ከማጫወቻው ክፍል በኋላ (ማጫወቻው መጨረሻ ላይ ከሆነ በመጨረሻ) — ወይም ወደ ጊዜ መስመሩ ይጎትቱት', 'After the shot at the playhead (at the end when the playhead is there) — or drag it onto the timeline'), () => { addToTimeline(id); renderMedia(); }));
       if (m.video) row.appendChild(btn('st-btn', '＋ ' + tx('ከላይ', 'On top'), tx('ከዋናው ቪዲዮ በላይ (ተደራቢ)፣ ማጫወቻው ባለበት', 'Above the main video (overlay), at the playhead'), () => addOverlay(id)));
       if (m.audio && !m.image) row.appendChild(btn('st-btn', '＋ ♪ ' + tx('ሙዚቃ', 'Music'), tx('ከዋናው መስመር በታች፣ ሰው ሲናገር ይቀንሳል', 'Under the main track; quieter while someone speaks'), () => addMusic(id)));
       it.appendChild(row);
@@ -3072,7 +3111,7 @@
     if (typeof reviewOpen !== 'undefined' && reviewOpen && built) {
       const spot = fileSpot();
       if (spot) {
-        (paths || []).reduce((pr, p) => pr.then(async () => { const id = await addMedia(p); if (id) placeAt(id, spot); }), Promise.resolve()).then(() => renderMedia());
+        (paths || []).reduce((pr, p) => pr.then(async () => { const id = await addMedia(p); if (id) await placeAt(id, spot); }), Promise.resolve()).then(() => renderMedia());
         return;
       }
       (paths || []).reduce((pr, p) => pr.then(() => addToMedia(p)), Promise.resolve());
@@ -3129,6 +3168,20 @@
   // how much of a clip's picture was a face (0-1)
   const faceShare = (m) => (m && m.faces && m.faces.list && m.faces.list.length ? m.faces.list.filter((f) => f.length > 2).length / m.faces.list.length : 0);
   // a framing for these clips (face: the camera path from the faces)
+  function setFit(ids, fit) {
+    change('framing', () => {
+      clips = clips.map((c) => (ids.indexOf(c.id) < 0 ? c : Object.assign({}, c, fit === 'cover' ? { fit: undefined } : { fit, rf: null, rfk: null, x: 0, y: 0, scale: 1 })));
+    });
+    after();
+  }
+  // 1.95.12: a phone video added to a wide edit shows whole, on its own blur
+  // (filling the frame cut off two thirds of it - heads and feet); a wide
+  // clip in a tall frame keeps Fill + the "follow the face" offer
+  function fitFor(m) {
+    if (!m || !m.video || m.image || !m.w || !m.h) return {};
+    const { w: W, h: H } = E.canvasSize(fmt);
+    return W / H > (m.w / m.h) * 1.2 ? { fit: 'blur' } : {};
+  }
   function frameClips(ids, mode, pace) {
     const { w: W, h: H } = E.canvasSize(fmt);
     change('framing', () => {
@@ -3193,9 +3246,26 @@
     const m = media[c.m];
     const { w: W, h: H } = E.canvasSize(fmt);
     if (!m || !m.video) return;
-    const win = E.rfWindow(m, c, W, H);
+    const win = E.rfWindow(m, Object.assign({}, c, { fit: 'cover' }), W, H);
     if (win.ww > 0.97 && win.wh > 0.97) return;
     clipPane.appendChild(el('div', 'ed-sec', '📱 ' + tx('ፍሬም', 'Framing')));
+    // 1.95.12 (owner: "2 or 3 videos together"): a phone video in a wide edit
+    // (or the other way) - fill the frame, the whole picture, or the whole
+    // picture on a blurred copy of itself
+    const fit = c.fit === 'blur' || c.fit === 'contain' ? c.fit : 'cover';
+    const fr = el('div', 'br-chips');
+    [['cover', '▣ ' + tx('ሙሉ ገጽ', 'Fill'), tx('ፍሬሙን ይሞላል — ጠርዞቹ ይቆረጣሉ', 'Fills the frame — the edges are cut off')],
+      ['blur', '▦ ' + tx('ደብዛዛ ጀርባ', 'Blurred back'), tx('ሙሉ ስዕሉ፣ ጀርባው ራሱ ደብዝዞ', 'The whole picture, on a blurred copy of itself')],
+      ['contain', '▭ ' + tx('ሙሉውን', 'Whole'), tx('ሙሉ ስዕሉ፣ ጥቁር ጠርዝ', 'The whole picture, black bars')]].forEach(([v, t, tip]) => {
+      fr.appendChild(btn('br-chip' + (fit === v ? ' on' : ''), t, tip, () => setFit([c.id], v)));
+    });
+    clipPane.appendChild(fr);
+    // the clips cut the same way (taller than the frame, or wider)
+    const cutKey = (w) => (w.ww < 0.97 ? 'w' : '') + (w.wh < 0.97 ? 'h' : '');
+    const key = cutKey(win);
+    const others = clips.filter((x) => x.id !== c.id && media[x.m] && media[x.m].video && !media[x.m].image && cutKey(E.rfWindow(media[x.m], Object.assign({}, x, { fit: 'cover' }), W, H)) === key && (x.fit || 'cover') !== fit);
+    if (others.length) clipPane.appendChild(btn('st-btn', tx('ለሌሎቹ ' + (others.length + 1) + ' ተመሳሳይ ክሊፖችም', 'The same for all ' + (others.length + 1) + ' clips of this shape'), '', () => setFit(others.map((x) => x.id).concat([c.id]), fit)));
+    if (fit !== 'cover') return;
     const mode = E.rfOn(c) ? c.rf.mode : 'off';
     const row = el('div', 'br-chips');
     [['face', '🎯 ' + tx('ፊቱን ተከተል', 'Follow the face')], ['center', tx('መሃል', 'Centre')], ['left', '← ' + tx('ግራ', 'Left')], ['right', tx('ቀኝ', 'Right') + ' →'], ['off', tx('በእጅ', 'By hand')]].forEach(([v, t]) => {
@@ -3394,6 +3464,49 @@
       execFile(FFMPEG, args, { timeout: 30 * 60 * 1000 }, (err) => { if (err) reject(err); else resolve(); });
       void t0;
     });
+  }
+  // 1.95.12 (owner: "2 or 3 videos together"): a photo on the main track, in
+  // order with the videos (a wedding: shots and photos). Made once into a
+  // still clip (like ⏸ Freeze), so trimming, transitions, the look and the
+  // export treat it as any shot. It shows 4 s and can be stretched to 20 s.
+  const PHOTO_LEN = 20, PHOTO_SHOW = 4;
+  async function photoMain(id, idx) {
+    const m = media[id];
+    if (!m || !m.image) return null;
+    hint.textContent = '⏳ ' + tx('ፎቶው እየገባ ነው…', 'Adding the photo…');
+    try {
+      if (!fs.existsSync(madeDir())) fs.mkdirSync(madeDir(), { recursive: true });
+      let mt = 0;
+      try { mt = fs.statSync(m.path).mtimeMs; } catch (e) {}
+      const key = crypto.createHash('sha1').update(m.path + '|' + mt).digest('hex').slice(0, 12);
+      const out = path.join(madeDir(), 'photo_' + key + '.mp4');
+      if (!fs.existsSync(out)) {
+        const k = Math.min(1, 3840 / Math.max(m.w || 1920, m.h || 1080));
+        const tw = Math.max(2, Math.round((m.w || 1920) * k / 2) * 2), th = Math.max(2, Math.round((m.h || 1080) * k / 2) * 2);
+        await runMake(['-v', 'error', '-y', '-loop', '1', '-framerate', '30', '-i', m.path, '-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo',
+          '-t', String(PHOTO_LEN), '-vf', 'scale=' + tw + ':' + th + ',format=yuv420p', '-c:v', 'libx264', '-preset', 'medium', '-tune', 'stillimage', '-crf', '16',
+          '-c:a', 'aac', '-shortest', out]);
+      }
+      const mid = await addMedia(out);
+      if (!mid) throw new Error('no clip');
+      media[mid].made = 'photo'; media[mid].from = id; media[mid].name = m.name;
+      const cid = newId();
+      const old = clips;
+      idx = Math.max(0, Math.min(clips.length, idx == null ? clips.length : idx));
+      change('add photo', () => {
+        clips = clips.slice(0, idx).concat([Object.assign({ id: cid, m: mid, in: 0, out: PHOTO_SHOW, volume: 0 }, fitFor(media[mid]))], clips.slice(idx));
+        follow(old);
+      });
+      sel = cid; picks = [];
+      hint.textContent = '';
+      view = S.fitView(total(), width());
+      after();
+      return cid;
+    } catch (e) {
+      hint.textContent = '';
+      failNote('ፎቶው ሊገባ አልቻለም፦ ' + m.name, 'The photo could not be added: ' + m.name, e);
+      return null;
+    }
   }
   // ⏸ hold the frame under the playhead for d seconds (a short clip of that frame)
   async function freezeFrame(id, d) {
