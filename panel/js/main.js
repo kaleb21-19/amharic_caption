@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.15';
+const APP_VERSION = '1.95.16';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.16': {
+    banner: {
+      am: '⬆ 🎚 «የክሊፖቹን ድምፅ እኩል አድርግ» አሁን በጣም ዝቅተኛ ካሜራንም ያስተካክላል — ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ 🎚 «Even out the clips» now fixes even a very quiet camera — your license stays the same.',
+    },
+    items: [
+      { am: '🎚 በጣም ዝቅተኛ ክሊፕ እስከ +12 dB ይነሳል (ቀድሞ +6 dB ብቻ)', en: '🎚 A very quiet clip is raised up to +12 dB (was +6 dB)' },
+      { am: '🛡 ድምፁ ፈጽሞ አይሰበርም፦ ከፍተኛው ጫፍ ከ -1 dB በታች ይቆያል', en: '🛡 The sound never distorts: its peaks stay under -1 dB' },
+      { am: '🔊 የክሊፕ የድምፅ መጠን እስከ 400% ይታያል ሲያስፈልግ', en: '🔊 A clip’s Volume shows up to 400 % when it needs it' },
+      { am: '↶ አንድ መመለስ ሁሉንም ይመልሳል', en: '↶ One undo brings it all back' },
+    ],
+  },
   '1.95.15': {
     banner: {
       am: '⬆ 🎞 የክሊፖቹ ምስሎች ሁልጊዜ ይታያሉ፣ ጊዜ መስመሩ ሁሉንም ያሳያል — ፈቃድዎ እንደቀድሞው ይቀጥላል።',

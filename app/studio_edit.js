@@ -533,7 +533,7 @@
   function syncClipVol() {
     const setG = (x, c) => {
       if (!x || !x._amhGain || !c) return;
-      const g = c.volume == null ? 1 : Math.max(0, Math.min(2, Number(c.volume) || 0));
+      const g = c.volume == null ? 1 : Math.max(0, Math.min(4, Number(c.volume) || 0));
       if (Math.abs(x._amhGain.gain.value - g) > 0.001) { try { x._amhGain.gain.setTargetAtTime(g, AC.currentTime, 0.01); } catch (e) { x._amhGain.gain.value = g; } }
     };
     setG(V(), L()[cur]);
@@ -3416,7 +3416,8 @@
     slider('X', 'x', -0.5, 0.5, 0.005, 0, (v) => Math.round(v * 100));
     slider('Y', 'y', -0.5, 0.5, 0.005, 0, (v) => Math.round(v * 100));
     clipPane.appendChild(el('div', 'ed-sec', tx('ድምፅ', 'Sound')));
-    slider(tx('ድምፅ', 'Volume'), 'volume', 0, 2, 0.01, 1, (v) => Math.round(v * 100) + '%');
+    // (1.95.16: up to 400 % once Even out raised a quiet clip past 200 %)
+    slider(tx('ድምፅ', 'Volume'), 'volume', 0, Number(c.volume) > 2 ? 4 : 2, 0.01, 1, (v) => Math.round(v * 100) + '%');
     clipPane.lastChild.classList.add('simple-ok');
     renderPicture(c);
     renderFx(c);
@@ -3531,11 +3532,13 @@
     const key = c.m + '|' + c.in + '|' + c.out;
     if (LUFS[key] !== undefined) return Promise.resolve(LUFS[key]);
     return new Promise((resolve) => {
-      execFile(FFMPEG, ['-hide_banner', '-nostats', '-ss', String(c.in), '-t', String(Math.max(0.1, c.out - c.in)), '-i', m.path, '-vn', '-af', 'ebur128=framelog=quiet', '-f', 'null', '-'],
+      execFile(FFMPEG, ['-hide_banner', '-nostats', '-ss', String(c.in), '-t', String(Math.max(0.1, c.out - c.in)), '-i', m.path, '-vn', '-af', 'ebur128=framelog=quiet:peak=true', '-f', 'null', '-'],
         { timeout: 5 * 60 * 1000, maxBuffer: 8 * 1024 * 1024 }, (err, so, se) => {
-          const all = String(se || '').match(/I:\s+(-?[0-9.]+) LUFS/g);
-          const v = all && all.length ? parseFloat(all[all.length - 1].replace(/[^0-9.-]/g, '')) : NaN;
-          LUFS[key] = isFinite(v) && v > -50 ? v : null;       // silence / no sound: left as it is
+          const last = (re) => { const all = String(se || '').match(re); return all && all.length ? parseFloat(all[all.length - 1].replace(/^[^-0-9]*/, '')) : NaN; };
+          const v = last(/I:\s+(-?[0-9.]+) LUFS/g);
+          // 1.95.16: the true peak too - how far a quiet clip can be raised without clipping
+          const tp = last(/Peak:\s+(-?[0-9.]+|-inf) dBFS/g);
+          LUFS[key] = isFinite(v) && v > -50 ? { i: v, tp: isFinite(tp) ? tp : 0 } : null;       // silence / no sound: left as it is
           resolve(LUFS[key]);
         });
     });
@@ -3547,14 +3550,21 @@
       if (b) b.textContent = '⏳ ' + tx('እየለካሁ…', 'Measuring…') + ' ' + (k + 1) + ' / ' + list.length;
       got.push(await measureLufs(list[k]));
     }
-    const vals = got.filter((v) => v != null).sort((x, y) => x - y);
+    const vals = got.filter((v) => v != null).map((v) => v.i).sort((x, y) => x - y);
     if (vals.length < 2) { renderSound(); return; }
-    const target = vals[Math.floor((vals.length - 1) / 2)];
+    // 1.95.16: up to +12 dB (was +6 - a very quiet camera stayed quiet), never
+    // past -1 dB true peak (no clipping); when a quiet clip cannot reach the
+    // middle level, the level is lowered to where it can (as long as the loud
+    // ones can come down that far)
+    const up = (v) => Math.max(0, Math.min(12, -1 - v.tp));
+    let target = vals[Math.floor((vals.length - 1) / 2)];
+    got.forEach((v) => { if (v != null) target = Math.min(target, v.i + up(v)); });
+    target = Math.max(target, vals[vals.length - 1] - 12);
     const gain = {};
     let most = 0;
     list.forEach((c, k) => {
       if (got[k] == null) return;
-      const db = Math.max(-12, Math.min(6, target - got[k]));
+      const db = Math.max(-12, Math.min(up(got[k]), target - got[k].i));
       gain[c.id] = Math.round(Math.pow(10, db / 20) * 100) / 100;
       most = Math.max(most, Math.abs(db));
     });
