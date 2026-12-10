@@ -1014,4 +1014,72 @@ test('1.95.12: a phone clip in a wide edit - Fill / Whole / Blurred back, same i
   assert.ok(!/boxblur/.test(g2) && /color=c=black/.test(g2), 'Fill: as before');
 });
 
+test('1.95.24 cameras: who speaks picks the camera, no flash shots, and only a camera that was filming', () => {
+  const hz = 10, dur = 120, A = [], B = [];
+  // turns: 0-20 A, 20-40 B, ... each with a half second of silence every 5 s
+  for (let k = 0; k < dur * hz; k++) {
+    const t = k / hz, quiet = t % 5 > 4.5, a = Math.floor(t / 20) % 2 === 0;
+    A.push(quiet ? -60 : a ? -20 : -30); B.push(quiet ? -55 : a ? -32 : -22);
+  }
+  const cams = [{ id: 'a', from: 0, to: 120 }, { id: 'b', from: 0, to: 120 }];
+  const r = E.camShots({ dur, hz, snd: 'a', lev: { a: A, b: B }, cams });
+  assert.strictEqual(r.by, 'voice');
+  const at = (x, t) => x.shots.find((q) => t >= q.a && t < q.b).id;
+  assert.strictEqual(at(r, 3), 'a'); assert.strictEqual(at(r, 23), 'b'); assert.strictEqual(at(r, 43), 'a');
+  const whole = (x) => { assert.strictEqual(x.shots[0].a, 0); assert.strictEqual(x.shots[x.shots.length - 1].b, dur); x.shots.forEach((q, i) => { if (i) { assert.strictEqual(q.a, x.shots[i - 1].b); assert.notStrictEqual(q.id, x.shots[i - 1].id); } assert.ok(q.b - q.a >= 1.2, 'no flash: ' + JSON.stringify(q)); }); };
+  whole(r);
+  assert.ok(r.shots.every((q) => q.b - q.a <= 14), 'a long answer also shows the other one');
+  // the same sound in both files: a calm rhythm, at the breaths
+  const r2 = E.camShots({ dur, hz, snd: 'a', lev: { a: A, b: A.map((x) => x - 8) }, cams });
+  assert.strictEqual(r2.by, 'rhythm'); whole(r2);
+  assert.ok(r2.shots.length > 8 && r2.shots.length < 40, String(r2.shots.length));
+  r2.shots.slice(1).forEach((q) => assert.ok(Math.abs((q.a % 5) - 4.9) < 0.25 || q.a % 5 < 0.1, 'at a breath: ' + q.a));
+  const n = (pace) => E.camShots({ dur, hz, snd: 'a', lev: { a: A, b: A }, cams, pace }).shots.length;
+  assert.ok(n('calm') < n('normal') && n('normal') < n('fast'));
+  // b filmed only 30 - 80: never shown outside that
+  const r3 = E.camShots({ dur, hz, snd: 'a', lev: { a: A, b: B }, cams: [cams[0], { id: 'b', from: 30, to: 80 }] });
+  whole(r3); r3.shots.forEach((q) => { if (q.id === 'b') assert.ok(q.a >= 29.9 && q.b <= 80.1); });
+  assert.ok(r3.shots.some((q) => q.id === 'b'));
+  // silence, one camera: nothing breaks
+  assert.strictEqual(E.camShots({ dur: 5, hz, snd: 'a', lev: {}, cams: [cams[0]] }).shots.length, 1);
+});
+
+test('1.95.24 cameras: the sound and captions stay, the picture follows every cut; done again and taken out', () => {
+  const media = { a: { idx: 0, w: 1920, h: 1080, video: true, audio: true, dur: 30 }, b: { idx: 1, w: 1280, h: 720, video: true, audio: true, dur: 26 } };
+  const sync = { b: { m: 'a', off: -2 } };
+  const shots = [{ a: 0, b: 10, id: 'a' }, { a: 10, b: 20, id: 'b' }, { a: 20, b: 30, id: 'a' }];
+  // both files lay on the track one after the other, the first already cut at 4-5
+  const was = [{ id: 'p', m: 'a', in: 0, out: 4 }, { id: 'q', m: 'a', in: 5, out: 30 }, { id: 'z', m: 'b', in: 0, out: 26 }];
+  const r = E.applyCams(was, 'a', sync, shots, media, id);
+  assert.deepStrictEqual(r.clips.map((c) => [c.m, c.in, c.out, c.cam ? c.cam.m : '']), [['a', 0, 4, ''], ['a', 5, 10, ''], ['a', 10, 20, 'b'], ['a', 20, 30, '']]);
+  assert.deepStrictEqual(r.clips[2].cam, { m: 'b', off: -2 });
+  // the picture: b's own seconds, also after a trim, a split and a new speed
+  let c = E.splitAt(r.clips, 12, 'nn');
+  const half = c.find((x) => x.id === 'nn');
+  assert.deepStrictEqual([E.picClip(half, media).m, E.picClip(half, media).in, E.picClip(half, media).out], ['b', 11, 18]);
+  assert.strictEqual(E.picClip(Object.assign({}, half, { in: 1 }), media).m, 'a', 'b was not filming yet: its own picture');
+  assert.strictEqual(E.picClip(Object.assign({}, half, { out: 29.5 }), media).m, 'a');
+  // a caption over a camera change stays one caption, and one fix stays one
+  const S = { a: [{ start: 9, end: 11, text: 'ሰላም ለእናንተ ይሁን' }] };
+  const D = E.deriveCaptions(r.clips, S);
+  assert.deepStrictEqual(D.map((q) => [q.start, q.end, q.text]), [[8, 10, 'ሰላም ለእናንተ ይሁን']]);
+  D[0].text = 'ሰላም ለሁላችን ይሁን';
+  assert.deepStrictEqual(E.syncBack(r.clips, S, D).a, [{ start: 9, end: 11, text: 'ሰላም ለሁላችን ይሁን' }]);
+  // again (another pace), and out again
+  const r2 = E.applyCams(r.clips, 'a', sync, [{ a: 0, b: 15, id: 'b' }, { a: 15, b: 30, id: 'a' }], media, id);
+  assert.deepStrictEqual(r2.clips.map((x) => [x.in, x.out, x.cam ? 'b' : '']), [[0, 4, 'b'], [5, 15, 'b'], [15, 30, '']]);
+  assert.deepStrictEqual(E.joinCams(r2.clips, 'a').map((x) => [x.in, x.out, x.cam]), [[0, 4, null], [5, 30, null]]);
+  // only the other camera on the track: its moments stay, with the good sound
+  const r3 = E.applyCams([{ id: 'z', m: 'b', in: 3, out: 20 }], 'a', sync, shots, media, id);
+  assert.deepStrictEqual(r3.clips.map((x) => [x.m, x.in, x.out, x.cam ? 'b' : '']), [['a', 5, 10, ''], ['a', 10, 20, 'b'], ['a', 20, 22, '']]);
+  assert.strictEqual(E.followClips(r3.old, r3.clips, [{ id: 'o', start: 2, in: 0, out: 3 }]).length, 1, 'what lay on top stays');
+  // the export: the sound in one unbroken piece, the pictures to the frame
+  const g = E.editGraph(r.clips, media, '16:9', 30, [], {}).graph;
+  assert.ok(/\[1:v\]trim=start=8:end=18,/.test(g), g);
+  assert.ok(/trim=end_frame=300/.test(g));
+  assert.ok(g.includes('[0:a]atrim=start=5:end=30,'), 'one sound for three shots');
+  assert.ok(!/\[1:a\]/.test(g), 'the other camera is not heard');
+  assert.ok(g.includes('[v0][v1][v2][v3]concat=n=4:v=1:a=0[v]') && g.includes('[a0][a1]concat=n=2:v=0:a=1[a]'), g);
+});
+
 console.log('ALL PASS  (' + passed + ' tests)');

@@ -225,6 +225,8 @@ foreach ($f in @("amh_app.py", "node_shim.js", "app_mode.js", "app.css", "studio
 Copy-Item -Recurse (Join-Path $ROOT "app\vendor") (Join-Path $APPDST "vendor")
 # the face finder (1.63): its script and the MIT face model (app\faces\LICENSE)
 Copy-Item (Join-Path $ROOT "app\amh_faces.py") (Join-Path $APPDST "amh_faces.py")
+# two cameras, one talk (1.95.24)
+Copy-Item (Join-Path $ROOT "app\amh_sync.py") (Join-Path $APPDST "amh_sync.py")
 Copy-Item -Recurse (Join-Path $ROOT "app\faces") (Join-Path $APPDST "faces")
 # the sound effects (1.65): our own, made by tools/make_sfx.py
 Copy-Item -Recurse (Join-Path $ROOT "app\sfx") (Join-Path $APPDST "sfx")

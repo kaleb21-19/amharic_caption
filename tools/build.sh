@@ -225,6 +225,8 @@ done
 cp -R "$ROOT/app/vendor" "${BUILD_DIR}/${NAME}/app/vendor"
 # the face finder (1.63): its script and the MIT face model (app/faces/LICENSE)
 cp "$ROOT/app/amh_faces.py" "${BUILD_DIR}/${NAME}/app/amh_faces.py"
+# two cameras, one talk (1.95.24): which files match and by how much
+cp "$ROOT/app/amh_sync.py" "${BUILD_DIR}/${NAME}/app/amh_sync.py"
 cp -R "$ROOT/app/faces" "${BUILD_DIR}/${NAME}/app/faces"
 # the sound effects (1.65): our own, made by tools/make_sfx.py
 cp -R "$ROOT/app/sfx" "${BUILD_DIR}/${NAME}/app/sfx"
