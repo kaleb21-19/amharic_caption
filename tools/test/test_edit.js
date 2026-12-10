@@ -1137,4 +1137,40 @@ test('1.95.26 heavy edits: exported in sections that fit together, each opening 
   assert.deepStrictEqual(s.inputs.map((q) => q.idx), [0, 1]);
 });
 
+test('1.95.27 Make it pro: jumps hidden, zooms to the face, the picture put right', () => {
+  const media = { a: { w: 1920, h: 1080, video: true }, b: { w: 1920, h: 1080, video: true }, i: { w: 800, h: 600, video: true, image: true } };
+  const c = (id, m, a, b, x) => Object.assign({ id, m, in: a, out: b }, x);
+  // every second piece is closer; a too short one keeps the size before it
+  const h = E.hideJumps([c(1, 'a', 0, 5), c(2, 'a', 6, 9), c(3, 'a', 10, 10.3), c(4, 'a', 11, 15), c(5, 'a', 15, 18), c(6, 'b', 0, 4), c(7, 'b', 5, 9)], media, () => ({ fx: 0.7, fy: 0.4 }));
+  assert.deepStrictEqual(h.clips.map((x) => x.scale || 1), [1, E.HIDE_BY, E.HIDE_BY, 1, 1, 1, E.HIDE_BY]);
+  assert.strictEqual(h.n, 3);
+  const p = E.placement(media.a, h.clips[1], 1920, 1080);
+  assert.ok(p.x <= 0 && p.y <= 0 && p.x + p.sw >= 1920 && p.y + p.sh >= 1080, 'never an empty edge');
+  assert.ok(Math.abs((p.x + 0.7 * p.sw) / 1920 - 0.7) < 0.003, 'the face stays where it was');
+  // what the editor chose is left alone; no repeat on a repeat
+  const own = [c(1, 'a', 0, 5), c(2, 'a', 6, 9, { scale: 1.5 }), c(3, 'a', 10, 14, { tr: { type: 'fade', d: 0.5 } }), c(4, 'i', 0, 5), c(5, 'a', 2, 5), c(6, 'a', 60, 65), c(7, 'a', 66, 70, { cam: { m: 'b', off: 0 } })];
+  assert.deepStrictEqual(E.hideJumps(own, media).clips, own);
+  // the face on the canvas: a crop, a flip, a tall frame that follows it
+  const f = { cx: 0.75, cy: 0.5, fh: 0 };
+  assert.deepStrictEqual(E.faceOn(media.a, c(1, 'a', 0, 5), 1920, 1080, 0, f), { fx: 0.75, fy: 0.5 });
+  assert.strictEqual(E.faceOn(media.a, c(1, 'a', 0, 5, { flipH: true }), 1920, 1080, 0, f).fx, 0.25);
+  assert.ok(Math.abs(E.faceOn(media.a, c(1, 'a', 0, 5, { crop: { l: 0.5 } }), 960, 1080, 0, f).fx - 0.5) < 0.01);
+  assert.strictEqual(E.faceOn(media.a, c(1, 'a', 0, 5), 1080, 1920, 0, f), null, 'outside the frame: not there');
+  assert.strictEqual(E.faceNear([[1], [2]], 0, 5), null);
+  assert.strictEqual(E.faceNear([[1, 0.2, 0.5, 0.1, 0.1, 1], [30, 0.8, 0.5, 0.1, 0.1, 1]], 30, 30).cx, 0.8);
+  // zooms: on the words, then where it stands still; never on another, never past the end
+  const z = E.planZooms([{ t: 4, end: 6, star: true }, { t: 5, end: 7 }, { t: 58.8, end: 70 }], 60, [[20, 24]], [40]);
+  assert.strictEqual(z[0].style, 'punch'); assert.strictEqual(z[0].start, 4);
+  assert.ok(z.length >= 4 && z.every((q, i) => q.start + q.len <= 60.001 && (!i || q.start >= z[i - 1].start + z[i - 1].len)));
+  assert.ok(!z.some((q) => q.start < 24.4 && q.start + q.len > 19.6), 'not on a zoom that is there');
+  assert.deepStrictEqual(E.planZooms([], 6, [], []), [], 'a short video stays calm');
+  // the picture: a good one, a warm room, a black design and a blue wall are left alone
+  [{ p1: 0.05, p50: 0.53, p99: 0.79, neu: 0.29, rg: 1.06, bg: 0.87 }, { p1: 0.06, p50: 0.57, p99: 0.97, neu: 0.12, rg: 0.93, bg: 1.14 }, { p1: 0.02, p50: 0.04, p99: 0.75, neu: 0.08, rg: 1, bg: 1 }, { p1: 0.23, p50: 0.24, p99: 0.98, neu: 0.01, rg: 0.6, bg: 1.6 }, null]
+    .forEach((q) => assert.strictEqual(E.fixColour(q), null, JSON.stringify(q)));
+  const dark = E.fixColour({ p1: 0.02, p50: 0.2, p99: 0.31, neu: 0.25, rg: 1.2, bg: 0.7 });
+  assert.deepStrictEqual(dark.what, ['dark', 'yellow']);
+  assert.ok(dark.col.pro.exp > 0.5 && dark.col.pro.exp <= 1.6 && dark.col.temp < 0);
+  assert.ok(E.colorOn(dark.col));
+});
+
 console.log('ALL PASS  (' + passed + ' tests)');

@@ -1590,14 +1590,17 @@
     const items = C && C.items ? C.items().filter((x) => x.on) : [];
     const ranges = mergeRanges(items);
     const gone = ranges.reduce((n, r) => n + r.end - r.start, 0);
-    return { ranges, gone, n: items.length, clean: !snd.clean, loud: snd.loud !== 'web', zooms: zoomMoments(ranges).length, sfx: !snd.sfx };
+    return { ranges, gone, n: items.length, clean: !snd.clean, loud: snd.loud !== 'web', zooms: zoomPlan(ranges).length,
+      colour: clips.some((c) => { const m = media[pic(c).m]; return m && m.video && !m.image && !E.colorOn(c.col); }) };
   }
-  let PRO = { cuts: true, clean: true, loud: true, zoom: true };
+  let PRO = { cuts: true, clean: true, loud: true, zoom: true, colour: true };
+  let proBusy = false;
   function openPro(done) {
     pmenu.textContent = '';
     pmenu.style.display = '';
     const P = proPlan();
     pmenu.appendChild(el('div', 'ed-pm-title', '✨ ' + tx('ፕሮ አድርግ', 'Make it pro')));
+    if (proBusy) { pmenu.appendChild(proSay); return; }
     if (done) {
       pmenu.appendChild(el('div', 'ed-pm-done', done));
       pmenu.appendChild(el('div', 'st-note', tx('ያልወደዱት ነገር ካለ፦ አንድ ጊዜ ↶ ሁሉንም ይመልሳል።', "Don't like it? One ↶ brings everything back.")));
@@ -1605,12 +1608,13 @@
     }
     pmenu.appendChild(el('div', 'st-note', tx('አንድ ጊዜ በመጫን ቪዲዮዎን ያጸዳል — ምን እንደሚደረግ ይምረጡ።', 'Cleans up your video in one click — choose what it does.')));
     const steps = [
-      ['cuts', '✂ ' + tx('ዝምታ፣ የተደገመና እ… ድምፆችን አስወግድ', 'Remove pauses, repeated takes and እ… sounds'),
+      ['cuts', '✂ ' + tx('ዝምታ፣ የተደገመና እ… ድምፆችን አስወግድ — ዝላዩ ሳይታይ', 'Remove pauses, repeats and እ… sounds — and hide the jumps'),
         P.n ? P.n + ' ' + tx('ቦታዎች', P.n === 1 ? 'place' : 'places') + ' · −' + P.gone.toFixed(1) + ' ' + tx('ሰከንድ', 's') : tx('የሚወገድ የለም — አስቀድሞ ጥብቅ ነው', 'Nothing to remove — already tight'), P.n > 0],
       ['clean', '🎙 ' + tx('ድምፁን አጽዳ', 'Clean the voice'), P.clean ? tx('ጫጫታና ጉምጉምታ ይቀንሳል', 'Less noise and hum') : tx('✓ አስቀድሞ በርቷል', '✓ Already on'), P.clean],
       ['loud', '🔊 ' + tx('እንደ TikTok እና YouTube ጮክ አድርግ', 'Loud like TikTok and YouTube'), P.loud ? '−14 LUFS' : tx('✓ አስቀድሞ በርቷል', '✓ Already on'), P.loud],
-      ['zoom', '🔍 ' + tx('አስፈላጊ ቃላት ላይ ዙም', 'Zoom on the important words'),
-        P.zooms ? P.zooms + ' ' + tx('ቦታዎች — ★ ቃላት፣ ቁጥሮች፣ ገንዘብ', 'places — ★ words, numbers, money') : tx('★ ቃል ወይም ቁጥር አልተገኘም', 'No ★ word or number found'), P.zooms > 0],
+      ['zoom', '🔍 ' + tx('ወደ ተናጋሪው ፊት ዙም', 'Zoom to the speaker’s face'),
+        P.zooms ? tx('ወደ ', 'About ') + P.zooms + ' ' + tx('ቦታዎች — አስፈላጊ ቃላትና ምስሉ ረጅም ጊዜ የሚቆምበት', P.zooms === 1 ? 'place — important words, and where the picture stands still' : 'places — important words, and where the picture stands still') : tx('✓ አስቀድሞ በቂ ነው', '✓ There are enough already'), P.zooms > 0],
+      ['colour', '🎨 ' + tx('ምስሉን አስተካክል', 'Fix the picture'), P.colour ? tx('ጨለማ፣ ደብዛዛ ወይም ቢጫ ከሆነ ብቻ', 'Only if it is dark, dull or yellow') : tx('✓ አስቀድሞ ተስተካክሏል', '✓ Already done'), P.colour],
       // (1.94.5: no 'Add sound effects' step — a whoosh on every zoom, a pop on
       // every title: the owner found it boring and cheap; 🔊 Sound still has them)
     ];
@@ -1626,31 +1630,74 @@
       pmenu.appendChild(row);
       if (can && PRO[k]) any = true;
     });
-    const go = btn('st-btn primary st-wide', '✨ ' + tx('አድርግ', 'Do it'), '', () => doPro(P));
+    const go = btn('st-btn primary st-wide', '✨ ' + tx('አድርግ', 'Do it'), '', () => { doPro(); });
     go.disabled = !any;
     pmenu.appendChild(go);
   }
-  function doPro(P) {
-    const cut = PRO.cuts && P.n > 0, clean = PRO.clean && P.clean, loud = PRO.loud && P.loud, zoomOn = PRO.zoom && P.zooms > 0, sfxOn = false;
-    if (!cut && !clean && !loud && !zoomOn && !sfxOn) return;
-    let nz = 0;
+  const proSay = el('div', 'ed-pm-done');
+  // 1.95.27: an editor's work, not only its list - the file is looked at (the
+  // face, the light), the jumps after the cuts are hidden, the zooms go to the
+  // face. Everything is one change (one ↶).
+  async function doPro() {
+    if (proBusy) return;
+    let P = proPlan();
+    const wantCut = PRO.cuts && P.n > 0, wantZoom = PRO.zoom && P.zooms > 0, wantCol = PRO.colour && P.colour;
+    const clean = PRO.clean && P.clean, loud = PRO.loud && P.loud;
+    if (!wantCut && !wantZoom && !wantCol && !clean && !loud) return;
+    if (wantCut || wantZoom || wantCol) {
+      // the moments to look at, in each file: spread over what is used, and every zoom
+      const look = {};
+      const put = (c, s) => { const pc = pic(c), m = media[pc.m]; if (m && m.video && !m.image) (look[pc.m] = look[pc.m] || []).push(s + (pc.in - c.in)); };
+      const len = total(), LL = L();
+      for (let i = 0; i < 8; i++) { const q = clipAt((i + 0.5) / 8 * len); if (q) put(q.c, q.s); }
+      LL.forEach((c) => { const pc = pic(c); if (!(look[pc.m] || []).length) put(c, (c.in + c.out) / 2); });
+      if (wantZoom) zoomPlan([]).slice(0, 40).forEach((z) => { const q = clipAt(z.start + 0.4); if (q) put(q.c, q.s); });
+      const ids = Object.keys(look), paths = ids.map((id) => media[id].path);
+      proBusy = true;
+      const say = (f) => { proSay.textContent = '⏳ ' + tx('ቪዲዮውን እያየሁ ነው… ', 'Looking at the video… ') + Math.round(f * 100) + '%'; };
+      say(0); openPro();
+      try { for (let i = 0; i < ids.length; i++) await lookAt(ids[i], look[ids[i]], (f) => say((i + f) / ids.length)); } catch (e) {} finally { proBusy = false; }
+      // another project was opened meanwhile: nothing is done to it
+      if (!ids.every((id, i) => media[id] && media[id].path === paths[i])) { pmenu.style.display = 'none'; return; }
+      P = proPlan();
+    }
+    const cut = wantCut && P.n > 0;
+    let nz = 0, nj = 0, faces = 0;
+    const fixed = [];
     const list = cut ? P.ranges.slice().sort((a, b) => b.start - a.start) : [];
     change('make it pro', () => {
-      const old = clips;
-      list.forEach((r) => { clips = E.cutRange(clips, r.start, r.end, newId); });
-      follow(old);
-      if (clean || loud || sfxOn) snd = Object.assign({}, snd, clean ? { clean: true } : {}, loud ? { loud: 'web' } : {}, sfxOn ? { sfx: true } : {});
-      if (zoomOn) nz = autoZooms(cut ? P.ranges : []);
+      // a moment is found on the edit as it is now; its place after the cuts follows
+      const moments = wantZoom ? zoomMoments(cut ? P.ranges : []) : [];
+      if (cut) {
+        const old = clips;
+        list.forEach((r) => { clips = E.cutRange(clips, r.start, r.end, newId); });
+        follow(old);
+        const h = E.hideJumps(clips, media, (c) => faceSpot(c));
+        clips = h.clips; nj = h.n;
+        reframeAll();
+      }
+      if (clean || loud) snd = Object.assign({}, snd, clean ? { clean: true } : {}, loud ? { loud: 'web' } : {});
+      if (wantCol) {
+        const fix = {};
+        clips = clips.map((c) => {
+          const id = pic(c).m, m = media[id];
+          if (!m || !m.lk || E.colorOn(c.col)) return c;
+          if (!(id in fix)) { fix[id] = E.fixColour(m.lk.pic); if (fix[id]) fix[id].what.forEach((w) => { if (fixed.indexOf(w) < 0) fixed.push(w); }); }
+          return fix[id] ? Object.assign({}, c, { col: JSON.parse(JSON.stringify(fix[id].col)) }) : c;
+        });
+      }
+      if (wantZoom) { const z = autoZooms(moments); nz = z.n; faces = z.faces; }
     });
     seek(Math.min(time(), total()));
     const C = window.__amhCuts;
     if (cut && C && C.load && C.save) C.load(Object.assign(C.save(), { overrides: {} }));
+    const FIX = { dark: tx('ጨለማው በርቷል', 'brighter'), bright: tx('ብርሃኑ ተቀንሷል', 'less bright'), flat: tx('ድምቀት ተጨምሯል', 'clearer'), yellow: tx('ቢጫው ተስተካክሏል', 'less yellow'), blue: tx('ሰማያዊው ተስተካክሏል', 'less blue') };
     const said = [];
-    if (cut) said.push('✂ −' + P.gone.toFixed(1) + ' ' + tx('ሰከንድ', 's'));
+    if (cut) said.push('✂ −' + P.gone.toFixed(1) + ' ' + tx('ሰከንድ', 's') + (nj ? ' · ' + nj + ' ' + tx('ዝላዮች ተደብቀዋል', nj === 1 ? 'jump hidden' : 'jumps hidden') : ''));
+    if (nz) said.push('🔍 ' + nz + ' ' + tx('ዙሞች', nz === 1 ? 'zoom' : 'zooms') + (faces ? ' ' + tx('ወደ ፊት', 'to the face') : ''));
+    if (wantCol) said.push('🎨 ' + (fixed.length ? fixed.map((w) => FIX[w]).join(', ') : tx('ምስሉ አስቀድሞ ጥሩ ነው', 'the picture is already good')));
     if (clean) said.push('🎙 ' + tx('ድምፁ ጸድቷል', 'voice cleaned'));
     if (loud) said.push('🔊 −14 LUFS');
-    if (nz) said.push('🔍 ' + nz + ' ' + tx('ዙሞች', nz === 1 ? 'zoom' : 'zooms'));
-    if (sfxOn) said.push('🔊 ' + tx('የድምፅ ውጤቶች', 'sound effects'));
     openPro('✓ ' + said.join(' · '));
     if (clean || loud) log(tx('ድምፅ ማጽዳትና loudness ሲላክ ይሠራሉ።', 'Voice cleaning and loudness are applied when you export.'));
   }
@@ -1712,6 +1759,7 @@
     if (!it) { hint.textContent = tx('እዚህ ለዙም ቦታ የለም', 'No room for a zoom here'); setTimeout(() => { hint.textContent = ''; }, 2500); return null; }
     change('add zoom', () => { zm = zm.concat([it]); });
     sel = it.id; after(); ST.showTab('clip');
+    if (!props || props.fx == null) zoomToFace(it.id);       // 1.95.27: to the face, by itself
     return it;
   }
   // the moments worth a zoom (★ words, numbers, money — core.js), in edit
@@ -1720,17 +1768,32 @@
     if (typeof findZoomMoments !== 'function') return [];
     const cues = (typeof reviewCues !== 'undefined' && reviewCues) || [];
     const at = (t) => (cuts && cuts.length && typeof cutTime === 'function' ? cutTime(t, cuts) : t);
-    return findZoomMoments(cues, { auto: true, minGap: 3 }).map((m) => at(Math.max(0, m.word - 0.05)))
-      .filter((t) => !zm.some((o) => t >= o.start - 0.5 && t < o.start + E.ovLen(o) + 0.5));
+    return findZoomMoments(cues, { auto: true, minGap: 3 }).map((m) => ({ t: at(Math.max(0, m.word - 0.05)), end: at(m.end), star: m.star }))
+      .filter((m) => !zm.some((o) => m.t >= o.start - 0.5 && m.t < o.start + E.ovLen(o) + 0.5));
   }
-  function autoZooms(cuts) {
-    const add = [];
-    zoomMoments(cuts).forEach((t) => {
-      const it = zoomItem(t, { style: 'punch', amt: 1.15, len: 1.2 });
-      if (it && !add.some((a) => it.start < a.start + a.out && a.start < it.start + it.out)) add.push(it);
-    });
+  // where zooms would go now: those words, and where the picture stands still
+  // for long (a full-screen B-roll covers a zoom: none under it)
+  function planNow(moments, len) {
+    const busy = zm.map((o) => [o.start, E.ovEnd(o)]).concat(ovl.filter((o) => ['full', 'whole', 'blur'].indexOf(E.ovLook(o).layout) >= 0).map((o) => [o.start, E.ovEnd(o)]));
+    const LL = L(), still = [];
+    LL.forEach((c, i) => { const a = LL[i - 1]; if (a && (a.m !== c.m || pic(a).m !== pic(c).m || (a.scale || 1) !== (c.scale || 1))) still.push(c.s); });
+    return E.planZooms(moments, len, busy, still);
+  }
+  function zoomPlan(cuts) {
+    const len = total() - (cuts || []).reduce((n, r) => n + r.end - r.start, 0);
+    return planNow(zoomMoments(cuts), len);
+  }
+  function autoZooms(moments) {
+    let faces = 0;
+    const add = planNow(moments, total()).map((z) => {
+      const it = zoomItem(z.start, { style: z.style, amt: z.amt, len: z.len, speed: 'normal' });
+      if (!it || Math.abs(it.start - z.start) > 0.01) return null;
+      const q = clipAt(it.start + Math.min(0.4, it.out / 2)), f = q && faceSpot(q.c, q.s);
+      if (f) faces++;
+      return Object.assign(it, f ? Object.assign({ face: 1 }, f) : {});
+    }).filter(Boolean);
     zm = zm.concat(add).sort((a, b) => a.start - b.start);
-    return add.length;
+    return { n: add.length, faces };
   }
   function renderZoomInspector(o) {
     const setZ = (props, label) => {
@@ -1785,9 +1848,14 @@
     const fg = el('div', 'zm-focus');
     [0.25, 0.5, 0.75].forEach((fy) => [0.25, 0.5, 0.75].forEach((fx) => {
       const on = Math.abs((now.fx == null ? 0.5 : now.fx) - fx) < 0.01 && Math.abs((now.fy == null ? 0.5 : now.fy) - fy) < 0.01;
-      fg.appendChild(btn('zm-dot' + (on ? ' on' : ''), '', '', () => setZ({ fx, fy })));
+      fg.appendChild(btn('zm-dot' + (on ? ' on' : ''), '', '', () => setZ({ fx, fy, face: 0 })));
     }));
     fwrap.appendChild(fg);
+    const bf = btn('st-btn', '🎯 ' + tx('ወደ ፊቱ', 'The face'), tx('የተናጋሪውን ፊት ፈልጎ ወደዚያ ይቀርባል', 'Finds the speaker’s face and zooms to it'), async () => {
+      bf.textContent = '⏳'; bf.disabled = true;
+      if (!await zoomToFace(o.id, (f) => setZ(f))) { hint.textContent = tx('እዚህ ፊት አልተገኘም', 'No face found here'); setTimeout(() => { hint.textContent = ''; }, 2500); renderInspector(); }
+    });
+    fwrap.appendChild(bf);
     fwrap.appendChild(el('div', 'st-note', tx('ዙሙ ወደ የትኛው የቪዲዮ ክፍል እንደሚቀርብ — ለምሳሌ ፊት።', 'Which part of the picture it zooms to — a face, for example.')));
     clipPane.appendChild(fwrap);
     const acts = el('div', 'st-row zm-acts');
@@ -3428,6 +3496,71 @@
     });
     return FACEJOBS[id];
   }
+  // 1.95.27: a look at single moments of a file - where the face is, and
+  // whether the picture is dark or yellow (seconds' work, even in an hour of
+  // video). Kept with the file, so nothing is looked at twice.
+  function lookAt(id, times, onProgress) {
+    const m = media[id];
+    if (!m || !m.video || m.image) return Promise.resolve(null);
+    const k = m.lk || { f: [], pic: null };
+    const dur = Math.max(0.1, (m.dur || 1) - 0.2);
+    const want = [];
+    times.map((t) => Math.round(Math.max(0, Math.min(dur, t)) * 100) / 100).sort((a, b) => a - b).forEach((t) => {
+      if (!k.f.some((f) => Math.abs(f[0] - t) < 1) && !want.some((x) => Math.abs(x - t) < 1)) want.push(t);
+    });
+    if (!want.length && k.pic) return Promise.resolve(k);
+    const script = appDir() ? path.join(appDir(), 'amh_faces.py') : '';
+    if (!want.length || !script || typeof PYTHON === 'undefined' || !PYTHON || !FFMPEG) return Promise.resolve(m.lk || null);
+    return new Promise((resolve) => {
+      let p, buf = '';
+      try { p = spawn(PYTHON, ['-E', '-s', script, FFMPEG, m.path, String(m.w || 1920), String(m.h || 1080), 'at', want.join(',')], { windowsHide: true }); } catch (e) { resolve(m.lk || null); return; }
+      p.stdout.on('data', (d) => {
+        buf += String(d);
+        const q = buf.match(/\[faces\] [\d.]+/g);
+        if (q && onProgress) onProgress(Number(q[q.length - 1].slice(8)));
+      });
+      p.on('error', () => resolve(m.lk || null));
+      p.on('close', () => {
+        let j = null;
+        try { j = JSON.parse(buf.trim().split('\n').pop()); } catch (e) {}
+        if (j && j.ok) {
+          const was = m.lk || { f: [], pic: null };
+          m.lk = { f: was.f.concat(j.faces).sort((a, b) => a[0] - b[0]), pic: was.pic || j.pic };
+          ST.saveSoon();
+        }
+        resolve(m.lk || null);
+      });
+    });
+  }
+  // the face of a clip on the canvas, at file second s (null: none was found)
+  function faceSpot(c, s) {
+    const pc = pic(c), m = media[pc.m];
+    if (!m) return null;
+    const list = m.faces && m.faces.list && m.faces.list.length ? m.faces.list : m.lk && m.lk.f;
+    const { w: W, h: H } = E.canvasSize(fmt);
+    const t = s == null ? null : s + (pc.in - c.in);
+    return E.faceOn(m, pc, W, H, t == null ? pc.in : t, E.faceNear(list, t, t));
+  }
+  // the clip at edit time t, and that moment in its file
+  function clipAt(t) {
+    const c = L().find((x) => t >= x.s - 1e-3 && t < x.e) || null;
+    return c ? { c, s: c.in + Math.max(0, t - c.s) * E.speedOf(c) } : null;
+  }
+  // a zoom just made: to the face (found now if it is not known yet)
+  async function zoomToFace(id, say) {
+    const z = () => zm.find((x) => x.id === id);
+    const at = () => (z() ? clipAt(z().start + Math.min(0.4, E.ovLen(z()) / 2)) : null);
+    let q = at();
+    if (!q) return false;
+    const pc = pic(q.c);
+    await lookAt(pc.m, [q.s + (pc.in - q.c.in)]);
+    q = at();
+    const f = q && faceSpot(q.c, q.s);
+    if (!f) return false;
+    const g = Object.assign({ face: 1 }, f);
+    if (say) say(g); else { zm = zm.map((x) => (x.id === id ? Object.assign({}, x, g) : x)); after(); }
+    return true;
+  }
   // how much of a clip's picture was a face (0-1)
   const faceShare = (m) => (m && m.faces && m.faces.list && m.faces.list.length ? m.faces.list.filter((f) => f.length > 2).length / m.faces.list.length : 0);
   // a framing for these clips (face: the camera path from the faces)
@@ -3458,6 +3591,7 @@
         if (mode === 'face' && !(n.rfk && n.rfk.length)) n.rf = { mode: 'center', pace: n.rf.pace, noface: true };
         return n;
       });
+      refocus();
     });
   }
   // follow the faces in these clips: find them first (once per file)
@@ -3475,6 +3609,14 @@
       if (!E.rfOn(c) || c.rf.mode !== 'face') return c;
       const pc = pic(c), m = media[pc.m];
       return m && m.faces ? Object.assign({}, c, { rfk: E.rfTrack(m.faces.list, m, pc, W, H, c.rf.pace) }) : c;
+    });
+    refocus();
+  }
+  // a zoom on the face stays on it in a new format or framing
+  function refocus() {
+    zm = zm.map((z) => {
+      const q = z.face && clipAt(z.start + Math.min(0.4, E.ovLen(z) / 2)), f = q && faceSpot(q.c, q.s);
+      return f ? Object.assign({}, z, f) : z;
     });
   }
   // the offer after a tall / square format is chosen for wide clips

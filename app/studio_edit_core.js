@@ -2682,6 +2682,108 @@
       ":enable='" + inAny('t', zm.map((o) => [r3(Math.max(0, o.start - 0.05)), r3(ovEnd(o) + 0.05)])) + "'";
   }
 
+  // ── ✨ Make it pro, the thinking (1.95.27) ────────────────────────────────
+  // Where the face is (from the face finder's answers, 0-1 of the file's
+  // picture): around [a, b] file seconds, else all over the file. { cx, cy, fh }
+  function faceNear(list, a, b) {
+    const all = (list || []).filter((f) => Array.isArray(f) && f.length > 4);
+    if (!all.length) return null;
+    const med = (v) => { const s = v.slice().sort((x, y) => x - y); return s[s.length >> 1]; };
+    const near = a == null ? [] : all.filter((f) => f[0] >= a - 2 && f[0] <= b + 2);
+    const use = near.length ? near : all;
+    return { cx: med(use.map((f) => f[1])), cy: med(use.map((f) => f[2])), fh: med(use.map((f) => f[4])) };
+  }
+  // ... on the canvas (0-1), through the crop, turn, flip, size, place and
+  // framing of the clip; a little above the middle of the face = the eyes
+  function faceOn(m, c, W, H, s, f) {
+    if (!f) return null;
+    let x = f.cx, y = f.cy - 0.08 * f.fh;
+    if (picOn(c)) {
+      const rot = rotOf(c), k = cropOf(c);
+      const p = cropToView({ l: x, t: y, r: 1 - x, b: 1 - y }, rot, !!c.flipH, !!c.flipV), v = cropToView(k, rot, !!c.flipH, !!c.flipV);
+      x = (p.l - v.l) / Math.max(0.01, 1 - v.l - v.r); y = (p.t - v.t) / Math.max(0.01, 1 - v.t - v.b);
+    }
+    const q = rfPlace(m, c, W, H, s);
+    const r = { fx: (q.x + x * q.sw) / W, fy: (q.y + y * q.sh) / H };
+    return r.fx < 0 || r.fx > 1 || r.fy < 0 || r.fy > 1 ? null : { fx: r3(Math.max(0.15, Math.min(0.85, r.fx))), fy: r3(Math.max(0.15, Math.min(0.85, r.fy))) };
+  }
+  // Hide the jumps: where a pause was cut out the picture jumps. As editors
+  // do, every second piece is a little closer, so a jump looks like a second
+  // camera. Only in one file going on (a short hop forward), never over a
+  // transition, a ramp, another camera, or a size the editor chose. A piece
+  // too short to be seen keeps the size before it. faceOf(clip) -> { fx, fy }
+  // or null. -> { clips, n (jumps hidden), at: [edit seconds] }
+  const HIDE_BY = 1.12;
+  function hideJumps(clips, media, faceOf) {
+    const L = layout(clips);
+    const plain = (c) => media[c.m] && media[c.m].video && !media[c.m].image && !c.cam && !c.ramp && !c.tr && (c.fit == null || c.fit === 'cover') && (!c.scale || Number(c.scale) === 1) && !Number(c.x) && !Number(c.y);
+    let close = false, n = 0;
+    const at = [];
+    const out = clips.map((c, i) => {
+      const a = clips[i - 1];
+      const hop = a ? c.in - a.out : 0;
+      if (!a || a.m !== c.m || !plain(c) || !(i === 1 || plain(a)) || hop < -0.02 || hop > 20) { close = false; return c; }
+      if (hop > 0.1 && clipLen(c) >= 0.7) { close = !close; n++; at.push(L[i].s); }
+      if (!close) return c;
+      const f = (!rfOn(c) && faceOf && faceOf(c)) || { fx: 0.5, fy: 0.5 };
+      // bigger about the face: the face stays where it was
+      return Object.assign({}, c, { scale: HIDE_BY, x: r3((0.5 - f.fx) * (HIDE_BY - 1)), y: r3((0.5 - f.fy) * (HIDE_BY - 1)) });
+    });
+    return { clips: out, n, at };
+  }
+  // The zooms of a good edit: one on every important word - strong on a ★,
+  // gentle on a number - that lasts as long as the sentence, and a slow one
+  // where the picture would stand still for long. Never one on another.
+  // moments: [{ t, end, star }], busy: [[from, to]] (zooms there already),
+  // still: [edit seconds where the picture changes anyway]
+  function planZooms(moments, totalLen, busy, still) {
+    const out = [], taken = (busy || []).slice();
+    const free = (a, b) => a >= 0 && b <= totalLen + 1e-6 && !taken.some((q) => a < q[1] + 0.4 && b > q[0] - 0.4);
+    const add = (a, len, style, amt) => { a = r3(a); len = r3(len); out.push({ start: a, len, style, amt }); taken.push([a, a + len]); };
+    (moments || []).slice().sort((x, y) => x.t - y.t).forEach((q) => {
+      let len = Math.max(1.1, Math.min(2.8, (Number(q.end) || 0) - q.t + 0.2));
+      len = Math.min(len, totalLen - q.t);
+      if (len < 0.6 || !free(q.t, q.t + len)) return;
+      add(q.t, len, q.star ? 'punch' : 'push', q.star ? 1.22 : 1.15);
+    });
+    const pts = [0, totalLen].concat(still || []);
+    taken.forEach((q) => { pts.push(q[0]); pts.push(q[1]); });
+    pts.sort((x, y) => x - y);
+    for (let i = 1; i < pts.length; i++) {
+      for (let a = pts[i - 1] + 3; pts[i] - a > 5; a += 9) if (free(a, a + 4)) add(a, 4, 'creep', 1.1);
+    }
+    return out.sort((x, y) => x.start - y.start);
+  }
+  // Put a picture right: dark, flat, too bright, too yellow or too blue - from
+  // what the face finder measured (pic). A picture that is fine: null. The
+  // whole picture is measured, never the face: a dark skin is not a dark video.
+  // -> { col, what: ['dark' | 'bright' | 'flat' | 'yellow' | 'blue'] }
+  function fixColour(pic) {
+    if (!pic || !(pic.p99 > 0.02)) return null;
+    const what = [], pro = {}, col = {};
+    // dark all over; a dark design (a black background, bright letters) or a
+    // lamp in the night is meant that way
+    if (pic.p50 < 0.28 && pic.p50 > 0.05 && pic.p99 < 0.62) {
+      const want = Math.log2(s2l(0.4) / Math.max(0.001, s2l(pic.p50))) * 0.85;
+      const room = Math.log2(0.9 / Math.max(0.01, s2l(pic.p99)));     // the bright parts must not burn
+      const e = Math.min(1.6, want, Math.max(0.25, room));
+      if (e >= 0.15) { pro.exp = r3(e); if (pic.p50 < 0.2) pro.sh = 0.2; what.push('dark'); }
+    } else if (pic.p50 > 0.74 && pic.p1 > 0.12) { pro.exp = -0.25; pro.hi = -0.25; what.push('bright'); }
+    if (what[0] !== 'dark' && pic.p99 < 0.74 && pic.p50 > 0.2) { pro.wh = r3(Math.min(0.7, (0.92 - pic.p99) / 0.2)); what.push('flat'); }
+    if (pic.p1 > 0.14 && pic.p99 < 0.9) { pro.bk = r3(-Math.min(0.7, (pic.p1 - 0.05) / 0.2)); if (what.indexOf('flat') < 0) what.push('flat'); }
+    const cast = pic.rg / Math.max(0.1, pic.bg);
+    if (pic.neu >= 0.1 && (cast > 1.3 || cast < 0.78)) {
+      // the temperature turns red / blue by (1 + 0.12 t) / (1 - 0.12 t); half
+      // of the way (a warm room stays warm)
+      const q = Math.pow(1 / cast, 0.5), t = (q - 1) / (q + 1) / 0.12;
+      col.temp = r3(Math.max(-1, Math.min(1, t)));
+      what.push(cast > 1 ? 'yellow' : 'blue');
+    }
+    if (!what.length) return null;
+    if (Object.keys(pro).length) col.pro = pro;
+    return { col, what };
+  }
+
   // 🎚 the export's view of the tracks (1.68): hidden / muted tracks are left
   // out, picture tracks go bottom to top (a higher track covers a lower one)
   function trackedState(st) {
@@ -3126,7 +3228,7 @@
   }
 
   const api = { MIN, layout, total, locate, sourceToEdit, splitAt, removeClip, trimClip, rollCut, moveClip, dropIndex, cutRange, moveRange, rangeState, insertClips, keptSegs, mapTime, followClips,
-    picClip, stretches, joinCams, CAM_PACE, camShots, camOff, applyCams, words, deriveCaptions, syncBack, FORMATS, videoShape, fmtForShape, trimRange, nextCut, stripTile, boxHits, capsOptsFor, canvasSize, placement, MANY, exportPlan, editGraph, ovLen, ovEnd, ovAt, ovMove, ovTrim,
+    picClip, stretches, joinCams, CAM_PACE, camShots, camOff, applyCams, words, deriveCaptions, syncBack, FORMATS, videoShape, fmtForShape, trimRange, nextCut, stripTile, boxHits, capsOptsFor, canvasSize, placement, faceNear, faceOn, hideJumps, HIDE_BY, planZooms, fixColour, MANY, exportPlan, editGraph, ovLen, ovEnd, ovAt, ovMove, ovTrim,
     TFONTS, TPRESETS, assColor, textAnchor, textAss, setFontInfo, fontInfo, textSize, addFont, fontFacts,
     TITLE_ANIMS, TITLE_LOOKS, TITLE_BG, titleOf, titleLook, LOUD, MUS_DEFAULT, musicGain,
     MIX_BUSES, MIX_EQ, MIX_PRESETS, stripOf, mixOf, mixerOn, compParams, panGains, stripChain,
