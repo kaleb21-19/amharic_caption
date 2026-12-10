@@ -709,6 +709,7 @@
       exp: gnum(P.exp, -3, 3), hi: gnum(P.hi, -1, 1), sh: gnum(P.sh, -1, 1), wh: gnum(P.wh, -1, 1), bk: gnum(P.bk, -1, 1),
       tint: gnum(P.tint, -1, 1), vib: gnum(P.vib, -1, 1),
       lift: wheelOf(P.lift), gamma: wheelOf(P.gamma), gain: wheelOf(P.gain), curves: {}, hsl: {}, lut: null,
+      keep: gnum(P.keep, 0, 1), amt: P.amt == null ? 1 : gnum(P.amt, 0, 1),     // 1.95.32: skin kept as it is; a look's strength
     };
     ['m', 'r', 'g', 'b'].forEach((k) => { const c = curveOf(P.curves && P.curves[k]); if (c) g.curves[k] = c; });
     HSL_BANDS.forEach(([b]) => {
@@ -721,7 +722,10 @@
       Object.keys(g.curves).length || Object.keys(g.hsl).length || (g.lut && g.lut.mix > 1e-4);
     return on ? g : null;
   }
-  const proOn = (col) => !!gradeOf(col);
+  // col.fix = { pro, temp }: the picture put right (1.95.32), under the look -
+  // another look never takes it away
+  const fixOn = (col) => !!(col && col.fix && typeof col.fix === 'object' && (gradeOf(col.fix) || basicOn(col.fix)));
+  const proOn = (col) => !!gradeOf(col) || fixOn(col);
   const colorOn = (col) => basicOn(col) || proOn(col);
   // .cube LUTs the editor loaded (id = its file name)
   const LUTS = {};
@@ -790,6 +794,10 @@
   const l2s = (v) => (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
   // one colour through the whole grade (0-1 in, 0-1 out)
   function gradeFn(col) {
+    if (fixOn(col)) {
+      const f1 = gradeFn({ pro: col.fix.pro, temp: col.fix.temp }), f2 = gradeFn(Object.assign({}, col, { fix: null }));
+      return (r, g, b) => { const q = f1(r, g, b); return f2(q[0], q[1], q[2]); };
+    }
     const G = gradeOf(col);
     const M = basicOn(col) ? colorMatrix(col) : null;
     const lut = G && G.lut && LUTS[G.lut.id] ? LUTS[G.lut.id] : null;
@@ -851,6 +859,23 @@
           const k = 1 + G.vib * (G.vib > 0 ? 1 - sat : 1);
           c = c.map((v) => cl01(Y + (v - Y) * k));
         }
+        // skin keeps its own colour (a face is never orange, purple or grey),
+        // and white stays white: only how light it is follows the look
+        if (G.keep > 1e-4) {
+          const Y0 = 0.2126 * r + 0.7152 * g + 0.0722 * b, Y1 = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+          const mx = Math.max(r, g, b), mn = Math.min(r, g, b), st = (a, z, v) => { const t = cl01((v - a) / (z - a)); return t * t * (3 - 2 * t); };
+          let w = 0;
+          if (mx === r && mx - mn > 1e-4) {
+            const h = 60 * (g - b) / (mx - mn), s = (mx - mn) / mx;
+            w = st(-6, 12, h) * (1 - st(38, 58, h)) * st(0.08, 0.25, s) * (1 - st(0.72, 0.95, s)) * st(0.03, 0.14, mx);
+          }
+          w = Math.max(w, st(0.78, 0.97, mn)) * G.keep;
+          if (w > 0) {
+            const q = Math.min(Y1 / Math.max(0.004, Y0), 1 / Math.max(0.004, mx));   // as light as the look wants, never burnt
+            c = [r, g, b].map((v, i) => cl01(c[i] + (v * q - c[i]) * w));
+          }
+        }
+        if (G.amt < 1) c = [r, g, b].map((v, i) => v + (c[i] - v) * G.amt);
       }
       // the look and the four basic sliders, as before
       if (M) { const m = M.m, o = M.o; c = [0, 1, 2].map((i) => cl01(m[i * 3] * c[0] + m[i * 3 + 1] * c[1] + m[i * 3 + 2] * c[2] + o)); }
@@ -874,7 +899,7 @@
   // a short name for a grade (the same grade = the same file)
   function gradeKey(col) {
     const G = gradeOf(col);
-    const s = JSON.stringify([G, basicOn(col) ? ['bright', 'contrast', 'sat', 'temp'].map((k) => colV(col, k)) : null, G && G.lut ? !!LUTS[G.lut.id] : 0]);
+    const s = JSON.stringify([fixOn(col) ? gradeKey(Object.assign({}, col.fix)) : 0, G, basicOn(col) ? ['bright', 'contrast', 'sat', 'temp'].map((k) => colV(col, k)) : null, G && G.lut ? !!LUTS[G.lut.id] : 0]);
     let h = 5381;
     for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
     return 'grade_' + h.toString(36);
@@ -886,15 +911,24 @@
     return out;
   }
   // a one-tap pro look (no files: made of the controls above)
+  // 1.95.32: made again on real faces, dark and light: gentle curves that keep
+  // the shadows open (black hair, a black hijab, dark skin are never lost),
+  // colour in the shadows and highlights, skin left its own colour (keep)
   const PRO_LOOKS = {
-    teal: { name: ['ቲል እና ብርቱካን', 'Teal & orange'], pro: { lift: { x: -0.6, y: -0.22, l: 0 }, gamma: { x: -0.15, y: -0.05, l: 0 }, gain: { x: 0.4, y: 0.23, l: 0.03 }, vib: 0.15, hsl: { orange: { s: 0.2 }, blue: { h: -0.5, s: 0.1 }, aqua: { s: 0.15 } } } },
-    film: { name: ['ፊልም', 'Film'], pro: { curves: { m: [[0, 0.05], [0.25, 0.2], [0.75, 0.8], [1, 0.96]] }, gain: { x: 0.35, y: 0.2, l: 0 }, vib: -0.15 } },
-    moody: { name: ['ጨለምተኛ', 'Moody'], pro: { exp: -0.3, sh: -0.4, hi: -0.2, vib: -0.35, lift: { x: -0.35, y: -0.6, l: -0.05 } } },
-    golden: { name: ['ወርቃማ ሰዓት', 'Golden hour'], pro: { gain: { x: 0.55, y: 0.35, l: 0.06 }, gamma: { x: 0.3, y: 0.2, l: 0.04 }, vib: 0.2, hsl: { orange: { s: 0.2 }, yellow: { h: -0.3 } } } },
-    skin: { name: ['ንጹሕ ቆዳ', 'Clean skin'], pro: { sh: 0.25, hi: -0.15, vib: 0.15, hsl: { orange: { s: -0.1, l: 0.35 }, red: { h: 0.25, s: -0.1 } } } },
-    night: { name: ['ሌሊት', 'Night'], pro: { exp: -0.6, gain: { x: -0.6, y: -0.45, l: 0 }, gamma: { x: -0.3, y: -0.2, l: 0 }, vib: -0.4, sh: -0.2 } },
-    matte: { name: ['ማት', 'Matte'], pro: { curves: { m: [[0, 0.1], [0.5, 0.5], [1, 0.92]] }, vib: -0.1 } },
-    punch: { name: ['ጠንካራ', 'Punchy'], pro: { curves: { m: [[0, 0], [0.25, 0.2], [0.75, 0.82], [1, 1]] }, vib: 0.4, sh: 0.1 } },
+    warm: { name: ['ሞቅ ያለ', 'Warm'], pro: { gain: { x: 0.2, y: 0.09, l: 0.02 }, gamma: { x: 0.12, y: 0.06, l: 0.04 }, vib: 0.08, keep: 0.55 } },
+    cool: { name: ['ቀዝቃዛ', 'Cool'], pro: { gain: { x: -0.16, y: -0.12, l: 0.03 }, gamma: { x: -0.16, y: -0.12, l: 0.04 }, keep: 0.75 } },
+    vivid: { name: ['ደማቅ', 'Vivid'], pro: { curves: { m: [[0, 0], [0.15, 0.14], [0.4, 0.43], [0.75, 0.82], [1, 1]] }, vib: 0.5, keep: 0.6 } },
+    skin: { name: ['ንጹሕ', 'Clean'], pro: { exp: 0.12, sh: 0.22, hi: -0.14, vib: 0.14, curves: { m: [[0, 0], [0.5, 0.52], [1, 1]] }, hsl: { orange: { s: -0.06, l: 0.08 }, red: { h: 0.15, s: -0.1 } } } },
+    cine: { name: ['ሲኒማ', 'Cinematic'], pro: { curves: { m: [[0, 0.02], [0.18, 0.165], [0.45, 0.46], [0.78, 0.81], [1, 0.97]] }, lift: { x: -0.36, y: -0.24, l: 0 }, gain: { x: 0.2, y: 0.09, l: 0 }, vib: -0.12, keep: 0.65 } },
+    teal: { name: ['ቲል እና ብርቱካን', 'Teal & orange'], pro: { curves: { m: [[0, 0.01], [0.2, 0.185], [0.5, 0.52], [0.8, 0.84], [1, 0.985]] }, lift: { x: -0.42, y: -0.16, l: 0 }, gamma: { x: -0.12, y: -0.04, l: 0.02 }, gain: { x: 0.24, y: 0.1, l: 0.02 }, vib: 0.1, hsl: { blue: { h: -0.6 }, aqua: { h: -0.2, s: 0.1 } }, keep: 0.7 } },
+    film: { name: ['ፊልም', 'Film'], pro: { curves: { m: [[0, 0.035], [0.15, 0.155], [0.45, 0.48], [0.8, 0.83], [1, 0.965]], b: [[0, 0.02], [0.5, 0.49], [1, 0.95]] }, lift: { x: -0.1, y: -0.12, l: 0 }, gain: { x: 0.1, y: 0.05, l: 0 }, vib: -0.14, keep: 0.4 } },
+    golden: { name: ['ወርቃማ ሰዓት', 'Golden hour'], pro: { gain: { x: 0.3, y: 0.17, l: 0.04 }, gamma: { x: 0.2, y: 0.11, l: 0.05 }, vib: 0.12, hsl: { yellow: { h: -0.2 }, green: { h: -0.2 } }, keep: 0.55 } },
+    faded: { name: ['የደበዘዘ', 'Faded'], pro: { curves: { m: [[0, 0.11], [0.25, 0.31], [0.6, 0.63], [1, 0.96]] }, vib: -0.42, lift: { x: -0.08, y: -0.1, l: 0 }, keep: 0.3 } },
+    matte: { name: ['ማት', 'Matte'], pro: { curves: { m: [[0, 0.085], [0.2, 0.22], [0.5, 0.52], [0.8, 0.82], [1, 0.95]] }, vib: -0.06, keep: 0.3 } },
+    moody: { name: ['ጨለምተኛ', 'Moody'], pro: { curves: { m: [[0, 0.01], [0.2, 0.175], [0.5, 0.42], [0.8, 0.7], [1, 0.92]] }, vib: -0.38, lift: { x: -0.26, y: -0.2, l: 0 }, keep: 0.5 } },
+    night: { name: ['ሌሊት', 'Night'], pro: { exp: -0.4, sh: 0.1, gain: { x: -0.32, y: -0.26, l: 0 }, gamma: { x: -0.16, y: -0.12, l: 0 }, vib: -0.2, keep: 0.6 } },
+    punch: { name: ['ጠንካራ', 'Punchy'], pro: { curves: { m: [[0, 0], [0.12, 0.1], [0.4, 0.42], [0.75, 0.84], [1, 1]] }, sh: 0.12, vib: 0.3, keep: 0.5 } },
+    bw: { name: ['ጥቁርና ነጭ', 'B&W'], pro: { curves: { m: [[0, 0.01], [0.15, 0.145], [0.45, 0.48], [0.8, 0.87], [1, 1]] }, vib: -1 } },
   };
   function colorFilter(col) {
     if (!colorOn(col)) return '';
@@ -3089,31 +3123,76 @@
   // Put a picture right: dark, flat, too bright, too yellow or too blue - from
   // what the face finder measured (pic). A picture that is fine: null. The
   // whole picture is measured, never the face: a dark skin is not a dark video.
-  // -> { col, what: ['dark' | 'bright' | 'flat' | 'yellow' | 'blue'] }
+  // 1.95.32: levels and gamma (not a plain exposure, that came out harsh), and
+  // a colour cast only when the light AND the skin say so - a red wall is not
+  // a red light. pic: { p1, p50, p99, sg: [r/g, b/g] (the light), sk: [how
+  // light, r/g, b/g] (the skin; missing: no face) }
+  // -> { col: { fix }, what: ['dark' | 'bright' | 'flat' | 'face' | 'yellow' | 'blue' | 'green'] }
   function fixColour(pic) {
     if (!pic || !(pic.p99 > 0.02)) return null;
-    const what = [], pro = {}, col = {};
-    // dark all over; a dark design (a black background, bright letters) or a
-    // lamp in the night is meant that way
-    if (pic.p50 < 0.28 && pic.p50 > 0.05 && pic.p99 < 0.62) {
-      const want = Math.log2(s2l(0.4) / Math.max(0.001, s2l(pic.p50))) * 0.85;
-      const room = Math.log2(0.9 / Math.max(0.01, s2l(pic.p99)));     // the bright parts must not burn
-      const e = Math.min(1.6, want, Math.max(0.25, room));
-      if (e >= 0.15) { pro.exp = r3(e); if (pic.p50 < 0.2) pro.sh = 0.2; what.push('dark'); }
-    } else if (pic.p50 > 0.74 && pic.p1 > 0.12) { pro.exp = -0.25; pro.hi = -0.25; what.push('bright'); }
-    if (what[0] !== 'dark' && pic.p99 < 0.74 && pic.p50 > 0.2) { pro.wh = r3(Math.min(0.7, (0.92 - pic.p99) / 0.2)); what.push('flat'); }
-    if (pic.p1 > 0.14 && pic.p99 < 0.9) { pro.bk = r3(-Math.min(0.7, (pic.p1 - 0.05) / 0.2)); if (what.indexOf('flat') < 0) what.push('flat'); }
-    const cast = pic.rg / Math.max(0.1, pic.bg);
-    if (pic.neu >= 0.1 && (cast > 1.3 || cast < 0.78)) {
-      // the temperature turns red / blue by (1 + 0.12 t) / (1 - 0.12 t); half
-      // of the way (a warm room stays warm)
-      const q = Math.pow(1 / cast, 0.5), t = (q - 1) / (q + 1) / 0.12;
-      col.temp = r3(Math.max(-1, Math.min(1, t)));
-      what.push(cast > 1 ? 'yellow' : 'blue');
+    const what = [], cl = (v, a, b) => Math.max(a, Math.min(b, v)), sk = pic.sk || null;
+    const pro0 = {};
+    let lo = 0, hi = 1, loT = 0, hiT = 1, g = 1;
+    const p1 = pic.p1, p50 = pic.p50, p99 = pic.p99;
+    const mid = () => cl((p50 - lo) / (hi - lo) * (hiT - loT) + loT, 0.02, 0.98);
+    // a dark design (a black background, bright letters) or a lamp in the
+    // night is meant that way; a face lost in the dark is not
+    if ((p50 < 0.28 && p50 > 0.05 && p99 < 0.62) || (sk && sk[0] < 0.14 && p50 < 0.2 && p99 < 0.5)) {
+      hi = cl(p99 / 0.9, 0.45, 1);
+      g = cl(Math.log(0.38) / Math.log(mid()), 0.52, 1);
+      pro0.vib = -0.18;                     // lifted shadows look too colourful
+      what.push('dark');
+    } else if (p50 > 0.74 && p1 > 0.12) {
+      lo = p1 * 0.85; loT = 0.03; hiT = 0.98;
+      g = cl(Math.log(0.64) / Math.log(mid()), 1, 1.6);
+      what.push('bright');
+    } else if (p1 > 0.12 && p99 - p1 < 0.6) {
+      lo = p1 * 0.85; loT = 0.03; hi = cl(p99 / 0.92, 0.5, 1);
+      g = cl(Math.log(cl(mid(), 0.36, 0.6)) / Math.log(mid()), 0.75, 1.25);
+      what.push('flat');
+    }
+    // the sun behind: the picture is light, the face is not
+    if (!what.length && sk && sk[0] < 0.22 && p50 > 0.27) {
+      g = cl(Math.log(Math.max(0.26, sk[0] * 1.6)) / Math.log(Math.max(0.03, sk[0])), 0.62, 0.95);
+      hi = cl(p99 / 0.95, 0.8, 1);
+      what.push('face');
+    }
+    const pro = pro0, curves = {};
+    if (what.length) {
+      const pts = [];
+      for (let k = 0; k <= 10; k++) {
+        const x = k / 10;
+        // (the last fifth bends over softly, so bright parts are not burnt)
+        let y = Math.pow(cl((x - lo) / (hi - lo), 0, 2), g) * (hiT - loT) + loT;
+        if (y > 0.8) y = 0.8 + 0.2 * (1 - Math.exp(-(y - 0.8) / 0.2));
+        pts.push([x, r3(cl(y, 0, 1))]);
+      }
+      const z = pts[10][1];
+      if (z < 0.97) pts.forEach((q) => { q[1] = r3(q[1] + (0.97 - z) * q[0] * q[0] * q[0]); });
+      curves.m = pts;
+    }
+    // the colour of the light
+    const sg = pic.sg;
+    if (sg) {
+      const face = !!sk && sk[0] > 0.08;
+      let gain = null;
+      if (face ? sg[1] < 0.84 && sk[2] < 0.8 && sk[1] < 2.2 : sg[1] < 0.62 && pic.neu >= 0.1) {
+        const green = sg[0] < 1.0 && face && sk[1] < 1.3;
+        const b = Math.pow(0.95 / sg[1], face ? 0.75 : 0.45);
+        gain = green ? [Math.pow(1.05 / sg[0], 0.75), 1, b] : [1, 1, b];
+        what.push(green ? 'green' : 'yellow');
+      } else if (face ? sg[1] > 1.08 && sk[2] > 0.92 && (sg[0] < 0.96 || sk[2] > 1.12) : sg[1] > 1.25 && sg[0] < 0.9 && pic.neu >= 0.1) {
+        gain = [Math.min(1.35, Math.pow(sg[0] < 1.05 ? 1.05 / sg[0] : 1, face ? 0.75 : 0.45)), 1, Math.pow(0.98 / sg[1], face ? 0.75 : 0.45)];
+        what.push('blue');
+      }
+      if (gain) {
+        const y = 0.2126 * gain[0] + 0.7152 * gain[1] + 0.0722 * gain[2];
+        ['r', 'g', 'b'].forEach((k, i) => { const q = cl(gain[i] / y, 0.6, 1.6); curves[k] = q > 1 ? [[0, 0], [r3(0.7 / q), r3(0.685)], [1, 1]] : [[0, 0], [0.7, r3(0.7 * q)], [1, r3(0.4 * q + 0.6 * Math.max(q, 0.94))]]; });
+      }
     }
     if (!what.length) return null;
-    if (Object.keys(pro).length) col.pro = pro;
-    return { col, what };
+    if (Object.keys(curves).length) pro.curves = curves;
+    return { col: { fix: { pro } }, what };
   }
 
   // 🎚 the export's view of the tracks (1.68): hidden / muted tracks are left
@@ -3602,7 +3681,7 @@
     PRESETS, presetFor, GPU_ENCODERS, encoderArgs, rateCap, autoRes, eta, EXPORT_KINDS, KIND_NEEDS, HEVC_GPU, sizeEstimate,
     MO_EASES, MO_PRESETS, moOf, moAt, moEase, moPreset, moPerspective,
     speedOf: sp, clipLen, cropOf, rotOf, tiltOf, picOn, picDims, tiltScale, picFilter, picCss, cropToFile, cropToView, RAMPS, rampPieces, unRamp, trackedState, SFX, SFX_LEN, SFX_LEAD, sfxEvents, RF_PACE, rfWindow, rfTrack, rfList, rfAt, rfPlace, rfExpr, rfOn, TEMPLATES, TPL_GROUPS, HOLIDAYS, TPL_SPEED, tplOf, tplLayers, tplState, tplAss, wipeX, setMeasure, tplFade: fadeOut, OV_LAYOUTS, OV_ANIMS, OV_AUTO, OV_SHAPES, ovCard, spkMove, pipCorner, OV_MOTION, ovLook, ovBox, ovAnim, ovChain, ovPos, ZOOM_STYLES, ZOOM_SPEED, ZOOM_DEFAULT, zoomEnv, zoomRect, zoomExprs, zoomFilter, TRANSITIONS, TR_LEN, TR_WAYS, trWay, trMove, trCam, trDur, atempo, LOOKS, colorMatrix, colorOn, colorFilter,
-    HSL_BANDS, GRADE_N, PRO_LOOKS, gradeOf, proOn, basicOn, parseCube, setLut, sampleCube, curveFn, wheelRgb, gradeFn, gradeLut, cubeText, gradeKey, gradeFiles };
+    HSL_BANDS, GRADE_N, PRO_LOOKS, gradeOf, proOn, fixOn, basicOn, parseCube, setLut, sampleCube, curveFn, wheelRgb, gradeFn, gradeLut, cubeText, gradeKey, gradeFiles };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AmhEdit = api;
 })(typeof window !== 'undefined' ? window : this);

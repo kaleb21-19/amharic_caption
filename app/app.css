@@ -488,7 +488,8 @@ html.amh-editor .ed-cwrap { height: 222px; }
 .ed-looks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 4px 0 8px; }
 .ed-look { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 4px; border-radius: 6px; border: 1px solid #2a3631; background: #151c19; color: inherit; font-size: 11px; cursor: pointer; }
 .ed-look.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.ed-lsw { display: block; height: 22px; border-radius: 4px; }
+.ed-lsw { display: block; width: 100%; aspect-ratio: 10 / 9; border-radius: 4px; background: #0c1210; }
+.ed-lsw.flat { height: 22px; aspect-ratio: auto; }
 
 /* 1.25.0 exports: presets, graphics card, queue */
 .st-presets { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 10px 0 4px; }

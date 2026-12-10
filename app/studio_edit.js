@@ -1796,8 +1796,10 @@
     const ranges = mergeRanges(items);
     const gone = ranges.reduce((n, r) => n + r.end - r.start, 0);
     return { ranges, gone, n: items.length, clean: !snd.clean, loud: snd.loud !== 'web', zooms: zoomPlan(ranges).length,
-      colour: clips.some((c) => { const m = media[pic(c).m]; return m && m.video && !m.image && !E.colorOn(c.col); }) };
+      colour: clips.some((c) => { const m = media[pic(c).m]; return m && m.video && !m.image && wantsFix(c); }) };
   }
+  // not put right yet, and no colour made by hand
+  function wantsFix(c) { return !E.colorOn(c.col) || !!(c.col && (c.col.plook || c.col.look) && !c.col.fix); }
   let PRO = { cuts: true, clean: true, loud: true, zoom: true, colour: true };
   let proBusy = false;
   function openPro(done) {
@@ -1886,9 +1888,9 @@
         const fix = {};
         clips = clips.map((c) => {
           const id = pic(c).m, m = media[id];
-          if (!m || !m.lk || E.colorOn(c.col)) return c;
+          if (!m || !m.lk || !wantsFix(c)) return c;
           if (!(id in fix)) { fix[id] = E.fixColour(m.lk.pic); if (fix[id]) fix[id].what.forEach((w) => { if (fixed.indexOf(w) < 0) fixed.push(w); }); }
-          return fix[id] ? Object.assign({}, c, { col: JSON.parse(JSON.stringify(fix[id].col)) }) : c;
+          return fix[id] ? Object.assign({}, c, { col: Object.assign({}, c.col, JSON.parse(JSON.stringify(fix[id].col))) }) : c;
         });
       }
       if (wantZoom) { const z = autoZooms(moments); nz = z.n; faces = z.faces; }
@@ -1896,7 +1898,7 @@
     seek(Math.min(time(), total()));
     const C = window.__amhCuts;
     if (cut && C && C.load && C.save) C.load(Object.assign(C.save(), { overrides: {} }));
-    const FIX = { dark: tx('ጨለማው በርቷል', 'brighter'), bright: tx('ብርሃኑ ተቀንሷል', 'less bright'), flat: tx('ድምቀት ተጨምሯል', 'clearer'), yellow: tx('ቢጫው ተስተካክሏል', 'less yellow'), blue: tx('ሰማያዊው ተስተካክሏል', 'less blue') };
+    const FIX = { face: tx('ፊቱ በርቷል', 'face brighter'), green: tx('አረንጓዴው ተስተካክሏል', 'less green'), dark: tx('ጨለማው በርቷል', 'brighter'), bright: tx('ብርሃኑ ተቀንሷል', 'less bright'), flat: tx('ድምቀት ተጨምሯል', 'clearer'), yellow: tx('ቢጫው ተስተካክሏል', 'less yellow'), blue: tx('ሰማያዊው ተስተካክሏል', 'less blue') };
     const said = [];
     if (cut) said.push('✂ −' + P.gone.toFixed(1) + ' ' + tx('ሰከንድ', 's') + (nj ? ' · ' + nj + ' ' + tx('ዝላዮች ተደብቀዋል', nj === 1 ? 'jump hidden' : 'jumps hidden') : ''));
     if (nz) said.push('🔍 ' + nz + ' ' + tx('ዙሞች', nz === 1 ? 'zoom' : 'zooms') + (faces ? ' ' + tx('ወደ ፊት', 'to the face') : ''));
@@ -3754,7 +3756,9 @@
     times.map((t) => Math.round(Math.max(0, Math.min(dur, t)) * 100) / 100).sort((a, b) => a - b).forEach((t) => {
       if (!k.f.some((f) => Math.abs(f[0] - t) < 1) && !want.some((x) => Math.abs(x - t) < 1)) want.push(t);
     });
-    if (!want.length && k.pic) return Promise.resolve(k);
+    if (!want.length && k.pic && k.pic.sg) return Promise.resolve(k);
+    // (before 1.95.32 the light and the skin were not measured: once more)
+    if (k.pic && !k.pic.sg) times.forEach((t) => { t = Math.round(Math.max(0, Math.min(dur, t)) * 100) / 100; if (want.length < 3 && want.indexOf(t) < 0) want.push(t); });
     const script = appDir() ? path.join(appDir(), 'amh_faces.py') : '';
     if (!want.length || !script || typeof PYTHON === 'undefined' || !PYTHON || !FFMPEG) return Promise.resolve(m.lk || null);
     return new Promise((resolve) => {
@@ -3771,7 +3775,7 @@
         try { j = JSON.parse(buf.trim().split('\n').pop()); } catch (e) {}
         if (j && j.ok) {
           const was = m.lk || { f: [], pic: null };
-          m.lk = { f: was.f.concat(j.faces).sort((a, b) => a[0] - b[0]), pic: was.pic || j.pic };
+          m.lk = { f: was.f.concat(j.faces).sort((a, b) => a[0] - b[0]), pic: was.pic && was.pic.sg ? was.pic : j.pic || was.pic };
           ST.saveSoon();
         }
         resolve(m.lk || null);
@@ -4640,8 +4644,21 @@
   const TRN = () => [['none', tx('የለም', 'None')], ['fade', tx('መቀላቀል', 'Dissolve')], ['fadeblack', tx('በጥቁር', 'Dip to black')], ['fadewhite', tx('በነጭ', 'Dip to white')],
     ['zoomin', tx('ዙም', 'Zoom')], ['whip', tx('ፈጣን ውርወራ', 'Whip')], ['spin', tx('ዙሪት', 'Spin')], ['slideleft', tx('ግፊት', 'Push')],
     ['leak', tx('የብርሃን ፍንጣቂ', 'Light leak')], ['glitch', tx('ግሊች', 'Glitch')], ['wipeleft', tx('መጥረግ', 'Wipe')], ['circleopen', tx('ክብ', 'Circle')]];
-  const LOOKN = () => [['none', tx('የመጀመሪያው', 'Original')], ['warm', tx('ሞቅ ያለ', 'Warm')], ['cool', tx('ቀዝቃዛ', 'Cool')], ['bw', tx('ጥቁርና ነጭ', 'B&W')],
-    ['vivid', tx('ደማቅ', 'Vivid')], ['cine', tx('ሲኒማ', 'Cinematic')], ['faded', tx('የደበዘዘ', 'Faded')]];
+  // a small still of the picture on the screen (null: none can be read)
+  function lookShot(c) {
+    const v = V(), pc = pic(c), m = media[pc.m];
+    if (!m || !m.video || m.image) return null;
+    const e = pc.m !== c.m && CAMEL[pc.m] ? CAMEL[pc.m] : v;
+    if (!e || e.readyState < 2 || !e.videoWidth || (e === v && v.dataset.m && v.dataset.m !== pc.m)) return null;
+    try {
+      const w = 80, h = 72, k = Math.max(w / e.videoWidth, h / e.videoHeight), cv = document.createElement('canvas');
+      cv.width = w; cv.height = h;
+      const g = cv.getContext('2d');
+      // (a tall picture: its upper part, where the face is)
+      g.drawImage(e, (w - e.videoWidth * k) / 2, (h - e.videoHeight * k) * 0.35, e.videoWidth * k, e.videoHeight * k);
+      return g.getImageData(0, 0, w, h);
+    } catch (x) { return null; }
+  }
   function renderFx(c) {
     const set = (props) => { clips = clips.map((x) => (x.id === c.id ? Object.assign({}, x, props) : x)); };
     // 🎨 colour - 1.95.0: ONE list of looks (the simple ones and the pro
@@ -4651,35 +4668,65 @@
     clipPane.appendChild(lookSec);
     const looks = el('div', 'ed-looks');
     const plookNow = c.col && c.col.plook;
-    const curLook = plookNow ? '' : ((c.col && c.col.look) || 'none');
-    const proKeep = () => {                     // the pro settings made by hand (not by a look)
-      const z = clips.find((x) => x.id === c.id) || c;
-      return z.col && z.col.pro && !z.col.plook ? z.col.pro : null;
+    const curLook = plookNow || ((c.col && c.col.look) || 'none');
+    const fresh = () => clips.find((x) => x.id === c.id) || c;
+    // a new look: the picture put right stays under it, and so do the sliders
+    // moved by hand (but not the ones an old look set)
+    const withLook = (id) => {
+      const z = fresh().col || {}, n = {};
+      if (z.fix) n.fix = z.fix;
+      if (!z.look) ['bright', 'contrast', 'sat', 'temp'].forEach((k) => { if (z[k] != null) n[k] = z[k]; });
+      if (id !== 'none') { n.pro = JSON.parse(JSON.stringify(E.PRO_LOOKS[id].pro)); n.plook = id; }
+      else if (z.pro && !z.plook) n.pro = z.pro;
+      return Object.keys(n).length ? n : null;
     };
-    LOOKN().forEach(([id, name]) => {
-      const b = btn('ed-look' + (curLook === id ? ' on' : ''), '', '', () => change('colour', () => {
-        const pro = proKeep();
-        set({ col: id === 'none' ? (pro ? { pro } : null) : Object.assign({ look: id }, E.LOOKS[id], pro ? { pro } : {}) });
-      }));
-      const sw = el('span', 'ed-lsw');
-      const { m, o } = E.colorMatrix(E.LOOKS[id]);
-      const tint = (r, g, bb) => 'rgb(' + [0, 1, 2].map((k) => Math.round(255 * Math.max(0, Math.min(1, m[k * 3] * r + m[k * 3 + 1] * g + m[k * 3 + 2] * bb + o)))).join(',') + ')';
-      sw.style.background = 'linear-gradient(90deg,' + tint(0.85, 0.55, 0.35) + ',' + tint(0.35, 0.6, 0.45) + ',' + tint(0.3, 0.45, 0.8) + ')';
-      b.appendChild(sw); b.appendChild(el('span', '', name));
+    // 🪄 the picture put right (the same as in Make it pro)
+    const cm = media[pic(c).m];
+    if (cm && cm.video && !cm.image) {
+      const on = !!(c.col && c.col.fix);
+      const fb = btn('st-btn st-wide' + (on ? ' on' : ''), on ? '✓ ' + tx('ምስሉ ተስተካክሏል — ለማጥፋት ይጫኑ', 'Picture fixed — click to undo') : '🪄 ' + tx('ምስሉን አስተካክል', 'Fix the picture'),
+        tx('ጨለማ፣ ደብዛዛ ወይም ቢጫ ምስልን ያስተካክላል', 'Puts a dark, washed-out or yellow picture right'), async () => {
+          if (on) { change('colour', () => { const z = Object.assign({}, fresh().col); delete z.fix; set({ col: Object.keys(z).length ? z : null }); }); renderInspector(); return; }
+          fb.disabled = true; fb.textContent = '⏳ ' + tx('ቪዲዮውን እያየሁ ነው…', 'Looking at the video…');
+          const pc = pic(c), len = pc.out - pc.in, was = clips;
+          let k = null;
+          try { k = await lookAt(pc.m, [0.2, 0.5, 0.8].map((q) => pc.in + len * q)); } catch (e) {}
+          if (clips !== was) { renderInspector(); return; }
+          const x = k && E.fixColour(k.pic);
+          if (!x) { fb.textContent = k ? '✓ ' + tx('ምስሉ አስቀድሞ ጥሩ ነው', 'The picture is already good') : tx('ምስሉ ሊታይ አልቻለም', 'The picture could not be read'); return; }
+          change('colour', () => { set({ col: Object.assign({}, fresh().col, JSON.parse(JSON.stringify(x.col))) }); });
+          renderInspector();
+        });
+      clipPane.appendChild(fb);
+    }
+    // every look on the picture itself (a still of what is on the screen now)
+    const shot = lookShot(c);
+    const addLook = (id, name) => {
+      const b = btn('ed-look' + (curLook === id ? ' on' : ''), '', '', () => change('colour', () => set({ col: withLook(id) })));
+      const col = withLook(id) || {};
+      if (shot) {
+        const cv = el('canvas', 'ed-lsw'); cv.width = shot.width; cv.height = shot.height;
+        b.appendChild(cv);
+        looksTodo.push(() => {
+          const f = E.gradeFn(col), o = new ImageData(shot.width, shot.height), a = shot.data, d = o.data;
+          for (let q = 0; q < a.length; q += 4) { const v = f(a[q] / 255, a[q + 1] / 255, a[q + 2] / 255); d[q] = v[0] * 255; d[q + 1] = v[1] * 255; d[q + 2] = v[2] * 255; d[q + 3] = 255; }
+          cv.getContext('2d').putImageData(o, 0, 0);
+        });
+      } else {
+        const f = E.gradeFn(col), tint = (r, g, b2) => 'rgb(' + f(r, g, b2).map((v) => Math.round(v * 255)).join(',') + ')';
+        const sw = el('span', 'ed-lsw flat');
+        sw.style.background = 'linear-gradient(90deg,' + tint(0.85, 0.55, 0.35) + ',' + tint(0.35, 0.6, 0.45) + ',' + tint(0.3, 0.45, 0.8) + ')';
+        b.appendChild(sw);
+      }
+      b.appendChild(el('span', '', name));
       looks.appendChild(b);
-    });
-    // the pro looks in the same list (1.95.0)
-    Object.keys(E.PRO_LOOKS).forEach((k) => {
-      const b = btn('ed-look' + (plookNow === k ? ' on' : ''), '', '', () => change('colour', () => {
-        set({ col: { pro: JSON.parse(JSON.stringify(E.PRO_LOOKS[k].pro)), plook: k } });
-      }));
-      const f = E.gradeFn({ pro: E.PRO_LOOKS[k].pro });
-      const tint = (r, g, b2) => 'rgb(' + f(r, g, b2).map((v) => Math.round(v * 255)).join(',') + ')';
-      const sw = el('span', 'ed-lsw');
-      sw.style.background = 'linear-gradient(90deg,' + tint(0.85, 0.55, 0.35) + ',' + tint(0.35, 0.6, 0.45) + ',' + tint(0.3, 0.45, 0.8) + ')';
-      b.appendChild(sw); b.appendChild(el('span', '', tx(E.PRO_LOOKS[k].name[0], E.PRO_LOOKS[k].name[1])));
-      looks.appendChild(b);
-    });
+    };
+    const looksTodo = [];
+    addLook('none', tx('የመጀመሪያው', 'Original'));
+    Object.keys(E.PRO_LOOKS).forEach((k) => addLook(k, tx(E.PRO_LOOKS[k].name[0], E.PRO_LOOKS[k].name[1])));
+    // one at a time, so the panel opens at once
+    const nextLook = () => { const f = looksTodo.shift(); if (f && looks.isConnected) { f(); setTimeout(nextLook, 0); } };
+    setTimeout(nextLook, 0);
     clipPane.appendChild(looks);
     const cslider = (label, key, min, max, step, show) => {
       const row = el('div', 'ed-row');
@@ -4699,6 +4746,23 @@
       row.appendChild(r); row.appendChild(val);
       clipPane.appendChild(row);
     };
+    if (plookNow && c.col.pro) {
+      const row = el('div', 'ed-row');
+      row.appendChild(el('span', 'ed-lab', tx('ጥንካሬ', 'Strength')));
+      const r = el('input'); r.type = 'range'; r.min = 0; r.max = 1; r.step = 0.01; r.value = c.col.pro.amt == null ? 1 : c.col.pro.amt;
+      const val = el('span', 'ed-val', Math.round(r.value * 100) + '%');
+      let started = false;
+      r.addEventListener('input', () => {
+        if (!started) { pushReviewUndo('colour'); started = true; }
+        const z = fresh().col || {};
+        set({ col: Object.assign({}, z, { pro: Object.assign({}, z.pro, { amt: Number(r.value) }) }) });
+        val.textContent = Math.round(r.value * 100) + '%';
+        frame();
+      });
+      r.addEventListener('change', () => { started = false; ST.saveSoon(); drawSoon(); });
+      row.appendChild(r); row.appendChild(val);
+      clipPane.appendChild(row);
+    }
     const pct = (v) => (v > 0 ? '+' : '') + Math.round(v * 100);
     const fineFrom = clipPane.lastChild;   // 1.95.1 everything after the looks folds into one «Fine-tune colour»
     cslider(tx('ብርሃን', 'Brightness'), 'bright', -0.5, 0.5, 0.01, pct);
@@ -4720,7 +4784,15 @@
     }
     if (E.colorOn(c.col)) {
       const crow = el('div', 'st-row');
-      crow.appendChild(btn('st-btn', '🎨 ' + tx('ለሁሉም ክሊፖች', 'Apply to all clips'), tx('ይህን ቀለም ለሁሉም ክሊፖች', 'Give every clip this colour'), () => change('colour', () => { const col = c.col; clips = clips.map((x) => Object.assign({}, x, { col })); })));
+      crow.appendChild(btn('st-btn', '🎨 ' + tx('ለሁሉም ክሊፖች', 'Apply to all clips'), tx('ይህን ቀለም ለሁሉም ክሊፖች', 'Give every clip this colour'), () => change('colour', () => {
+        // the look goes everywhere; a picture put right is right for its own file only
+        const z = fresh().col || {}, me = pic(c).m;
+        clips = clips.map((x) => {
+          const n = JSON.parse(JSON.stringify(z));
+          if (pic(x).m !== me) { delete n.fix; if (x.col && x.col.fix) n.fix = x.col.fix; }
+          return Object.assign({}, x, { col: Object.keys(n).length ? n : null });
+        });
+      })));
       clipPane.appendChild(crow);
     }
     // ⧓ the transition into this clip
