@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.26';
+const APP_VERSION = '1.95.27';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.27': {
+    banner: {
+      am: '⬆ ✨ «ፕሮ አድርግ» አሁን እንደ ባለሙያ ያቀናብራል። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ ✨ Make it pro now edits like a professional — your license stays the same.',
+    },
+    items: [
+      { am: '🔍 ዙሞች አሁን ወደ ተናጋሪው ፊት በራሳቸው ይቀርባሉ', en: '🔍 Zooms now go to the speaker’s face by themselves' },
+      { am: '✂ ዝምታ ሲቆረጥ የሚታየው ዝላይ በራሱ ይደበቃል', en: '✂ The jump after a cut pause is hidden by itself' },
+      { am: '🎨 ጨለማ፣ ደብዛዛ ወይም ቢጫ ቪዲዮ በአንድ ጠቅታ ይስተካከላል፤ ጥሩው አይነካም', en: '🎨 A dark, dull or yellow video is fixed in one click; a good one is left alone' },
+      { am: '↶ አንድ ጊዜ በመጫን ሁሉም ይመለሳል', en: '↶ One undo brings everything back' },
+    ],
+  },
   '1.95.26': {
     banner: {
       am: '⬆ ⚡ ብዙ ምስልና ሽግግር ያለበት ቪዲዮ አሁን በፍጥነት ይወጣል። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
