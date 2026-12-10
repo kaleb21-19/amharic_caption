@@ -1104,3 +1104,4 @@ html.amh-studio .sc-fname { font-size: 10.5px; line-height: 1.2; color: var(--te
 .tr-circleopen .tr-b { animation-name: trCircB; opacity: 1; }
 @keyframes trCircB { 0%, 30% { clip-path: circle(0% at 50% 50%); } 55%, 100% { clip-path: circle(75% at 50% 50%); } }
 @media (prefers-reduced-motion: reduce) { .tr-card .tr-a, .tr-card .tr-b, .tr-leak::after { animation: none !important; } }
+.br-d-pip .br-d-pic { outline: 0; border-radius: 4px; box-shadow: 0 2px 6px rgba(0, 0, 0, .6); }

@@ -1213,4 +1213,39 @@ test('1.95.28 transitions: they rush over the cut and settle, with motion blur; 
   assert.strictEqual(E.trWay({ type: 'whip', dir: 'x' }), 'l');
 });
 
+test('1.95.29 B-roll: round corners, shadow, pop and zoom; the corner off the face; the speaker in the free half', () => {
+  const media = { a: { idx: 0, w: 1080, h: 1920, video: true, audio: true, dur: 60 }, p: { idx: 1, w: 800, h: 600, image: true, video: true } };
+  const o = (x) => Object.assign({ id: 'o', m: 'p', in: 0, out: 3, start: 1, volume: 0, ad: 0.35 }, x);
+  const G = (x) => E.editGraph([{ id: '1', m: 'a', in: 0, out: 8 }], media, '9:16', 30, [o(x)], {}).graph;
+  // an old project looks as it did
+  const old = G({ layout: 'pip', ain: 'fade' });
+  assert.ok(!/alphamerge|geq|eval=frame/.test(old));
+  assert.deepStrictEqual([E.ovLook(o({ layout: 'pip' })).shape, E.ovLook(o({ layout: 'pip' })).shadow], ['sharp', false]);
+  assert.strictEqual(E.ovAnim(o({ ain: 'fade' }), 1.1, { w: 100, h: 100, x: 0, y: 0, b: 0 }, 1080, 1920).s, 1);
+  // the card: its corners once, not per frame
+  const card = G({ layout: 'pip', shape: 'round', shadow: true, ain: 'pop', aout: 'pop' });
+  assert.ok(card.includes('alphamerge') && card.includes('loop=loop=-1:size=1') && card.includes('eval=frame'));
+  const ci = E.ovBox(o({ layout: 'pip', shape: 'circle' }), media.p, 1080, 1920);
+  assert.strictEqual(ci.w, ci.h); assert.strictEqual(E.ovCard(o({ layout: 'pip', shape: 'circle' }), ci).r, ci.w / 2);
+  assert.strictEqual(E.ovCard(o({ layout: 'full', shape: 'round', shadow: true }), { w: 10, h: 10 }).on, false);
+  // it starts small or big, goes a little over, rests at 1
+  const at = (x, t) => E.ovAnim(o(x), t, { w: 100, h: 100, x: 0, y: 0, b: 0 }, 1080, 1920);
+  const pop = { layout: 'pip', ain: 'pop', aout: 'pop' }, zoom = { ain: 'zoom', aout: 'zoom' };
+  assert.ok(at(pop, 1).s < 0.7 && at(pop, 1).a === 0 && at(pop, 1.25).s > 1.01 && Math.abs(at(pop, 2).s - 1) < 1e-9 && at(pop, 4).a < 1e-9);
+  assert.ok(at(zoom, 1).s > 1.2 && at(zoom, 2).s === 1 && at(zoom, 2).a === 1);
+  // off the face
+  const pip = o({ layout: 'pip' });
+  assert.strictEqual(E.pipCorner(pip, media.p, 1080, 1920, { fx: 0.5, fy: 0.6, h: 0.3 }), 'tr');
+  assert.strictEqual(E.pipCorner(pip, media.p, 1920, 1080, { fx: 0.8, fy: 0.25, h: 0.4 }), 'tl');
+  assert.strictEqual(E.pipCorner(pip, media.p, 1920, 1080, null), null);
+  // the speaker glides into the free half, never past the B-roll's edge
+  [['top', 'down', 1], ['bottom', 'up', -1]].forEach(([layout, go, sign]) => [0.15, 0.4, 0.6, 0.85].forEach((spk) => {
+    const x = o({ layout, ain: go, aout: go, spk }), m = E.spkMove(x, 2, 1920);
+    assert.ok(m * sign >= 0 && Math.abs(m) <= 960, layout + ' ' + spk + ' ' + m);
+    assert.ok(Math.abs(E.spkMove(x, 1, 1920)) < 1e-9 && Math.abs(E.spkMove(x, 4, 1920)) < 1e-9 && E.spkMove(x, 6, 1920) === 0);
+  }));
+  assert.strictEqual(E.spkMove(o({ layout: 'top', ain: 'fade', aout: 'fade', spk: 0.3 }), 2, 1920), 0);
+  assert.ok(G({ layout: 'top', ain: 'down', aout: 'down', spk: 0.3 }).includes('[yd0]'));
+});
+
 console.log('ALL PASS  (' + passed + ' tests)');

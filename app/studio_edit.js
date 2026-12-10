@@ -396,7 +396,7 @@
     mk = E.followClips(old, clips, mk, true, skip);
     if (io) { const r = E.followClips(old, clips, [io], false, skip); io = r.length ? r[0] : null; }
   }
-  function after() { frame(); renderInspector(); if (typeof renderSound === 'function') renderSound(); drawSoon(); ST.saveSoon(); mediaSoon(); }
+  function after() { brSoon(); frame(); renderInspector(); if (typeof renderSound === 'function') renderSound(); drawSoon(); ST.saveSoon(); mediaSoon(); }
   // 1.95.12: the Media cards say how often each file is used - they stayed
   // «not on the timeline yet» after a B-roll was added (redrawn only on import)
   let mediaT = 0;
@@ -1124,13 +1124,16 @@
   }
   // 🔍 the zoom, live: the main picture's layer, scaled and moved exactly as
   // the export's perspective filter (E.zoomRect = E.zoomExprs)
+  // 🎞 the speaker, in the free half beside a half-screen B-roll
+  const spkDy = (t, H) => ovl.reduce((n, o) => n + (o.spk == null || rowHidden('ov', rowOf(o)) ? 0 : E.spkMove(o, t, H)), 0);
   function syncZoom(t) {
     const { w: W, h: H } = E.canvasSize(fmt);
     const r = E.zoomRect(zm, t, W, H);
-    if (r.z <= 1.0001 && !TRM) { if (mainLayer.style.transform) mainLayer.style.transform = ''; return; }
+    const dy = spkDy(t, H);
+    if (r.z <= 1.0001 && !TRM && !dy) { if (mainLayer.style.transform) mainLayer.style.transform = ''; return; }
     const k = (stageW() || W) / W;
     mainLayer.style.transformOrigin = '0 0';
-    let f = 'translate(' + (-r.z * r.x * k) + 'px,' + (-r.z * r.y * k) + 'px) scale(' + r.z + ')';
+    let f = 'translate(' + (-r.z * r.x * k) + 'px,' + ((dy - r.z * r.y) * k) + 'px) scale(' + r.z + ')';
     // ⧓ a transition's own move, inside the zoom (as the export)
     if (TRM) f += ' translate(' + (W * k * (0.5 + TRM.x)) + 'px,' + (H * k * (0.5 + TRM.y)) + 'px) rotate(' + TRM.r + 'deg) scale(' + TRM.z + ') translate(' + (-W * k / 2) + 'px,' + (-H * k / 2) + 'px)';
     mainLayer.style.transform = f;
@@ -1405,8 +1408,12 @@
       // 🎬 Start -> End (1.84)
       const mo = E.moAt(o, t);
       box.style.transformOrigin = '50% 50%';
-      box.style.transform = mo ? 'translate(' + (mo.x * W * k) + 'px,' + (mo.y * H * k) + 'px) rotate(' + mo.r + 'deg) scale(' + mo.s + ')' : '';
-      box.style.outline = b.b ? (Math.max(1, b.b * k) + 'px solid ' + (L.border === 'black' ? '#000' : '#fff')) : '';
+      box.style.transform = mo ? 'translate(' + (mo.x * W * k) + 'px,' + (mo.y * H * k) + 'px) rotate(' + mo.r + 'deg) scale(' + mo.s + ')' : (an.s !== 1 ? 'scale(' + an.s + ')' : '');
+      const card = E.ovCard(o, b), bc = L.border === 'black' ? '#000' : '#fff';
+      box.style.borderRadius = card.r ? (card.r * k) + 'px' : '';
+      const shade = (card.sh ? '0 ' + (card.sh * 0.3 * k) + 'px ' + (card.sh * 0.95 * k) + 'px rgba(0,0,0,.5)' : '') ;
+      box.style.boxShadow = [b.b && card.on ? '0 0 0 ' + Math.max(1, b.b * k) + 'px ' + bc : '', shade].filter(Boolean).join(', ');
+      box.style.outline = b.b && !card.on ? (Math.max(1, b.b * k) + 'px solid ' + (L.border === 'black' ? '#000' : '#fff')) : '';
       box.style.background = b.fit === 'contain' ? '#000' : '';
       box.classList.toggle('sel', o.id === sel);
       const pic = box._m;
@@ -3077,9 +3084,13 @@
   function addOverlay(id, atT, row) {
     const m = media[id];
     const at = Math.min(atT == null ? time() : atT, Math.max(0, total() - 0.5));
-    const len = m.image ? 5 : Math.min(5, m.dur);
+    const len = Math.min(m.image ? 5 : Math.min(5, m.dur), Math.max(0.5, total() - at));   // never past the end
     const oid = newId();
-    change('add overlay', () => { ovl = ovl.concat([Object.assign({ id: oid, m: id, in: 0, out: Math.round(len * 1000) / 1000, start: Math.round(at * 1000) / 1000, volume: 0 }, row != null ? { row } : {})]); });
+    // a see-through picture (a logo) stays as it is, free; a photo or a video
+    // gets the B-roll look
+    const logo = m.image && (/\.(png|webp|gif)$/i.test(m.path || m.name || '') || (m.w || 9999) < E.canvasSize(fmt).w * 0.4);
+    const look = logo ? { ain: 'fade', aout: 'fade' } : Object.assign({ auto: 1 }, brollLast(m));
+    change('add overlay', () => { ovl = ovl.concat([Object.assign({ id: oid, m: id, in: 0, out: Math.round(len * 1000) / 1000, start: Math.round(at * 1000) / 1000, volume: 0 }, look, row != null ? { row } : {})]); });
     sel = oid; after(); ST.showTab('clip');
   }
   // a song under the whole edit: from the start (or the playhead, if there is
@@ -4615,15 +4626,18 @@
     free: [tx('ነፃ', 'Free'), tx('በእጅ ይጎትቱ፣ መጠኑን ይምረጡ', 'Drag it, set its size')],
   });
   const BR_IN = { none: tx('የለም', 'None'), fade: tx('ደብዝዞ', 'Fade'), left: '← ' + tx('ከግራ', 'From left'), right: tx('ከቀኝ', 'From right') + ' →',
-    up: '↑ ' + tx('ከታች', 'From below'), down: '↓ ' + tx('ከላይ', 'From above') };
+    up: '↑ ' + tx('ከታች', 'From below'), down: '↓ ' + tx('ከላይ', 'From above'), pop: '✦ ' + tx('ብቅ', 'Pop'), zoom: '⊙ ' + tx('ቀርቦ', 'Zoom') };
   const BR_OUT = { none: tx('የለም', 'None'), fade: tx('ደብዝዞ', 'Fade'), left: '← ' + tx('ወደ ግራ', 'To the left'), right: tx('ወደ ቀኝ', 'To the right') + ' →',
-    up: '↑ ' + tx('ወደ ላይ', 'Up'), down: '↓ ' + tx('ወደ ታች', 'Down') };
+    up: '↑ ' + tx('ወደ ላይ', 'Up'), down: '↓ ' + tx('ወደ ታች', 'Down'), pop: '✦ ' + tx('ብቅ', 'Pop'), zoom: '⊙ ' + tx('ቀርቦ', 'Zoom') };
   const BR_MOT = { none: tx('የለም', 'None'), in: tx('ቀስ ብሎ ቅረብ', 'Slow zoom in'), out: tx('ቀስ ብሎ ራቅ', 'Slow zoom out'), pan: tx('ተንሸራተት', 'Pan') };
-  const LOOK_KEYS = ['layout', 'corner', 'size', 'border', 'ain', 'aout', 'ad', 'mot'];
+  const LOOK_KEYS = ['layout', 'corner', 'size', 'border', 'shape', 'shadow', 'ain', 'aout', 'ad', 'mot'];
   function brollLast(m) {
     let s = {};
     try { s = (typeof loadSettings === 'function' && loadSettings().brollLast) || {}; } catch (e) {}
-    const look = { layout: 'full', ain: 'fade', aout: 'fade', ad: 0.35, mot: m && m.image ? 'in' : 'none' };
+    const look = { layout: 'full', corner: 'tr', border: 'none', shape: 'round', shadow: true, ain: 'zoom', aout: 'fade', ad: 0.35, mot: m && m.image ? 'in' : 'none' };
+    // 1.95.29: a look remembered by an older version had the old plain fade
+    if (!s.v) s = s.layout ? { layout: s.layout, size: s.size } : {};
+    if (s.layout && !s.ain && E.OV_AUTO[s.layout]) { look.ain = E.OV_AUTO[s.layout][0]; look.aout = E.OV_AUTO[s.layout][1]; }
     LOOK_KEYS.forEach((k) => { if (s[k] != null) look[k] = s[k]; });
     if (m && !m.image && look.mot !== 'none' && !s.motVideo) look.mot = 'none';      // motion is for photos unless chosen for videos
     // 1.95.13: a phone (tall) B-roll over a wide video - Full screen cut off
@@ -4631,14 +4645,45 @@
     if (look.layout === 'full' && m && m.w && m.h) {
       const { w: W, h: H } = E.canvasSize(fmt);
       const r = (W / H) / (m.w / m.h);
-      if (r > 1.25 || r < 0.6) look.layout = 'blur';
+      if (r > 1.25 || r < 0.6) { look.layout = 'blur'; }
     }
     return look;
   }
   function rememberBroll(o) {
-    const keep = {};
+    const keep = { v: 2 };
     LOOK_KEYS.forEach((k) => { if (o[k] != null) keep[k] = o[k]; });
     try { if (typeof saveSettings === 'function') saveSettings({ brollLast: keep }); } catch (e) {}
+  }
+  // 1.95.29 where it goes, by itself: a small picture in the corner that covers
+  // the least of the speaker's face; beside a half-screen one the speaker moves
+  // into the free half. Only for B-roll the app placed (auto), and not for a
+  // corner picked by hand (cm). Again when it moves or the shape changes.
+  const PLACED = {};
+  let placeT = 0;
+  const placeKey = (o) => [fmt, E.ovLook(o).layout, o.start, o.out - o.in, o.size, o.shape, clips.map((c) => c.id + c.in + c.out + (c.fit || '')).join()].join('|');
+  function brSoon() {
+    if (!ovl.some((o) => o.auto)) return;
+    clearTimeout(placeT); placeT = setTimeout(brPlace, 500);
+  }
+  async function brPlace() {
+    if (drag) { brSoon(); return; }
+    for (const o0 of ovl.filter((o) => o.auto)) {
+      const lay = E.ovLook(o0).layout, key = placeKey(o0);
+      if (PLACED[o0.id] === key || ['pip', 'top', 'bottom'].indexOf(lay) < 0 || (lay === 'pip' && o0.cm)) continue;
+      PLACED[o0.id] = key;
+      const q = clipAt(Math.min(o0.start + Math.min(0.6, E.ovLen(o0) / 2), total() - 0.05));
+      if (!q) continue;
+      const pc = pic(q.c);
+      await lookAt(pc.m, [q.s + (pc.in - q.c.in)]);
+      const f = faceSpot(q.c, q.s), o = ovl.find((x) => x.id === o0.id);
+      if (!o || placeKey(o) !== key) continue;
+      const { w: W, h: H } = E.canvasSize(fmt);
+      const props = lay === 'pip' ? { corner: f ? E.pipCorner(o, media[o.m], W, H, Object.assign({ h: 0.3 }, f)) : o.corner } : { spk: f ? f.fy : null };
+      if (Object.keys(props).every((k) => (o[k] == null ? null : o[k]) === (props[k] == null ? null : props[k]))) continue;
+      ovl = ovl.map((x) => (x.id === o.id ? Object.assign({}, x, props) : x));
+      frame(); ST.saveSoon();
+      if (sel === o.id) renderInspector();
+    }
   }
   // a B-roll from `a` to `b` (edit seconds)
   function addBroll(mid, a, b) {
@@ -4649,7 +4694,7 @@
     if (!m.image) len = Math.min(len, m.dur);
     len = Math.min(len, total() - start);
     const oid = newId();
-    const it = Object.assign({ id: oid, m: mid, in: 0, out: Math.round(len * 1000) / 1000, start: Math.round(start * 1000) / 1000, volume: 0 }, brollLast(m));
+    const it = Object.assign({ id: oid, m: mid, in: 0, out: Math.round(len * 1000) / 1000, start: Math.round(start * 1000) / 1000, volume: 0, auto: 1 }, brollLast(m));
     change('add B-roll', () => { ovl = ovl.concat([it]); });
     sel = oid; after(); ST.showTab('clip');
     return it;
@@ -4709,6 +4754,15 @@
   function renderOverlayInspector(o) {
     const m = media[o.m] || {};
     const L = E.ovLook(o);
+    // see it: from a little before. what: 'in' only the entrance, 'out' the exit
+    const showBr = (what) => {
+      const z = ovl.find((x) => x.id === o.id) || o, from = Math.max(0, (what === 'out' ? Math.max(z.start, E.ovEnd(z) - 1.2) : z.start) - 0.4);
+      const end = Math.min(total() - 0.05, what === 'in' ? Math.min(z.start + 1.8, E.ovEnd(z)) : E.ovEnd(z) + 0.6);
+      pause(); seek(from); play();
+      const run = showBr.run = (showBr.run || 0) + 1;
+      const stop = () => { if (run !== showBr.run) return; if (time() >= end) pause(); else if (playing) requestAnimationFrame(stop); };
+      requestAnimationFrame(stop);
+    };
     const setO = (props, label) => {
       change(label || 'B-roll', () => { ovl = ovl.map((x) => (x.id === o.id ? Object.assign({}, x, props) : x)); });
       const cur = ovl.find((x) => x.id === o.id);
@@ -4719,7 +4773,7 @@
     clipPane.appendChild(el('div', 'ed-sec', tx('አቀማመጥ', 'Layout')));
     const grid = el('div', 'br-grid');
     ['full', 'blur', 'whole', 'pip', 'top', 'bottom', 'free'].forEach((lay) => {
-      const b = btn('br-card' + (L.layout === lay ? ' on' : '') + (lay === 'free' && L.layout !== 'free' ? ' pro-only' : ''), '', BR_LAYOUTS_NOW()[lay][1], () => setO({ layout: lay }));
+      const b = btn('br-card' + (L.layout === lay ? ' on' : '') + (lay === 'free' && L.layout !== 'free' ? ' pro-only' : ''), '', BR_LAYOUTS_NOW()[lay][1], () => { setO(Object.assign({ layout: lay, ain: E.OV_AUTO[lay][0], aout: E.OV_AUTO[lay][1], auto: 1 }, lay === 'pip' && o.shape == null ? { shape: 'round', shadow: true, border: 'none' } : {})); showBr('in'); });
       const d = el('span', 'br-d br-d-' + lay);
       d.appendChild(el('i', 'br-d-main'));
       d.appendChild(el('i', 'br-d-pic'));
@@ -4728,10 +4782,19 @@
       grid.appendChild(b);
     });
     clipPane.appendChild(grid);
+    // round corners, a circle, a shadow
+    const cardRow = () => {
+      const r = el('div', 'st-seg');
+      [['sharp', tx('ቀጥ', 'Square')], ['round', tx('ክብ ጥግ', 'Rounded')]].concat(L.layout === 'pip' ? [['circle', tx('ክብ', 'Circle')]] : []).forEach(([v, t]) => {
+        r.appendChild(btn(L.shape === v ? 'on' : '', t, '', () => setO({ shape: v })));
+      });
+      r.appendChild(btn(L.shadow ? 'on' : '', tx('ጥላ', 'Shadow'), '', () => setO({ shadow: !L.shadow })));
+      return r;
+    };
     if (L.layout === 'pip') {
       const row = el('div', 'br-pip');
       const cg = el('div', 'br-corner');
-      ['tl', 'tr', 'bl', 'br'].forEach((c) => cg.appendChild(btn('br-cdot' + (L.corner === c ? ' on' : ''), '', '', () => setO({ corner: c }))));
+      ['tl', 'tr', 'bl', 'br'].forEach((c) => cg.appendChild(btn('br-cdot' + (L.corner === c ? ' on' : ''), '', '', () => setO({ corner: c, cm: 1 }))));
       row.appendChild(cg);
       const right = el('div', 'br-pip-r');
       const sz = el('div', 'st-seg');
@@ -4744,6 +4807,7 @@
         bd.appendChild(btn(L.border === v ? 'on' : '', t, '', () => setO({ border: v })));
       });
       right.appendChild(bd);
+      right.appendChild(cardRow());
       row.appendChild(right);
       clipPane.appendChild(row);
     }
@@ -4775,11 +4839,12 @@
         fitRow.appendChild(btn(cur2 === f ? 'on' : '', t, '', () => setO({ fit: f })));
       });
       clipPane.appendChild(fitRow);
+      clipPane.appendChild(cardRow());
     }
     const segRow = (title, map, cur, key) => {
       clipPane.appendChild(el('div', 'ed-sec', title));
       const s2 = el('div', 'br-chips');
-      Object.keys(map).forEach((v) => s2.appendChild(btn('br-chip' + (cur === v ? ' on' : ''), map[v], '', () => setO({ [key]: v }))));
+      Object.keys(map).forEach((v) => s2.appendChild(btn('br-chip' + (cur === v ? ' on' : ''), map[v], '', () => { setO({ [key]: v }); showBr(key === 'mot' ? '' : key === 'aout' ? 'out' : 'in'); })));
       clipPane.appendChild(s2);
     };
     segRow(tx('ሲገባ', 'Comes in'), BR_IN, L.ain, 'ain');
@@ -4797,17 +4862,12 @@
     if (hasVol) { slider(tx('ድምፅ', 'Volume'), 'volume', 0, 2, 0.01, 0, (v) => (v ? Math.round(v * 100) + '%' : tx('ድምፅ የለም', 'muted'))); clipPane.lastChild.classList.add('simple-ok'); }
     sfxRow(o.sfx, (v) => setO({ sfx: v }));
     const row = el('div', 'st-row br-acts');
-    row.appendChild(btn('st-btn primary', '▶ ' + tx('አሳይ', 'Preview'), '', () => {
-      const z = ovl.find((x) => x.id === o.id) || o;
-      seek(Math.max(0, z.start - 0.5)); play();
-      const end = E.ovEnd(z) + 0.6;
-      const stop = () => { if (time() >= end) pause(); else if (playing) requestAnimationFrame(stop); };
-      requestAnimationFrame(stop);
-    }));
+    row.appendChild(btn('st-btn primary', '▶ ' + tx('አሳይ', 'Preview'), '', () => showBr()));
     row.appendChild(btn('st-btn', tx('ይህን መልክ ለሁሉም B-roll', 'This look for all B-roll'), '', () => {
       const z = ovl.find((x) => x.id === o.id) || o;
       const look = {};
       LOOK_KEYS.forEach((k) => { if (z[k] != null) look[k] = z[k]; });
+      if (z.auto && !z.cm) { delete look.corner; look.auto = 1; }
       change('B-roll all', () => { ovl = ovl.map((x) => (E.ovLook(x).layout === 'free' && x.id !== z.id ? x : Object.assign({}, x, look))); });
     }));
     row.appendChild(btn('st-btn', '⤓ ' + tx('ወደ ማጫወቻው', 'To playhead'), tx('እዚህ እንዲጀምር', 'Start it here'), () => change('move overlay', () => { ovl = E.ovMove(ovl, o.id, time()); })));
