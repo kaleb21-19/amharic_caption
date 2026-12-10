@@ -27,7 +27,7 @@
 
   const PAUSES = [0.5, 0.8, 1.2];
   let pause = 0.8;
-  let preview = true;
+  let preview = true, hide = true, busy = false, done = '';
   let overrides = {};               // the editor's own ticks, by item key
   let items = [];
   const key = (it) => it.kind + ':' + Math.round(it.start * 20);
@@ -37,7 +37,9 @@
   function env() {
     const p = ST.peaks();
     if (!p || !p.length) return null;
-    if (p !== envFrom) { envFrom = p; envCache = { t0: 0, step: 0.02, db: p.map((v) => 20 * Math.log10(Math.max(v, 0.3) / 100)) }; }
+    if (p !== envFrom) { envFrom = p; envCache = { t0: 0, step: 0.02, db: p.map((v) => 20 * Math.log10(Math.max(v, 0.3) / 100)) };
+      const quiet = window.__amhEditor && window.__amhEditor.noSound ? window.__amhEditor.noSound() : [];
+      quiet.forEach((q) => { for (let i = Math.floor(q.start * 50); i < Math.ceil(q.end * 50) && i < envCache.db.length; i++) envCache.db[i] = NaN; }); }
     return envCache;
   }
 
@@ -125,26 +127,52 @@
   const names = () => ({ text: '✂ ' + tx('የእርስዎ ቁርጥ', 'Your cut'), pause: tx('ዝምታ', 'Pause'), repeat: tx('የተደገመ', 'Repeated take'),
     filler: tx('ድምፅ', 'Sound'), word: tx('ሙሌት ቃል?', 'Filler word?') });
   function render() {
+    const wasList = pane.querySelector('.st-cutlist'), wasAt = wasList ? wasList.scrollTop : 0;
     pane.textContent = '';
     if (typeof reviewOpen === 'undefined' || !reviewOpen) return;
-    pane.appendChild(el('div', 'st-note', tx('ዝምታ፣ የተደገመ አባባልና እ… ድምፆች ይገኛሉ። የሚቆረጠውን ምልክት ያድርጉ — ሲልኩ ይቆረጣል፤ አሁኑኑ ለማየት ✂ ይጫኑ። ዋናው ቪዲዮ ፋይል አይነካም።',
-      'Pauses, repeated takes and እ… sounds are found. Tick what goes — it is cut when you export, or press ✂ to cut it on the timeline now. Your original file is never touched.')));
+    // 1.95.31: one button on top (what goes, how much shorter), the pace under
+    // it, and the list for who wants to pick
+    const go = active();
+    if (done && !go) pane.appendChild(el('div', 'st-cutsum', done));
+    const ex = el('button', 'st-btn primary st-wide', busy ? '⏳ ' + tx('እየቆረጥኩ ነው…', 'Cutting…')
+      : go ? '✂ ' + tx('አሁን ቁረጥ · −', 'Cut now · −') + secs(cuts().reduce((n, x) => n + x.end - x.start, 0)) : '✂ ' + tx('የሚቆረጥ የለም', 'Nothing to cut'));
+    ex.type = 'button';
+    ex.disabled = busy || !go || !window.__amhEditor;
+    ex.addEventListener('click', async () => {
+      if (busy) return;
+      const said = summary();
+      busy = true; render();
+      let n = 0;
+      try { n = await window.__amhEditor.cleanCut(cuts(), hide); } finally { busy = false; }
+      done = '✓ ' + said + (n ? ' · ' + n + ' ' + tx('ዝላዮች ተደብቀዋል', n === 1 ? 'jump hidden' : 'jumps hidden') : '') + ' · ' + tx('በ ↶ ይመለሳል', '↶ brings it back');
+      overrides = {};
+      analyze();
+      ST.saveSoon();
+    });
+    pane.appendChild(ex);
+    if (go) pane.appendChild(el('div', 'st-cutsum', summary()));
     const f = el('div', 'st-field');
-    f.appendChild(el('div', 'st-lab', tx('ከዚህ የሚረዝሙ ዝምታዎች', 'Pauses longer than')));
+    f.appendChild(el('div', 'st-lab', tx('ፍጥነቱ', 'Pace')));
     const seg = el('div', 'st-seg');
+    const PN = { 0.5: tx('ፈጣን', 'Fast'), 0.8: tx('መደበኛ', 'Normal'), 1.2: tx('ዘና ያለ', 'Relaxed') };
     PAUSES.forEach((v) => {
-      const b = el('button', v === pause ? 'on' : '', v + ' s');
+      const b = el('button', v === pause ? 'on' : '', PN[v] + ' · ' + v + ' s');
       b.type = 'button';
-      b.addEventListener('click', () => { pause = v; analyze(); ST.saveSoon(); });
+      b.title = tx('ከ' + v + ' ሰከንድ የሚረዝሙ ዝምታዎች ይቆረጣሉ', 'Pauses longer than ' + v + ' s go');
+      b.addEventListener('click', () => { pause = v; done = ''; analyze(); ST.saveSoon(); });
       seg.appendChild(b);
     });
     f.appendChild(seg);
     pane.appendChild(f);
-    const pv = el('label', 'st-check');
-    const cb = el('input'); cb.type = 'checkbox'; cb.checked = preview;
-    cb.addEventListener('change', () => { preview = cb.checked; ST.saveSoon(); });
-    pv.appendChild(cb); pv.appendChild(el('span', '', tx('▶ ሲጫወት የሚቆረጠውን ዝለል (ቅድመ እይታ)', '▶ Skip the cuts while playing (preview)')));
-    pane.appendChild(pv);
+    const tick1 = (val, label, title, fn) => {
+      const l = el('label', 'st-check');
+      const cb = el('input'); cb.type = 'checkbox'; cb.checked = val; l.title = title;
+      cb.addEventListener('change', () => { fn(cb.checked); ST.saveSoon(); });
+      l.appendChild(cb); l.appendChild(el('span', '', label));
+      pane.appendChild(l);
+    };
+    tick1(hide, tx('የምስሉን ዝላይ ደብቅ', 'Hide the jumps'), tx('ከተቆረጠ በኋላ በየሁለተኛው ክፍል ምስሉ ትንሽ ይቀርባል — እንደ ሁለተኛ ካሜራ', 'Every second piece comes a little closer, like a second camera'), (v) => { hide = v; });
+    tick1(preview, tx('ሳይቆረጥ አስቀድመው ይስሙ (ሲጫወት ይዘላል)', 'Hear it first (playing skips the cuts)'), tx('ይህ ክፍል ክፍት ሲሆን ብቻ', 'Only while this tab is open'), (v) => { preview = v; });
     if (!env()) pane.appendChild(el('div', 'st-note', tx('የድምፅ ሞገዱ እየተዘጋጀ ነው — ዝምታዎች በቅርቡ ይታያሉ።', 'The sound wave is being drawn — pauses appear in a moment.')));
     const list = el('div', 'st-cutlist');
     if (!items.length) {
@@ -170,39 +198,22 @@
       list.appendChild(row);
     });
     pane.appendChild(list);
-    if (active()) pane.appendChild(el('div', 'st-cutsum', summary()));
-    const ex = el('button', 'st-btn primary st-wide', '✂ ' + tx('ከጊዜ መስመሩ ቁረጣቸው', 'Cut them from the timeline'));
-    ex.type = 'button';
-    ex.disabled = !active() || !window.__amhEditor;
-    ex.addEventListener('click', () => {
-      const list2 = cuts();
-      window.__amhEditor.cutRanges(list2);
-      overrides = {};
-      analyze();
-      ST.saveSoon();
-    });
-    pane.appendChild(ex);
-    pane.appendChild(el('div', 'st-note', tx('አንድ ጊዜ ↶ ሲጫኑ ሁሉም ይመለሳል።', 'One ↶ brings it all back.')));
+    list.scrollTop = wasAt;
   }
 
   // ── preview: the player skips the ticked parts ─────────────────────────
-  let raf = 0;
+  // (only while this tab is open; the editor's own clock and seek)
+  let skipAt = 0;
   function skip() {
-    const v = video();
-    if (window.__amhEditor) return;           // the editor cuts the timeline itself
-    if (!v || v.paused || !preview || !active()) return;
-    const t = v.currentTime;
-    const c = cuts().find((x) => t >= x.start && t < x.end - 0.02);
-    if (c) { try { v.currentTime = Math.min(ST.dur(), c.end + 0.001); } catch (e) {} }
+    const ed = window.__amhEditor;
+    if (!preview || busy || !ed || !ed.playing || !ed.playing() || !pane.isConnected || pane.style.display === 'none' || !active()) return;
+    const now = Date.now();
+    if (now - skipAt < 250) return;
+    const t = ed.time();
+    const c = cuts().find((x) => t >= x.start && t < x.end - 0.05);
+    if (c) { skipAt = now; ed.seek(Math.min(ST.dur(), c.end + 0.001)); }
   }
-  const tick = () => { const v = video(); if (v && !v.paused) { skip(); raf = requestAnimationFrame(tick); } else raf = 0; };
-  function hook() {
-    const v = video();
-    if (!v || v.__cuts) return;
-    v.__cuts = true;
-    v.addEventListener('play', () => { if (!raf) raf = requestAnimationFrame(tick); });
-    v.addEventListener('timeupdate', skip);
-  }
+  setInterval(skip, 30);
 
   // ── the timeline: red stripes where it will be cut ─────────────────────
   ST.overlays.push((ctx, view, w, h, g) => {
@@ -226,15 +237,17 @@
   // ── project ────────────────────────────────────────────────────────────
   window.__amhCuts = {
     active, cues: cleanCues, summary, render: renderClean, cleanPath, items: () => items, analyze,
-    save: () => ({ pause, preview, overrides }),
+    save: () => ({ pause, preview, hide, overrides }),
     load: (o) => {
       o = o || {};
       pause = PAUSES.indexOf(Number(o.pause)) >= 0 ? Number(o.pause) : 0.8;
       preview = o.preview !== false;
+      hide = o.hide !== false;
+      done = '';
       overrides = (o.overrides && typeof o.overrides === 'object') ? Object.assign({}, o.overrides) : {};
       analyze();
     },
-    reset: () => { overrides = {}; pause = 0.8; preview = true; items = []; },
+    reset: () => { overrides = {}; pause = 0.8; preview = true; hide = true; done = ''; items = []; },
   };
 
   // again when the words change, when the wave arrives, when the tab opens
@@ -245,8 +258,7 @@
   let waveSeen = null;
   setInterval(() => { if (reviewOpen && ST.peaks() && ST.peaks() !== waveSeen) { waveSeen = ST.peaks(); analyze(); } }, 1000);
   new MutationObserver(() => {
-    if (review.classList.contains('show')) hook();
-    else window.__amhCuts.reset();
+    if (!review.classList.contains('show')) window.__amhCuts.reset();
   }).observe(review, { attributes: true, attributeFilter: ['class'] });
   if (typeof i18nOnChange === 'function') i18nOnChange(() => setTimeout(render, 0));
 })();

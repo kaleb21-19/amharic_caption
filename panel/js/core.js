@@ -557,7 +557,15 @@ function cleanupWords(cues) {
 function silenceLevels(env) {
   const db = (env && env.db) || [];
   if (db.length < 10) return { flat: false, short: true };
-  const sorted = Array.from(db).sort((a, b) => a - b);
+  let sorted = Array.from(db).filter((v) => v === v).sort((a, b) => a - b);   // (NaN = a picture, no sound to judge)
+  if (sorted.length < 10) return { flat: false, short: true };
+  // 1.95.31: digital silence (a black ending, a muted start) is not the room:
+  // with it the line between room and voice fell so low that a breath broke a pause
+  const dead = sorted.filter((v) => v <= sorted[0] + 0.01).length;
+  if (dead >= sorted.length * 0.02 && dead <= sorted.length * 0.4) {
+    const room = sorted.slice(dead);
+    if (room[Math.floor(0.95 * room.length)] - room[Math.floor(0.1 * room.length)] >= 18) sorted = room;
+  }
   const pct = (q) => sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
   const floor = pct(0.1);
   const loud = pct(0.95);
@@ -574,8 +582,19 @@ function findSilences(env, opts) {
   const thr = lv.floor + Math.max(6, 0.3 * (lv.loud - lv.floor));
   const out = [];
   let runStart = -1;
+  // a click, a lip or a breath inside a pause: shorter than any word, barely
+  // over the line, and quiet on both sides (1.95.31)
+  const q0 = Array.from(db, (v) => v < thr);
+  const near = Math.round(0.24 / env.step), blip = Math.round(0.1 / env.step);
+  const still = (a, b) => { if (a < 0 || b > q0.length) return false; for (let k = a; k < b; k++) if (!q0[k]) return false; return true; };
+  for (let i = 0; i < q0.length; i++) {
+    if (q0[i] || (i && !q0[i - 1])) continue;
+    let j = i, top = -999;
+    while (j < q0.length && db[j] >= thr) { top = Math.max(top, db[j]); j++; }
+    if (j - i <= blip && top < Math.min(thr + 8, lv.loud - 10) && still(i - near, i) && still(j, j + near)) for (let k = i; k < j; k++) q0[k] = true;
+  }
   for (let i = 0; i <= db.length; i++) {
-    const quiet = i < db.length && db[i] < thr;
+    const quiet = i < db.length && q0[i];
     if (quiet && runStart < 0) runStart = i;
     if (!quiet && runStart >= 0) {
       const s = env.t0 + runStart * env.step;

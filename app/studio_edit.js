@@ -186,16 +186,25 @@
     }));
   }
   // the loudness of the EDIT (for ✂ Clean up's pauses): the files' waves, clip by clip
+  // (kept until the edit changes: an hour of video is 180,000 values)
+  let PKC = null, PKK = '';
   function editPeaks() {
-    const out = [];
+    const out = [], k = L().map((c) => [c.m, c.in, c.out, E.speedOf(c), PEAKS[c.m] ? 1 : 0].join()).join(';');
+    if (PKC && k === PKK) return PKC;
     for (const c of L()) {
-      const p = PEAKS[c.m];
+      const m = media[c.m];
+      // a photo, or a video with no sound at all: no voice there (1.95.31 -
+      // before, one photo on the timeline and no pause was ever found)
+      const p = PEAKS[c.m] || (m && (m.image || !m.audio) ? [] : null);
       if (!p) return null;
       const k0 = E.speedOf(c), n = Math.floor(E.clipLen(c) * 50);
       for (let j = 0; j < n; j++) out.push(p[Math.floor(c.in * 50 + j * k0)] || 0);
     }
-    return out.length ? out : null;
+    PKK = k; PKC = out.length ? out : null;
+    return PKC;
   }
+  // the parts of the edit with no sound of their own (a photo is never a pause)
+  const noSound = () => L().filter((c) => { const m = media[c.m]; return m && (m.image || !m.audio); }).map((c) => ({ start: c.s, end: c.e }));
   async function addMedia(p, opts) {
     opts = opts || {};
     const info = await probe(p);
@@ -3140,6 +3149,29 @@
     seek(Math.min(time(), total()));
   }
 
+  // ✂ Clean up's button (1.95.31): the same, and the jumps it leaves are
+  // hidden the way Make it pro hides them
+  async function cleanCut(ranges, hide) {
+    const list = (ranges || []).slice().sort((a, b) => b.start - a.start);
+    if (!list.length) return 0;
+    if (hide) {
+      const look = {}, len = total();
+      for (let i = 0; i < 8; i++) { const q = clipAt((i + 0.5) / 8 * len); if (!q) continue; const pc = pic(q.c), m = media[pc.m]; if (m && m.video && !m.image) (look[pc.m] = look[pc.m] || []).push(q.s + (pc.in - q.c.in)); }
+      const ids = Object.keys(look), was = clips;
+      try { for (const id of ids) await lookAt(id, look[id]); } catch (e) {}
+      if (clips !== was) return 0;                       // the edit changed meanwhile: these places are no longer right
+    }
+    let n = 0;
+    change('clean up', () => {
+      const old = clips;
+      list.forEach((r) => { clips = E.cutRange(clips, r.start, r.end, newId); });
+      follow(old);
+      if (hide) { const h = E.hideJumps(clips, media, (c) => faceSpot(c)); clips = h.clips; n = h.n; reframeAll(); }
+    });
+    seek(Math.min(time(), total()));
+    return n;
+  }
+
   // ── keys ───────────────────────────────────────────────────────────────
   const typing = (x) => !!x && (/^(TEXTAREA|INPUT|SELECT)$/.test(x.tagName) || x.isContentEditable);
   document.addEventListener('keydown', (e) => {
@@ -3683,13 +3715,13 @@
   function findFaces(id, onProgress) {
     const m = media[id];
     if (!m || !m.video) return Promise.resolve(null);
-    if (m.faces && m.faces.list) return Promise.resolve(m.faces);
+    if (m.faces && m.faces.list && m.faces.v === 2) return Promise.resolve(m.faces);
     if (FACEJOBS[id]) return FACEJOBS[id];
     FACEJOBS[id] = new Promise((resolve) => {
       const script = appDir() ? path.join(appDir(), 'amh_faces.py') : '';
       if (!script || typeof PYTHON === 'undefined' || !PYTHON || !FFMPEG) { resolve(null); return; }
       let p;
-      try { p = spawn(PYTHON, ['-E', '-s', script, FFMPEG, m.path, String(m.w || 1920), String(m.h || 1080), '2', '0', String(m.dur || 60)], { windowsHide: true }); } catch (e) { resolve(null); return; }
+      try { p = spawn(PYTHON, ['-E', '-s', script, FFMPEG, m.path, String(m.w || 1920), String(m.h || 1080), 'people', String(m.dur || 60)], { windowsHide: true }); } catch (e) { resolve(null); return; }
       let buf = '', res = null;
       p.stdout.on('data', (d) => {
         buf += String(d);
@@ -3703,7 +3735,7 @@
       });
       p.on('close', () => {
         if (!res && buf.trim()) { try { const j = JSON.parse(buf.trim()); if (j && j.ok) res = j; } catch (e) {} }
-        if (res) { m.faces = { fps: res.fps, list: res.faces }; ST.saveSoon(); }
+        if (res) { m.faces = Object.assign({ fps: res.fps, list: res.faces, cuts: res.cuts || [], v: 2 }, (res.people || []).some((x) => x && x.length > 1) ? { people: res.people } : {}); ST.saveSoon(); }
         delete FACEJOBS[id];
         resolve(res ? m.faces : null);
       });
@@ -3792,6 +3824,8 @@
     const { w: W, h: H } = E.canvasSize(fmt);
     return W / H > (m.w / m.h) * 1.2 ? { fit: 'blur' } : {};
   }
+  // the faces the camera follows: with several people, whoever speaks (1.95.31)
+  const rfFaces = (m, c, W, H) => (m.faces.people || (m.faces.cuts || []).length ? E.rfList(m.faces, E.rfWindow(m, c, W, H).ww) : m.faces.list);
   function frameClips(ids, mode, pace) {
     const { w: W, h: H } = E.canvasSize(fmt);
     change('framing', () => {
@@ -3801,7 +3835,7 @@
         if (!m || !m.video) return c;
         if (mode === 'off') return Object.assign({}, c, { rf: null, rfk: null });
         const n = Object.assign({}, c, { rf: { mode, pace: pace || 'normal' }, x: 0, y: 0 });
-        n.rfk = mode === 'face' && m.faces ? E.rfTrack(m.faces.list, m, pic(n), W, H, pace || 'normal') : null;
+        n.rfk = mode === 'face' && m.faces ? E.rfTrack(rfFaces(m, pic(n), W, H), m, pic(n), W, H, pace || 'normal') : null;
         if (mode === 'face' && !(n.rfk && n.rfk.length)) n.rf = { mode: 'center', pace: n.rf.pace, noface: true };
         return n;
       });
@@ -3822,7 +3856,7 @@
     clips = clips.map((c) => {
       if (!E.rfOn(c) || c.rf.mode !== 'face') return c;
       const pc = pic(c), m = media[pc.m];
-      return m && m.faces ? Object.assign({}, c, { rfk: E.rfTrack(m.faces.list, m, pc, W, H, c.rf.pace) }) : c;
+      return m && m.faces ? Object.assign({}, c, { rfk: E.rfTrack(rfFaces(m, pc, W, H), m, pc, W, H, c.rf.pace) }) : c;
     });
     refocus();
   }
@@ -6961,6 +6995,6 @@
   ST.attachEditor({ draw, drawSoon, seek, duration: total, peaks: editPeaks, open, shown, saveState, loadState, exportVideo, markedPart, format: () => fmt, sourceShort,
     queueExports, stopExport, clearDone, detectGpu, gpuName: (e) => GPU_NAMES[e] || '', queue: () => QUEUE, onQueue: (f) => qWatch.push(f),
     setFormat: (f) => { if (f !== fmt) { change('format', () => { fmt = f; reframeAll(); }); showRfOffer(); } } });
-  window.__amhEditor = { strips: () => STRIPS, renderJob, snapshot, open, copySel, paste, duplicate, togglePick, selected, state: () => ({ clips, ovl, txt, mus, snd, zm, media, SRC, fmt, sel, built }), addOverlay, addText, addZoom, autoZooms, addBroll, brollPicker, findFaces, followFaces, frameClips, useSoundFolder, addMusic, addTransition, seek, play, pause, time, splitHere, deleteSel, cutRanges, moveRange, total, redo,
+  window.__amhEditor = { strips: () => STRIPS, renderJob, snapshot, open, copySel, paste, duplicate, togglePick, selected, state: () => ({ clips, ovl, txt, mus, snd, zm, media, SRC, fmt, sel, built }), addOverlay, addText, addZoom, autoZooms, addBroll, brollPicker, findFaces, followFaces, frameClips, useSoundFolder, addMusic, addTransition, seek, play, pause, time, splitHere, deleteSel, cutRanges, cleanCut, noSound, playing: () => playing, moveRange, total, redo,
     hideReady, select: (id) => { sel = id; picks = []; renderInspector(); frame(); drawSoon(); }, addMedia: addAndPlace, transcribeAll, stopCaptions, capCard, captionsReady, capLeft, sourceShort, addToTimeline, insertMain, insertFound, startCrop, endCrop, cropState: () => cropEdit, setCropView: (v) => { if (cropEdit) { cropEdit.v = v; frame(); } }, freezeFrame, reverseClip, rampClip, guide: () => maybeGuide(true), queueExports, kinds, queue: () => QUEUE, markedPart, toggleMarker, markIO, clearIO, setShuttle, markers: () => mk, addToMedia, findFile, missingFiles, checkFiles, render, exportVideo, frame, setFormat: (f) => { if (f !== fmt) { change('format', () => { fmt = f; reframeAll(); }); showRfOffer(); } } };
 })();
