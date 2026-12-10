@@ -6601,7 +6601,7 @@
       }
       if (job.caps && typeof renderStyled === 'function') {
         folder();
-        await renderStyled(Object.assign({}, job.caps, { opts: E.capsOptsFor(job.caps.opts, st.fmt, f), mode: 'script', width: W, height: H, fps: FPS, duration: tot, out: path.join(cwd, 'c.ass') }));
+        await renderStyled(Object.assign({}, job.caps, { opts: offMouth(E.capsOptsFor(job.caps.opts, st.fmt, f), st, W, H), mode: 'script', width: W, height: H, fps: FPS, duration: tot, out: path.join(cwd, 'c.ass') }));
         made.push(path.join(cwd, 'c.ass')); ass.push('c.ass');
       }
       const kind = E.EXPORT_KINDS[job.kind] ? job.kind : 'h264';
@@ -6794,9 +6794,42 @@
     const X = window.__amhAppExport;
     const c = window.__amhAppChosen && window.__amhAppChosen();
     const out = X.uniquePath(c ? path.dirname(c.path) : os.tmpdir(), X.baseName() + ' (' + fmt.replace(':', 'x') + ')', '.mp4');
+    if (styled) await lookMouth();
     await renderJob({ state: snapshot(), res: 1080, q: 'high', enc: 'libx264', caps: styled ? capsNow() : null }, out, onProgress);
     return { file: out };
   }
+  // 1.95.33: a caption the editor has not placed stays off the speaker's mouth
+  function offMouth(opts, st, W, H) {
+    if (!opts || opts.y != null || (opts.pos && opts.pos !== 'bottom')) return opts;
+    const y = E.captionY(st.clips, st.media, W, H);
+    return y == null ? opts : Object.assign({}, opts, { y });
+  }
+  // (each file is looked at once, at a few moments, when there are captions to
+  // place; again when the project was reopened meanwhile and the answer was lost)
+  const mouthTry = {};
+  let mouthBusy = null;
+  const mouthWanted = () => {
+    if (!built || typeof STYLE === 'undefined' || STYLE === 'plain' || !((typeof reviewCues !== 'undefined' && reviewCues) || []).length) return null;
+    const todo = {};
+    L().forEach((c) => {
+      const pc = pic(c), m = media[pc.m];
+      if (!m || !m.video || m.image || !m.path || (m.faces && m.faces.list) || (m.lk && (mouthTry[m.path] || m.lk.f.length >= 3)) || (mouthTry[m.path] || 0) > 2) return;
+      const len = pc.out - pc.in;
+      (todo[pc.m] = todo[pc.m] || []).push(...(len > 8 ? [0.15, 0.4, 0.65, 0.88] : [0.3, 0.75]).map((q) => pc.in + len * q));
+    });
+    const id = Object.keys(todo)[0];
+    return id ? { id, ts: todo[id].filter((t, i) => todo[id].length <= 4 || i % Math.ceil(todo[id].length / 4) === 0).slice(0, 4) } : null;
+  };
+  function lookMouth() {
+    if (mouthBusy) return mouthBusy;
+    const w = mouthWanted();
+    if (!w) return Promise.resolve();
+    const f = media[w.id].path;
+    mouthTry[f] = (mouthTry[f] || 0) + 1;
+    mouthBusy = lookAt(w.id, w.ts).catch(() => {}).then(() => { mouthBusy = null; });
+    return mouthBusy;
+  }
+  setInterval(() => { if (!playing && !proBusy && document.visibilityState !== 'hidden') lookMouth(); }, 1500);
   function capsNow() {
     if (typeof STYLE === 'undefined' || STYLE === 'plain' || !STYLE_OK) return null;
     const cues = ((typeof reviewCues !== 'undefined' && reviewCues) || []).filter((q) => String(q.text || '').trim());
@@ -6839,6 +6872,7 @@
     // the sound is the same for every format: one file
     if (K.audio) ids = (ids || []).slice(0, 1);
     const enc = useGpu ? ((await detectGpu()) || 'libx264') : 'libx264';
+    if (styled) await lookMouth();              // (a caption off the mouth, also when Export is quick)
     const state = snapshot();
     const caps = styled ? capsNow() : null;
     const part = opts.part ? markedPart() : null;
@@ -7067,6 +7101,6 @@
   ST.attachEditor({ draw, drawSoon, seek, duration: total, peaks: editPeaks, open, shown, saveState, loadState, exportVideo, markedPart, format: () => fmt, sourceShort,
     queueExports, stopExport, clearDone, detectGpu, gpuName: (e) => GPU_NAMES[e] || '', queue: () => QUEUE, onQueue: (f) => qWatch.push(f),
     setFormat: (f) => { if (f !== fmt) { change('format', () => { fmt = f; reframeAll(); }); showRfOffer(); } } });
-  window.__amhEditor = { strips: () => STRIPS, renderJob, snapshot, open, copySel, paste, duplicate, togglePick, selected, state: () => ({ clips, ovl, txt, mus, snd, zm, media, SRC, fmt, sel, built }), addOverlay, addText, addZoom, autoZooms, addBroll, brollPicker, findFaces, followFaces, frameClips, useSoundFolder, addMusic, addTransition, seek, play, pause, time, splitHere, deleteSel, cutRanges, cleanCut, noSound, playing: () => playing, moveRange, total, redo,
+  window.__amhEditor = { strips: () => STRIPS, renderJob, snapshot, open, copySel, paste, duplicate, togglePick, selected, state: () => ({ clips, ovl, txt, mus, snd, zm, media, SRC, fmt, sel, built }), addOverlay, addText, addZoom, autoZooms, addBroll, brollPicker, findFaces, followFaces, frameClips, useSoundFolder, addMusic, addTransition, seek, play, pause, time, splitHere, deleteSel, cutRanges, cleanCut, offMouth, noSound, playing: () => playing, moveRange, total, redo,
     hideReady, select: (id) => { sel = id; picks = []; renderInspector(); frame(); drawSoon(); }, addMedia: addAndPlace, transcribeAll, stopCaptions, capCard, captionsReady, capLeft, sourceShort, addToTimeline, insertMain, insertFound, startCrop, endCrop, cropState: () => cropEdit, setCropView: (v) => { if (cropEdit) { cropEdit.v = v; frame(); } }, freezeFrame, reverseClip, rampClip, guide: () => maybeGuide(true), queueExports, kinds, queue: () => QUEUE, markedPart, toggleMarker, markIO, clearIO, setShuttle, markers: () => mk, addToMedia, findFile, missingFiles, checkFiles, render, exportVideo, frame, setFormat: (f) => { if (f !== fmt) { change('format', () => { fmt = f; reframeAll(); }); showRfOffer(); } } };
 })();

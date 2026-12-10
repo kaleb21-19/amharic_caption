@@ -59,7 +59,7 @@
     let h = 0;
     const txt = cues.map((c) => c.start + ':' + c.end + ':' + c.text).join('|');
     for (let i = 0; i < txt.length; i++) h = (h * 31 + txt.charCodeAt(i)) | 0;
-    return [STYLE, JSON.stringify(styleOpts(STYLE)), st ? st.fmt : '', typeof LICENSED !== 'undefined' && LICENSED ? 1 : 0,
+    return [STYLE, JSON.stringify(placed(st)), st ? st.fmt : '', typeof LICENSED !== 'undefined' && LICENSED ? 1 : 0,
       cues.length, h, st ? E.total(st.clips) : 0].join('#');
   }
   async function load() {
@@ -78,6 +78,13 @@
     if (canvas) canvas.style.display = on ? '' : 'none';
     if (stage) stage.classList.toggle('ed-styled', on);
   }
+  // the caption's settings here: off the speaker's mouth, as in the export
+  const placed = (st) => {
+    const ed = window.__amhEditor, o = styleOpts(STYLE);
+    if (!st || !ed || !ed.offMouth) return o;
+    const { w, h } = E.canvasSize(st.fmt);
+    return ed.offMouth(o, st, w, h);
+  };
   async function makeScript(k) {
     const st = window.__amhEditor.state();
     const { w, h } = E.canvasSize(st.fmt);
@@ -85,7 +92,7 @@
     if (!cues.length) return null;
     const out = path.join(os.tmpdir(), 'amh_live_' + Date.now() + '.ass');
     try {
-      await renderStyled({ cues: styleCues(cues), style: STYLE, opts: styleOpts(STYLE), mode: 'script', width: w, height: h, fps: 30,
+      await renderStyled({ cues: styleCues(cues), style: STYLE, opts: placed(st), mode: 'script', width: w, height: h, fps: 30,
         duration: Math.max(0.1, E.total(st.clips)), out, tag: typeof LICENSED !== 'undefined' ? !LICENSED : true });
       const text = fs.readFileSync(out, 'utf8');
       const m = /^; amh-bottom: ([\d.]+)/m.exec(text);

@@ -833,7 +833,7 @@ def _header(width, height, style_line):
 SIZES = {"s": 0.8, "m": 1.0, "l": 1.2, "xl": 1.45}
 POSITIONS = ("bottom", "middle", "top", "safe")
 NO_BOX = ("highlight", "neon", "retro", "clean", "glide", "spotlight", "bounce")
-SELF_PLACED = ("glide", "spotlight", "bounce")
+SELF_PLACED = ("glide", "spotlight", "bounce", "highlight")
 # Entrance animations (Customize): "auto" = the style's own.
 ANIMS = ("auto", "none", "fade", "slide", "drop", "pop", "zoom", "blur",
          # 1.40 animation pack (our own, in the spirit of TikTok editors' favourites)
@@ -1127,25 +1127,6 @@ def build(words, style, width, height, font=FONT, opts=None):
                     for j, x in enumerate(g))
                 lines.append("Dialogue: 0,%s,%s,S,,0,0,0,,%s%s" % (
                     _ts(ws), _ts(we), (IN + intro) if i == 0 else _cont(ws - s), txt))
-    elif style == "highlight":
-        # The spoken word: black letters on a yellow box. The box is the word's
-        # own thick outline, so the line never moves when it changes.
-        size = round(K * h * (0.050 if portrait else 0.060))
-        mv = round(h * (0.24 if portrait else 0.10))
-        bord = size * 0.09
-        st = "Style: S,%s,%d,%s,%s,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,%.1f,%.1f,2,%d,%d,%d,1" % (
-            font, size, WHITE, WHITE, bord, size * 0.04, round(width * 0.06), round(width * 0.06), mv)
-        groups = _phrases(words, NW or 3, o)
-        for g, (s0, e) in zip(groups, _spans(groups)):
-            for i, w in enumerate(g):
-                ws = s0 if i == 0 else w[1]
-                we = g[i + 1][1] if i + 1 < len(g) else e
-                if we <= ws:
-                    continue
-                on = "{\\1c%s&\\3c%s&\\bord%.1f\\shad0}%s{\\r}" % (BLACK, YELLOW, size * 0.22, "%s")
-                txt = " ".join((on % x[0]) if j == i else x[0] for j, x in enumerate(g))
-                lines.append("Dialogue: 0,%s,%s,S,,0,0,0,,%s%s" % (
-                    _ts(ws), _ts(we), (IN + "{\\fad(120,0)}") if i == 0 else _cont(ws - s0), txt))
     elif style == "reveal":
         # The whole phrase is laid out from the start (so it never moves);
         # each word fades in when it is spoken.
@@ -1218,7 +1199,7 @@ def build(words, style, width, height, font=FONT, opts=None):
                 lines.append("Dialogue: 0,%s,%s,S,,0,0,0,,%s%s" % (_ts(ws), _ts(we), (IN + intro) if i == 0 else _cont(ws - s0), txt))
     elif style == "podcast":
         size = round(K * h * (0.040 if portrait else 0.050))
-        mv = round(h * (0.14 if portrait else 0.08))
+        mv = round(h * (0.19 if portrait else 0.08))
         st = "Style: S,%s,%d,%s,%s,&H00000000,&H90000000,-1,0,0,0,100,100,0,0,1,%.1f,%.1f,2,%d,%d,%d,1" % (
             font, size, "&H00E6E6E6", WHITE, size * 0.08, size * 0.05, round(width * 0.08), round(width * 0.08), mv)
         groups = _phrases(words, NW or (7 if o["lines"] == 2 else 4), o)
@@ -1277,8 +1258,8 @@ def build(words, style, width, height, font=FONT, opts=None):
             anim = "{\\fad(110,90)\\yshad0\\xshad0\\t(0,200,0.6,\\xshad%.1f\\yshad%.1f)}" % (size * 0.10, size * 0.10)
             lines.append("Dialogue: 0,%s,%s,S,,0,0,0,,%s%s" % (_ts(s0), _ts(e), IN + anim, " ".join(w[0] for w in g)))
     elif style == "cinema":
-        size = round(K * h * (0.034 if portrait else 0.042))
-        mv = round(h * (0.12 if portrait else 0.07))
+        size = round(K * h * (0.040 if portrait else 0.044))
+        mv = round(h * (0.19 if portrait else 0.07))
         st = "Style: S,%s,%d,&H00F0F0F0,&H00F0F0F0,&H00000000,&H96000000,0,0,0,0,100,100,2.5,0,1,%.1f,%.1f,2,%d,%d,%d,1" % (
             font, size, size * 0.04, size * 0.08, round(width * 0.10), round(width * 0.10), mv)
         groups = _phrases(words, NW or 6, o)
@@ -1298,8 +1279,8 @@ def build(words, style, width, height, font=FONT, opts=None):
     elif style in SELF_PLACED:
         lines, st = _modern(words, style, width, height, font, K, NW, o)
     else:  # clean
-        size = round(K * h * (0.042 if portrait else 0.050))
-        mv = round(h * (0.16 if portrait else 0.07))
+        size = round(K * h * (0.046 if portrait else 0.050))
+        mv = round(h * (0.20 if portrait else 0.07))
         st = "Style: S,%s,%d,%s,%s,&H50000000,&H50000000,0,0,0,0,100,100,0,0,3,%.1f,0,2,%d,%d,%d,1" % (
             font, size, WHITE, WHITE, size * 0.30, round(width * 0.07), round(width * 0.07), mv)
         groups = _phrases(words, NW or 5, o)
@@ -1318,7 +1299,12 @@ def build(words, style, width, height, font=FONT, opts=None):
             script = script.replace(c, o["color"])
     if o["text"]:
         script = script.replace(WHITE, o["text"])
-    script = _soften(_fit_lines(_latin_partners(_apply_layout(script, style, width, height, o)), width, height))
+    # 1.95.33: the soft finish of the newer looks here too (the old one was a
+    # solid black smoke around the letters)
+    fin = style not in ("neon", "retro", "clean") and o.get("outline") is None and o.get("shadow") is None
+    script = _fit_lines(_latin_partners(_apply_layout(script, style, width, height, o)), width, height)
+    if style != "retro":                          # (retro's solid poster shadow stays sharp)
+        script = _soften(script, fin, style not in ("cinema", "podcast", "spotlight"))
     return script.replace("[Events]\n", "; amh-bottom: %.4f\n[Events]\n" % caption_bottom(script, style, width, height, o), 1)
 
 
@@ -1355,7 +1341,8 @@ def _build_template(words, style, width, height, font=FONT, opts=None):
         lines = _letters(lines, anim)
     script = _header(width, height, st) + "\n".join(_smooth_fades(lines)) + "\n"
     fin = o.get("outline") is None and o.get("shadow") is None
-    script = _soften(_fit_lines(_latin_partners(_apply_layout(script, style, width, height, o)), width, height), fin)
+    script = _soften(_fit_lines(_latin_partners(_apply_layout(script, style, width, height, o)), width, height), fin,
+                     style in ("minimal", "documentary", "editorial", "story", "royal", "sweep", "comic"))
     script = _vgrad(script, width, look)
     return script.replace("[Events]\n", "; amh-bottom: %.4f\n[Events]\n" % caption_bottom(script, style, width, height, o), 1)
 
@@ -1366,7 +1353,7 @@ def _build_template(words, style, width, height, font=FONT, opts=None):
 # each clipped to its strip and filled with its own colour; the line under them
 # keeps the outline, shadow and glow. The spoken word keeps its accent (its own
 # gradient when the look has one) so it still stands out.
-_VG_BANDS = 8
+_VG_BANDS = 16      # 1.95.33 (8 showed as stripes on big letters)
 
 
 def _vgrad(script, width, look):
@@ -1446,7 +1433,7 @@ def _finish_tags(size):
     return "\\bord%.1f\\xshad0\\yshad%.1f\\3a&H70&\\4a&H60&" % (size * 0.05, size * 0.06)
 
 
-def _soften(script, finish=False):
+def _soften(script, finish=False, strong=False):
     soft, sizes = {}, {}
     for ln in script.split("\n"):
         if not ln.startswith("Style: "):
@@ -1476,8 +1463,11 @@ def _soften(script, finish=False):
                 if name in sizes:
                     # the halo keeps its softness: an entrance's \\alpha&H00& would make it solid
                     text = _FIN.sub(lambda m: "\\1a&H%s&\\2a&H%s&\\3a&H%02X&\\4a&H%02X&" % (
-                        m.group(1), m.group(1), max(0x70, int(m.group(1), 16)), max(0x60, int(m.group(1), 16))), text)
+                        m.group(1), m.group(1), max(0x38 if strong else 0x70, int(m.group(1), 16)), max(0x40 if strong else 0x60, int(m.group(1), 16))), text)
                     tag = _finish_tags(sizes[name])
+                    if strong:                       # the bold styles: darker, so they read on white too
+                        tag = tag.replace(chr(92) + "3a&H70&", chr(92) + "3a&H38&").replace(chr(92) + "4a&H60&", chr(92) + "4a&H40&").replace(
+                            chr(92) + "bord%.1f" % (sizes[name] * 0.05), chr(92) + "bord%.1f" % (sizes[name] * 0.075))
                     text = ("{" + tag + text[1:]) if text.startswith("{") else ("{" + tag + "}" + text)
                 if fl is None and name == "G":
                     m = re.search(r"\\blur([\d.]+)", text)
@@ -1900,7 +1890,7 @@ def _glide_tags(x0, y0, x1, y1, dur, big):
 
 
 def _modern(words, style, width, height, font, K, NW, o):
-    """glide / spotlight / bounce. Returns (dialogue lines, style lines)."""
+    """glide / spotlight / bounce / highlight. Returns (dialogue lines, style lines)."""
     h = float(height)
     portrait = height > width
     big = max(width, height)
@@ -1915,16 +1905,41 @@ def _modern(words, style, width, height, font, K, NW, o):
     st = "\n".join([
         "Style: S,%s,%d,%s,%s,&H00000000,&H80000000,-1,0,0,0,100,100,0,0,1,%.1f,%.1f,5,0,0,0,1" % (
             font, size, WHITE, WHITE, bord, size * 0.045),
-        "Style: P,%s,%d,%s,%s,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1" % (font, size, VIOLET, VIOLET),
+        "Style: P,%s,%d,%s,%s,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1" % ((font, size) + ((YELLOW,) * 2 if style == "highlight" else (VIOLET,) * 2)),
     ])
     lines = []
-    groups = _phrases(words, NW or {"glide": 3, "spotlight": 3, "bounce": 3}[style], o)
+    groups = _phrases(words, NW or {"glide": 3, "spotlight": 3, "bounce": 3, "highlight": 3}[style], o)
     slide_in = o.get("anim") in ("slide", "drop")
     for g, (s0, e) in zip(groups, _spans(groups)):
         # word gaps: the pill needs room around its word; a growing word too
         places = _place([w[0] for w in g], font, size, width, height, o, bottom,
-                        gap={"glide": 0.9, "spotlight": 0.45, "bounce": 0.28}[style])
-        if style == "glide":
+                        gap={"glide": 0.9, "spotlight": 0.45, "bounce": 0.28, "highlight": 0.9}[style])
+        if style == "highlight":
+            # 1.95.33: the spoken word in black on a real rounded box (it was
+            # its own thick, blurred outline - a smudge)
+            ink = _ink_offset(font, size) - size * 0.025
+            ph, padx = size * 1.08, size * 0.2
+            for i, w in enumerate(g):
+                cx, cy, tw = places[i]
+                ws = s0 if i == 0 else w[1]
+                we = g[i + 1][1] if i + 1 < len(g) else e
+                if we <= ws:
+                    continue
+                pw = tw + 2 * padx
+                grow = "" if i == 0 else "\\fscx88\\fscy88\\t(0,110,0.5,\\fscx100\\fscy100)"
+                tags = "{\\an5\\pos(%d,%d)\\fad(%d,%d)}{\\bord0\\shad0\\blur0.6%s\\p1}%s" % (
+                    round(cx), round(cy + ink), 100 if i == 0 else 50, 90 if i == len(g) - 1 else 0, grow, _pill(pw, ph, ph * 0.24))
+                lines.append("Dialogue: 1,%s,%s,P,,0,0,0,,%s%s" % (_ts(ws), _ts(we), IN if i == 0 else _cont(ws - s0), tags))
+            for i, w in enumerate(g):
+                cx, cy, tw = places[i]
+                a = 0 if i == 0 else max(0, int(round((w[1] - s0) * 1000)))
+                b = int(round((g[i + 1][1] - s0) * 1000)) if i + 1 < len(g) else 0
+                on = "\\1c%s&\\3a&HFF&\\4a&HFF&" % BLACK
+                lit = "{%s}" % on if i == 0 else "{\\t(%d,%d,%s)}" % (a, a + 70, on)
+                off = "{\\t(%d,%d,\\1c%s&\\3a&H70&\\4a&H60&)}" % (b, b + 70, WHITE) if b else ""
+                lines.append("Dialogue: 2,%s,%s,S,,0,0,0,,%s{\\an5\\pos(%d,%d)\\fad(120,90)}%s%s%s" % (
+                    _ts(s0), _ts(e), IN, round(cx), round(cy), lit, off, w[0]))
+        elif style == "glide":
             ink = _ink_offset(font, size) - size * 0.025   # (measured: tall letters sit a little higher)
             ph = size * 1.06                                 # room for the letters and their outline
             padx = size * 0.26
@@ -1964,8 +1979,14 @@ def _modern(words, style, width, height, font, K, NW, o):
                     soft, glide, scale, _pill(pw, ph, ph * 0.32)))
             for i, w in enumerate(g):
                 cx, cy, tw = places[i]
-                lines.append("Dialogue: 2,%s,%s,S,,0,0,0,,%s{\\an5\\pos(%d,%d)\\fad(120,90)}%s" % (
-                    _ts(s0), _ts(e), IN, round(cx), round(cy), w[0]))
+                # (on the pill the letters need no dark edge: it looked like smoke)
+                a = max(0, int(round((w[1] - s0) * 1000)))
+                b = int(round((g[i + 1][1] - s0) * 1000)) if i + 1 < len(g) else 0
+                on = "\\3a&HFF&\\4a&HFF&"
+                clean = ("{%s}" % on if i == 0 else "{\\t(%d,%d,%s)}" % (a, a + 160, on)) + (
+                    "{\\t(%d,%d,\\3a&H70&\\4a&H60&)}" % (b, b + 160) if b else "")
+                lines.append("Dialogue: 2,%s,%s,S,,0,0,0,,%s{\\an5\\pos(%d,%d)\\fad(120,90)}%s%s" % (
+                    _ts(s0), _ts(e), IN, round(cx), round(cy), clean, w[0]))
         elif style == "spotlight":
             for i, w in enumerate(g):
                 cx, cy, tw = places[i]
@@ -2063,17 +2084,17 @@ TEMPLATES = {
         "grad_a": "#FFFFFF", "grad_b": "#D5DBE5", "outline_w": 0.05, "shadow_w": 0.06,
         "hl": "none", "mode": "reveal", "words": 3, "anim": "fade"}},
     "minimal": {"name": "Minimal", "look": {
-        "font": "sansmedium", "size": 0.9, "bold": False, "spacing": 0.05, "text": "#E4E8EE", "accent": "#FFFFFF",
+        "font": "sansmedium", "size": 0.95, "bold": False, "spacing": 0.02, "text": "#E4E8EE", "accent": "#FFFFFF",
         "outline_w": 0.05, "shadow_w": 0.06, "hl": "colour", "mode": "line", "words": 4, "anim": "fade"}},
     "subtitle": {"name": "Subtitle", "look": {
         "font": "sansmedium", "size": 0.88, "bold": False, "text": "#FFFFFF", "accent": "#FFD27A",
         "box": "#0A0C10", "box_a": 0.58, "box_r": 0.3, "box_pad": 0.24,
         "hl": "colour", "mode": "line", "words": 4, "anim": "fade"}},
     "documentary": {"name": "Documentary", "look": {
-        "font": "serifmedium", "size": 0.9, "bold": False, "spacing": 0.04, "text": "#E6E1D6", "accent": "#FFFFFF",
+        "font": "serifmedium", "size": 1.0, "bold": False, "spacing": 0.02, "text": "#F1ECE1", "accent": "#FFFFFF",
         "outline_w": 0.05, "shadow_w": 0.06, "hl": "colour", "mode": "line", "words": 4, "anim": "fadeup"}},
     "editorial": {"name": "Editorial", "look": {
-        "font": "serifmedium", "size": 0.9, "bold": False, "spacing": 0.03, "text": "#F6F2EA", "accent": "#F3DA9A",
+        "font": "serifmedium", "size": 1.06, "bold": False, "spacing": 0.02, "text": "#F6F2EA", "accent": "#F3DA9A",
         "acc_b": "#C99A3E", "outline_w": 0.05, "shadow_w": 0.06, "hl": "colour", "mode": "reveal", "words": 4, "anim": "fade"}},
 
     # creator
@@ -2110,20 +2131,20 @@ TEMPLATES = {
 
     # colour
     "gradient": {"name": "Gradient", "look": {
-        "font": "sansblack", "size": 1.06, "bold": False, "text": "#FFFFFF", "accent": "#FFFFFF",
+        "font": "sansblack", "size": 1.06, "bold": False, "text": "#FFFFFF", "accent": "#FFFDF8",
         "grad_a": "#FFD36B", "grad_b": "#FF5F3D", "outline_w": 0.05, "shadow_w": 0.06,
         "hl": "colour", "mode": "line", "words": 3, "anim": "pop"}},
     "ocean": {"name": "Ocean", "look": {
-        "font": "sansblack", "size": 1.05, "bold": False, "text": "#FFFFFF", "accent": "#FFFFFF",
+        "font": "sansblack", "size": 1.05, "bold": False, "text": "#FFFFFF", "accent": "#FFFDF8",
         "grad_a": "#9AF2FF", "grad_b": "#2F7BF6", "outline_w": 0.05, "shadow_w": 0.06,
         "hl": "colour", "mode": "line", "words": 3, "anim": "fadeup"}},
     "fire": {"name": "Fire", "look": {
-        "font": "sansblack", "size": 1.1, "bold": False, "text": "#FFFFFF", "accent": "#FFFFFF",
+        "font": "sansblack", "size": 1.1, "bold": False, "text": "#FFFFFF", "accent": "#FFFDF8",
         "grad_a": "#FFE9A0", "grad_b": "#FF4F1A", "glow": "#9E1F00", "glow_w": 0.1,
         "hl": "colour", "mode": "line", "words": 2, "anim": "rampup"}},
     "hotpink": {"name": "Hot Pink", "look": {
-        "font": "sansblack", "size": 1.05, "bold": False, "text": "#FFFFFF", "accent": "#FFA6CA", "acc_b": "#DE2F78",
-        "glow": "#B0124F", "glow_w": 0.1, "hl": "colour", "mode": "line", "words": 3, "anim": "bounce"}},
+        "font": "sansblack", "size": 1.05, "bold": False, "text": "#FFFFFF", "accent": "#FF9CC6", "acc_b": "#FF4F97",
+        "glow": "#4A0620", "glow_w": 0.1, "hl": "colour", "mode": "line", "words": 3, "anim": "bounce"}},
     "story": {"name": "Story", "look": {
         "font": "menberemedium", "size": 1.0, "bold": False, "text": "#FFF8EE", "accent": "#FFC48A", "acc_b": "#F08A3C",
         "grad_a": "#FFF8EE", "grad_b": "#EBD2AE", "outline_w": 0.05, "shadow_w": 0.06,
@@ -2143,7 +2164,7 @@ TEMPLATES = {
         "grad_a": "#FFFFFF", "grad_b": "#B8E2FF", "glow": "#1E7FE0", "glow_w": 0.14,
         "hl": "colour", "mode": "line", "words": 3, "anim": "blurzoom"}},
     "retrowave": {"name": "Retro Wave", "look": {
-        "font": "sansblack", "size": 1.05, "bold": False, "text": "#FFFFFF", "accent": "#FFFFFF",
+        "font": "sansblack", "size": 1.05, "bold": False, "text": "#FFFFFF", "accent": "#FFFDF8",
         "grad_a": "#FF8AD8", "grad_b": "#7CE8FF", "glow": "#6D3FD6", "glow_w": 0.14,
         "hl": "colour", "mode": "line", "words": 3, "anim": "glow"}},
     "hacker": {"name": "Hacker", "look": {
@@ -2172,7 +2193,7 @@ TEMPLATES = {
         "acc_b": "#C99A3E", "box": "#0B0A08", "box_a": 0.78, "box_r": 0.3, "box_pad": 0.28,
         "hl": "colour", "mode": "line", "words": 3, "anim": "slide"}},
     "goldchips": {"name": "Gold Chips", "look": {
-        "font": "sansmedium", "size": 0.95, "bold": False, "text": "#F6F1E7", "accent": "#C9922E",
+        "font": "sansmedium", "size": 0.95, "bold": False, "text": "#FBF7EC", "accent": "#946410",
         "box": "#14100A", "box_a": 0.88, "box_r": 0.42, "hl": "colour", "mode": "chip", "words": 3, "anim": "pop"}},
 
     # boxes
@@ -2204,7 +2225,7 @@ TEMPLATES = {
         "font": "tint", "size": 1.14, "text": "#FFFFFF", "accent": "#FFC48A", "acc_b": "#F08A3C", "glow": "#2A1A0A", "glow_w": 0.12,
         "outline_w": 0.05, "shadow_w": 0.06, "hl": "colour", "mode": "line", "words": 3, "anim": "wave"}},
     "handwritten": {"name": "Handwritten", "look": {
-        "font": "fantuwua", "size": 1.1, "text": "#FFFFFF", "accent": "#FFB3C6", "glow": "#2A0A14", "glow_w": 0.12,
+        "font": "fantuwua", "size": 1.3, "text": "#FFFFFF", "accent": "#FFB3C6", "glow": "#2A0A14", "glow_w": 0.12,
         "outline_w": 0.05, "shadow_w": 0.06, "hl": "colour", "mode": "reveal", "words": 4, "anim": "fade"}},
 }
 
@@ -2527,10 +2548,19 @@ def _tpl_script(words, look, width, height, o):
             stagger = float(look["stagger"] or 0.0) if nrows > 1 else 0.0
             fade = ("\\fad(0,%d)" % exit_ms) if exit_ms > 0 else ""
             if box_col:
-                pad = size * look["box_pad"]
-                bw = max(_tpl_width([txts[i] for i in r], font, size, look) for r in rows) + 2 * pad
-                bh = (nrows - 1) * lh + size * 1.24 + 2 * pad
-                by = (min(ys) + max(ys)) / 2.0
+                # 1.95.33: the box fits the letters as they are drawn (a long line
+                # is drawn smaller: _fit_lines), with the same room above and below
+                tw_ = max(_tpl_width([txts[i] for i in r], font, size, look) for r in rows)
+                k_ = min(1.0, width * (FIT_TALL if portrait else FIT_WIDE) / max(1.0, tw_))
+                two = o["lines"] == 2 and nrows == 1 and len(txts) > 1     # (_two_lines cuts it later)
+                if two:
+                    cut_ = min(range(1, len(txts)), key=lambda q: max(_tpl_width(txts[:q], font, size, look), _tpl_width(txts[q:], font, size, look)))
+                    tw_ = max(_tpl_width(txts[:cut_], font, size, look), _tpl_width(txts[cut_:], font, size, look)) * 1.06
+                    k_ = min(1.0, width * (FIT_TALL if portrait else FIT_WIDE) / max(1.0, tw_))
+                pad = size * look["box_pad"] * k_
+                bw = tw_ * k_ + 2 * pad + size * k_ * 0.16
+                bh = ((nrows - 1) * lh + (size * 1.2 if two else 0)) * k_ + size * k_ * 0.86 + 2 * pad
+                by = (min(ys) + max(ys)) / 2.0 + (_ink_offset(font, size) - size * 0.025) * k_
                 lines.append("Dialogue: 0,%s,%s,B,,0,0,0,,%s{\\an7\\pos(%d,%d)\\bord0\\shad0%s\\p1}%s" % (
                     _ts(s0), _ts(e), IN, round(cx - bw / 2), round(by - bh / 2), fade,
                     _pill(bw, bh, size * look["box_r"])))
