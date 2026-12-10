@@ -1062,3 +1062,45 @@ html.amh-studio .sc-fname { font-size: 10.5px; line-height: 1.2; color: var(--te
 /* a B-roll VIDEO on "Blurred back": its own bars were painted black over the
    blur (the player's black background) - photos showed it, videos never did */
 .ed-canvas .ed-ov > video.ed-ov-m { background: transparent; }
+
+/* 1.95.28 ⧓ transitions: pictures that move */
+.ed-trglow { position: absolute; inset: 0; z-index: 5; pointer-events: none; mix-blend-mode: screen; }
+.tr-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 6px; }
+.tr-card { padding: 4px; align-items: center; }
+.tr-card b { font-size: 11px; text-align: center; width: 100%; }
+.tr-demo { height: 38px; }
+.tr-a, .tr-b { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 700 15px sans-serif; color: rgba(255,255,255,.85); }
+.tr-a { background: #2c5a83; }
+.tr-b { background: #b0702c; opacity: 0; }
+.tr-none .tr-b { opacity: 1; left: 50%; border-left: 1px solid #0b1110; }
+.tr-card .tr-a, .tr-card .tr-b { animation-duration: 2.4s; animation-iteration-count: infinite; animation-play-state: paused; animation-timing-function: linear; }
+.tr-card.on .tr-a, .tr-card.on .tr-b, .tr-card:hover .tr-a, .tr-card:hover .tr-b { animation-play-state: running; }
+.tr-fade .tr-b, .tr-leak .tr-b, .tr-fadeblack .tr-b, .tr-fadewhite .tr-b { animation-name: trFadeB; }
+@keyframes trFadeB { 0%, 30% { opacity: 0; } 55%, 100% { opacity: 1; } }
+.tr-fadeblack .tr-a { animation-name: trBlackA; } .tr-fadeblack .tr-b { animation-name: trBlackB; }
+@keyframes trBlackA { 0%, 25% { filter: none; } 42%, 100% { filter: brightness(0); } }
+@keyframes trBlackB { 0%, 42% { opacity: 0; filter: brightness(0); } 42.1% { opacity: 1; filter: brightness(0); } 60%, 100% { opacity: 1; filter: none; } }
+.tr-fadewhite .tr-a { animation-name: trWhiteA; } .tr-fadewhite .tr-b { animation-name: trWhiteB; }
+@keyframes trWhiteA { 0%, 28% { filter: none; } 42%, 100% { filter: brightness(9); } }
+@keyframes trWhiteB { 0%, 42% { opacity: 0; filter: brightness(9); } 42.1% { opacity: 1; filter: brightness(9); } 56%, 100% { opacity: 1; filter: none; } }
+.tr-slideleft .tr-a, .tr-whip .tr-a { animation-name: trPushA; } .tr-slideleft .tr-b, .tr-whip .tr-b { animation-name: trPushB; opacity: 1; }
+@keyframes trPushA { 0%, 30% { transform: none; animation-timing-function: cubic-bezier(.65,0,.35,1); } 55%, 100% { transform: translateX(-100%); } }
+@keyframes trPushB { 0%, 30% { transform: translateX(100%); animation-timing-function: cubic-bezier(.65,0,.35,1); } 55%, 100% { transform: none; } }
+.tr-whip .tr-a, .tr-whip .tr-b { animation-duration: 1.3s !important; }
+.tr-zoomin .tr-a { animation-name: trZoomA; } .tr-zoomin .tr-b { animation-name: trZoomB; }
+@keyframes trZoomA { 0%, 25% { transform: none; animation-timing-function: cubic-bezier(.32,0,.67,0); } 42%, 100% { transform: scale(2.4); } }
+@keyframes trZoomB { 0%, 42% { opacity: 0; transform: scale(2.4); } 42.1% { opacity: 1; transform: scale(2.4); animation-timing-function: cubic-bezier(.33,1,.68,1); } 60%, 100% { opacity: 1; transform: none; } }
+.tr-spin .tr-a { animation-name: trSpinA; } .tr-spin .tr-b { animation-name: trSpinB; }
+@keyframes trSpinA { 0%, 25% { transform: none; animation-timing-function: cubic-bezier(.32,0,.67,0); } 42%, 100% { transform: rotate(38deg) scale(2.4); } }
+@keyframes trSpinB { 0%, 42% { opacity: 0; transform: rotate(-38deg) scale(2.4); } 42.1% { opacity: 1; transform: rotate(-38deg) scale(2.4); animation-timing-function: cubic-bezier(.33,1,.68,1); } 60%, 100% { opacity: 1; transform: none; } }
+.tr-glitch .tr-a { animation-name: trGlA; animation-timing-function: step-end !important; } .tr-glitch .tr-b { animation-name: trGlB; animation-timing-function: step-end !important; }
+@keyframes trGlA { 0% { transform: none; } 34% { transform: translateX(7%) scale(1.1); } 38% { transform: translateX(-9%) scale(1.1); } 42%, 100% { transform: none; } }
+@keyframes trGlB { 0% { opacity: 0; } 42% { opacity: 1; transform: translateX(9%) scale(1.1); } 46% { opacity: 1; transform: translateX(-7%) scale(1.1); } 50%, 100% { opacity: 1; transform: none; } }
+.tr-leak::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 45% 90% at 50% 40%, rgba(255,150,50,.95), rgba(255,130,40,0)); mix-blend-mode: screen; animation: trLeak 2.4s linear infinite paused; opacity: .55; }
+.tr-card:hover .tr-leak::after, .tr-card.on .tr-leak::after { animation-play-state: running; }
+@keyframes trLeak { 0%, 20% { transform: translateX(-70%); opacity: 0; } 42% { opacity: 1; } 65%, 100% { transform: translateX(70%); opacity: 0; } }
+.tr-wipeleft .tr-b { animation-name: trWipeB; opacity: 1; }
+@keyframes trWipeB { 0%, 30% { clip-path: inset(0 0 0 100%); } 55%, 100% { clip-path: inset(0); } }
+.tr-circleopen .tr-b { animation-name: trCircB; opacity: 1; }
+@keyframes trCircB { 0%, 30% { clip-path: circle(0% at 50% 50%); } 55%, 100% { clip-path: circle(75% at 50% 50%); } }
+@media (prefers-reduced-motion: reduce) { .tr-card .tr-a, .tr-card .tr-b, .tr-leak::after { animation: none !important; } }
