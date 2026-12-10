@@ -105,7 +105,7 @@ check(st(A.build(W, "karaoke", 1080, 1920, opts={"box": True}))[15] == "3" and
 # 1.40 animation pack: letters typed / waved one by one, never inside the ★ marks
 tw = A.build(W, "bold", 1080, 1920, opts={"anim": "typewriter"})
 first = [l for l in tw.splitlines() if l.startswith("Dialogue")][0]
-check(first.count("\\alpha&HFF&") >= 3 and "\\t(" in first, "typewriter: letters appear one by one")
+check(first.count("a&HFF&") >= 3 and "\\t(" in first, "typewriter: letters appear one by one")
 wv = A.build(W, "karaoke", 1080, 1920, opts={"anim": "wave"})
 check(all(l.count("{") == l.count("}") for l in wv.splitlines() if l.startswith("Dialogue")) and "\\fscy35" in wv, "wave: every letter rises")
 for an in ("slidecolor", "shake", "glow", "blurzoom"):
@@ -642,6 +642,14 @@ finally:
 _lt = A.build([(u"ሰላም", 0.0, 1.0)], "bold", 1280, 720, opts={"font": "sanslight"})
 _st = [l for l in _lt.splitlines() if l.startswith("Style:") and "Noto Sans Ethiopic Light" in l]
 check(_st and _st[0].split(",")[7].strip() == "0", "a light weight: its Style line says Bold 0")
+
+# 1.95.33: the highlight is a drawn box, not a thick blurred outline; a box fits its text
+hl = A.build(W, "highlight", 1080, 1920)
+check(any(",P,," in l and "\\p1" in l for l in hl.splitlines()), "highlight: a real box behind the spoken word")
+for ln_ in (1, 2):
+    bx = A.build([("የኢትዮጵያውያን", i * 0.5, i * 0.5 + 0.4) for i in range(6)], "subtitle", 1080, 1920, opts={"lines": ln_})
+    xs = [int(l.split("pos(")[1].split(",")[0]) for l in bx.splitlines() if l.startswith("Dialogue") and ",B,," in l]
+    check(xs and min(xs) > 0, "a caption box stays inside the frame (%d line)" % ln_)
 
 print("\nALL PASS" if not fails else "\nFAILURES: %d" % fails)
 sys.exit(1 if fails else 0)

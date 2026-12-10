@@ -1343,4 +1343,12 @@ test('1.95.32 colour: skin and black hair survive every look; the fix stays unde
     [{ p1: 0, p50: 0.315, p99: 0.75, neu: 0.2, sg: [0.97, 1.05], sk: [0.138, 3, 1] }, ['face']]].forEach(([x, y]) => { const r = E.fixColour(x); assert.deepStrictEqual(r && r.what, y); });
 });
 
+test('1.95.33 captions stay off the speaker’s mouth', () => {
+  const media = (cy, fh) => ({ m1: { src: 'a.mp4', video: true, w: 1080, h: 1920, dur: 60, lk: { f: [0.2, 0.5, 0.8].map((k) => [k * 60, 0.5, cy, 0.4, fh]) } } });
+  const clips = [{ id: 'c1', m: 'm1', in: 0, out: 60 }];
+  const y = E.captionY(clips, media(0.61, 0.45), 1080, 1920);
+  assert.ok(y > 0.76 && y <= 0.82, 'a close selfie: lower, clear of the buttons (' + y + ')');
+  assert.strictEqual(E.captionY(clips, media(0.35, 0.25), 1080, 1920), null, 'a face high up: the own place of the style');
+  assert.strictEqual(E.captionY(clips, { m1: { src: 'a.mp4', video: true, w: 1080, h: 1920, dur: 60 } }, 1080, 1920), null, 'nobody found');
+});
 console.log('ALL PASS  (' + passed + ' tests)');

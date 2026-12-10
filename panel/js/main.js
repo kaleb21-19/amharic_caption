@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.32';
+const APP_VERSION = '1.95.33';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.33': {
+    banner: {
+      am: '⬆ 👄 ካፕሽኖች የተናጋሪውን አፍ አይሸፍኑም፣ ስታይሎቹም ጠርተዋል። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ 👄 Captions stay off the speaker’s mouth, and every style is cleaner — your license stays the same.',
+    },
+    items: [
+      { am: '👄 ካፕሽኑ የተናጋሪውን አፍ አይሸፍንም — ራሱ ወደ ታች ይወርዳል', en: '👄 Captions no longer cover the speaker’s mouth — they move down by themselves' },
+      { am: '✨ ስታይሎቹ ጠርተዋል — በፊደሎቹ ዙሪያ ጥቁር ጭስ የለም', en: '✨ Cleaner styles — no black smoke around the letters' },
+      { am: '🟨 እየተነገረ ያለው ቃል በግልጽ ይለያል', en: '🟨 The word being said stands out clearly' },
+      { am: '▭ የካፕሽን ሳጥኑ በጽሑፉ ልክ ነው — በሁለት መስመርም', en: '▭ Caption boxes fit their text — with two lines too' },
+    ],
+  },
   '1.95.32': {
     banner: {
       am: '⬆ 🎨 የቪዲዮ ቀለም አሁን እንደ ባለሙያ ነው — ቆዳ ተፈጥሯዊ ሆኖ ይቆያል። ፈቃድዎ እንደቀድሞው ይቀጥላል።',

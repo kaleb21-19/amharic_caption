@@ -3073,6 +3073,40 @@
     const r = { fx: (q.x + x * q.sw) / W, fy: (q.y + y * q.sh) / H };
     return r.fx < 0 || r.fx > 1 || r.fy < 0 || r.fy > 1 ? null : { fx: r3(Math.max(0.15, Math.min(0.85, r.fx))), fy: r3(Math.max(0.15, Math.min(0.85, r.fy))) };
   }
+  // 1.95.33: captions off the speaker's mouth. Where the bottom edge of the
+  // caption goes (0-1 of the height), or null: the style's own place is fine.
+  // One height for the whole video - a caption that wanders is worse. Only
+  // ever lower, and never under the buttons of TikTok / Reels.
+  function captionY(clips, media, W, H) {
+    const tall = H > W, own = tall ? 0.76 : 0.9, low = tall ? 0.82 : 0.95, band = tall ? 0.075 : 0.1;
+    const top = [], bot = [];
+    let seen = 0, all = 0;
+    layout(clips || []).forEach((c0) => {
+      const c = picClip(c0, media), m = media && media[c.m];
+      if (!m || !m.video || m.image) return;
+      all += c0.e - c0.s;
+      const any = m.faces && m.faces.list && m.faces.list.length ? m.faces.list : (m.lk && m.lk.f) || [];
+      const near = any.filter((f) => f.length > 4 && f[0] >= c.in - 1 && f[0] <= c.out + 1);
+      const use = near.length ? near : any.some((f) => f[0] >= c.in && f[0] <= c.out) ? [] : any.filter((f) => f.length > 4);
+      let hit = 0;
+      use.forEach((f) => {
+        const at = (k) => faceOn(m, c, W, H, f[0] >= c.in && f[0] <= c.out ? f[0] : c.in, { cx: f[1], cy: f[2] + (k + 0.08) * f[4], fh: f[4] });
+        const a = at(0.17), b = at(0.34);
+        if (!a || !b) return;
+        hit++;
+        // (a clip counts as much as it lasts)
+        const n = Math.max(1, Math.min(20, Math.round((c0.e - c0.s) / use.length)));
+        for (let i = 0; i < n; i++) { top.push(a.fy); bot.push(b.fy); }
+      });
+      if (hit) seen += c0.e - c0.s;
+    });
+    if (!top.length || seen < all * 0.4) return null;
+    const at = (v, q) => v.sort((x, y) => x - y)[Math.min(v.length - 1, Math.floor(v.length * q))];
+    const mt = at(top, 0.4), mb = at(bot, 0.6);
+    if (mb <= own - band + 0.01 || mt >= own) return null;           // the mouth is well above it, or under it
+    const y = Math.min(low, mb + band + 0.005);
+    return y > own + 0.005 && y - band * 0.6 > mt ? r3(y) : null;
+  }
   // Hide the jumps: where a pause was cut out the picture jumps. As editors
   // do, every second piece is a little closer, so a jump looks like a second
   // camera. Only in one file going on (a short hop forward), never over a
@@ -3680,7 +3714,7 @@
     MIX_BUSES, MIX_EQ, MIX_PRESETS, stripOf, mixOf, mixerOn, compParams, panGains, stripChain,
     PRESETS, presetFor, GPU_ENCODERS, encoderArgs, rateCap, autoRes, eta, EXPORT_KINDS, KIND_NEEDS, HEVC_GPU, sizeEstimate,
     MO_EASES, MO_PRESETS, moOf, moAt, moEase, moPreset, moPerspective,
-    speedOf: sp, clipLen, cropOf, rotOf, tiltOf, picOn, picDims, tiltScale, picFilter, picCss, cropToFile, cropToView, RAMPS, rampPieces, unRamp, trackedState, SFX, SFX_LEN, SFX_LEAD, sfxEvents, RF_PACE, rfWindow, rfTrack, rfList, rfAt, rfPlace, rfExpr, rfOn, TEMPLATES, TPL_GROUPS, HOLIDAYS, TPL_SPEED, tplOf, tplLayers, tplState, tplAss, wipeX, setMeasure, tplFade: fadeOut, OV_LAYOUTS, OV_ANIMS, OV_AUTO, OV_SHAPES, ovCard, spkMove, pipCorner, OV_MOTION, ovLook, ovBox, ovAnim, ovChain, ovPos, ZOOM_STYLES, ZOOM_SPEED, ZOOM_DEFAULT, zoomEnv, zoomRect, zoomExprs, zoomFilter, TRANSITIONS, TR_LEN, TR_WAYS, trWay, trMove, trCam, trDur, atempo, LOOKS, colorMatrix, colorOn, colorFilter,
+    speedOf: sp, clipLen, cropOf, rotOf, tiltOf, picOn, picDims, tiltScale, picFilter, picCss, cropToFile, cropToView, RAMPS, rampPieces, unRamp, trackedState, SFX, SFX_LEN, SFX_LEAD, sfxEvents, RF_PACE, rfWindow, rfTrack, rfList, captionY, rfAt, rfPlace, rfExpr, rfOn, TEMPLATES, TPL_GROUPS, HOLIDAYS, TPL_SPEED, tplOf, tplLayers, tplState, tplAss, wipeX, setMeasure, tplFade: fadeOut, OV_LAYOUTS, OV_ANIMS, OV_AUTO, OV_SHAPES, ovCard, spkMove, pipCorner, OV_MOTION, ovLook, ovBox, ovAnim, ovChain, ovPos, ZOOM_STYLES, ZOOM_SPEED, ZOOM_DEFAULT, zoomEnv, zoomRect, zoomExprs, zoomFilter, TRANSITIONS, TR_LEN, TR_WAYS, trWay, trMove, trCam, trDur, atempo, LOOKS, colorMatrix, colorOn, colorFilter,
     HSL_BANDS, GRADE_N, PRO_LOOKS, gradeOf, proOn, fixOn, basicOn, parseCube, setLut, sampleCube, curveFn, wheelRgb, gradeFn, gradeLut, cubeText, gradeKey, gradeFiles };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AmhEdit = api;
