@@ -1229,7 +1229,82 @@
     const p = placement(m || {}, Object.assign({}, c, { x: 0, y: 0 }), W, H);
     return { ww: Math.min(1, W / p.sw), wh: Math.min(1, H / p.sh), p };
   }
+  // ── two or more people (1.95.31) ───────────────────────────────────────
+  // F = what amh_faces.py saw: { fps, list (the biggest face), people (all the
+  // faces, with how much the mouth moves), cuts (the shot changes) } -> the
+  // list rfTrack follows: the one who SPEAKS. A change of speaker or of shot
+  // is a straight cut (f[6] = 1), as an editor would cut, never a swing
+  // across the room. Two who fit in the frame together stay together.
+  function rfList(F, ww) {
+    const list = (F && F.list) || [], ppl = (F && F.people) || [], cuts = ((F && F.cuts) || []).slice().sort((a, b) => a - b);
+    const fps = (F && F.fps) || 4, out = [];
+    const med = (a) => a.slice().sort((x, y) => x - y)[a.length >> 1];
+    // each shot on its own
+    const shotOf = (t) => { let k = 0; while (k < cuts.length && t >= cuts[k] - 0.02) k++; return k; };
+    const shots = [];
+    list.forEach((f, i) => { const k = shotOf(f[0]); (shots[k] = shots[k] || []).push(i); });
+    let any = false;
+    shots.forEach((ids, k) => {
+      if (!ids) return;
+      const s0 = k ? cuts[k - 1] : null;
+      // who is who: the same place from one look to the next
+      const who = [];
+      ids.forEach((i) => {
+        const t = list[i][0], seen = ppl[i] || (list[i].length > 2 ? [list[i].slice(1, 5).concat(0)] : []);
+        const free = who.filter((w) => t - w.t < 4);
+        seen.slice().sort((a, b) => b[2] * b[3] - a[2] * a[3]).forEach((p) => {
+          let best = null, bd = Math.max(0.06, p[2] * 0.9);
+          free.forEach((w) => { const d = Math.hypot(p[0] - w.x, (p[1] - w.y) * 0.6); if (!w.got && d < bd) { bd = d; best = w; } });
+          if (!best) { best = { n: 0, at: {}, size: [] }; who.push(best); }
+          best.got = true; best.x = p[0]; best.y = p[1]; best.t = t; best.n++; best.at[i] = p; best.size.push(p[3]);
+        });
+        who.forEach((w) => { w.got = false; });
+      });
+      const big = Math.max(0, ...who.map((w) => med(w.size)));
+      // not a passer-by, nor somebody far behind
+      const cast = who.filter((w) => w.n >= Math.max(2, ids.length * 0.12) && med(w.size) >= big * 0.5);
+      const wide = cast.length > 1 ? Math.max(...cast.map((w) => med(Object.keys(w.at).map((q) => w.at[q][0] + w.at[q][2] * 0.7)))) - Math.min(...cast.map((w) => med(Object.keys(w.at).map((q) => w.at[q][0] - w.at[q][2] * 0.7)))) : 0;
+      const both = cast.length > 1 && wide <= ww;
+      let now = null, since = -9, lead = null, leadN = 0;
+      ids.forEach((i, j) => {
+        const t = list[i][0];
+        let jump = j === 0 && s0 != null;
+        if (cast.length < 2 && !now) now = cast[0] || null;
+        if (cast.length > 1 && !both) {
+          // the mouths over the second and a half around this moment
+          const talk = cast.map((w) => {
+            let s = 0, n = 0;
+            for (let q = Math.max(0, j - Math.round(fps * 0.5)); q <= Math.min(ids.length - 1, j + Math.round(fps)); q++) { const p = w.at[ids[q]]; if (p) { s += p[4]; n++; } }
+            return n ? s / n : 0;
+          });
+          let b = 0;
+          talk.forEach((v, q) => { if (v > talk[b]) b = q; });
+          const cur = cast.indexOf(now), w = cast[b];
+          const gone = now && !Object.keys(now.at).some((q) => Math.abs(list[q][0] - t) < 1);
+          if (!now) { now = w; since = t; }
+          else if (gone && w !== now) { now = w; since = t; jump = true; lead = null; }
+          else if (w !== now && talk[b] > 0.12 && talk[b] > talk[cur] * 1.6) {
+            if (lead === w) leadN++; else { lead = w; leadN = 1; }
+            if (leadN >= Math.max(2, Math.round(fps * 0.5)) && t - since >= 1.5) { now = w; since = t; jump = true; lead = null; }
+          } else lead = null;
+        }
+        let f = null;
+        if (both) {
+          const ps = cast.map((w) => w.at[i]).filter(Boolean);
+          if (ps.length === cast.length) f = [(Math.min(...ps.map((p) => p[0] - p[2] / 2)) + Math.max(...ps.map((p) => p[0] + p[2] / 2))) / 2, med(ps.map((p) => p[1])), ps[0][2], ps[0][3]];
+        } else if (now && now.at[i]) f = now.at[i];
+        else if (!now && list[i].length > 2) f = list[i].slice(1, 5);
+        const jt = jump && j === 0 && s0 != null ? Math.min(t, s0) : t;
+        const row = f ? [jt, f[0], f[1], f[2], f[3], 1, jump || any ? 1 : 0] : [jt];
+        // (a cut waits for the first face after it)
+        if (f) any = false; else if (jump) any = true;
+        out.push(row);
+      });
+    });
+    return out;
+  }
   // faces: [[t, cx, cy, fw, fh, s] | [t]] -> the camera's path in file seconds
+  // (f[6] = 1: a straight cut to this one)
   function rfTrack(faces, m, c, W, H, pace) {
     const P = RF_PACE[pace] || RF_PACE.normal;
     const win = rfWindow(m, c, W, H);
@@ -1239,12 +1314,13 @@
     const first = list.find((f) => f.length > 2);
     if (!first) return [];
     let last = first;
-    const raw = list.map((f) => { if (f.length > 2) last = f; return [f[0], last[1], last[2]]; });
+    let sg = 0;
+    const raw = list.map((f) => { if (f.length > 2) last = f; if (f[6]) sg++; return [f[0], last[1], last[2], sg, !!f[6]]; });
     // steady: the median of 5, then a short average (one bad frame does not move the camera)
     const med = (arr) => arr.slice().sort((a, b) => a - b)[arr.length >> 1];
     const sm = raw.map((r, i) => {
-      const nb = raw.slice(Math.max(0, i - 2), i + 3);
-      return [r[0], med(nb.map((x) => x[1])), med(nb.map((x) => x[2]))];
+      const nb = raw.slice(Math.max(0, i - 2), i + 3).filter((x) => x[3] === r[3]);
+      return [r[0], med(nb.map((x) => x[1])), med(nb.map((x) => x[2])), r[4]];
     });
     const clampX = (x) => (win.ww >= 1 ? 0.5 : Math.max(win.ww / 2, Math.min(1 - win.ww / 2, x)));
     const clampY = (y) => (win.wh >= 1 ? 0.5 : Math.max(win.wh / 2, Math.min(1 - win.wh / 2, y)));
@@ -1254,7 +1330,18 @@
     let cx = clampX(sm[0][1]), cy = clampY(sm[0][2]);
     const kf = [[r3(sm[0][0]), r3(cx), r3(cy)]];
     let busyUntil = -1;
-    sm.forEach(([t, fx, fy]) => {
+    sm.forEach(([t, fx, fy, cut]) => {
+      if (cut) {
+        // a straight cut; a glide still under way ends here
+        const z = kf[kf.length - 1], nx = clampX(fx), ny = clampY(fy);
+        if (z[0] > t - 0.001 && kf.length > 1) { const h = rfAt(kf, t); kf.pop(); while (kf.length > 1 && kf[kf.length - 1][0] > t - 0.002) kf.pop(); cx = h.cx; cy = h.cy; }
+        busyUntil = -1;
+        if (Math.abs(nx - cx) < dzx * 0.5 && Math.abs(ny - cy) < dzy * 0.5) { if (kf[kf.length - 1][0] < t) kf.push([r3(t), r3(cx), r3(cy)]); return; }
+        if (t > 0.002 && kf[kf.length - 1][0] < t - 0.001) kf.push([r3(t - 0.001), r3(cx), r3(cy)]);
+        cx = nx; cy = ny;
+        kf.push([r3(t), r3(cx), r3(cy)]);
+        return;
+      }
       if (t < busyUntil) return;
       const tx = clampX(fx), ty = clampY(fy);
       if (Math.abs(tx - cx) > dzx || Math.abs(ty - cy) > dzy) {
@@ -1306,7 +1393,13 @@
     if (!(c.rf && c.rf.mode === 'face' && c.rfk && c.rfk.length > 1)) return { x: String(r0.x), y: String(r0.y) };
     const p = rfWindow(m, c, W, H).p;
     const segT = (s) => (s - tin) / k + hold;
-    const pts = c.rfk.map((q) => [segT(q[0]), W / 2 - q[1] * p.sw, H / 2 - q[2] * p.sh]);
+    // only the part of the path this clip shows (a long talk cut into hundreds of clips)
+    const t1 = (c.out == null ? Infinity : c.out) + 2, all = c.rfk;
+    let i0 = 0;
+    while (i0 + 1 < all.length && all[i0 + 1][0] <= tin - 2) i0++;
+    let i1 = i0;
+    while (i1 + 1 < all.length && all[i1][0] <= t1) i1++;
+    const pts = all.slice(i0, i1 + 1).map((q) => [segT(q[0]), W / 2 - q[1] * p.sw, H / 2 - q[2] * p.sh]);
     const line = (j) => {
       let e = String(r3(pts[0][j]));
       for (let i = 1; i < pts.length; i++) {
@@ -3508,7 +3601,7 @@
     MIX_BUSES, MIX_EQ, MIX_PRESETS, stripOf, mixOf, mixerOn, compParams, panGains, stripChain,
     PRESETS, presetFor, GPU_ENCODERS, encoderArgs, rateCap, autoRes, eta, EXPORT_KINDS, KIND_NEEDS, HEVC_GPU, sizeEstimate,
     MO_EASES, MO_PRESETS, moOf, moAt, moEase, moPreset, moPerspective,
-    speedOf: sp, clipLen, cropOf, rotOf, tiltOf, picOn, picDims, tiltScale, picFilter, picCss, cropToFile, cropToView, RAMPS, rampPieces, unRamp, trackedState, SFX, SFX_LEN, SFX_LEAD, sfxEvents, RF_PACE, rfWindow, rfTrack, rfAt, rfPlace, rfExpr, rfOn, TEMPLATES, TPL_GROUPS, HOLIDAYS, TPL_SPEED, tplOf, tplLayers, tplState, tplAss, wipeX, setMeasure, tplFade: fadeOut, OV_LAYOUTS, OV_ANIMS, OV_AUTO, OV_SHAPES, ovCard, spkMove, pipCorner, OV_MOTION, ovLook, ovBox, ovAnim, ovChain, ovPos, ZOOM_STYLES, ZOOM_SPEED, ZOOM_DEFAULT, zoomEnv, zoomRect, zoomExprs, zoomFilter, TRANSITIONS, TR_LEN, TR_WAYS, trWay, trMove, trCam, trDur, atempo, LOOKS, colorMatrix, colorOn, colorFilter,
+    speedOf: sp, clipLen, cropOf, rotOf, tiltOf, picOn, picDims, tiltScale, picFilter, picCss, cropToFile, cropToView, RAMPS, rampPieces, unRamp, trackedState, SFX, SFX_LEN, SFX_LEAD, sfxEvents, RF_PACE, rfWindow, rfTrack, rfList, rfAt, rfPlace, rfExpr, rfOn, TEMPLATES, TPL_GROUPS, HOLIDAYS, TPL_SPEED, tplOf, tplLayers, tplState, tplAss, wipeX, setMeasure, tplFade: fadeOut, OV_LAYOUTS, OV_ANIMS, OV_AUTO, OV_SHAPES, ovCard, spkMove, pipCorner, OV_MOTION, ovLook, ovBox, ovAnim, ovChain, ovPos, ZOOM_STYLES, ZOOM_SPEED, ZOOM_DEFAULT, zoomEnv, zoomRect, zoomExprs, zoomFilter, TRANSITIONS, TR_LEN, TR_WAYS, trWay, trMove, trCam, trDur, atempo, LOOKS, colorMatrix, colorOn, colorFilter,
     HSL_BANDS, GRADE_N, PRO_LOOKS, gradeOf, proOn, basicOn, parseCube, setLut, sampleCube, curveFn, wheelRgb, gradeFn, gradeLut, cubeText, gradeKey, gradeFiles };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AmhEdit = api;

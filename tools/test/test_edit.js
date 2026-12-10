@@ -1267,7 +1267,7 @@ test('1.95.30 sound: the cleaned voice, the ride of the music, one measured loud
   let was = 0;
   for (let t = 0; t < 20; t += 0.02) { const x = E.duckAt(D, t); assert.ok(Math.abs(x - was) < 0.1, 'no jump at ' + t); was = x; }
   const raw = E.duckRaw(sp, 0.8, 20);
-  assert.ok(raw.length === 2 * (20 * E.DUCK_RATE + E.DUCK_RATE) && !/[^ -]/.test(raw));
+  assert.ok(raw.length === 2 * (20 * E.DUCK_RATE + E.DUCK_RATE) && !/[^\x00-\x7f]/.test(raw));
   assert.strictEqual(raw.charCodeAt(3 * 2 * E.DUCK_RATE), 77); assert.strictEqual(raw.charCodeAt(0), 0);
   // the export
   const clips = [{ id: 'a', m: 'v', in: 0, out: 12 }], mus = [{ id: 'x', m: 's', in: 0, out: 10, start: 0 }];
@@ -1281,6 +1281,35 @@ test('1.95.30 sound: the cleaned voice, the ride of the music, one measured loud
   const meas = E.editGraph(clips, media, '16:9', 30, [], { only: 'a', snd: { loud: 'web', measure: true } }).graph;
   assert.ok(meas.includes('ebur128') && !meas.includes('loudnorm'));
   assert.strictEqual(E.musicLevel(-20, -14), 0.16); assert.strictEqual(E.musicLevel(-40, -8), 0.05); assert.strictEqual(E.musicLevel(NaN, -8), null);
+});
+
+test('1.95.31 two people: the frame cuts to the one who speaks, at a new shot too; both stay when they fit', () => {
+  // left speaks 0-6 s, right 6-12 s, then a new shot with one alone at x 0.4
+  const list = [], people = [];
+  for (let i = 0; i < 64; i++) {
+    const s = i / 4, l = [0.25, 0.4, 0.15, 0.3, s < 6 ? 0.8 : 0.05], r = [0.75, 0.4, 0.14, 0.3, s < 6 ? 0.04 : 0.7];
+    if (s < 12) { list.push([s, 0.25, 0.4, 0.15, 0.3, 1]); people.push([l, r]); } else { list.push([s, 0.4, 0.4, 0.15, 0.3, 1]); people.push(0); }
+  }
+  const F = { fps: 4, list, people, cuts: [12] }, m = { w: 1920, h: 1080, video: true };
+  const at = (W, H) => { const w = E.rfWindow(m, {}, W, H); const k = E.rfTrack(E.rfList(F, w.ww), m, {}, W, H, 'normal'); return [k, (x) => E.rfAt(k, x).cx]; };
+  const [k, x] = at(1080, 1920);
+  assert.ok(Math.abs(x(3) - 0.25) < 0.05, 'left'); assert.ok(Math.abs(x(9) - 0.75) < 0.05, 'right'); assert.ok(Math.abs(x(14) - 0.4) < 0.06, 'the new shot');
+  // straight cuts: never half-way between the two
+  for (let q = 0; q < 12; q += 0.05) assert.ok(Math.abs(x(q) - 0.25) < 0.06 || Math.abs(x(q) - 0.75) < 0.06, 'swings at ' + q);
+  for (let i = 1; i < k.length; i++) assert.ok(k[i][0] > k[i - 1][0], 'in order');
+  const sw = k.find((q) => q[1] > 0.6)[0];
+  assert.ok(Math.abs(sw - 6) <= 1, 'close to the change of speaker: ' + sw);
+  assert.ok(Math.abs(k.find((q) => q[0] >= 11.9 && Math.abs(q[1] - 0.4) < 0.06)[0] - 12) < 0.02, 'on the cut of the shot');
+  // a wide frame holds both
+  const both = E.rfList(F, 0.9);
+  assert.ok(both.filter((f) => f[0] < 12).every((f) => Math.abs(f[1] - 0.5) < 0.02), 'between the two');
+  // one person: nothing new
+  const one = E.rfList({ fps: 4, list: list.slice(0, 20), cuts: [] }, 0.32);
+  assert.ok(one.length === 20 && one.every((f) => f[1] === 0.25 && !f[6]));
+  // a long path: a clip asks only for its part
+  const rfk = [[0, 0.2, 0.5]]; for (let i = 1; i < 2000; i++) rfk.push([i, i % 2 ? 0.3 : 0.6, 0.5]);
+  const ex = E.rfExpr(m, { rf: { mode: 'face' }, rfk, fit: 'cover', in: 1000, out: 1005 }, 1080, 1920, 1000, 0, 1);
+  assert.ok(JSON.stringify(ex).length < 3000, 'short: ' + JSON.stringify(ex).length);
 });
 
 console.log('ALL PASS  (' + passed + ' tests)');

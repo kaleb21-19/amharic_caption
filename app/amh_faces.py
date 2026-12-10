@@ -12,6 +12,15 @@ p1 / p50 / p99 = how bright its darkest, middle and brightest parts are (0-1);
 rg / bg = red and blue against green in what should be grey, away from faces
 (1 = no colour cast); neu = how much of the picture that was.
 
+    python amh_faces.py <ffmpeg> <video> <width> <height> people <seconds>
+
+The third form (1.95.31) is for two or more people: everybody's face, four
+times a second, with how much the MOUTH moves (more than the rest of the
+face), and the moments the shot changes:
+    {"ok": true, "fps": 4, "faces": [as above, the biggest face],
+     "people": [[[cx, cy, fw, fh, mouth], ...] or 0 (one face or none), ...],
+     "cuts": [seconds, ...]}
+
 Prints "[faces] 0.42" progress lines, then one JSON line:
     {"ok": true, "fps": 2, "faces": [[t, cx, cy, fw, fh, score] | [t], ...]}
 t = seconds in the file; cx, cy = the face's centre, fw, fh = its size, all
@@ -52,8 +61,106 @@ def nms(boxes, scores, iou=0.3, top=5):
     return keep
 
 
+def people(ffmpeg, video, w, h, dur):
+    import re
+    import threading
+    import onnxruntime as ort
+    opts = ort.SessionOptions()
+    opts.log_severity_level = 3
+    opts.intra_op_num_threads = 4
+    sess = ort.InferenceSession(MODEL, opts, providers=["CPUExecutionProvider"])
+    FPS, VW, VH = 8, IW * 2, IH * 2                       # looked at 8 times a second, faces found every second time
+    k = min(VW / max(1, w), VH / max(1, h))
+    cw, ch = w * k, h * k
+    ox, oy = (VW - cw) / 2, (VH - ch) / 2
+    size = VW * VH * 3
+    flags = 0x08000000 if os.name == "nt" else 0
+    vf = ("scale=%d:%d:force_original_aspect_ratio=decrease,scdet=threshold=12,fps=%d,pad=%d:%d:(ow-iw)/2:(oh-ih)/2,format=rgb24" % (VW, VH, FPS, VW, VH))
+    p = subprocess.Popen([ffmpeg, "-hide_banner", "-v", "info", "-nostats", "-nostdin", "-i", video, "-an", "-vf", vf, "-f", "rawvideo", "-"],
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=flags)
+    cuts = []
+
+    def listen():
+        for line in p.stderr:
+            q = re.search(rb"lavfi\.scd\.time:\s*([0-9.]+)", line)
+            if q:
+                cuts.append(round(float(q.group(1)), 3))
+    th = threading.Thread(target=listen, daemon=True)
+    th.start()
+    faces, ppl, boxes, acts, last = [], [], [], [], None
+
+    def patch(g, b, x0, x1, y0, y1):
+        """A 20 x 12 picture of a part of a face box (0-1 inside it)."""
+        fx = b[0] + (b[2] - b[0]) * np.linspace(x0, x1, 20)
+        fy = b[1] + (b[3] - b[1]) * np.linspace(y0, y1, 12)
+        ix = np.clip(fx, 0, VW - 1).astype(int)
+        iy = np.clip(fy, 0, VH - 1).astype(int)
+        return g[np.ix_(iy, ix)]
+
+    n = 0
+    while True:
+        buf = p.stdout.read(size)
+        if not buf or len(buf) < size:
+            break
+        img = np.frombuffer(buf, np.uint8).reshape(VH, VW, 3)
+        # (2 x 2 averages: less noise, and the detector's own size)
+        g = None
+        if n % 2 == 0:
+            t = round(n / FPS, 3)
+            a = img.astype(np.uint16)
+            half = ((a[::2, ::2] + a[1::2, ::2] + a[::2, 1::2] + a[1::2, 1::2]) / 4).astype(np.float32)
+            sc, bx = sess.run(None, {"input": ((half - 127.0) / 128.0).transpose(2, 0, 1)[None]})
+            s = sc[0, :, 1]
+            m = s > 0.7
+            boxes, row = [], []
+            if m.any():
+                b, q = bx[0][m], s[m]
+                for i in nms(b, q, top=8):
+                    x1, y1, x2, y2 = b[i] * np.array([VW, VH, VW, VH])
+                    cx, cy = ((x1 + x2) / 2 - ox) / cw, ((y1 + y2) / 2 - oy) / ch
+                    if 0 <= cx <= 1 and 0 <= cy <= 1:
+                        boxes.append((x1, y1, x2, y2))
+                        row.append([round(float(cx), 3), round(float(cy), 3), round(float((x2 - x1) / cw), 3), round(float((y2 - y1) / ch), 3), float(q[i])])
+            if row:
+                i = max(range(len(row)), key=lambda j: row[j][2] * row[j][3] * row[j][4])
+                r = row[i]
+                faces.append([t, r[0], r[1], r[2], r[3], round(r[4], 2)])
+            else:
+                faces.append([t])
+            ppl.append([r[:4] + [0.0] for r in row] if len(row) > 1 else 0)
+        # the mouth, against the same place in the frame before (moved with the head)
+        if ppl and ppl[-1]:
+            g = img[..., 1].astype(np.float32)
+            g[1:, 1:] = (g[1:, 1:] + g[:-1, 1:] + g[1:, :-1] + g[:-1, :-1]) / 4
+        if g is not None and last is not None:
+            for j, b in enumerate(boxes):
+                def moved(y0, y1, dx, dy):
+                    c = (b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy)
+                    return patch(g, b, 0.22, 0.78, y0, y1), patch(last, c, 0.22, 0.78, y0, y1)
+                best = None
+                bw, bh = b[2] - b[0], b[3] - b[1]
+                for dx in (-0.05, -0.02, 0, 0.02, 0.05):
+                    for dy in (-0.05, -0.02, 0, 0.02, 0.05):
+                        x, y = moved(0.1, 0.55, dx * bw, dy * bh)
+                        d = float(np.abs(x - y).mean())
+                        if best is None or d < best[0]:
+                            best = (d, dx * bw, dy * bh, float(x.std()))
+                x, y = moved(0.6, 1.0, best[1], best[2])
+                d = float(np.abs(x - y).mean())
+                ppl[-1][j][4] = round(ppl[-1][j][4] + max(0.0, d - best[0]) / (6.0 + best[3]), 3)
+        last = g
+        n += 1
+        if n % 16 == 0:
+            print("[faces] %.3f" % min(1.0, n / FPS / max(0.1, dur)), flush=True)
+    p.wait()
+    th.join(2)
+    print(json.dumps({"ok": True, "fps": FPS / 2, "faces": faces, "people": ppl, "cuts": cuts}), flush=True)
+
+
 def main(argv):
     ffmpeg, video, w, h = argv[0], argv[1], int(argv[2]), int(argv[3])
+    if argv[4] == "people":
+        return people(ffmpeg, video, w, h, float(argv[5]))
     at = [max(0.0, float(x)) for x in argv[5].split(",") if x] if argv[4] == "at" else None
     fps = 0.0 if at is not None else float(argv[4])
     start = float(argv[5]) if at is None and len(argv) > 5 else 0.0

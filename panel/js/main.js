@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.30';
+const APP_VERSION = '1.95.31';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.31': {
+    banner: {
+      am: '⬆ ✂ ዝምታን መቁረጥና 🎯 ተናጋሪውን መከተል በጣም ተሻሽሏል። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ ✂ Cutting pauses and 🎯 following the speaker are much better — your license stays the same.',
+    },
+    items: [
+      { am: '🎯 ሁለት ሰዎች? በ 9:16 ካሜራው ወደሚናገረው ሰው ራሱ ይቀየራል', en: '🎯 Two people? In 9:16 the frame cuts to whoever is speaking' },
+      { am: '✂ ማጽዳት — በአንድ ጠቅታ ዝምታው ይቆረጣል፣ የምስሉ ዝላይም ይደበቃል', en: '✂ Clean up — one click cuts the pauses and hides the jumps' },
+      { am: '▶ ከመቁረጥዎ በፊት ይስሙት — ሲጫወት የሚቆረጠውን ይዘላል', en: '▶ Hear it before you cut — playing skips what will go' },
+      { am: '👂 ትንፋሽ ወይም ፎቶ ቢኖርም ዝምታዎች በትክክል ይገኛሉ', en: '👂 Pauses are found even with breaths or photos in the video' },
+    ],
+  },
   '1.95.30': {
     banner: {
       am: '⬆ 🎙 የስቱዲዮ ድምፅ ማጽጃ አሁን በጣም ኃይለኛ ነው። ፈቃድዎ እንደቀድሞው ይቀጥላል።',

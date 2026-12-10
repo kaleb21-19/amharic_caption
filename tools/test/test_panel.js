@@ -439,6 +439,17 @@ t('clean up: pauses come from THIS recording (noisy room fine, no contrast = not
   assert.strictEqual(core.findSilences(env(-70, -20), { minLen: 2.5 }).length, 0, 'shorter than asked');
 });
 
+t('1.95.31 clean up: a dead-silent ending, a click or a photo does not hide the pauses', () => {
+  const env = (f) => { const db = []; for (let i = 0; i < 1000; i++) db.push(i >= 300 && i < 450 ? -40 : -12 - (i % 3)); f(db); return { t0: 0, step: 0.02, db }; };
+  const find = (f) => core.findSilences(env(f)).map((x) => [+x.start.toFixed(2), +x.end.toFixed(2)]);
+  const P = [6.15, 8.85];
+  const room = (db) => { for (let i = 300; i < 450; i++) db[i] = i % 2 ? -36 : -40; };
+  assert.deepStrictEqual(find((db) => { room(db); for (let i = 900; i < 1000; i++) db[i] = -50.5; })[0], P);
+  assert.deepStrictEqual(find((db) => { for (let i = 348; i < 352; i++) db[i] = -27; })[0], P, 'a click');
+  assert.strictEqual(find((db) => { for (let i = 345; i < 357; i++) db[i] = -14; }).length, 2, 'a word is never swallowed');
+  assert.deepStrictEqual(find((db) => { for (let i = 700; i < 800; i++) db[i] = NaN; }), [P], 'no sound there: not a pause');
+});
+
 t('1.94.28 clean up: dead air at the very start and end goes completely; music as loud as the voice is reported, not "tight"', () => {
   const db = [];
   for (let i = 0; i < 600; i++) db.push(i < 75 || i >= 550 ? -70 : -20 + (i % 3));   // 1.5 s before the first word, 1 s after the last
