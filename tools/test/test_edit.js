@@ -357,7 +357,7 @@ test('zoom: seven styles, the export expressions draw exactly what the preview s
   // the export: one perspective filter on the main track, before overlays and text
   const g = E.editGraph([{ id: 'a', m: 'v', in: 0, out: 5 }], { v: { idx: 0, video: true, audio: true, w: 1920, h: 1080, dur: 5 } }, '16:9', 30, [],
     { zm: [{ id: 'z', start: 1, in: 0, out: 2, style: 'punch', amt: 1.3 }] }).graph;
-  assert.ok(/concat=n=1:v=1:a=1\[vzm\]\[a\];\[vzm\]perspective=x0='st\(0,max\(1,1\+/.test(g) && /interpolation=cubic:eval=frame\[v\]/.test(g), g.slice(0, 300));
+  assert.ok(/concat=n=1:v=1:a=1\[vzm\]\[a\];\[vzm\]perspective=x0='st\(0,max\(1,1\+/.test(g) && /interpolation=cubic:eval=frame:enable='between\(t,0\.95,3\.05\)'\[v\]/.test(g), g.slice(0, 300));
   assert.ok(!/perspective/.test(E.editGraph([{ id: 'a', m: 'v', in: 0, out: 5 }], { v: { idx: 0, video: true, audio: true, w: 1920, h: 1080, dur: 5 } }, '16:9', 30, [], {}).graph), 'no zoom: no filter');
 });
 
@@ -1080,6 +1080,33 @@ test('1.95.24 cameras: the sound and captions stay, the picture follows every cu
   assert.ok(g.includes('[0:a]atrim=start=5:end=30,'), 'one sound for three shots');
   assert.ok(!/\[1:a\]/.test(g), 'the other camera is not heard');
   assert.ok(g.includes('[v0][v1][v2][v3]concat=n=4:v=1:a=0[v]') && g.includes('[a0][a1]concat=n=2:v=0:a=1[a]'), g);
+});
+
+test('1.95.25 many cuts: the export reads each file once, however many cuts there are', () => {
+  const media = { a: { idx: 0, w: 1920, h: 1080, video: true, audio: true, dur: 4000 }, b: { idx: 1, w: 1920, h: 1080, video: true, audio: true, dur: 4000 } };
+  const cut = (n, x) => Array.from({ length: n }, (_, i) => Object.assign({ id: 'k' + i, m: 'a', in: i * 3, out: i * 3 + 2 }, x && x(i)));
+  const G = (c) => E.editGraph(c, media, '16:9', 30, [], {}).graph;
+  const count = (g, w) => g.split(w).length - 1;
+  const steps = (g) => g.split(';').length;
+  const g = G(cut(600));
+  assert.strictEqual(count(g, '[0:v]'), 1); assert.strictEqual(count(g, '[0:a]'), 1);
+  assert.strictEqual(steps(g), steps(G(cut(60))), 'no bigger with ten times the cuts');
+  assert.ok(g.endsWith('[a0]anull[a]') && g.includes('[v0]null[v]'), g.slice(-200));
+  // which frames, and where: 3 s - 5 s of the file is 2 s - 4 s of the edit
+  const s = G(cut(20));
+  assert.ok(s.includes("select='between(n,0,59)+between(n,90,149)+"), s.slice(0, 600));
+  assert.ok(s.includes("setpts='(N+0)/30/TB'"), 'picked frames play one after the other');
+  assert.ok(s.includes('d=40.00000'), 'exactly as long as the edit');
+  // two cameras: two lanes, each shown only in its own shots; one sound
+  const two = G(cut(40, (i) => (i % 2 ? { cam: { m: 'b', off: 1 } } : null)));
+  assert.strictEqual(count(two, '[1:v]'), 1); assert.strictEqual(count(two, '[1:a]'), 0);
+  assert.ok(/overlay=0:0:enable='.*between[(]n,60,119[)]/.test(two) && two.includes('gte(N,60)*60'), 'the second lane starts at frame 60');
+  // a sentence moved to the front, a look, a transition: their own lanes and runs
+  const mixed = cut(40); mixed.unshift({ id: 'm', m: 'a', in: 300, out: 302 }); mixed[9] = Object.assign({}, mixed[9], { col: { look: 'warm' } }); mixed[20].tr = { type: 'fade', d: 0.5 };
+  const g3 = G(mixed);
+  assert.strictEqual(count(g3, 'xfade='), 1); assert.strictEqual(count(g3, 'acrossfade='), 1);
+  assert.ok(count(g3, '[0:v]') >= 3 && count(g3, '[0:v]') <= 8, String(count(g3, '[0:v]')));
+  assert.ok(!/trim=start/.test(g3));
 });
 
 console.log('ALL PASS  (' + passed + ' tests)');
