@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.29';
+const APP_VERSION = '1.95.30';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.30': {
+    banner: {
+      am: '⬆ 🎙 የስቱዲዮ ድምፅ ማጽጃ አሁን በጣም ኃይለኛ ነው። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ 🎙 Studio voice cleaning is now far stronger — your license stays the same.',
+    },
+    items: [
+      { am: '🎙 ድምፁን አጽዳ — የመንገድ፣ የንፋስና የክፍል ጫጫታን ያስወግዳል፣ ያለ ኢንተርኔት', en: '🎙 Clean the voice — takes out street, wind and room noise, without internet' },
+      { am: '👂 በፊት / በኋላ — ልዩነቱን ከመላክዎ በፊት ይሰማሉ', en: '👂 Before / After — hear the difference before you export' },
+      { am: '♪ ሙዚቃ ሲጨምሩ ድምፁ ራሱ ይስተካከላል፤ ሲናገሩ በለስላሳ ይቀንሳል', en: '♪ New music sets its own volume, and dips smoothly under speech' },
+      { am: '📢 የቪዲዮው ድምፅ ለ YouTube እና TikTok በትክክል ይለካል', en: '📢 Loudness is measured, so your video is right for YouTube and TikTok' },
+    ],
+  },
   '1.95.29': {
     banner: {
       am: '⬆ 🎞 B-roll አሁን እንደ ባለሙያ ይገባል፣ ቦታውንም ራሱ ይመርጣል። ፈቃድዎ እንደቀድሞው ይቀጥላል።',

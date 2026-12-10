@@ -228,6 +228,9 @@ Copy-Item (Join-Path $ROOT "app\amh_faces.py") (Join-Path $APPDST "amh_faces.py"
 # two cameras, one talk (1.95.24)
 Copy-Item (Join-Path $ROOT "app\amh_sync.py") (Join-Path $APPDST "amh_sync.py")
 Copy-Item -Recurse (Join-Path $ROOT "app\faces") (Join-Path $APPDST "faces")
+# the voice cleaner (1.95.30): its script and the MIT DeepFilterNet3 model (app\voice\LICENSE)
+Copy-Item (Join-Path $ROOT "app\amh_clean.py") (Join-Path $APPDST "amh_clean.py")
+Copy-Item -Recurse (Join-Path $ROOT "app\voice") (Join-Path $APPDST "voice")
 # the sound effects (1.65): our own, made by tools/make_sfx.py
 Copy-Item -Recurse (Join-Path $ROOT "app\sfx") (Join-Path $APPDST "sfx")
 # the sample project (1.94.58): Common Voice Amharic (CC0), made by tools/make_sample.py

@@ -228,6 +228,9 @@ cp "$ROOT/app/amh_faces.py" "${BUILD_DIR}/${NAME}/app/amh_faces.py"
 # two cameras, one talk (1.95.24): which files match and by how much
 cp "$ROOT/app/amh_sync.py" "${BUILD_DIR}/${NAME}/app/amh_sync.py"
 cp -R "$ROOT/app/faces" "${BUILD_DIR}/${NAME}/app/faces"
+# the voice cleaner (1.95.30): its script and the MIT DeepFilterNet3 model (app/voice/LICENSE)
+cp "$ROOT/app/amh_clean.py" "${BUILD_DIR}/${NAME}/app/amh_clean.py"
+cp -R "$ROOT/app/voice" "${BUILD_DIR}/${NAME}/app/voice"
 # the sound effects (1.65): our own, made by tools/make_sfx.py
 cp -R "$ROOT/app/sfx" "${BUILD_DIR}/${NAME}/app/sfx"
 # the sample project (1.94.58): Common Voice Amharic (CC0), made by tools/make_sample.py
