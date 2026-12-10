@@ -774,7 +774,7 @@
     drawBg(mainBgB, vB, vB.style.display !== 'none' ? vB._clip : null);
   }
   // the blurred backs follow their clip's part of a transition
-  function bgFx(eA, eB, type, prog, W) {
+  function bgFx(eA, eB, type, prog, W, way) {
     const v = mainEl();
     const bA = eA === v ? mainBg : mainBgB, bB = eB === v ? mainBg : mainBgB;
     const SC = ' scale(1.08)';
@@ -782,10 +782,61 @@
     bB.style.zIndex = 2; bA.style.zIndex = 1;
     if (type === 'fade') bB.style.opacity = prog;
     else if (type === 'fadeblack' || type === 'fadewhite') { bA.style.opacity = prog < 0.5 ? 1 - 2 * prog : 0; bB.style.opacity = prog < 0.5 ? 0 : 2 * prog - 1; }
-    else if (type === 'slideleft') { bA.style.transform = 'translateX(' + (-prog * W) + 'px)' + SC; bB.style.transform = 'translateX(' + ((1 - prog) * W) + 'px)' + SC; }
-    else if (type === 'wipeleft') bB.style.clipPath = 'inset(0 0 0 ' + ((1 - prog) * 100) + '%)';
+    else if (type === 'slideleft' || type === 'whip') { const q = pushAt(type, prog, way); bA.style.transform = q.a + SC; bB.style.transform = q.b + SC; }
+    else if (type === 'wipeleft') bB.style.clipPath = wipeAt(prog, way);
     else if (type === 'circleopen') bB.style.clipPath = 'circle(' + (prog * 75) + '% at 50% 50%)';
-    else if (type === 'zoomin') { bA.style.zIndex = 2; bB.style.zIndex = 1; bA.style.transform = 'scale(' + (1.08 * (1 + prog)) + ')'; bA.style.opacity = 1 - prog; }
+    else if (type === 'leak') bB.style.opacity = prog;
+    else { bA.style.opacity = prog < 0.5 ? 1 : 0; bB.style.opacity = prog < 0.5 ? 0 : 1; }
+  }
+  // 1.95.28 the transitions that move (E.trMove / E.trCam: the export's numbers)
+  function pushAt(type, p, way) {
+    const { w, h } = E.canvasSize(fmt), k = (stageW() || w) / w;
+    const v = way === 'u' || way === 'd', sg = way === 'r' || way === 'd' ? 1 : -1, n = (v ? h : w) * k, e = E.trMove(type, p);
+    const at = (x) => 'translate' + (v ? 'Y' : 'X') + '(' + (x * sg * n).toFixed(1) + 'px)';
+    return { a: at(e), b: at(e - 1) };
+  }
+  const wipeAt = (p, way) => { const x = ((1 - p) * 100) + '%'; return 'inset(' + (way === 'l' ? '0 0 0 ' + x : way === 'r' ? '0 ' + x + ' 0 0' : way === 'u' ? x + ' 0 0 0' : '0 0 ' + x + ' 0') + ')'; };
+  let TRM = null;                          // the whole picture's move during a transition (syncZoom adds it)
+  const trGlow = el('div', 'ed-trglow');
+  trGlow.style.display = 'none';
+  mainLayer.appendChild(trGlow);
+  // motion blur and the colour split, as SVG filters
+  const trSvg = document.createElement('div');
+  trSvg.style.cssText = 'position:absolute;width:0;height:0;overflow:hidden';
+  trSvg.innerHTML = '<svg width="0" height="0"><filter id="trblur" x="-5%" y="-5%" width="110%" height="110%" color-interpolation-filters="sRGB"><feGaussianBlur stdDeviation="0" edgeMode="duplicate"/></filter>' +
+    '<filter id="trsplit" color-interpolation-filters="sRGB"><feColorMatrix in="SourceGraphic" type="matrix" values="1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0" result="r"/><feOffset in="r" dx="3" result="r2"/>' +
+    '<feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0" result="g"/><feColorMatrix in="SourceGraphic" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0" result="b"/><feOffset in="b" dx="-3" result="b2"/>' +
+    '<feBlend in="r2" in2="g" mode="screen" result="rg"/><feBlend in="rg" in2="b2" mode="screen"/></filter></svg>';
+  document.body.appendChild(trSvg);
+  function trFx(type, p, d, way) {
+    const { w, h } = E.canvasSize(fmt), k = (stageW() || w) / w;
+    const c = E.trCam(type, p), step = 1 / Math.max(2, d * 30);
+    TRM = c.z !== 1 || c.r || c.x || c.y ? c : null;
+    let f = '';
+    if (type === 'slideleft' || type === 'whip') {
+      const v = way === 'u' || way === 'd';
+      const b = Math.abs(E.trMove(type, Math.min(1, p + step / 2)) - E.trMove(type, Math.max(0, p - step / 2))) * (v ? h : w) * k * 0.29;
+      if (b > 0.6) { trSvg.querySelector('feGaussianBlur').setAttribute('stdDeviation', v ? '0 ' + b.toFixed(1) : b.toFixed(1) + ' 0'); f = 'url(#trblur)'; }
+    } else if (type === 'zoomin' || type === 'spin') {
+      const q = E.trCam(type, Math.max(0, p - step / 2)), r = E.trCam(type, Math.min(1, p + step / 2));
+      const b = (p - step / 2 < 0.5) === (p + step / 2 < 0.5) ? (Math.abs(r.z - q.z) / c.z + Math.abs(r.r - q.r) * Math.PI / 180) * Math.min(w, h) * k * 0.05 : 0;
+      if (b > 0.4) f = 'blur(' + b.toFixed(1) + 'px)';
+    } else if (type === 'glitch' && c.x) {
+      const dx = Math.max(1, w * k * 0.007);
+      const o = trSvg.querySelectorAll('feOffset'); o[0].setAttribute('dx', dx); o[1].setAttribute('dx', -dx);
+      f = 'url(#trsplit)';
+    }
+    if (mainLayer.style.filter !== f) mainLayer.style.filter = f;
+    if (c.g) {
+      const a = (s) => 'rgba(255,130,40,' + (c.g * s).toFixed(3) + ')';
+      trGlow.style.background = 'radial-gradient(ellipse ' + (28.3 * 2) + '% ' + (70.7 * 2) + '% at ' + (c.gx * 100).toFixed(1) + '% 40%,' + a(1) + ' 0%,' + a(0.78) + ' 25%,' + a(0.37) + ' 50%,' + a(0.1) + ' 75%,' + a(0) + ' 100%)';
+      trGlow.style.display = '';
+    } else if (trGlow.style.display !== 'none') trGlow.style.display = 'none';
+  }
+  function trFxOff() {
+    TRM = null;
+    if (mainLayer.style.filter) mainLayer.style.filter = '';
+    if (trGlow.style.display !== 'none') trGlow.style.display = 'none';
   }
   function bgFxOff() { [mainBg, mainBgB].forEach((b) => { b.style.opacity = ''; b.style.transform = ''; b.style.clipPath = ''; b.style.zIndex = ''; }); }
   const vB = document.createElement('video');           // the other clip, during a transition
@@ -1076,10 +1127,13 @@
   function syncZoom(t) {
     const { w: W, h: H } = E.canvasSize(fmt);
     const r = E.zoomRect(zm, t, W, H);
-    if (r.z <= 1.0001) { if (mainLayer.style.transform) mainLayer.style.transform = ''; return; }
+    if (r.z <= 1.0001 && !TRM) { if (mainLayer.style.transform) mainLayer.style.transform = ''; return; }
     const k = (stageW() || W) / W;
     mainLayer.style.transformOrigin = '0 0';
-    mainLayer.style.transform = 'translate(' + (-r.z * r.x * k) + 'px,' + (-r.z * r.y * k) + 'px) scale(' + r.z + ')';
+    let f = 'translate(' + (-r.z * r.x * k) + 'px,' + (-r.z * r.y * k) + 'px) scale(' + r.z + ')';
+    // ⧓ a transition's own move, inside the zoom (as the export)
+    if (TRM) f += ' translate(' + (W * k * (0.5 + TRM.x)) + 'px,' + (H * k * (0.5 + TRM.y)) + 'px) rotate(' + TRM.r + 'deg) scale(' + TRM.z + ') translate(' + (-W * k / 2) + 'px,' + (-H * k / 2) + 'px)';
+    mainLayer.style.transform = f;
   }
   // the main picture's place at edit time t (📱 framed clips follow their camera)
   function posMain(t) {
@@ -1403,7 +1457,7 @@
       if (TRX) { TRX = null; syncClipVol(); }
       if (vB.style.display !== 'none') { vB.style.display = 'none'; if (!vB.paused) vB.pause(); }
       resetFx(v); if (v !== V() && V()) resetFx(V()); mainLayer.style.background = '';
-      bgFxOff();
+      bgFxOff(); trFxOff();
       if (mainBgB.style.display !== 'none') mainBgB.style.display = 'none';
       return;
     }
@@ -1435,16 +1489,18 @@
     syncClipVol();
     resetFx(eA); resetFx(eB);
     const W = stageW();
-    const type = clips[hit.i].tr.type;
+    const type = clips[hit.i].tr.type, way = E.trWay(clips[hit.i].tr);
     mainLayer.style.background = type === 'fadewhite' ? '#fff' : '';
     eB.style.zIndex = 2; eA.style.zIndex = 1;
     if (type === 'fade') eB.style.opacity = prog;
     else if (type === 'fadeblack' || type === 'fadewhite') { eA.style.opacity = prog < 0.5 ? 1 - 2 * prog : 0; eB.style.opacity = prog < 0.5 ? 0 : 2 * prog - 1; }
-    else if (type === 'slideleft') { eA.style.transform = withPic(eA, 'translateX(' + (-prog * W) + 'px)'); eB.style.transform = withPic(eB, 'translateX(' + ((1 - prog) * W) + 'px)'); }
-    else if (type === 'wipeleft') eB.style.clipPath = 'inset(0 0 0 ' + ((1 - prog) * 100) + '%)';
+    else if (type === 'slideleft' || type === 'whip') { const q = pushAt(type, prog, way); eA.style.transform = withPic(eA, q.a); eB.style.transform = withPic(eB, q.b); }
+    else if (type === 'wipeleft') eB.style.clipPath = wipeAt(prog, way);
     else if (type === 'circleopen') eB.style.clipPath = 'circle(' + (prog * 75) + '% at 50% 50%)';
-    else if (type === 'zoomin') { eA.style.zIndex = 2; eB.style.zIndex = 1; eA.style.transform = withPic(eA, 'scale(' + (1 + prog) + ')'); eA.style.opacity = 1 - prog; }
-    bgFx(eA, eB, type, prog, W);
+    else if (type === 'leak') eB.style.opacity = prog;
+    else { eA.style.opacity = prog < 0.5 ? 1 : 0; eB.style.opacity = prog < 0.5 ? 0 : 1; }      // zoom, spin, glitch: the cut in the middle
+    trFx(type, prog, hit.d, way);
+    bgFx(eA, eB, type, prog, W, way);
     drawBg(mainBgB, vB, oc);
   }
   // ♪ the music: one hidden <audio> per music item, at its time, with its
@@ -4390,7 +4446,8 @@
   // speed, colour, the transition into this clip (1.24.0)
   const SPEEDS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3];
   const TRN = () => [['none', tx('የለም', 'None')], ['fade', tx('መቀላቀል', 'Dissolve')], ['fadeblack', tx('በጥቁር', 'Dip to black')], ['fadewhite', tx('በነጭ', 'Dip to white')],
-    ['slideleft', tx('መንሸራተት', 'Slide')], ['wipeleft', tx('መጥረግ', 'Wipe')], ['circleopen', tx('ክብ', 'Circle')], ['zoomin', tx('ማጉላት', 'Zoom')]];
+    ['zoomin', tx('ዙም', 'Zoom')], ['whip', tx('ፈጣን ውርወራ', 'Whip')], ['spin', tx('ዙሪት', 'Spin')], ['slideleft', tx('ግፊት', 'Push')],
+    ['leak', tx('የብርሃን ፍንጣቂ', 'Light leak')], ['glitch', tx('ግሊች', 'Glitch')], ['wipeleft', tx('መጥረግ', 'Wipe')], ['circleopen', tx('ክብ', 'Circle')]];
   const LOOKN = () => [['none', tx('የመጀመሪያው', 'Original')], ['warm', tx('ሞቅ ያለ', 'Warm')], ['cool', tx('ቀዝቃዛ', 'Cool')], ['bw', tx('ጥቁርና ነጭ', 'B&W')],
     ['vivid', tx('ደማቅ', 'Vivid')], ['cine', tx('ሲኒማ', 'Cinematic')], ['faded', tx('የደበዘዘ', 'Faded')]];
   function renderFx(c) {
@@ -4479,13 +4536,37 @@
     if (i < 1) return;
     const trSec = el('div', 'ed-sec', '⧓ ' + tx('ከቀደመው ክሊፕ ሽግግር', 'Transition from the clip before'));
     clipPane.appendChild(trSec);
-    const trow = el('div', 'st-seg ed-trans');
+    const trow = el('div', 'tr-grid');
     const curT = c.tr && c.tr.type ? c.tr.type : 'none';
-    TRN().forEach(([id, name]) => trow.appendChild(btn(curT === id ? 'on' : '', name, '', () => {
-      change('transition', () => { set({ tr: id === 'none' ? null : { type: id, d: (c.tr && c.tr.d) || 0.5 } }); });
-      if (id !== 'none') { const LL = L(); seek(Math.max(0, LL[i].s - 0.6)); }
-    })));
+    // 1.95.28: pictures that show the move; one click puts it there and plays it
+    const showTr = () => {
+      const s = L()[i] ? L()[i].s : 0;
+      pause();
+      seek(Math.max(0, s - 1)).then(() => {
+        play();
+        const stop = () => { if (!playing) return; const t = time(); if (t >= s + 1.1 || t < s - 1.5) pause(); else requestAnimationFrame(stop); };
+        requestAnimationFrame(stop);
+      });
+    };
+    TRN().forEach(([id, name]) => {
+      const b = btn('zm-card tr-card' + (curT === id ? ' on' : ''), '', name, () => {
+        change('transition', () => { set({ tr: id === 'none' ? null : Object.assign({ type: id, d: E.TR_LEN[id] || 0.5 }, c.tr && c.tr.dir ? { dir: c.tr.dir } : {}) }); });
+        if (id !== 'none') showTr();
+      });
+      const demo = el('span', 'zm-demo tr-demo tr-' + id);
+      demo.appendChild(el('i', 'tr-a', 'A')); demo.appendChild(el('i', 'tr-b', 'B'));
+      b.appendChild(demo); b.appendChild(el('b', '', name));
+      trow.appendChild(b);
+    });
     clipPane.appendChild(trow);
+    if (E.TR_WAYS.indexOf(curT) >= 0) {
+      const wr = el('div', 'st-seg'), now = E.trWay(c.tr);
+      [['l', '←'], ['r', '→'], ['u', '↑'], ['d', '↓']].forEach(([w, t]) => wr.appendChild(btn(now === w ? 'on' : '', t, '', () => {
+        change('transition', () => { set({ tr: Object.assign({}, c.tr, { dir: w }) }); });
+        showTr();
+      })));
+      clipPane.appendChild(wr);
+    }
     if (curT !== 'none') {
       const row = el('div', 'ed-row');
       row.appendChild(el('span', 'ed-lab', tx('ርዝመት', 'Length')));
@@ -4495,7 +4576,7 @@
       let started = false;
       r.addEventListener('input', () => {
         if (!started) { pushReviewUndo('transition'); started = true; }
-        set({ tr: { type: curT, d: Number(r.value) } });
+        set({ tr: Object.assign({}, c.tr, { type: curT, d: Number(r.value) }) });
         val.textContent = Number(r.value).toFixed(2) + ' s';
         drawSoon(); frame();
       });
@@ -4508,7 +4589,7 @@
         // (1.95.13: never inside a 🎢 speed ramp - its pieces are one shot)
         clips = clips.map((x, k) => (k && !(x.ramp && clips[k - 1].ramp && x.ramp.g === clips[k - 1].ramp.g) ? Object.assign({}, x, { tr: Object.assign({}, tr) }) : x));
       })));
-      ar.appendChild(btn('st-btn', '▶ ' + tx('አሳይ', 'Preview'), '', () => { const LL = L(); seek(Math.max(0, LL[i].s - 1.2)).then(() => play()); }));
+      ar.appendChild(btn('st-btn', '▶ ' + tx('አሳይ', 'Preview'), '', showTr));
       clipPane.appendChild(ar);
       if (E.trDur(clips, i) < Number(r.value) - 0.01) clipPane.appendChild(el('div', 'st-note', tx('ክሊፑ አጭር ስለሆነ ሽግግሩ አጠረ።', 'Shortened to fit the clip.')));
     }

@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.27';
+const APP_VERSION = '1.95.28';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.28': {
+    banner: {
+      am: '⬆ ⧓ የስቱዲዮ ሽግግሮች አሁን እንደ ባለሙያ ናቸው። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ ⧓ Studio transitions now move like a professional’s — your license stays the same.',
+    },
+    items: [
+      { am: '⧓ ዙም፣ ዙሪት፣ ፈጣን ውርወራ፣ ግፊት — በእውነተኛ የእንቅስቃሴ ብዥታ', en: '⧓ Zoom, Spin, Whip and Push — with real motion blur' },
+      { am: '▶ ሽግግሩን ሲመርጡ ወዲያውኑ ይታያል', en: '▶ Pick a transition and it plays right away' },
+      { am: '← → ↑ ↓ ከየት እንደሚመጣ ይመርጣሉ', en: '← → ↑ ↓ Choose which side it comes from' },
+      { am: '🔊 የድምፅ ውጤት ካበሩ እያንዳንዱ የራሱ ድምፅ አለው', en: '🔊 With sound effects on, each has its own sound' },
+    ],
+  },
   '1.95.27': {
     banner: {
       am: '⬆ ✨ «ፕሮ አድርግ» አሁን እንደ ባለሙያ ያቀናብራል። ፈቃድዎ እንደቀድሞው ይቀጥላል።',

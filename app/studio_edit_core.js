@@ -555,7 +555,91 @@
   // centred on the cut and uses the media just past the cut (the "handles"),
   // so the video keeps its length and the captions do not move; with no media
   // there, the edge frame is held (like Premiere).
-  const TRANSITIONS = ['fade', 'fadeblack', 'fadewhite', 'slideleft', 'wipeleft', 'circleopen', 'zoomin'];
+  // 1.95.28: 'slideleft' (a push), 'whip', 'zoomin' (cross zoom), 'spin',
+  // 'glitch' and 'leak' move like a pro editor's: they start slowly, rush over
+  // the cut and settle, with real motion blur. slideleft, whip and wipeleft
+  // have a way to go: tr.dir 'l' | 'r' | 'u' | 'd' (l: the new one from the right).
+  const TRANSITIONS = ['fade', 'fadeblack', 'fadewhite', 'slideleft', 'wipeleft', 'circleopen', 'zoomin', 'whip', 'spin', 'glitch', 'leak'];
+  const TR_LEN = { fade: 0.5, fadeblack: 0.6, fadewhite: 0.4, slideleft: 0.5, wipeleft: 0.5, circleopen: 0.6, zoomin: 0.5, whip: 0.4, spin: 0.5, glitch: 0.3, leak: 0.9 };
+  const TR_DIRS = ['l', 'r', 'u', 'd'];
+  const TR_WAYS = ['slideleft', 'whip', 'wipeleft'];
+  const trWay = (tr) => (tr && TR_DIRS.indexOf(tr.dir) >= 0 ? tr.dir : 'l');
+  const TR_SND = { slideleft: 'swish', whip: 'whoosh', zoomin: 'whoosh', spin: 'whoosh', wipeleft: 'swish', circleopen: 'swish', glitch: 'tick' };
+  const TR_JIT = [[0, 0], [0.04, -0.02], [-0.055, 0.03], [0.06, 0.04], [-0.04, -0.03], [0.02, 0.01]];
+  // how far a push / whip is at p (0-1)
+  function trMove(type, p) {
+    const n = type === 'whip' ? 5 : 3;
+    return p < 0.5 ? Math.pow(2, n - 1) * Math.pow(p, n) : 1 - Math.pow(2 - 2 * p, n) / 2;
+  }
+  // the whole picture at p: bigger (z), turned (r, degrees), pushed (x, y, share
+  // of the canvas); the glow of a light leak (g), its place (gx)
+  const TR_CAM = { zoomin: [1.4, 0], spin: [1.4, 38] };
+  function trCam(type, p) {
+    const o = { z: 1, r: 0, x: 0, y: 0 };
+    if (TR_CAM[type]) {
+      const u = Math.pow(p < 0.5 ? 2 * p : 2 - 2 * p, 3);
+      o.z = 1 + TR_CAM[type][0] * u; o.r = (p < 0.5 ? 1 : -1) * TR_CAM[type][1] * u;
+    } else if (type === 'glitch') { const j = TR_JIT[Math.min(5, Math.floor(p * 6))]; o.z = j[0] ? 1.14 : 1; o.x = j[0]; o.y = j[1]; }
+    else if (type === 'leak') { o.g = Math.sin(Math.PI * p); o.gx = -0.1 + 1.2 * p; }
+    return o;
+  }
+  // the export: [a] (len seconds so far) goes into [b] over d seconds -> [out]
+  function trJoin(parts, a, b, tr, d, len, out, W, H, fps, tag) {
+    const type = tr.type, way = trWay(tr), off = len - d;
+    if (['slideleft', 'whip', 'zoomin', 'spin', 'glitch', 'leak'].indexOf(type) < 0) {
+      const x = type === 'wipeleft' ? { l: 'wipeleft', r: 'wiperight', u: 'wipeup', d: 'wipedown' }[way] : type;
+      parts.push('[' + a + '][' + b + ']xfade=transition=' + x + ':duration=' + r5(d) + ':offset=' + r5(off) + '[' + out + ']');
+      return;
+    }
+    const t = tag, n = Math.max(2, Math.round(d * fps));
+    const at = (off - 0.25 / fps).toFixed(5);
+    const exact = 'settb=1/' + fps + ',setpts=N,fps=' + fps + ',tpad=stop_mode=clone:stop=' + (n + 2);
+    const FIX = ',settb=1/' + fps + ',setpts=N,fps=' + fps + ',format=yuv420p';
+    // the parts before and after, and the two pictures of the transition itself
+    parts.push('[' + a + ']split[' + t + 'a][' + t + 'ax]');
+    parts.push('[' + t + 'a]trim=end=' + at + ',setpts=PTS-STARTPTS[' + t + 'h]');
+    parts.push('[' + t + 'ax]trim=start=' + at + ',' + exact + ',trim=end_frame=' + n + '[' + t + 'A]');
+    parts.push('[' + b + ']split[' + t + 'b][' + t + 'bx]');
+    parts.push('[' + t + 'b]trim=start_frame=' + n + ',setpts=PTS-STARTPTS[' + t + 't]');
+    parts.push('[' + t + 'bx]trim=end_frame=' + n + ',' + exact + ',trim=end_frame=' + n + '[' + t + 'B]');
+    // real motion blur: k pictures in the time of one, then their average
+    const many = (k, f) => 'settb=1/' + fps + ',setpts=N,fps=' + fps + ',tpad=stop_mode=clone:stop=1,fps=' + fps * k + ',trim=end_frame=' + n * k + ',' + f +
+      (k > 1 ? ",tmix=frames=" + k + ",select='eq(mod(n," + k + ")," + (k - 1) + ")'" : '') + FIX;
+    const P = (v, k) => '(' + v + '/' + (n * k) + ')';
+    if (type === 'slideleft' || type === 'whip') {
+      const k = type === 'whip' ? 24 : 12, q = P('n', k), m = type === 'whip' ? 5 : 3;
+      const e = 'if(lt(' + q + ',0.5),' + Math.pow(2, m - 1) + '*pow(' + q + ',' + m + '),1-pow(2-2*' + q + ',' + m + ')/2)';
+      const back = way === 'r' || way === 'd', v = way === 'u' || way === 'd', E1 = back ? '(1-' + e + ')' : '(' + e + ')';
+      parts.push('[' + t + (back ? 'B' : 'A') + '][' + t + (back ? 'A' : 'B') + ']' + (v ? 'vstack' : 'hstack') + ',' +
+        many(k, 'crop=' + W + ':' + H + ":x='" + (v ? '0' : W + '*' + E1) + "':y='" + (v ? H + '*' + E1 : '0') + "'") + '[' + t + 'm]');
+    } else if (type === 'leak') {
+      const q = '(N/' + n + ')', I = 'sin(PI*' + q + ")*exp(-(pow(X/W-(-0.1+1.2*" + q + '),2)/0.08+pow(Y/H-0.4,2)/0.5))';
+      parts.push('color=black:s=64x36:r=' + fps + ':d=' + r5((n + 2) / fps) + ",format=gbrp,geq=r='255*" + I + "':g='130*" + I + "':b='40*" + I + "',scale=" + W + ':' + H + ',setsar=1,trim=end_frame=' + n + '[' + t + 'g]');
+      parts.push('[' + t + 'A][' + t + 'B]xfade=transition=fade:duration=' + r5((n - 1) / fps) + ':offset=0,format=gbrp[' + t + 'f]');
+      parts.push('[' + t + 'f][' + t + 'g]blend=all_mode=screen:shortest=1' + FIX + '[' + t + 'm]');
+    } else {
+      // the cut is in the middle, the whole picture moves over it
+      const half = Math.floor(n / 2), k = type === 'glitch' ? 1 : 8, q = P('in', k);
+      let z, ca = '1', sa = '0', dx = '0', dy = '0';
+      if (type === 'glitch') {
+        const sl = (i) => '(' + TR_JIT.map((j, w) => [j[i], w]).filter((j) => j[0]).map((j) => j[0] + '*eq(min(5,floor(' + q + '*6)),' + j[1] + ')').join('+') + ')';
+        z = 'if(gte(' + q + '*6,1),1.14,1)'; dx = 'W*' + sl(0); dy = 'H*' + sl(1);
+      } else {
+        const u = 'pow(if(lt(' + q + ',0.5),2*' + q + ',2-2*' + q + '),3)', cam = TR_CAM[type];
+        z = '(1+' + cam[0] + '*' + u + ')';
+        if (cam[1]) { const A = 'if(lt(' + q + ',0.5),1,-1)*' + r5(cam[1] * Math.PI / 180) + '*' + u; ca = 'cos(' + A + ')'; sa = 'sin(' + A + ')'; }
+      }
+      const cx = (X, Y) => "'st(0," + z + ');W/2+(' + X + '*W/2*' + ca + '+' + Y + '*H/2*' + sa + '-' + dx + ")/ld(0)'";
+      const cy = (X, Y) => "'st(0," + z + ');H/2+(' + Y + '*H/2*' + ca + '-' + X + '*W/2*' + sa + '-' + dy + ")/ld(0)'";
+      const c = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map((v, i) => 'x' + i + '=' + cx(v[0], v[1]) + ':y' + i + '=' + cy(v[0], v[1])).join(':');
+      const rgb = Math.max(2, Math.round(W * 0.007));
+      parts.push('[' + t + 'A]trim=end_frame=' + half + '[' + t + 'A1]');
+      parts.push('[' + t + 'B]trim=start_frame=' + half + ',setpts=PTS-STARTPTS[' + t + 'B1]');
+      parts.push('[' + t + 'A1][' + t + 'B1]concat=n=2:v=1:a=0,' + many(k, (type === 'glitch' ? "format=gbrp,rgbashift=rh=" + rgb + ':bh=' + -rgb + ":enable='gte(n," + Math.ceil(n / 6) + ")'," : '') + 'perspective=' + c + ':interpolation=linear:eval=frame') + '[' + t + 'm]');
+    }
+    parts.push('[' + t + 'h][' + t + 'm][' + t + 't]concat=n=3:v=1:a=0,settb=1/' + fps + ',fps=' + fps + '[' + out + ']');
+  }
+  const r5 = (x) => String(Math.round(x * 1e5) / 1e5);
   function trDur(clips, i) {
     const c = clips[i], a = clips[i - 1];
     if (!c || !a || !c.tr || TRANSITIONS.indexOf(c.tr.type) < 0) return 0;
@@ -2222,7 +2306,7 @@
     });
     const L = layout(st.clips || []);
     (st.clips || []).forEach((c, i) => {
-      if (i > 0 && c.tr && trDur(st.clips, i) > 0) add(L[i].s, sfxPick(c.sfx, 'swish'), 0.6);
+      if (i > 0 && c.tr && trDur(st.clips, i) > 0) add(L[i].s, sfxPick(c.sfx, TR_SND[c.tr.type] || null), 0.6);      // 1.95.28: each its own; a soft one is silent
     });
     return out.sort((a, b) => a.t - b.t);
   }
@@ -3102,7 +3186,7 @@
     const zm = (opts.zm || []).filter((o) => ovLen(o) > 0 && o.start < total(clips) && inWin(o));
     const vEnd = zm.length ? 'vzm' : vFinal;
     // runs of clips between the transitions
-    let J = L.map((c, i) => ({ d: D[i], type: c.tr && c.tr.type }));
+    let J = L.map((c, i) => ({ d: D[i], tr: c.tr }));
     if (many) {
       J = [];
       for (let i = 0; i < L.length;) {
@@ -3113,14 +3197,14 @@
           const n = J.length;
           runGraph(parts, L.slice(i, z).filter((c) => Math.round(c.s * fps) < Re && Math.round(c.e * fps) > Rs), Rs, Re, media, W, H, fps, 'r' + n, 'v' + n);
           seg.push((Re - Rs) / fps);
-          J.push({ d: n ? 2 * pf[i] / fps : 0, type: L[i].tr && L[i].tr.type });
+          J.push({ d: n ? 2 * pf[i] / fps : 0, tr: L[i].tr });
         }
         i = z;
       }
       manySound(parts, L, pf, media, fps, F1all, aEnd);
       let cv = 'v0', len = seg[0];
       for (let i = 1; i < J.length; i++) {
-        parts.push('[' + cv + '][v' + i + ']xfade=transition=' + J[i].type + ':duration=' + J[i].d.toFixed(5) + ':offset=' + (len - J[i].d).toFixed(5) + '[jv' + i + ']');
+        trJoin(parts, cv, 'v' + i, J[i].tr, J[i].d, len, 'jv' + i, W, H, fps, 'x' + i);
         len += seg[i] - J[i].d; cv = 'jv' + i;
       }
       parts.push('[' + cv + ']' + (F0 ? 'setpts=PTS+' + F0 + '/' + fps + '/TB' : 'null') + '[' + vEnd + ']');
@@ -3135,8 +3219,7 @@
         const last = i === J.length - 1;
         const nv = last ? vEnd : 'jv' + i, na = last ? aEnd : 'ja' + i;
         if (J[i].d > 0) {
-          const type = J[i].type;
-          parts.push('[' + cv + '][v' + i + ']xfade=transition=' + type + ':duration=' + J[i].d + ':offset=' + r3(len - J[i].d) + '[' + nv + ']');
+          trJoin(parts, cv, 'v' + i, J[i].tr, J[i].d, len, nv, W, H, fps, 'x' + i);
           // 1.95.19: constant power (qsin) - as a pro editor's default; the
           // straight (tri) one dipped ~5 dB in the middle of every transition
           parts.push('[' + ca + '][a' + i + ']acrossfade=d=' + J[i].d + ':c1=qsin:c2=qsin[' + na + ']');
@@ -3234,7 +3317,7 @@
     MIX_BUSES, MIX_EQ, MIX_PRESETS, stripOf, mixOf, mixerOn, compParams, panGains, stripChain,
     PRESETS, presetFor, GPU_ENCODERS, encoderArgs, rateCap, autoRes, eta, EXPORT_KINDS, KIND_NEEDS, HEVC_GPU, sizeEstimate,
     MO_EASES, MO_PRESETS, moOf, moAt, moEase, moPreset, moPerspective,
-    speedOf: sp, clipLen, cropOf, rotOf, tiltOf, picOn, picDims, tiltScale, picFilter, picCss, cropToFile, cropToView, RAMPS, rampPieces, unRamp, trackedState, SFX, SFX_LEN, SFX_LEAD, sfxEvents, RF_PACE, rfWindow, rfTrack, rfAt, rfPlace, rfExpr, rfOn, TEMPLATES, TPL_GROUPS, HOLIDAYS, TPL_SPEED, tplOf, tplLayers, tplState, tplAss, wipeX, setMeasure, tplFade: fadeOut, OV_LAYOUTS, OV_ANIMS, OV_MOTION, ovLook, ovBox, ovAnim, ovChain, ovPos, ZOOM_STYLES, ZOOM_SPEED, ZOOM_DEFAULT, zoomEnv, zoomRect, zoomExprs, zoomFilter, TRANSITIONS, trDur, atempo, LOOKS, colorMatrix, colorOn, colorFilter,
+    speedOf: sp, clipLen, cropOf, rotOf, tiltOf, picOn, picDims, tiltScale, picFilter, picCss, cropToFile, cropToView, RAMPS, rampPieces, unRamp, trackedState, SFX, SFX_LEN, SFX_LEAD, sfxEvents, RF_PACE, rfWindow, rfTrack, rfAt, rfPlace, rfExpr, rfOn, TEMPLATES, TPL_GROUPS, HOLIDAYS, TPL_SPEED, tplOf, tplLayers, tplState, tplAss, wipeX, setMeasure, tplFade: fadeOut, OV_LAYOUTS, OV_ANIMS, OV_MOTION, ovLook, ovBox, ovAnim, ovChain, ovPos, ZOOM_STYLES, ZOOM_SPEED, ZOOM_DEFAULT, zoomEnv, zoomRect, zoomExprs, zoomFilter, TRANSITIONS, TR_LEN, TR_WAYS, trWay, trMove, trCam, trDur, atempo, LOOKS, colorMatrix, colorOn, colorFilter,
     HSL_BANDS, GRADE_N, PRO_LOOKS, gradeOf, proOn, basicOn, parseCube, setLut, sampleCube, curveFn, wheelRgb, gradeFn, gradeLut, cubeText, gradeKey, gradeFiles };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AmhEdit = api;

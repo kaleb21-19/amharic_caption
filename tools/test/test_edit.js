@@ -505,12 +505,12 @@ test('reframe: the camera holds, then glides to the face; the export places it t
 
 // 🔊 Sound effects (1.65): from the edit, overridable, mixed into the export
 test('sound effects: come from zooms, B-roll, templates, transitions; mixed at their times', () => {
-  const st = { snd: { sfx: true }, clips: [{ id: 'a', m: 'v', in: 0, out: 10 }, { id: 'b', m: 'v', in: 10, out: 20, tr: { type: 'fade', d: 0.5 } }],
+  const st = { snd: { sfx: true }, clips: [{ id: 'a', m: 'v', in: 0, out: 10 }, { id: 'b', m: 'v', in: 10, out: 20, tr: { type: 'fade', d: 0.5 } }],      // (1.95.28: a dissolve is silent)
     zm: [{ start: 2, in: 0, out: 2, style: 'punch' }, { start: 5, in: 0, out: 2, style: 'push' }, { start: 13, in: 0, out: 1, style: 'impact', sfx: 'none' }],
     ovl: [{ start: 6, in: 0, out: 2, m: 'p', layout: 'full', ain: 'left', aout: 'fade' }, { start: 15, in: 0, out: 2, m: 'p' }],
     txt: [{ start: 1, in: 0, out: 3, tpl: 'subscribe' }, { start: 12, in: 0, out: 3, tpl: 'cinema' }, { start: 17, in: 0, out: 2, tpl: 'hook', sfx: 'ding' }] };
   const ev = E.sfxEvents(st).map((x) => x.name + '@' + x.t);
-  assert.deepStrictEqual(ev, ['pop@1', 'swish@1.94', 'click@2.2', 'whoosh@4.82', 'whoosh@5.82', 'swish@9.94', 'riser@10.8', 'ding@17'], JSON.stringify(ev));
+  assert.deepStrictEqual(ev, ['pop@1', 'swish@1.94', 'click@2.2', 'whoosh@4.82', 'whoosh@5.82', 'riser@10.8', 'ding@17'], JSON.stringify(ev));
   assert.deepStrictEqual(E.sfxEvents(Object.assign({}, st, { snd: {} })), [], 'off: none');
   // 1.67: the editor needs each sound's lead to place the editor's own files (it crashed the export when missing)
   E.SFX.forEach((n) => assert.ok(typeof E.SFX_LEAD[n] === 'number' && E.SFX_LEN[n] > 0, n));
@@ -1171,6 +1171,46 @@ test('1.95.27 Make it pro: jumps hidden, zooms to the face, the picture put righ
   assert.deepStrictEqual(dark.what, ['dark', 'yellow']);
   assert.ok(dark.col.pro.exp > 0.5 && dark.col.pro.exp <= 1.6 && dark.col.temp < 0);
   assert.ok(E.colorOn(dark.col));
+});
+
+test('1.95.28 transitions: they rush over the cut and settle, with motion blur; nothing lost, nothing longer', () => {
+  ['slideleft', 'whip'].forEach((t) => {
+    assert.strictEqual(E.trMove(t, 0), 0); assert.strictEqual(E.trMove(t, 1), 1); assert.strictEqual(E.trMove(t, 0.5), 0.5);
+    assert.ok(E.trMove(t, 0.1) < 0.02 && E.trMove(t, 0.9) > 0.98, 'slow at both ends');
+    for (let p = 0, was = -1; p <= 1; p += 0.05) { const e = E.trMove(t, p); assert.ok(e >= was); was = e; }
+  });
+  ['zoomin', 'spin', 'glitch'].forEach((t) => [0, 1].forEach((p) => { if (t === 'glitch' && p) return; const c = E.trCam(t, p); assert.ok(c.z === 1 && Math.abs(c.r) < 1e-9 && !c.x, t + ' starts and ends at rest'); }));
+  // turned or shaken, the picture always covers the frame (16:9 and 9:16)
+  [[16, 9], [9, 16]].forEach(([W, H]) => ['spin', 'glitch'].forEach((t) => {
+    for (let p = 0; p <= 1; p += 0.01) {
+      const c = E.trCam(t, p), a = c.r * Math.PI / 180;
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([X, Y]) => {
+        const x = (X * W / 2 - c.x * W), y = (Y * H / 2 - c.y * H);
+        assert.ok(Math.abs(x * Math.cos(a) + y * Math.sin(a)) / c.z <= W / 2 + 0.01 && Math.abs(-x * Math.sin(a) + y * Math.cos(a)) / c.z <= H / 2 + 0.01, t + ' ' + p);
+      });
+    }
+  }));
+  const media = { a: { idx: 0, w: 1920, h: 1080, video: true, audio: true, dur: 60 } };
+  const G = (tr, many) => E.editGraph([{ id: '1', m: 'a', in: 0, out: 4 }, { id: '2', m: 'a', in: 10, out: 14, tr }], media, '16:9', 30, [], { many });
+  E.TRANSITIONS.forEach((type) => {
+    assert.ok(E.TR_LEN[type] > 0, type);
+    const g = G({ type, d: 0.5 });
+    assert.strictEqual(g.duration, 8, type + ': the video keeps its length');
+    // every label that is made is used once
+    [g, G({ type, d: 0.5 }, true)].forEach(({ graph }) => {
+      const made = {}, used = {};
+      graph.split(';').forEach((x) => {
+        let q = x;
+        while (q[0] === '[') { const l = q.slice(1, q.indexOf(']')); used[l] = (used[l] || 0) + 1; q = q.slice(l.length + 2); }
+        while (q[q.length - 1] === ']') { const l = q.slice(q.lastIndexOf('[') + 1, -1); made[l] = (made[l] || 0) + 1; q = q.slice(0, q.lastIndexOf('[')); }
+      });
+      Object.keys(made).forEach((l) => assert.ok(made[l] === 1 && (l === 'v' || l === 'a' || used[l] === 1), type + ' ' + l));
+    });
+  });
+  assert.ok(G({ type: 'whip', d: 0.4 }).graph.includes('tmix=frames=24'));
+  assert.ok(G({ type: 'wipeleft', d: 0.5, dir: 'u' }).graph.includes('xfade=transition=wipeup'));
+  assert.ok(G({ type: 'slideleft', d: 0.5, dir: 'd' }).graph.includes('vstack'));
+  assert.strictEqual(E.trWay({ type: 'whip', dir: 'x' }), 'l');
 });
 
 console.log('ALL PASS  (' + passed + ' tests)');
