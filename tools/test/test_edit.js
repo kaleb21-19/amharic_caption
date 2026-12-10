@@ -1248,4 +1248,39 @@ test('1.95.29 B-roll: round corners, shadow, pop and zoom; the corner off the fa
   assert.ok(G({ layout: 'top', ain: 'down', aout: 'down', spk: 0.3 }).includes('[yd0]'));
 });
 
+test('1.95.30 sound: the cleaned voice, the ride of the music, one measured loudness', () => {
+  const media = { v: { idx: 0, w: 1920, h: 1080, video: true, audio: true, dur: 100 }, s: { idx: 1, audio: true, dur: 100 }, p: { idx: 2, image: true, w: 9, h: 9 } };
+  // only the 20-second blocks the edit uses, with a second around
+  assert.deepStrictEqual(E.cleanBlocks([{ m: 'v', in: 5, out: 12 }, { m: 'v', in: 39.5, out: 41 }, { m: 'p', in: 0, out: 3 }], media), { v: [0, 1, 2] });
+  assert.deepStrictEqual(E.cleanBlocks([{ m: 'v', in: 95, out: 100 }, { m: 'v', in: 20, out: 30, volume: 0 }], media), { v: [4] });
+  // when someone speaks: over a noisy room, not the room
+  const pk = [];
+  for (let i = 0; i < 50 * 20; i++) { const t = i / 50; pk.push((t > 2 && t < 5) || (t > 5.8 && t < 8) || (t > 12 && t < 15) ? 0.5 + 0.2 * Math.sin(i) : 0.08 + 0.02 * Math.sin(i * 3)); }
+  const sp = E.speechRanges(pk, 50);
+  assert.strictEqual(sp.length, 3);
+  assert.ok(Math.abs(sp[0].start - 2) < 0.1 && Math.abs(sp[2].end - 15) < 0.1);
+  assert.deepStrictEqual(E.speechRanges(new Array(500).fill(0.001), 50), []);
+  // down before the first word, held through a breath, up slowly
+  const D = E.duckSpans(sp);
+  assert.strictEqual(D.length, 2, 'the short breath does not bring the music up');
+  assert.ok(E.duckAt(D, 1) === 0 && E.duckAt(D, 1.9) > 0.5 && E.duckAt(D, 5.4) === 1 && E.duckAt(D, 10) === 0);
+  let was = 0;
+  for (let t = 0; t < 20; t += 0.02) { const x = E.duckAt(D, t); assert.ok(Math.abs(x - was) < 0.1, 'no jump at ' + t); was = x; }
+  const raw = E.duckRaw(sp, 0.8, 20);
+  assert.ok(raw.length === 2 * (20 * E.DUCK_RATE + E.DUCK_RATE) && !/[^ -]/.test(raw));
+  assert.strictEqual(raw.charCodeAt(3 * 2 * E.DUCK_RATE), 77); assert.strictEqual(raw.charCodeAt(0), 0);
+  // the export
+  const clips = [{ id: 'a', m: 'v', in: 0, out: 12 }], mus = [{ id: 'x', m: 's', in: 0, out: 10, start: 0 }];
+  const M2 = Object.assign({}, media, { v: Object.assign({}, media.v, { cidx: 3 }) });
+  [false, true].forEach((many) => {
+    const g = E.editGraph(clips, M2, '16:9', 30, [], { only: 'a', many, mus, snd: { clean: true, cleaned: true, loud: 'web', gain: 6.2, duck: { 0.8: 4 } } });
+    assert.ok(!/afftdn|sidechain|loudnorm/.test(g.graph), g.graph);
+    assert.ok(g.graph.includes('highpass=f=80') && g.graph.includes('amultiply') && g.graph.includes('volume=6.2dB,aresample=192000,alimiter='));
+    assert.deepStrictEqual(g.inputs.map((x) => x.idx).sort(), [1, 3, 4], 'the cleaned voice, the music, the ride');
+  });
+  const meas = E.editGraph(clips, media, '16:9', 30, [], { only: 'a', snd: { loud: 'web', measure: true } }).graph;
+  assert.ok(meas.includes('ebur128') && !meas.includes('loudnorm'));
+  assert.strictEqual(E.musicLevel(-20, -14), 0.16); assert.strictEqual(E.musicLevel(-40, -8), 0.05); assert.strictEqual(E.musicLevel(NaN, -8), null);
+});
+
 console.log('ALL PASS  (' + passed + ' tests)');

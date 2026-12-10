@@ -2317,6 +2317,78 @@
   // much quieter while someone speaks) }. snd: { clean: true|false (a gentle
   // FFT noise reduction + rumble cut on the voice), loud: 'off' | 'web' (-14
   // LUFS, YouTube/TikTok) | 'tv' (-23 LUFS) }.
+  // (1.95.30: a file's cleaned voice, made by app/amh_clean.py, is an input of
+  // its own: media.cidx. snd.cleaned = every clip has one, so the old filter
+  // is not needed on top.)
+  const voiceIdx = (m) => (m.cidx == null ? m.idx : m.cidx);
+  const CLEAN_BLOCK = 20;            // seconds, as amh_clean.py
+  // which 20-second blocks of each file the main clips use -> { media id: [block, ...] }
+  function cleanBlocks(clips, media) {
+    const out = {};
+    clips.forEach((c) => {
+      const m = media[c.m];
+      if (!m || !m.audio || m.image || (c.volume != null && !(Number(c.volume) > 0))) return;
+      const got = out[c.m] = out[c.m] || {}, last = Math.max(0, Math.ceil((m.dur || 0) / CLEAN_BLOCK) - 1);
+      const z = Math.min(last, Math.floor((c.out + 1) / CLEAN_BLOCK));
+      for (let b = Math.max(0, Math.floor((c.in - 1) / CLEAN_BLOCK)); b <= z; b++) got[b] = 1;
+    });
+    Object.keys(out).forEach((id) => { out[id] = Object.keys(out[id]).map(Number).sort((a, b) => a - b); });
+    return out;
+  }
+  // when someone speaks: the edit's loudness (0-1, `per` values a second) ->
+  // [{ start, end }]. The line between room noise and voice is found in the
+  // sound itself.
+  function speechRanges(peaks, per) {
+    if (!peaks || !peaks.length) return [];
+    const srt = Array.from(peaks).sort((a, b) => a - b), at = (q) => srt[Math.min(srt.length - 1, Math.floor(q * srt.length))];
+    const lo = at(0.1), hi = at(0.95);
+    if (hi < 0.02) return [];
+    const thr = Math.max(0.015, Math.min(hi * 0.5, lo + (hi - lo) * 0.2));
+    const out = [];
+    let a = -1, last = -1;
+    const end = () => { if (a >= 0 && last - a >= 0.08 * per) out.push({ start: a / per, end: (last + 1) / per }); a = -1; };
+    for (let i = 0; i < peaks.length; i++) {
+      if (peaks[i] >= thr) { if (a < 0) a = i; last = i; } else if (a >= 0 && i - last > 0.3 * per) end();
+    }
+    end();
+    return out;
+  }
+  // the music under speech, as an editor rides it: down a little BEFORE the
+  // first word, held through the breaths, up again slowly
+  const DUCK = { hold: 1.6, down: 0.4, up: 1 };
+  function duckSpans(ranges) {
+    const out = [];
+    (ranges || []).slice().sort((a, b) => a.start - b.start).forEach((r) => {
+      const z = out[out.length - 1];
+      if (z && r.start - z.end < DUCK.hold) z.end = Math.max(z.end, r.end); else out.push({ start: r.start, end: r.end });
+    });
+    return out;
+  }
+  // how far down (0-1) at t; spans = duckSpans(ranges)
+  function duckAt(spans, t) {
+    let a = 0, b = spans.length - 1, i = -1;
+    while (a <= b) { const k = (a + b) >> 1; if (spans[k].start <= t) { i = k; a = k + 1; } else b = k - 1; }
+    const ease = (u) => (u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u));
+    let v = 0;
+    if (i >= 0) v = t < spans[i].end ? 1 : ease(1 - (t - spans[i].end) / DUCK.up);
+    if (spans[i + 1]) v = Math.max(v, ease(1 - (spans[i + 1].start - t) / DUCK.down));
+    return v;
+  }
+  const duckBy = (amount) => 0.75 * Math.max(0, Math.min(1, amount));
+  // the same, as a sound file the export multiplies the music with: 8-bit
+  // text-safe samples (0..127), 250 a second, stereo; x -> (128 - x) / 128
+  const DUCK_RATE = 250;
+  function duckRaw(ranges, amount, len) {
+    const spans = duckSpans(ranges), by = duckBy(amount), n = Math.ceil(len * DUCK_RATE) + DUCK_RATE, out = new Array(n);
+    for (let i = 0; i < n; i++) { const ch = String.fromCharCode(Math.round(128 * by * duckAt(spans, i / DUCK_RATE))); out[i] = ch + ch; }
+    return out.join('');
+  }
+  // how loud new music starts: 10 dB under the voice (and about 18 under it
+  // while someone speaks), from both loudnesses (LUFS)
+  function musicLevel(voice, music) {
+    if (!isFinite(voice) || !isFinite(music)) return null;
+    return Math.round(Math.max(0.05, Math.min(1, Math.pow(10, (voice - 10 - music) / 20))) * 100) / 100;
+  }
   const LOUD = { web: -14, tv: -23 };
   const MUS_DEFAULT = { volume: 0.35, fadeIn: 1, fadeOut: 2, duck: 0.8 };
   const musV = (o, k) => (o[k] == null ? MUS_DEFAULT[k] : Number(o[k]));
@@ -2330,7 +2402,7 @@
     const fi = musV(o, 'fadeIn'), fo = musV(o, 'fadeOut');
     if (fi > 0 && x < fi) g *= x / fi;
     if (fo > 0 && x > len - fo) g *= Math.max(0, (len - x) / fo);
-    if ((speech || []).some((r) => t >= r.start && t < r.end)) g *= 1 - 0.75 * Math.max(0, Math.min(1, musV(o, 'duck')));
+    if (speech && speech.length) g *= 1 - duckBy(musV(o, 'duck')) * duckAt(speech, t);
     return g;
   }
   // ── 🎚 Audio mixer (1.87) ─────────────────────────────────────────────
@@ -2409,12 +2481,14 @@
     snd = snd || {};
     const MX = mixerOn(snd) ? mixOf(snd) : null;
     let v = vin;
-    if (snd.clean) { parts.push('[' + v + ']highpass=f=80,afftdn=nr=12:nf=-40[vcl]'); v = 'vcl'; }
+    if (snd.clean) { parts.push('[' + v + ']highpass=f=80' + (snd.cleaned ? '' : ',afftdn=nr=12:nf=-40') + '[vcl]'); v = 'vcl'; }
     if (MX && stripChain(MX.voice)) { parts.push('[' + v + ']' + stripChain(MX.voice) + '[vst]'); v = 'vst'; }
     const list = (mus || []).filter((o) => media[o.m] && media[o.m].audio && o.start < totalLen && ovLen(o) > 0);
     const ducked = list.filter((o) => musV(o, 'duck') > 0);
     let keys = [];
-    if (ducked.length) {
+    // 1.95.30: the ride of the preview (snd.duck: { amount: its input }), not a compressor
+    const ride = (o) => (snd.duck ? snd.duck[musV(o, 'duck')] : null);
+    if (ducked.length && !ducked.every((o) => ride(o) != null)) {
       keys = ducked.map((o, k) => 'vk' + k);
       parts.push('[' + v + ']asplit=' + (keys.length + 1) + '[vmain]' + keys.map((k) => '[' + k + ']').join(''));
       v = 'vmain';
@@ -2431,7 +2505,12 @@
       if (fo > 0) f += ',afade=t=out:st=' + r3(d - fo) + ':d=' + r3(fo);
       f += ',adelay=' + ms + '|' + ms + ',apad';
       const di = ducked.indexOf(o);
-      if (di >= 0) {
+      if (di >= 0 && !keys.length) {
+        parts.push(f + ',aformat=sample_fmts=fltp:sample_rates=48000[mu' + k + ']');
+        parts.push('[' + ride(o) + ':a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,volume=-1[dk' + k + ']');
+        parts.push('[mu' + k + '][dk' + k + ']amultiply[md' + k + ']');
+        busIn.music.push('[md' + k + ']');
+      } else if (di >= 0) {
         // a real sidechain compressor: the voice pushes the music down; a strong
         // one, mixed with the music by the duck amount (0.7 = about -7 dB under steady talk)
         parts.push(f + '[mu' + k + ']');
@@ -2462,10 +2541,14 @@
     } else mix.push.apply(mix, busIn.music.concat(busIn.sfx));
     const lo = LOUD[snd.loud];
     let tail = lo ? ',loudnorm=I=' + lo + ':TP=-1.5:LRA=11,aresample=48000' : '';
+    // 1.95.30: measured first (snd.gain = what it needs, dB): one steady gain
+    // and a true-peak limiter - loudnorm in one pass rode the volume up and down
+    if (lo && snd.gain != null) tail = ',volume=' + r3(snd.gain) + 'dB,aresample=192000,alimiter=limit=' + r3(dbx(-1.5)) + ':attack=5:release=80:level=false,aresample=48000';
+    if (snd.measure) tail = (snd.gain != null ? tail : '') + ',ebur128=framelog=quiet:peak=true';
     if (MX) {
       // the master: its fader before the loudness target; the safety limiter last
       if (Math.abs(MX.master.g) > 0.01) tail = ',volume=' + r3(MX.master.g) + 'dB' + tail;
-      if (MX.master.limit) tail += ',alimiter=limit=' + r3(dbx(-1)) + ':attack=1:release=100:level=false';
+      if (MX.master.limit && !snd.measure) tail += ',alimiter=limit=' + r3(dbx(-1)) + ':attack=1:release=100:level=false';
     }
     if (mix.length > 1) parts.push(mix.join('') + 'amix=inputs=' + mix.length + ':duration=first:normalize=0' + tail + '[a]');
     else parts.push('[' + v + ']' + (tail ? tail.slice(1) : 'anull') + '[a]');
@@ -3068,7 +3151,7 @@
       const g0 = ln.segs[0], tempo = atempo(g0.k), z = ln.segs[ln.segs.length - 1];
       const win = ln.segs.map((g) => [r3(g.to / 1000 - 0.0005), r3((g.to + g.n) / 1000 - 0.0005)]);
       const t = 'ms' + li;
-      parts.push('[' + g0.m.idx + ':a]aresample=48000:async=1:min_hard_comp=0.01:first_pts=0,aformat=sample_fmts=fltp:channel_layouts=stereo' + (tempo.length ? ',' + tempo.join(',') : '') + ',apad=pad_dur=3,asetnsamples=n=48,atrim=end_sample=' + ((z.from + z.n) * 48) +
+      parts.push('[' + voiceIdx(g0.m) + ':a]aresample=48000:async=1:min_hard_comp=0.01:first_pts=0,aformat=sample_fmts=fltp:channel_layouts=stereo' + (tempo.length ? ',' + tempo.join(',') : '') + ',apad=pad_dur=3,asetnsamples=n=48,atrim=end_sample=' + ((z.from + z.n) * 48) +
         ",aselect='" + inAny('n', ln.segs.map((g) => [g.from, g.from + g.n - 1])) + "',asetpts='" + placeExpr(ln.segs.map((g) => ({ to: g.to * 48, n: g.n * 48 }))) + "/SR/TB',volume=eval=frame:volume='" +
         inAny('t', win, (i) => {
           const g = ln.segs[i], a = g.a / 1000, b = g.b / 1000, f = Math.min(0.01, (g.b - g.a) / 4000).toFixed(4);
@@ -3233,7 +3316,7 @@
           let z = i;
           while (goesOn(L[z], L[z + 1])) z++;
           const al = r3((L[z].out - c.in) / k), af = Math.min(0.01, al / 4).toFixed(3), tempo = atempo(k), na = '[a' + auds.length + ']';
-          if (m.audio) parts.push('[' + m.idx + ':a]atrim=start=' + r3(c.in) + ':end=' + r3(L[z].out) + ',asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo' + (tempo.length ? ',' + tempo.join(',') : '') +
+          if (m.audio) parts.push('[' + voiceIdx(m) + ':a]atrim=start=' + r3(c.in) + ':end=' + r3(L[z].out) + ',asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo' + (tempo.length ? ',' + tempo.join(',') : '') +
             ',apad=whole_dur=' + al + ',atrim=duration=' + al + ',volume=' + (c.volume == null ? 1 : Number(c.volume)) + ',afade=t=in:d=' + af + ',afade=t=out:st=' + Math.max(0, al - af).toFixed(3) + ':d=' + af + na);
           else parts.push('anullsrc=r=48000:cl=stereo,atrim=duration=' + al + na);
           auds.push(na);
@@ -3241,7 +3324,7 @@
       } else if (m.audio) {
         const tempo = atempo(k);
         const pads = (holdA > 0.001 ? ',adelay=' + Math.round(holdA * 1000) + ':all=1' : '') + (holdB > 0.001 ? ',apad=pad_dur=' + holdB : '');
-        parts.push('[' + m.idx + ':a]atrim=start=' + tin + ':end=' + tout + ',asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo' + (tempo.length ? ',' + tempo.join(',') : '') + pads + ',volume=' +
+        parts.push('[' + voiceIdx(m) + ':a]atrim=start=' + tin + ':end=' + tout + ',asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo' + (tempo.length ? ',' + tempo.join(',') : '') + pads + ',volume=' +
           (c.volume == null ? 1 : Number(c.volume)) + ',afade=t=in:d=' + f + ',afade=t=out:st=' + Math.max(0, d - f).toFixed(3) + ':d=' + f + (pads || tempo.length ? ',atrim=duration=' + d : '') + '[a' + i + ']');
       } else {
         parts.push('anullsrc=r=48000:cl=stereo,atrim=duration=' + d + '[a' + i + ']');
@@ -3421,7 +3504,7 @@
   const api = { MIN, layout, total, locate, sourceToEdit, splitAt, removeClip, trimClip, rollCut, moveClip, dropIndex, cutRange, moveRange, rangeState, insertClips, keptSegs, mapTime, followClips,
     picClip, stretches, joinCams, CAM_PACE, camShots, camOff, applyCams, words, deriveCaptions, syncBack, FORMATS, videoShape, fmtForShape, trimRange, nextCut, stripTile, boxHits, capsOptsFor, canvasSize, placement, faceNear, faceOn, hideJumps, HIDE_BY, planZooms, fixColour, MANY, exportPlan, editGraph, ovLen, ovEnd, ovAt, ovMove, ovTrim,
     TFONTS, TPRESETS, assColor, textAnchor, textAss, setFontInfo, fontInfo, textSize, addFont, fontFacts,
-    TITLE_ANIMS, TITLE_LOOKS, TITLE_BG, titleOf, titleLook, LOUD, MUS_DEFAULT, musicGain,
+    TITLE_ANIMS, TITLE_LOOKS, TITLE_BG, titleOf, titleLook, LOUD, MUS_DEFAULT, musicGain, CLEAN_BLOCK, cleanBlocks, speechRanges, duckSpans, duckAt, DUCK_RATE, duckRaw, musicLevel,
     MIX_BUSES, MIX_EQ, MIX_PRESETS, stripOf, mixOf, mixerOn, compParams, panGains, stripChain,
     PRESETS, presetFor, GPU_ENCODERS, encoderArgs, rateCap, autoRes, eta, EXPORT_KINDS, KIND_NEEDS, HEVC_GPU, sizeEstimate,
     MO_EASES, MO_PRESETS, moOf, moAt, moEase, moPreset, moPerspective,

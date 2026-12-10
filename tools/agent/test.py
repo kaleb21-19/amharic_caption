@@ -44,6 +44,7 @@ def suites(area):
                    ("ethiopian conventions", engine_py + ["tools/test/test_et_conventions.py"], ROOT),
                    ("no speech", engine_py + ["tools/test/test_no_speech.py"], ROOT),
                    ("camera sync", engine_py + ["tools/test/test_sync.py"], ROOT),
+                   ("voice cleaning", engine_py + ["tools/test/test_clean.py"], ROOT),
                    ("cut eval", engine_py + ["tools/test/test_cut_eval.py"], ROOT)],
         "app": [("app", py + ["tools/test/test_app.py"], ROOT), ("app shim", node + ["tools/test/test_app_shim.js"], ROOT),
                 ("studio", node + ["tools/test/test_studio.js"], ROOT), ("capcut", node + ["tools/test/test_capcut.js"], ROOT), ("davinci", node + ["tools/test/test_davinci.js"], ROOT),

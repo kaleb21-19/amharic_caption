@@ -169,6 +169,22 @@
       drawSoon();
     });
   }
+  // a file's wave by its path (the export: the project may be another one now)
+  const WAVES = {};
+  function wavePeaks(p) {
+    const id = Object.keys(media).find((k) => media[k].path === p && PEAKS[k]);
+    if (id) return Promise.resolve(PEAKS[id]);
+    if (WAVES[p]) return WAVES[p];
+    return (WAVES[p] = new Promise((resolve) => {
+      const raw = path.join(os.tmpdir(), 'amh_peaks_' + Date.now() + '_w' + Object.keys(WAVES).length + '.raw');
+      execFile(FFMPEG, ['-v', 'error', '-y', '-i', p, '-vn', '-ac', '1', '-ar', '2000', '-f', 's16le', raw], { timeout: 30 * 60 * 1000 }, (err) => {
+        let out = null;
+        if (!err) try { out = APP.call('peaks', [raw, 2000, 50]); } catch (e) {}
+        if (!out) delete WAVES[p];
+        resolve(out);
+      });
+    }));
+  }
   // the loudness of the EDIT (for ✂ Clean up's pauses): the files' waves, clip by clip
   function editPeaks() {
     const out = [];
@@ -396,7 +412,7 @@
     mk = E.followClips(old, clips, mk, true, skip);
     if (io) { const r = E.followClips(old, clips, [io], false, skip); io = r.length ? r[0] : null; }
   }
-  function after() { brSoon(); frame(); renderInspector(); if (typeof renderSound === 'function') renderSound(); drawSoon(); ST.saveSoon(); mediaSoon(); }
+  function after() { brSoon(); cleanSoon(); speechGone(); frame(); renderInspector(); if (typeof renderSound === 'function') renderSound(); drawSoon(); ST.saveSoon(); mediaSoon(); }
   // 1.95.12: the Media cards say how often each file is used - they stayed
   // «not on the timeline yet» after a B-roll was added (redrawn only on import)
   let mediaT = 0;
@@ -582,12 +598,119 @@
     try {
       // 1.95.14: a gain of its own - the clip's Volume (0-200 %) is heard in
       // the preview too (it only reached the export)
-      if (!x._amhSrc) { x._amhSrc = AC.createMediaElementSource(x); x._amhGain = AC.createGain(); x._amhSrc.connect(x._amhGain); }
+      if (!x._amhSrc) { x._amhSrc = AC.createMediaElementSource(x); x._amhGain = AC.createGain(); x._amhDry = AC.createGain(); x._amhSrc.connect(x._amhDry); x._amhDry.connect(x._amhGain); }
       else x._amhGain.disconnect();
       x._amhGain.connect(BUS[bus].in);
       x._amhBus = bus;
     } catch (e) {}
   }
+  // ── 🎙 clean voice (1.95.30) ────────────────────────────────────────────
+  // app/amh_clean.py writes each file's cleaned voice into a .wav in the temp
+  // folder (only the parts the edit uses); the preview plays it beside the
+  // silenced video, the export reads it instead of the file's own sound.
+  const CLEAN = {};            // path -> { file, done: {block: 1}, share, busy, v }
+  let cleanHear = true, cleanT = 0, cleanPct = null, cleanErr = '', cleanRun = null;
+  const cleanFile = (m) => path.join(os.tmpdir(), 'amh_clean_' + crypto.createHash('sha1').update(m.path + '|' + (m.dur || 0) + '|' + fileStamp(m.path)).digest('hex').slice(0, 14) + '.wav');
+  function fileStamp(p) { try { const st = fs.statSync(p); return (st.size || 0) + '|' + (st.mtimeMs || 0); } catch (e) { return ''; } }
+  // a file whose loud sound is nearly all taken out has no voice: music - left alone
+  const cleanMusic = (z) => !!z && z.share != null && z.share < 0.08;
+  const cleanState = (m) => { const f2 = cleanFile(m); let z = CLEAN[m.path]; if (!z || z.file !== f2 || !fs.existsSync(f2)) z = CLEAN[m.path] = { file: f2, done: {}, share: null, v: 0 }; return z; };
+  // the blocks `want` of media m made ready -> its state (or an error)
+  function cleanVoice(m, want, onProgress, ctl) {
+    const z = cleanState(m), need = want.filter((b) => !z.done[b]);
+    if (!need.length) return Promise.resolve(z);
+    const script = appDir() ? path.join(appDir(), 'amh_clean.py') : '';
+    if (!script || typeof PYTHON === 'undefined' || !PYTHON || !FFMPEG) return Promise.reject(new Error('no engine'));
+    return new Promise((resolve, reject) => {
+      let buf = '', p;
+      try { p = spawn(PYTHON, ['-E', '-s', script, FFMPEG, m.path, z.file, String(m.dur), want.join(',')], { windowsHide: true }); } catch (e) { reject(e); return; }
+      if (ctl) ctl.kill = () => { ctl.stopped = true; try { p.kill(); } catch (e) {} };
+      p.stdout.on('data', (d) => {
+        buf += String(d);
+        const q = buf.match(/\[clean\] [\d.]+/g);
+        if (q && onProgress) onProgress(Number(q[q.length - 1].slice(8)));
+      });
+      p.on('error', reject);
+      p.on('close', () => {
+        if (ctl) ctl.kill = null;
+        if (ctl && ctl.stopped) { reject(new Error('stopped')); return; }
+        let j = null;
+        try { j = JSON.parse(buf.trim().split('\n').pop()); } catch (e) {}
+        if (!j || !j.ok) { reject(new Error((j && j.error) || 'clean')); return; }
+        want.forEach((b) => { z.done[b] = 1; });
+        z.share = j.share; z.v += 1; z.url = '';
+        resolve(z);
+      });
+    });
+  }
+  // the edit's main clips, cleaned in the background whenever Clean is on
+  function cleanSoon() { if (!snd.clean) return; clearTimeout(cleanT); cleanT = setTimeout(cleanNow, 250); }
+  function cleanNow() {
+    if (cleanRun || !snd.clean) return;
+    const want = E.cleanBlocks(clips, media), ids = Object.keys(want).filter((id) => !OFFLINE[id] && media[id].dur > 0);
+    if (!ids.some((id) => want[id].some((b) => !cleanState(media[id]).done[b]))) return;
+    cleanErr = '';
+    cleanRun = (async () => {
+      let failed = false;
+      for (let i = 0; i < ids.length; i++) {
+        const m = media[ids[i]];
+        if (!m) continue;
+        try { await cleanVoice(m, want[ids[i]], (f) => { cleanPct = (i + f) / ids.length; cleanPaint(); }); } catch (e) { failed = true; cleanErr = String(e.message || e); }
+      }
+      cleanPct = null; cleanRun = null;
+      cleanPaint();
+      if (!failed) cleanSoon();          // the edit may have grown meanwhile
+    })();
+  }
+  // copies not used for two weeks go (an hour of voice is 350 MB)
+  try {
+    fs.readdirSync(os.tmpdir()).filter((x) => /^amh_clean_[0-9a-f]+\.wav$/.test(x)).forEach((x) => {
+      const p = path.join(os.tmpdir(), x);
+      try { if (Date.now() - fs.statSync(p).mtimeMs > 14 * 86400000) { fs.unlinkSync(p); try { fs.unlinkSync(p + '.json'); } catch (e) {} } } catch (e) {}
+    });
+  } catch (e) {}
+  let cleanNote = null;
+  function cleanPaint() {
+    if (!cleanNote || !cleanNote.isConnected) return;
+    const st = Array.from(new Set(clips.map((c) => c.m))).map((id) => media[id]).filter((m) => m && CLEAN[m.path]).map((m) => CLEAN[m.path]);
+    const ready = st.length && st.every((z) => z.share != null);
+    cleanNote.textContent = cleanPct != null ? '⏳ ' + tx('ድምፁን እያጸዳሁ ነው… ', 'Cleaning the voice… ') + Math.round(cleanPct * 100) + '%'
+      : cleanErr ? tx('ድምፁ አሁን ሊጸዳ አልቻለም፤ ሲላክ ቀላሉ ማጽጃ ይሠራል።', 'The voice could not be cleaned now; the simple cleaning is used in the export.')
+        : ready && st.every(cleanMusic) ? tx('♪ ይህ ንግግር ሳይሆን ሙዚቃ ይመስላል — ድምፁ እንዳለ ቀርቷል።', '♪ This sounds like music, not a voice — it was left as it is.')
+          : ready ? tx('✓ ጸድቷል — ▶ ተጫኑና ይስሙ።', '✓ Cleaned — press ▶ and listen.') : '';
+    cleanNote.style.display = cleanNote.textContent ? '' : 'none';
+  }
+  // the cleaned voice, kept in step with one player
+  function syncClean1(x) {
+    if (!x || !x._amhGain || !x._amhDry) return;
+    const m = media[x.dataset.m], z = snd.clean && cleanHear && m && CLEAN[m.path];
+    // (a part not cleaned yet plays as it is)
+    const on = !!(z && z.share != null && !cleanMusic(z) && z.done[Math.floor(x.currentTime / E.CLEAN_BLOCK)]);
+    let a = x._cl;
+    if (!on) { if (a && !a.paused) a.pause(); if (x._wet) { x._wet = false; x._amhDry.gain.value = 1; if (x._amhWet) x._amhWet.gain.value = 0; } return; }
+    if (!a) {
+      a = x._cl = document.createElement('audio'); a.preload = 'auto';
+      try { const s2 = AC.createMediaElementSource(a); x._amhWet = AC.createGain(); x._amhWet.gain.value = 0; s2.connect(x._amhWet); x._amhWet.connect(x._amhGain); } catch (e) { x._cl = null; return; }
+    }
+    if (!z.url) { try { z.url = APP.call('media', [z.file]) + '?v=' + z.v; } catch (e) { return; } }
+    if (a.getAttribute('src') !== z.url) { a.src = z.url; a._at = 0; }
+    const run = playing && !x.paused && !x.muted && x.playbackRate > 0;
+    const d = a.currentTime - x.currentTime, now = performance.now();
+    if (Math.abs(d) > (run ? 0.12 : 0.02) && !a.seeking && a.readyState >= 1 && now - (a._at || 0) > 250) { a._at = now; try { a.currentTime = x.currentTime; } catch (e) {} }
+    if (run) {
+      if (a.paused) a.play().catch(() => {});
+      const r = x.playbackRate * (Math.abs(d) > 0.015 && Math.abs(d) < 0.12 ? 1 - Math.max(-0.06, Math.min(0.06, d)) : 1);
+      if (Math.abs(a.playbackRate - r) > 0.002) a.playbackRate = r;
+    } else if (!a.paused) a.pause();
+    const good = a.readyState >= 3 && !a.seeking && Math.abs(d) < 0.12;
+    if (good) a._ok = now;
+    // a seek at a cut is silent for a moment; only a real failure brings the file's own sound back
+    const dry = now - (a._ok || (a._born = a._born || now)) > 600 ? 1 : 0;
+    x._wet = true;
+    if (x._amhDry.gain.value !== dry) x._amhDry.gain.value = dry;
+    if (x._amhWet.gain.value !== (good ? 1 : 0)) x._amhWet.gain.value = good ? 1 : 0;
+  }
+  function syncClean() { if (!AC) return; syncClean1(V()); syncClean1(vT); syncClean1(vB); }
   // each main player at its clip's volume (the twin at the clip it waits for)
   // 1.95.18: at a transition both clips are heard, one fading out as the
   // other fades in - as the export's acrossfade (it was a hard cut halfway)
@@ -699,7 +822,7 @@
     try { V().playbackRate = (c ? E.speedOf(c) : 1) * k; } catch (e) {}
     hint.textContent = k > 1 ? '⏩ ' + k + '×' : '';
   }
-  function pause() { if (SHUTTLE !== 1) setShuttle(1); if (playing) ET = time(); playing = false; const v = V(); if (v) v.pause(); syncPlay(); tick(false); syncMusic(time()); meterIdle(); }
+  function pause() { if (SHUTTLE !== 1) setShuttle(1); if (playing) ET = time(); playing = false; const v = V(); if (v) v.pause(); syncClean(); syncPlay(); tick(false); syncMusic(time()); meterIdle(); }
   function toggle() { if (playing) pause(); else play(); }
   function loop() {
     if (!playing) return;
@@ -1514,8 +1637,18 @@
   // fades and ducked while a caption is on (the export ducks by the voice)
   const MUEL = {};
   const speech = () => ((typeof reviewCues !== 'undefined' && reviewCues) || []).filter((c) => String(c.text || '').replace(/~[^~]*~/g, '').trim());
+  // 1.95.30: when someone speaks - from the sound itself (the captions until it is read)
+  let SPN = null;
+  function speechGone() { SPN = null; }
+  function speechNow() {
+    if (SPN) return SPN;
+    const p = editPeaks();
+    const s2 = E.duckSpans(p ? E.speechRanges(p, 50) : speech());
+    if (p) SPN = s2;
+    return s2;
+  }
   function syncMusic(t) {
-    const sp = playing ? speech() : [];
+    const sp = playing ? speechNow() : [];
     mus.forEach((o) => {
       const m = media[o.m];
       if (!m) return;
@@ -1762,7 +1895,7 @@
     if (clean) said.push('🎙 ' + tx('ድምፁ ጸድቷል', 'voice cleaned'));
     if (loud) said.push('🔊 −14 LUFS');
     openPro('✓ ' + said.join(' · '));
-    if (clean || loud) log(tx('ድምፅ ማጽዳትና loudness ሲላክ ይሠራሉ።', 'Voice cleaning and loudness are applied when you export.'));
+    if (loud) log(tx('የድምፅ መጠኑ (loudness) ሲላክ ይስተካከላል።', 'The loudness is set when you export.'));
   }
   // 🔍 Zoom (1.60): smooth, After Effects-like zooms without keyframes. Add
   // one at the playhead (or on a word in the Script view), pick a style
@@ -2066,6 +2199,7 @@
     if ((L()[cur] || {}).rf) posMain(t);
     syncBg();
     syncClipVol();
+    syncClean();
     watchLag();
     syncTrans(t);
     syncZoom(t);
@@ -3117,11 +3251,24 @@
     setTimeout(() => { if (/🔊/.test(hint.textContent)) hint.textContent = ''; }, 3000);
     after(); drawSoon();
   }
+  // 1.95.30: new music starts at the right level by itself - under the voice,
+  // from how loud both are
+  async function musicFit(id) {
+    await new Promise((r) => setTimeout(r, 50));
+    const o = mus.find((x) => x.id === id), v = levelable().slice().sort((a, b) => (b.out - b.in) - (a.out - a.in))[0];
+    if (!o || !v) return;
+    const va = await measureLufs({ m: v.m, in: v.in, out: Math.min(v.out, v.in + 120) }), mu = await measureLufs({ m: o.m, in: o.in, out: Math.min(o.out, o.in + 120) });
+    const k = va && mu ? E.musicLevel(va.i + 20 * Math.log10(v.volume == null ? 1 : Number(v.volume) || 1), mu.i) : null;
+    if (k == null || !mus.some((x) => x.id === id && x.volume == null)) return;
+    mus = mus.map((x) => (x.id === id ? Object.assign({}, x, { volume: k }) : x));
+    after();
+  }
   function addMusic(id, atT) {
     const m = media[id];
     const at = atT != null ? Math.min(atT, Math.max(0, total() - 0.5)) : mus.length ? Math.min(time(), Math.max(0, total() - 0.5)) : 0;
     const len = Math.min(m.dur, Math.max(0.5, total() - at));
     const mid = newId();
+    musicFit(mid);
     change('add music', () => { mus = mus.concat([{ id: mid, m: id, in: 0, out: Math.round(len * 1000) / 1000, start: Math.round(at * 1000) / 1000 }]); });
     sel = mid; after(); ST.showTab('clip');
   }
@@ -5352,8 +5499,19 @@
     const cb = el('input'); cb.type = 'checkbox'; cb.checked = !!snd.clean;
     cb.addEventListener('change', () => { change('sound', () => { snd = Object.assign({}, snd, { clean: cb.checked }); }); renderSound(); });
     cl.appendChild(cb);
-    cl.appendChild(el('span', '', tx('ድምፁን አጽዳ — የጀርባ ጫጫታና ጉምጉምታ ይቀንሳል', 'Clean the voice — less background hiss and rumble')));
+    cl.appendChild(el('span', '', tx('ድምፁን አጽዳ — የጀርባ ጫጫታን ያስወግዳል', 'Clean the voice — takes out the noise behind it')));
     soundPane.appendChild(cl);
+    if (snd.clean) {
+      const hear = el('div', 'st-seg');
+      [[false, tx('በፊት', 'Before')], [true, tx('በኋላ', 'After')]].forEach(([v, t]) => hear.appendChild(btn(cleanHear === v ? 'on' : '', '👂 ' + t, tx('ልዩነቱን ይስሙ (ኤክስፖርቱ ሁልጊዜ የጸዳው ነው)', 'Hear the difference (the export is always the cleaned one)'), () => {
+        cleanHear = v; renderSound(); if (!playing) play();
+      })));
+      soundPane.appendChild(hear);
+      cleanNote = el('div', 'st-note');
+      soundPane.appendChild(cleanNote);
+      cleanPaint();
+      cleanSoon();
+    }
     {
       // the voice's sound in one click (the voice strip's EQ presets)
       const MV = E.mixOf(snd).voice;
@@ -6357,7 +6515,50 @@
       const sv = st.snd && st.snd.sfxVol != null ? Number(st.snd.sfxVol) : 0.7;
       const sfx = E.sfxEvents(st, tot).map((x) => Object.assign({}, x, sfxAt(x))).filter((x) => fs.existsSync(x.file))
         .map((x, k) => ({ idx: used.length + k, t: x.t, vol: sv * x.vol, file: x.file }));
-      const gopts = { ass: ass.length ? ass : null, res: job.res, mus: st.mus, snd: st.snd, zm: st.zm || [], sfx };
+      // 1.95.30 the sound, prepared: the cleaned voices, the music's ride under
+      // the speech, then the whole mix listened to once for its loudness
+      const extra = [], addIn = (pre, file) => { extra.push({ pre, file }); return used.length + sfx.length + extra.length - 1; };
+      const snd2 = Object.assign({}, st.snd || {});
+      const hasSound = st.clips.some((c) => st.media[c.m] && st.media[c.m].audio);
+      const prepTop = 0.08, prepSay = (x) => { if (onProgress) onProgress(prepTop * x); };
+      let prepped = false;
+      if (snd2.clean) {
+        const want = E.cleanBlocks(st.clips, st.media), ids = Object.keys(want).filter((id) => st.media[id].dur > 0);
+        let all = ids.length > 0;
+        for (let i = 0; i < ids.length; i++) {
+          if (ctl.stopped) throw new Error('stopped');
+          const id = ids[i];
+          try {
+            if (cleanRun) await cleanRun;
+            prepped = true;
+            const z = await cleanVoice(st.media[id], want[id], (x) => prepSay(0.7 * (i + x) / ids.length), ctl);
+            if (!cleanMusic(z)) info[id].cidx = addIn([], z.file);
+          } catch (e) { if (ctl.stopped) throw e; all = false; }
+        }
+        if (all) snd2.cleaned = true;
+      }
+      const ducks = Array.from(new Set((st.mus || []).filter((o) => st.media[o.m] && st.media[o.m].audio && o.start < tot).map((o) => (o.duck == null ? E.MUS_DEFAULT.duck : Number(o.duck))).filter((x) => x > 0)));
+      if (ducks.length && hasSound) {
+        const pk = [];
+        let ok = true;
+        for (const c of E.layout(st.clips)) {
+          const m = st.media[c.m], p = m && m.audio && !m.image ? await wavePeaks(m.path) : null;
+          if (!p && m && m.audio && !m.image) ok = false;
+          const v = c.volume == null ? 1 : Number(c.volume), k0 = E.speedOf(c), n = Math.round(c.e * 50) - Math.round(c.s * 50);
+          for (let j = 0; j < n; j++) pk.push(p ? (p[Math.floor(c.in * 50 + j * k0)] || 0) * v : 0);
+        }
+        if (ok) {
+          folder();
+          const sp = E.speechRanges(pk, 50);
+          snd2.duck = {};
+          ducks.forEach((x, k) => {
+            const df = path.join(cwd, 'duck' + k + '.u8');
+            fs.writeFileSync(df, E.duckRaw(sp, x, tot), { encoding: 'utf8' }); made.push(df);
+            snd2.duck[x] = addIn(['-f', 'u8', '-ar', String(E.DUCK_RATE), '-ac', '2'], df);
+          });
+        }
+      }
+      const gopts = { ass: ass.length ? ass : null, res: job.res, mus: st.mus, snd: snd2, zm: st.zm || [], sfx };
       // 1.95.26: one part of the edit (only its picture or only its sound), with only the files it needs
       const passArgs = (g) => {
         const a = ['-v', 'error', '-y'];
@@ -6365,13 +6566,41 @@
           const m = q.idx < used.length ? st.media[used[q.idx]] : null;
           if (m && m.image) a.push('-loop', '1', '-framerate', String(FPS));
           if (q.ss) a.push('-ss', String(q.ss));
-          a.push('-i', m ? m.path : sfx[q.idx - used.length].file);
+          const x = q.idx < used.length + sfx.length ? null : extra[q.idx - used.length - sfx.length];
+          if (x) a.push(...x.pre);
+          a.push('-i', m ? m.path : x ? x.file : sfx[q.idx - used.length].file);
         });
         const gf = path.join(os.tmpdir(), 'amh_edit_' + Date.now() + '_' + (++nid) + '.txt');
         fs.writeFileSync(gf, g.graph, { encoding: 'utf8' }); made.push(gf);
         return a.concat(['-/filter_complex', gf, '-map', '[' + g.out + ']', '-t', String(g.duration)]);
       };
       const part = (o) => E.editGraph(st.clips, info, f, FPS, st.ovl || [], Object.assign({}, gopts, o));
+      const goal = E.LOUD[snd2.loud];
+      if (goal && hasSound && kind !== 'alpha') {
+        // twice: what it has, then what is left after the peaks are held down
+        prepped = true;
+        const hear = () => new Promise((resolve) => {
+          const a = passArgs(E.editGraph(st.clips, info, f, FPS, st.ovl || [], Object.assign({}, gopts, { only: 'a', many: true, ass: null, snd: Object.assign({}, snd2, { measure: true }) })));
+          a[a.indexOf('error')] = 'info';
+          const p = execFile(FFMPEG, ['-hide_banner', '-nostats'].concat(a, ['-f', 'null', '-']), Object.assign({ timeout: 30 * 60 * 1000, maxBuffer: 16 * 1024 * 1024 }, cwd ? { cwd } : {}), (err, so, se) => {
+            ctl.kill = null;
+            const q = String(se || '').match(/I:\s+(-?[0-9.]+) LUFS/g);
+            const v = q ? parseFloat(q[q.length - 1].replace(/^[^-0-9]*/, '')) : NaN;
+            resolve(!err && isFinite(v) && v > -60 ? v : null);
+          });
+          ctl.kill = () => { ctl.stopped = true; try { p.kill(); } catch (e) {} };
+        });
+        const i1 = await hear();
+        if (ctl.stopped) throw new Error('stopped');
+        prepSay(0.85);
+        if (i1 != null) {
+          snd2.gain = Math.max(-40, Math.min(30, goal - i1));
+          const i2 = await hear();
+          if (ctl.stopped) throw new Error('stopped');
+          if (i2 != null) snd2.gain = Math.max(-40, Math.min(30, snd2.gain + Math.max(-3, Math.min(4, goal - i2))));
+        }
+      }
+      if (prepped && onProgress) { const say = onProgress; onProgress = (x) => say(x >= 1 ? 1 : prepTop + (1 - prepTop) * x); }
       if (audioOnly) {
         await runFfmpeg(passArgs(part({ only: 'a' })).concat(E.encoderArgs(job.enc || 'libx264', job.q, Math.min(W, H), kind, FPS), ['-progress', 'pipe:1', '-nostats', out]), cwd, tot, onProgress, ctl);
         if (!fs.existsSync(out)) throw new Error('no file');
@@ -6428,6 +6657,7 @@
         const a = ['-v', 'error', '-y'];
         used.forEach((id) => { if (st.media[id].image) a.push('-loop', '1', '-framerate', String(FPS)); a.push('-i', st.media[id].path); });
         sfx.forEach((x) => a.push('-i', x.file));
+        extra.forEach((x) => a.push(...x.pre, '-i', x.file));
         // sound only: the picture is built by the same graph, then dropped
         const graph = audioOnly ? g.graph + ';[v]nullsink' : g.graph;
         if (graph.length > 6000) {
