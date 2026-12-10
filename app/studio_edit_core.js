@@ -2294,7 +2294,7 @@
       const L = ovLook(o), d = ovLen(o), ad = Math.min(L.ad, d / 2);
       const slide = (a) => ['left', 'right', 'up', 'down'].indexOf(a) >= 0;
       if (o.sfx && o.sfx !== 'auto') { add(Number(o.start) || 0, sfxPick(o.sfx, null)); return; }
-      if (slide(L.ain)) add(Number(o.start) || 0, 'whoosh', 0.9);
+      if (slide(L.ain)) add(Number(o.start) || 0, 'whoosh', 0.9); else if (L.ain === 'pop') add(Number(o.start) || 0, 'pop', 0.7);
       if (slide(L.aout)) add((Number(o.start) || 0) + d - ad, 'whoosh', 0.7);
     });
     (st.txt || []).forEach((t) => {
@@ -2484,7 +2484,10 @@
   // mot (motion inside it: 'none' | 'in' | 'out' | 'pan'). The preview
   // (ovBox / ovAnim) and the export (ovChain / ovPos) use the same numbers.
   const OV_LAYOUTS = ['free', 'full', 'whole', 'blur', 'pip', 'top', 'bottom'];
-  const OV_ANIMS = ['none', 'fade', 'left', 'right', 'up', 'down'];
+  const OV_ANIMS = ['none', 'fade', 'left', 'right', 'up', 'down', 'pop', 'zoom'];      // 1.95.29: pop (springs up), zoom (settles in from a little bigger)
+  // how a layout comes in and goes when the editor did not choose
+  const OV_AUTO = { full: ['zoom', 'fade'], blur: ['zoom', 'fade'], whole: ['fade', 'fade'], pip: ['pop', 'pop'], top: ['down', 'down'], bottom: ['up', 'up'], free: ['fade', 'fade'] };
+  const OV_SHAPES = ['sharp', 'round', 'circle'];
   const OV_MOTION = ['none', 'in', 'out', 'pan'];
   const evenN = (x) => Math.max(2, Math.round(x / 2) * 2);
   function ovLook(o) {
@@ -2498,6 +2501,8 @@
       aout: OV_ANIMS.indexOf(o.aout) >= 0 ? o.aout : 'none',
       ad: Math.max(0.1, Math.min(1.2, Number(o.ad) || 0.35)),
       mot: OV_MOTION.indexOf(o.mot) >= 0 ? o.mot : 'none',
+      shape: (layout === 'pip' || layout === 'free') && OV_SHAPES.indexOf(o.shape) >= 0 ? (o.shape === 'circle' && layout !== 'pip' ? 'round' : o.shape) : 'sharp',
+      shadow: (layout === 'pip' || layout === 'free') && !!o.shadow,
     };
   }
   // where it sits: { x, y, w, h, fit ('fill' | 'cover' | 'contain' | 'blur'), b (border px) }
@@ -2512,6 +2517,7 @@
     const mw = (m && m.w) || 16, mh = (m && m.h) || 9;
     let w = evenN(L.size * Math.min(W, H * 1.2)), h = evenN(w * mh / mw);
     if (h > H * 0.6) { h = evenN(H * 0.6); w = evenN(h * mw / mh); }
+    if (L.shape === 'circle') w = h = evenN(L.size * Math.min(W, H) * 0.95);
     const b = L.border === 'none' ? 0 : Math.max(2, Math.round(Math.min(W, H) * 0.006));
     const mg = Math.round(Math.min(W, H) * 0.04);
     const x = L.corner.charAt(1) === 'l' ? mg + b : W - mg - b - w;
@@ -2525,7 +2531,65 @@
     return dir === 'left' ? [-(box.x + box.w + b), 0] : dir === 'right' ? [W - box.x + b, 0]
       : dir === 'up' ? [0, H - box.y + b] : dir === 'down' ? [0, -(box.y + box.h + b)] : [0, 0];
   }
-  // at edit time t: { dx, dy (px), a (0-1), z, fx (motion inside, 0-1) }
+  // the round corners (px) and the room its shadow needs around it (px)
+  function ovCard(o, box) {
+    const L = ovLook(o), q = Math.min(box.w, box.h);
+    const r = L.shape === 'circle' ? q / 2 : L.shape === 'round' ? Math.round(q * 0.09) : 0;
+    const sh = L.shadow ? Math.round(q * 0.1) + 4 : 0;
+    return { r, sh, on: r > 0 || sh > 0 };
+  }
+  const OV_BACK = (u) => 1 + 2.2 * Math.pow(u - 1, 3) + 1.2 * Math.pow(u - 1, 2);
+  // how big it is while it comes in / goes (1 = as placed)
+  function ovScale(L, ui, uo) {
+    let s = 1;
+    if (L.ain === 'pop') s *= 0.55 + 0.45 * OV_BACK(ui); else if (L.ain === 'zoom') s *= 1.22 - 0.22 * outC(ui);
+    if (L.aout === 'pop') s *= 1 - 0.35 * inC(uo); else if (L.aout === 'zoom') s *= 1 + 0.22 * inC(uo);
+    return s;
+  }
+  function ovScaleX(L, s, d, ad) {
+    const up = 'clip((t-' + s + ')/' + ad + ',0,1)', un = 'clip((t-' + r3(s + d - ad) + ')/' + ad + ',0,1)', e = [];
+    if (L.ain === 'pop') e.push('(0.55+0.45*(1+2.2*pow(' + up + '-1,3)+1.2*pow(' + up + '-1,2)))'); else if (L.ain === 'zoom') e.push('(1+0.22*pow(1-' + up + ',3))');
+    if (L.aout === 'pop') e.push('(1-0.35*pow(' + un + ',3))'); else if (L.aout === 'zoom') e.push('(1+0.22*pow(' + un + ',3))');
+    return e.length ? e.join('*') : null;
+  }
+  // A half-screen B-roll hid half of the speaker. With o.spk (where the face
+  // is, 0-1 of the height) the main picture glides so that the face is in the
+  // middle of the other half. -> how far the picture is moved down, px
+  function spkMove(o, t, H) {
+    const q = spkOf(o, H);
+    if (!q) return 0;
+    const L = ovLook(o), s = Number(o.start) || 0, d = ovLen(o), ad = Math.min(L.ad, d / 2);
+    if (t < s || t > s + d) return 0;
+    const ui = L.ain === 'none' ? 1 : Math.max(0, Math.min(1, (t - s) / ad)), uo = L.aout === 'none' ? 0 : Math.max(0, Math.min(1, (t - (s + d - ad)) / ad));
+    return (q.y0 - q.y1) * outC(ui) * (1 - inC(uo));
+  }
+  function spkOf(o, H) {
+    const L = ovLook(o);
+    if (o.spk == null || (L.layout !== 'top' && L.layout !== 'bottom') || moOf(o)) return null;
+    // the two pictures glide as one: only with the matching slide (or a cut),
+    // else the edge of the moved picture would show
+    const go = ['none', L.layout === 'top' ? 'down' : 'up'];
+    if (go.indexOf(L.ain) < 0 || go.indexOf(L.aout) < 0) return null;
+    const hh = evenN(H / 2), y0 = L.layout === 'top' ? H - hh : 0;
+    const y1 = Math.round(Math.max(0, Math.min(H - hh, Number(o.spk) * H - hh * 0.45)));
+    return { hh, y0, y1 };
+  }
+  // the corner for a small picture: the one that covers the least of the face
+  // ({ fx, fy, h: its height, 0-1 of the canvas }); the top ones first (the
+  // captions are at the bottom)
+  function pipCorner(o, m, W, H, f) {
+    if (!f) return null;
+    const fh = (f.h || 0.25) * H * 1.15, fw = fh * 0.85, x1 = f.fx * W - fw / 2, y1 = f.fy * H - fh * 0.45;
+    let best = null, least = Infinity;
+    ['tr', 'tl', 'br', 'bl'].forEach((c, i) => {
+      const b = ovBox(Object.assign({}, o, { corner: c }), m, W, H);
+      const ow = Math.min(b.x + b.w, x1 + fw) - Math.max(b.x, x1), oh = Math.min(b.y + b.h, y1 + fh) - Math.max(b.y, y1);
+      const cost = (ow > 0 && oh > 0 ? ow * oh : 0) + i * W * H * (i > 1 ? 0.012 : 0.0005);
+      if (cost < least) { least = cost; best = c; }
+    });
+    return best;
+  }
+  // at edit time t: { dx, dy (px), a (0-1), s (size), z, fx (motion inside, 0-1) }
   function ovAnim(o, t, box, W, H) {
     const L = ovLook(o), s = Number(o.start) || 0, d = ovLen(o);
     const ad = Math.min(L.ad, d / 2);
@@ -2534,10 +2598,15 @@
     const moving = !!moOf(o);           // 1.84: Start -> End replaces the slides
     if (L.ain === 'fade') a *= outC(ui); else if (L.ain !== 'none' && !moving) { const v = ovSlide(L.ain, box, W, H); dx += v[0] * (1 - outC(ui)); dy += v[1] * (1 - outC(ui)); }
     if (L.aout === 'fade') a *= 1 - inC(uo); else if (L.aout !== 'none' && !moving) { const v = ovSlide(L.aout, box, W, H); dx += v[0] * inC(uo); dy += v[1] * inC(uo); }
+    if (!moving || L.ain === 'pop' || L.ain === 'zoom') {
+      if (L.ain === 'pop') a *= Math.min(1, ui * 2.5); else if (L.ain === 'zoom') a *= ui;
+    }
+    if (L.aout === 'pop' || L.aout === 'zoom') a *= 1 - uo;
+    const sc = moving ? 1 : ovScale(L, ui, uo);
     const p = d > 0 ? Math.max(0, Math.min(1, (t - s) / d)) : 0, e = (1 - Math.cos(Math.PI * p)) / 2;
     const z = Math.max(1, L.mot === 'in' ? 1 + 0.15 * e : L.mot === 'out' ? 1.15 - 0.15 * e : L.mot === 'pan' ? 1.15 : 1);
     const fx = L.mot === 'pan' ? 0.3 + 0.4 * e : 0.5;
-    return { dx, dy, a, z, fx };
+    return { dx, dy, a, s: sc, z, fx };
   }
   // the export: the overlay's own filters (after trim / setpts / fps) and its place
   function ovChain(o, m, W, H, fps, k) {
@@ -2557,14 +2626,16 @@
       steps.push('perspective=x0=\'' + left + '\':y0=\'' + top + '\':x1=\'' + right + '\':y1=\'' + top + '\':x2=\'' + left + '\':y2=\'' + bottom +
         '\':x3=\'' + right + '\':y3=\'' + bottom + '\':interpolation=cubic:eval=frame');
     }
+    const inner = steps.length;                 // the picture itself: before the border and the fades
     if (box.b) steps.push('pad=iw+' + 2 * box.b + ':ih+' + 2 * box.b + ':' + box.b + ':' + box.b + ':color=' + (L.border === 'black' ? 'black' : 'white'));
     steps.push('setsar=1', 'format=yuva420p');
     const op = o.opacity == null ? 1 : Number(o.opacity);
     if (op < 1) steps.push('colorchannelmixer=aa=' + op);
     const ad = r3(Math.min(L.ad, d / 2));
-    if (L.ain === 'fade') steps.push('fade=t=in:st=' + s + ':d=' + ad + ':alpha=1');
-    if (L.aout === 'fade') steps.push('fade=t=out:st=' + r3(s + d - ad) + ':d=' + ad + ':alpha=1');
-    return { box, steps, blur: box.fit === 'blur' };
+    const first = { fade: ad, pop: r3(ad * 0.4), zoom: ad }[L.ain], last = { fade: ad, pop: ad, zoom: ad }[L.aout];
+    if (first) steps.push('fade=t=in:st=' + s + ':d=' + first + ':alpha=1');
+    if (last) steps.push('fade=t=out:st=' + r3(s + d - last) + ':d=' + last + ':alpha=1');
+    return { box, steps, inner, blur: box.fit === 'blur' };
   }
   // ── 🎬 Start → End motion (1.84) ───────────────────────────────────────
   // No keyframes: an overlay's look at its START and at its END, and the
@@ -2641,8 +2712,9 @@
     const L = ovLook(o), s = Number(o.start) || 0, d = ovLen(o), ad = r3(Math.min(L.ad, d / 2));
     const ui = 'clip((t-' + s + ')/' + ad + ',0,1)', uo = 'clip((t-' + r3(s + d - ad) + ')/' + ad + ',0,1)';
     let x = String(box.x - box.b), y = String(box.y - box.b);
-    if (L.ain !== 'none' && L.ain !== 'fade') { const v = ovSlide(L.ain, box, W, H); if (v[0]) x += '+' + v[0] + '*pow(1-' + ui + ',3)'; if (v[1]) y += '+' + v[1] + '*pow(1-' + ui + ',3)'; }
-    if (L.aout !== 'none' && L.aout !== 'fade') { const v = ovSlide(L.aout, box, W, H); if (v[0]) x += '+' + v[0] + '*pow(' + uo + ',3)'; if (v[1]) y += '+' + v[1] + '*pow(' + uo + ',3)'; }
+    const still = ['none', 'fade', 'pop', 'zoom'];
+    if (still.indexOf(L.ain) < 0) { const v = ovSlide(L.ain, box, W, H); if (v[0]) x += '+' + v[0] + '*pow(1-' + ui + ',3)'; if (v[1]) y += '+' + v[1] + '*pow(1-' + ui + ',3)'; }
+    if (still.indexOf(L.aout) < 0) { const v = ovSlide(L.aout, box, W, H); if (v[0]) x += '+' + v[0] + '*pow(' + uo + ',3)'; if (v[1]) y += '+' + v[1] + '*pow(' + uo + ',3)'; }
     return { x, y };
   }
 
@@ -3247,15 +3319,46 @@
         const LK = ovLook(o);
         let px = p.x, py = p.y;
         const moving = moOf(o) && ovBox(o, m, W, H).fit !== 'blur';
+        const card = ovCard(o, ovBox(o, m, W, H));
+        // 1.95.29: round corners and a shadow - the picture on a card drawn
+        // once (its first frame, repeated); starts at 0 s
+        const onCard = (ch, o2, out) => {
+          const b = ch.box, M = card.sh, bd = b.b, uw = b.w + 2 * (bd + M), uh = b.h + 2 * (bd + M), nf = Math.ceil(d * fps) + 2;
+          const sdf = (w, h, r, cx, cy) => {
+            const qx = '(abs(X+0.5-' + cx + ')-' + r3(w / 2 - r) + ')', qy = '(abs(Y+0.5-' + cy + ')-' + r3(h / 2 - r) + ')';
+            return '(hypot(max(' + qx + ',0),max(' + qy + ',0))+min(max(' + qx + ',' + qy + '),0)-' + r3(r) + ')';
+          };
+          const once = ",loop=loop=-1:size=1:start=0,setpts=N/" + fps + '/TB,trim=end_frame=' + nf;
+          const R = card.r ? card.r + bd : 0, edge = LK.border === 'black' ? 0 : 255;
+          parts.push(src + ',setpts=PTS-STARTPTS,fps=' + fps + (ch.inner ? ',' + ch.steps.slice(0, ch.inner).join(',') : '') + ',setsar=1,format=yuva444p[oq' + k + ']');
+          parts.push('color=c=black:s=' + b.w + 'x' + b.h + ':r=' + fps + ':d=' + r3(2 / fps) + ",trim=end_frame=1,format=gray,geq=lum='255*clip(0.5-" + sdf(b.w, b.h, card.r, b.w / 2, b.h / 2) + ",0,1)'" + once + '[ok' + k + ']');
+          parts.push('[oq' + k + '][ok' + k + ']alphamerge[oe' + k + ']');
+          const face = sdf(b.w + 2 * bd, b.h + 2 * bd, R, uw / 2, uh / 2), dark = sdf(b.w + 2 * bd, b.h + 2 * bd, R, uw / 2, uh / 2 + M * 0.3);
+          const cover = bd ? 'clip(0.5-' + face + ',0,1)' : '0';
+          const A = M ? 'max(' + cover + ',0.5*pow(clip(1-max(0,' + dark + ')/' + r3(M * 0.95) + ',0,1),2))' : cover;
+          const col = "'" + edge + '*' + cover + "'";
+          parts.push('color=c=black:s=' + uw + 'x' + uh + ':r=' + fps + ':d=' + r3(2 / fps) + ',trim=end_frame=1,format=rgba,geq=r=' + col + ':g=' + col + ':b=' + col + ":a='255*" + A + "'" + once + ',format=yuva444p[od' + k + ']');
+          parts.push('[od' + k + '][oe' + k + ']overlay=' + (M + bd) + ':' + (M + bd) + ':format=auto:shortest=1,format=yuva444p' + (ch.steps.slice(ch.inner).filter((x) => !/^pad=|^setsar|^format/.test(x)).map((x) => ',' + x).join('')) + out);
+        };
+        // the speaker glides into the free half of the picture
+        const spk = spkOf(o, H);
+        if (spk) {
+          const ad = r3(Math.min(LK.ad, d / 2)), y = (spk.y0 - spk.y1) +
+            (LK.ain === 'none' ? '' : '*(1-pow(1-clip((t-' + o.start + ')/' + ad + ',0,1),3))') + (LK.aout === 'none' ? '' : '*(1-pow(clip((t-' + r3(o.start + d - ad) + ')/' + ad + ',0,1),3))');
+          parts.push('[' + base + ']split[ya' + k + '][yb' + k + ']');
+          parts.push('[ya' + k + '][yb' + k + "]overlay=0:'" + y + "':enable='between(t," + o.start + ',' + r3(o.start + d) + ")'[yd" + k + ']');
+          base = 'yd' + k;
+        }
         if (moving) {
           // 🎬 Start -> End (1.84): the overlay's own look (from 0 s), on a
           // frame-sized transparent canvas, moved per frame, then placed at
           // its start on the edit
           const o2 = Object.assign({}, o, { out: r3(o.in + d), start: 0 });
           const ch = ovChain(o2, m, W, H, fps, k);
-          const bx = ch.box.x - ch.box.b, by = ch.box.y - ch.box.b;
+          const bx = ch.box.x - ch.box.b - card.sh, by = ch.box.y - ch.box.b - card.sh;
           const cx = ch.box.x + ch.box.w / 2, cy = ch.box.y + ch.box.h / 2;
-          parts.push(src + ',setpts=PTS-STARTPTS,fps=' + fps + ',' + ch.steps.join(',') + '[om' + k + ']');
+          if (card.on) onCard(ch, o2, '[om' + k + ']');
+          else parts.push(src + ',setpts=PTS-STARTPTS,fps=' + fps + ',' + ch.steps.join(',') + '[om' + k + ']');
           parts.push('color=c=black@0.0:s=' + W + 'x' + H + ':r=' + fps + ':d=' + r3(d) + ',format=yuva444p[oc' + k + ']');
           // a 2 px transparent edge: the move repeats the frame's outer
           // pixels, and a picture touching the edge would smear across
@@ -3263,7 +3366,7 @@
             'drawbox=x=0:y=0:w=iw:h=ih:t=2:color=black@0.0:replace=1,' +
             moPerspective(o, W, H, fps, d, cx, cy) + ',setpts=PTS+' + o.start + '/TB[o' + k + ']');
           px = 0; py = 0;
-        } else if (LK.layout === 'free' && LK.ain === 'none' && LK.aout === 'none' && LK.mot === 'none') {
+        } else if (LK.layout === 'free' && LK.ain === 'none' && LK.aout === 'none' && LK.mot === 'none' && !card.on) {
           parts.push(src + ',setpts=PTS-STARTPTS+' + o.start + '/TB,fps=' + fps + ',scale=' + p.sw + ':' + p.sh + ',setsar=1,format=yuva420p' +
             (op < 1 ? ',colorchannelmixer=aa=' + op : '') + '[o' + k + ']');
         } else {
@@ -3271,15 +3374,20 @@
           const o2 = Object.assign({}, o, { out: r3(o.in + d) });
           const ch = ovChain(o2, m, W, H, fps, k);
           const head = src + ',setpts=PTS-STARTPTS+' + o.start + '/TB,fps=' + fps;
-          if (ch.blur) {
+          const sx = ovScaleX(LK, o.start, d, r3(Math.min(LK.ad, d / 2)));
+          const grow = sx ? ",scale=w='2*trunc(iw*if(isnan(t),1," + sx + ")/2)':h='2*trunc(ih*if(isnan(t),1," + sx + ")/2)':eval=frame" : '';
+          if (card.on) onCard(ovChain(Object.assign({}, o2, { start: 0 }), m, W, H, fps, k), o2, ',setpts=PTS+' + o.start + '/TB' + grow + '[o' + k + ']');
+          else if (ch.blur) {
             const bw = ch.box.w, bh = ch.box.h;
             parts.push(head + ',split=2[ob' + k + '][of' + k + ']');
             parts.push('[ob' + k + ']scale=' + bw + ':' + bh + ':force_original_aspect_ratio=increase,crop=' + bw + ':' + bh + ',boxblur=24:2[obb' + k + ']');
             parts.push('[of' + k + ']scale=' + bw + ':' + bh + ':force_original_aspect_ratio=decrease:force_divisible_by=2[off' + k + ']');
-            parts.push('[obb' + k + '][off' + k + ']overlay=(W-w)/2:(H-h)/2,' + ch.steps.join(',') + '[o' + k + ']');
-          } else parts.push(head + ',' + ch.steps.join(',') + '[o' + k + ']');
+            parts.push('[obb' + k + '][off' + k + ']overlay=(W-w)/2:(H-h)/2,' + ch.steps.join(',') + grow + '[o' + k + ']');
+          } else parts.push(head + ',' + ch.steps.join(',') + grow + '[o' + k + ']');
           const pos = ovPos(o2, ch.box, W, H);
-          px = "'" + pos.x + "'"; py = "'" + pos.y + "'";
+          // it grows about its own middle
+          const mid = (n) => (sx ? '+' + n / 2 + '-trunc(' + n + '*' + sx + '/2)' : '');
+          px = "'" + pos.x + (card.sh ? '-' + card.sh : '') + mid(ch.box.w + 2 * (ch.box.b + card.sh)) + "'"; py = "'" + pos.y + (card.sh ? '-' + card.sh : '') + mid(ch.box.h + 2 * (ch.box.b + card.sh)) + "'";
         }
         parts.push('[' + base + '][o' + k + ']overlay=' + px + ':' + py + ":enable='between(t," + o.start + ',' + r3(o.start + d) + ")':eof_action=pass" +
           (k === list.length - 1 ? ',format=yuv420p' : '') + '[' + next + ']');
@@ -3317,7 +3425,7 @@
     MIX_BUSES, MIX_EQ, MIX_PRESETS, stripOf, mixOf, mixerOn, compParams, panGains, stripChain,
     PRESETS, presetFor, GPU_ENCODERS, encoderArgs, rateCap, autoRes, eta, EXPORT_KINDS, KIND_NEEDS, HEVC_GPU, sizeEstimate,
     MO_EASES, MO_PRESETS, moOf, moAt, moEase, moPreset, moPerspective,
-    speedOf: sp, clipLen, cropOf, rotOf, tiltOf, picOn, picDims, tiltScale, picFilter, picCss, cropToFile, cropToView, RAMPS, rampPieces, unRamp, trackedState, SFX, SFX_LEN, SFX_LEAD, sfxEvents, RF_PACE, rfWindow, rfTrack, rfAt, rfPlace, rfExpr, rfOn, TEMPLATES, TPL_GROUPS, HOLIDAYS, TPL_SPEED, tplOf, tplLayers, tplState, tplAss, wipeX, setMeasure, tplFade: fadeOut, OV_LAYOUTS, OV_ANIMS, OV_MOTION, ovLook, ovBox, ovAnim, ovChain, ovPos, ZOOM_STYLES, ZOOM_SPEED, ZOOM_DEFAULT, zoomEnv, zoomRect, zoomExprs, zoomFilter, TRANSITIONS, TR_LEN, TR_WAYS, trWay, trMove, trCam, trDur, atempo, LOOKS, colorMatrix, colorOn, colorFilter,
+    speedOf: sp, clipLen, cropOf, rotOf, tiltOf, picOn, picDims, tiltScale, picFilter, picCss, cropToFile, cropToView, RAMPS, rampPieces, unRamp, trackedState, SFX, SFX_LEN, SFX_LEAD, sfxEvents, RF_PACE, rfWindow, rfTrack, rfAt, rfPlace, rfExpr, rfOn, TEMPLATES, TPL_GROUPS, HOLIDAYS, TPL_SPEED, tplOf, tplLayers, tplState, tplAss, wipeX, setMeasure, tplFade: fadeOut, OV_LAYOUTS, OV_ANIMS, OV_AUTO, OV_SHAPES, ovCard, spkMove, pipCorner, OV_MOTION, ovLook, ovBox, ovAnim, ovChain, ovPos, ZOOM_STYLES, ZOOM_SPEED, ZOOM_DEFAULT, zoomEnv, zoomRect, zoomExprs, zoomFilter, TRANSITIONS, TR_LEN, TR_WAYS, trWay, trMove, trCam, trDur, atempo, LOOKS, colorMatrix, colorOn, colorFilter,
     HSL_BANDS, GRADE_N, PRO_LOOKS, gradeOf, proOn, basicOn, parseCube, setLut, sampleCube, curveFn, wheelRgb, gradeFn, gradeLut, cubeText, gradeKey, gradeFiles };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AmhEdit = api;

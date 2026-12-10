@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.28';
+const APP_VERSION = '1.95.29';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.29': {
+    banner: {
+      am: '⬆ 🎞 B-roll አሁን እንደ ባለሙያ ይገባል፣ ቦታውንም ራሱ ይመርጣል። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ 🎞 B-roll now comes in like a professional’s and finds its own place — your license stays the same.',
+    },
+    items: [
+      { am: '✦ ብቅ እና ቀርቦ — አዲስ አገባቦች', en: '✦ Pop and Zoom — smoother ways to come in' },
+      { am: '▢ ክብ ጥግ፣ ክብ ቅርፅ እና ጥላ', en: '▢ Rounded corners, a circle, and a shadow' },
+      { am: '🎯 ትንሹ መስኮት የተናጋሪውን ፊት አይሸፍንም', en: '🎯 The small picture keeps off the speaker’s face' },
+      { am: '◫ በግማሽ ገጽ ላይ ተናጋሪው ወደ ባዶው ግማሽ ይንሸራተታል', en: '◫ With a half-screen B-roll, the speaker glides into the free half' },
+    ],
+  },
   '1.95.28': {
     banner: {
       am: '⬆ ⧓ የስቱዲዮ ሽግግሮች አሁን እንደ ባለሙያ ናቸው። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
