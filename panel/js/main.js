@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.23';
+const APP_VERSION = '1.95.24';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.24': {
+    banner: {
+      am: '⬆ 🎥 አዲስ በስቱዲዮ፦ በ2 ወይም 3 ካሜራ የተቀረጸ ንግግር በአንድ ጠቅታ ይቀናበራል። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ 🎥 New in the Studio: a talk filmed by 2 or 3 cameras, edited in one click — your license stays the same.',
+    },
+    items: [
+      { am: '🎥 ፖድካስት ወይም ቃለ መጠይቅ በ2 ወይም 3 ካሜራ? በስቱዲዮ 📁 ሚዲያ ውስጥ «ካሜራዎቹን አቀናብር» ይጫኑ', en: '🎥 A podcast or interview with 2 or 3 cameras? In the Studio’s 📁 Media, press “Switch the cameras for me”' },
+      { am: '🔊 ቪዲዮዎቹን በድምፃቸው ያዛምዳል፤ ጥርት ያለውን ድምፅ ይመርጣል', en: '🔊 It lines the videos up by their sound and keeps the clearest sound' },
+      { am: '🗣 የሚናገረውን ሰው ካሜራ ያሳያል — ረጋ ያለ፣ መደበኛ ወይም ፈጣን ይምረጡ', en: '🗣 It shows the camera of whoever speaks — choose Calm, Normal or Quick' },
+      { am: '✋ የአንዱን ክፍል ካሜራ በ⚙ ክሊፕ ይቀይሩ፤ ↶ ሁሉንም ይመልሳል', en: '✋ Change one shot’s camera in ⚙ Clip; ↶ undoes it all' },
+    ],
+  },
   '1.95.23': {
     banner: {
       am: '⬆ 💬 የእገዛ አድራሻችን ተቀይሯል — አዲሱ @AmharicCaptionPro ነው። ፈቃድዎ እንደቀድሞው ይቀጥላል።',

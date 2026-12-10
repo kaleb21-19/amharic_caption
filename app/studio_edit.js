@@ -297,7 +297,7 @@
   }
   const usedIn = (st) => {
     const ids = [];
-    (st.clips || []).concat(st.ovl || [], st.mus || []).forEach((c) => { if (c.m && ids.indexOf(c.m) < 0) ids.push(c.m); });
+    (st.clips || []).concat(st.ovl || [], st.mus || []).forEach((c) => { if (c.m && ids.indexOf(c.m) < 0) ids.push(c.m); if (c.cam && ids.indexOf(c.cam.m) < 0) ids.push(c.cam.m); });
     return ids;
   };
   // the files this edit uses that are not there
@@ -332,6 +332,7 @@
     const v = V();
     if (v && back.indexOf(v.dataset.m) >= 0) { v.dataset.m = ''; v.removeAttribute('src'); }
     ovl.forEach((o) => { if (back.indexOf(o.m) >= 0 && OVEL[o.id]) { OVEL[o.id].remove(); delete OVEL[o.id]; } });
+    back.forEach((k) => { if (CAMEL[k]) { untwin(CAMEL[k]); CAMEL[k].remove(); delete CAMEL[k]; } });
     checkFiles();
     log('📂 ' + tx('ተገኘ፦ ', 'Found: ') + back.map((k) => media[k].name).join(', '));
     renderMedia(); drawSoon(); ST.saveSoon();
@@ -715,6 +716,8 @@
       cur += 1;
       if (handover(n)) { frame(); tick(true); requestAnimationFrame(loop); return; }
       if (v.dataset.m !== n.m) { ensureSrc(n.m).then(() => { try { v.currentTime = n.in; v.playbackRate = E.speedOf(n) * SHUTTLE; } catch (e) {} if (playing) v.play().catch(() => {}); }); }
+      // (1.95.24: the same shot going on - a camera change, a plain split - just plays on, also on a slow PC)
+      else if (Math.abs(n.in - c.out) < 0.06 && v.currentTime >= n.in - 0.06 && v.currentTime < n.out) { /* plays on */ }
       else if (Math.abs(v.currentTime - n.in) > 0.06) { try { v.currentTime = n.in; } catch (e) {} }
       try { v.playbackRate = E.speedOf(n) * SHUTTLE; } catch (e) {}
       frame();
@@ -767,12 +770,12 @@
     if (cv.style.display) cv.style.display = '';
   }
   function syncBg() {
-    drawBg(mainBg, V(), L()[cur] || L()[0]);
+    drawBg(mainBg, mainEl(), pic(L()[cur] || L()[0]));
     drawBg(mainBgB, vB, vB.style.display !== 'none' ? vB._clip : null);
   }
   // the blurred backs follow their clip's part of a transition
   function bgFx(eA, eB, type, prog, W) {
-    const v = V();
+    const v = mainEl();
     const bA = eA === v ? mainBg : mainBgB, bB = eB === v ? mainBg : mainBgB;
     const SC = ' scale(1.08)';
     [bA, bB].forEach((b) => { b.style.opacity = ''; b.style.transform = ''; b.style.clipPath = ''; });
@@ -788,12 +791,80 @@
   const vB = document.createElement('video');           // the other clip, during a transition
   vB.className = 'ed-vb'; vB.muted = true; vB.playsInline = true; vB.preload = 'auto'; vB.style.display = 'none';
   mainLayer.appendChild(vB);
+  // 🎥 1.95.24 several cameras: the picture of another camera over the main
+  // player (which keeps playing: it is the sound and the clock). One muted
+  // player for each camera, kept in step with the sound's player.
+  const CAMEL = {};
+  const pic = (c) => (c && c.cam ? E.picClip(c, media) : c);
+  function camEl(id) {
+    let e = CAMEL[id];
+    if (e) return e;
+    e = document.createElement('video');
+    e.className = 'ed-vb ed-cam'; e.muted = true; e.playsInline = true; e.preload = 'auto';
+    e.style.visibility = 'hidden';
+    e.dataset.m = id;
+    srcOf(e, id);
+    ['seeked', 'loadeddata'].forEach((ev) => e.addEventListener(ev, () => syncBg()));
+    mainLayer.insertBefore(e, vB);
+    CAMEL[id] = e;
+    return e;
+  }
+  // the player whose picture is on show now
+  function mainEl() {
+    const c = L()[cur] || L()[0], p = pic(c);
+    return p && p !== c ? camEl(p.m) : V();
+  }
+  // a camera's player to second `want`: playing with it, or waiting there
+  function camTo(e, want, rate, run) {
+    if (e.seeking) { if (run && e.paused) e.play().catch(() => {}); return; }
+    const d = e.currentTime - want;
+    if (!run) {
+      if (!e.paused) e.pause();
+      if (Math.abs(d) > 0.02) { try { e.currentTime = want; } catch (x) {} }
+      return;
+    }
+    let k = rate;
+    if (Math.abs(d) > 0.3) { try { e.currentTime = want + (e.paused ? 0 : 0.05); } catch (x) {} }
+    // a touch faster or slower until it is in step: never a jump, and few changes
+    else if (Math.abs(d) > 0.03 || (e._fix && d * e._fix > 0.008)) { e._fix = Math.sign(d); k = rate * (1 - e._fix * (Math.abs(d) > 0.12 ? 0.2 : 0.06)); }
+    else e._fix = 0;
+    try { if (Math.abs(e.playbackRate - k) > 0.004) e.playbackRate = k; } catch (x) {}
+    if (e.paused) e.play().catch(() => {});
+  }
+  let camShown = null;
+  function syncCam(t) {
+    const v = V(), LL = L(), c = LL[cur] || LL[0];
+    if (!v || !c) return;
+    const p = pic(c), id = p !== c ? p.m : null;
+    if (!id && !camShown && !Object.keys(CAMEL).length) return;
+    const k = E.speedOf(c), used = {};
+    const clock = playing && v.dataset.m === c.m && !v.seeking ? v.currentTime : c.in + Math.max(0, t - c.s) * k;
+    if (id) { used[id] = 1; camTo(camEl(id), clock + (p.in - c.in), k * SHUTTLE, playing); }
+    // the next shot's camera is already running (or waiting) a moment before
+    const n = playing ? LL[cur + 1] : null;
+    const pn = n ? pic(n) : null;
+    if (pn && pn !== n && !used[pn.m] && (c.out - clock) / k < 2) {
+      used[pn.m] = 1;
+      if (n.m === c.m && Math.abs(n.in - c.out) < 0.05) camTo(camEl(pn.m), Math.max(0, clock + (pn.in - n.in)), k * SHUTTLE, true);
+      else camTo(camEl(pn.m), pn.in, k, false);
+    }
+    const vis = id || !(media[c.m] && media[c.m].video) ? 'hidden' : '';
+    if (v.style.visibility !== vis) v.style.visibility = vis;
+    Object.keys(CAMEL).forEach((x) => {
+      const e = CAMEL[x];
+      if (!media[x]) { untwin(e); e.remove(); delete CAMEL[x]; return; }
+      const show = x === id ? '' : 'hidden';
+      if (e.style.visibility !== show) e.style.visibility = show;
+      if (!used[x] && !e.paused) e.pause();
+    });
+    camShown = id;
+  }
   // colour: the same matrix as the export, as an SVG filter (sRGB, like ffmpeg)
   const SVGNS = 'http://www.w3.org/2000/svg';
   const fsvg = document.createElementNS(SVGNS, 'svg');
   fsvg.setAttribute('width', '0'); fsvg.setAttribute('height', '0'); fsvg.style.position = 'absolute';
   const CFM = {};
-  ['A', 'B'].forEach((n) => {
+  ['A', 'B', 'C'].forEach((n) => {
     const f = document.createElementNS(SVGNS, 'filter');
     f.setAttribute('id', 'edcol' + n); f.setAttribute('color-interpolation-filters', 'sRGB');
     const m = document.createElementNS(SVGNS, 'feColorMatrix');
@@ -856,6 +927,7 @@
     T.cv.style.cssText = st.cssText;
     T.cv.style.filter = '';
     T.cv.style.opacity = st.opacity;
+    if (st.visibility === 'hidden') return;          // another camera is on show
     const dpr = window.devicePixelRatio || 1;
     const w = Math.max(2, Math.min(e.videoWidth || 1920, Math.round((parseFloat(st.width) || e.clientWidth || 2) * dpr)));
     const h = Math.max(2, Math.min(e.videoHeight || 1080, Math.round((parseFloat(st.height) || e.clientHeight || 2) * dpr)));
@@ -982,14 +1054,16 @@
     const c = L()[cur] || L()[0];
     const v = V();
     if (!v) return;
-    const m = c && media[c.m];
+    syncCam(time());
+    const m = c && media[pic(c).m];
     if (!m || !m.video) { v.style.visibility = 'hidden'; return; }
-    v.style.visibility = '';
+    if (pic(c) === c) v.style.visibility = '';
+    const me = mainEl();
     posMain(time());
     syncBg();
     syncClipVol();
     stage.classList.toggle('sel', !!sel && c.id === sel);
-    colorTo(v, 'A', c.col);
+    colorTo(me, me === v ? 'A' : 'C', c.col);
     syncTrans(time());
     syncZoom(time());
     syncOverlays(time());
@@ -1009,8 +1083,9 @@
   }
   // the main picture's place at edit time t (📱 framed clips follow their camera)
   function posMain(t) {
-    const v = V();
-    const c = L()[cur] || L()[0];
+    const c0 = L()[cur] || L()[0];
+    const v = mainEl();
+    const c = pic(c0);
     const m = c && media[c.m];
     if (!v || !m || !m.video) return;
     const { w: W, h: H } = E.canvasSize(fmt);
@@ -1316,7 +1391,7 @@
   const resetFx = (e) => { e.style.opacity = ''; e.style.clipPath = (e._pic && e._pic.clip) || ''; e.style.transform = (e._pic && e._pic.transform) || ''; e.style.zIndex = ''; };
   const withPic = (e, fx) => fx + (e._pic && e._pic.transform ? ' ' + e._pic.transform : '');
   function syncTrans(t) {
-    const v = V();
+    const v = mainEl();
     if (!v) return;
     const LL = L();
     let hit = null;
@@ -1327,7 +1402,7 @@
     if (!hit) {
       if (TRX) { TRX = null; syncClipVol(); }
       if (vB.style.display !== 'none') { vB.style.display = 'none'; if (!vB.paused) vB.pause(); }
-      resetFx(v); mainLayer.style.background = '';
+      resetFx(v); if (v !== V() && V()) resetFx(V()); mainLayer.style.background = '';
       bgFxOff();
       if (mainBgB.style.display !== 'none') mainBgB.style.display = 'none';
       return;
@@ -1335,10 +1410,10 @@
     const A = LL[hit.i - 1], B = LL[hit.i], cut = B.s, h = hit.d / 2;
     const prog = Math.max(0, Math.min(1, (t - (cut - h)) / hit.d));
     const showB = t < cut;                                 // vB shows the clip the main video is not showing
-    const oc = showB ? B : A;
+    const oc0 = showB ? B : A, oc = pic(oc0);
     const om = media[oc.m];
     if (!om) return;
-    const raw = showB ? B.in - (cut - t) * E.speedOf(B) : A.out + (t - cut) * E.speedOf(A);
+    const raw = showB ? oc.in - (cut - t) * E.speedOf(B) : oc.out + (t - cut) * E.speedOf(A);
     const want = showB ? Math.max(0, raw) : Math.min(om.dur || Infinity, raw);
     // 1.95.19: no footage there (the file starts / ends at the cut): a still
     // frame and no sound, as the export (tpad clone + silence) - it played the
@@ -1356,7 +1431,7 @@
     const eA = showB ? v : vB, eB = showB ? vB : v;      // outgoing, incoming
     // the sound: a constant-power cross-fade over the whole transition (as the export's qsin)
     const gOut = Math.cos(prog * Math.PI / 2), gIn = Math.sin(prog * Math.PI / 2);
-    TRX = { mv: showB ? gOut : gIn, cb: oc, mb: has ? (showB ? gIn : gOut) : 0 };
+    TRX = { mv: oc !== oc0 ? 1 : showB ? gOut : gIn, cb: oc, mb: oc !== oc0 ? 0 : has ? (showB ? gIn : gOut) : 0 };
     syncClipVol();
     resetFx(eA); resetFx(eB);
     const W = stageW();
@@ -1856,6 +1931,7 @@
   function tick(follow) {
     const t = time();
     syncSfx(t);
+    syncCam(t);
     if ((L()[cur] || {}).rf) posMain(t);
     syncBg();
     syncClipVol();
@@ -1998,14 +2074,15 @@
       ctx.fillStyle = isSel ? '#2a5f86' : '#1f4b6b';
       rr(x0 + 1, mainTop, Math.max(2, x1 - x0 - 2), MAIN, 5); ctx.fill();
       // 🎞 the clip's pictures, one tile after another, each the frame at its own time
-      const sp0 = STRIPS[c.m];
-      const sp = sp0 && sp0.img && media[c.m] && sp0.path === media[c.m].path ? sp0 : null;
+      const pc = pic(c);                                    // 🎥 the camera on show
+      const sp0 = STRIPS[pc.m];
+      const sp = sp0 && sp0.img && media[pc.m] && sp0.path === media[pc.m].path ? sp0 : null;
       if (sp) {
         ctx.save(); rr(x0 + 1, mainTop, Math.max(2, x1 - x0 - 2), MAIN, 5); ctx.clip();
         const dh = MAIN, dw = sp.fw * dh / sp.fh, k0 = E.speedOf(c);
         const first = Math.max(x0 + 1, Math.floor((0 - x0) / dw) * dw + x0);
         for (let x = first; x < Math.min(w, x1); x += dw) {
-          const srcT = c.in + (S.xToTime(x + dw / 2, view) - c.s) * k0;
+          const srcT = pc.in + (S.xToTime(x + dw / 2, view) - c.s) * k0;
           const k = E.stripTile(c.revOf ? (c.out - (srcT - c.in)) : srcT, sp.step, sp.n);
           ctx.drawImage(sp.img, (k % sp.cols) * sp.fw, Math.floor(k / sp.cols) * sp.fh, sp.fw, sp.fh, x, mainTop, dw, dh);
         }
@@ -2029,17 +2106,18 @@
           ctx.fillRect(x, bot - hh, 1, hh);
         }
       }
-      ctx.strokeStyle = isSel ? '#ffffff' : '#3d7fb0';
+      const camN = camNo(c);
+      ctx.strokeStyle = isSel ? '#ffffff' : camN > 1 ? CAMCOL[(camN - 2) % CAMCOL.length] : '#3d7fb0';
       ctx.lineWidth = isSel ? 2 : 1;
       rr(x0 + 1.5, mainTop + 0.5, Math.max(2, x1 - x0 - 3), MAIN - 1, 5); ctx.stroke();
       if (isSel) grips(x0, x1, mainTop, MAIN);
-      offMark(x0, x1, mainTop, MAIN, c.m);
+      offMark(x0, x1, mainTop, MAIN, OFFLINE[c.m] ? c.m : pc.m);
       const edgeHot = hover && hover.lane === 'main' && hover.id === c.id && hover.edge !== 'body';
       if (edgeHot) { ctx.fillStyle = '#ffffff'; ctx.fillRect(hover.edge === 'in' ? x0 + 1 : x1 - 4, mainTop, 3, MAIN); }
       if (x1 - x0 > 30) {
         ctx.save(); ctx.beginPath(); ctx.rect(x0 + 6, mainTop, x1 - x0 - 12, MAIN); ctx.clip();
         ctx.fillStyle = '#e6f2fa'; ctx.font = '600 11px "Segoe UI", sans-serif';
-        ctx.fillText((c.ramp ? '🎢 ' : '') + (c.revOf ? '⏪ ' : '') + (media[c.m] && media[c.m].made === 'freeze' ? '⏸ ' + tx('የቆመ ፍሬም', 'Frozen frame') : (media[c.m] ? media[c.m].name : '')) + '  ·  ' + S.fmtClock(c.e - c.s, true) + (E.speedOf(c) !== 1 ? '  ·  ' + E.speedOf(c) + '×' : '') + (E.colorOn(c.col) ? '  ·  🎨' : ''), x0 + 7, mainTop + 11);
+        ctx.fillText((camN ? '🎥 ' + camN + '  ' : '') + (c.ramp ? '🎢 ' : '') + (c.revOf ? '⏪ ' : '') + (media[c.m] && media[c.m].made === 'freeze' ? '⏸ ' + tx('የቆመ ፍሬም', 'Frozen frame') : (media[pc.m] ? media[pc.m].name : '')) + '  ·  ' + S.fmtClock(c.e - c.s, true) + (E.speedOf(c) !== 1 ? '  ·  ' + E.speedOf(c) + '×' : '') + (E.colorOn(c.col) ? '  ·  🎨' : ''), x0 + 7, mainTop + 11);
         ctx.restore();
       }
     });
@@ -2995,6 +3073,8 @@
     head.appendChild(btn('st-btn primary', '＋ ' + tx('ሚዲያ ያስገቡ', 'Import media'), '', importMedia));
     head.appendChild(el('span', 'st-note', tx('ወይም ቪዲዮ፣ ፎቶ ወይም ሙዚቃ ወደ መስኮቱ ይጎትቱ', 'or drop videos, photos or music onto the window')));
     mediaPane.appendChild(head);
+    const mc = camCard();
+    if (mc) mediaPane.appendChild(mc);
     const grid = el('div', 'ed-mgrid');
     Object.keys(media).forEach((id) => {
       const m = media[id];
@@ -3020,7 +3100,7 @@
         it.appendChild(el('div', 'ed-mcap err', '⚠ ' + tx('ፋይሉ ተንቀሳቅሷል ወይም ተሰርዟል', 'The file was moved or deleted')));
         it.appendChild(btn('st-btn primary ed-mcapbtn', '📂 ' + tx('ፋይሉን ፈልግ', 'Find the file'), m.path, () => findFile(id)));
       }
-      const used = clips.filter((c) => c.m === id || (media[c.m] && media[c.m].from === id)).length + ovl.filter((o) => o.m === id).length + mus.filter((o) => o.m === id).length;
+      const used = clips.filter((c) => c.m === id || (c.cam && c.cam.m === id) || (media[c.m] && media[c.m].from === id)).length + ovl.filter((o) => o.m === id).length + mus.filter((o) => o.m === id).length;
       const caps = (SRC[id] || []).length;
       // 💬 captions for this file too (1.29.0)
       // (a song used only as music needs none)
@@ -3370,11 +3450,11 @@
     change('framing', () => {
       clips = clips.map((c) => {
         if (ids.indexOf(c.id) < 0) return c;
-        const m = media[c.m];
+        const pc = pic(c), m = media[pc.m];
         if (!m || !m.video) return c;
         if (mode === 'off') return Object.assign({}, c, { rf: null, rfk: null });
         const n = Object.assign({}, c, { rf: { mode, pace: pace || 'normal' }, x: 0, y: 0 });
-        n.rfk = mode === 'face' && m.faces ? E.rfTrack(m.faces.list, m, n, W, H, pace || 'normal') : null;
+        n.rfk = mode === 'face' && m.faces ? E.rfTrack(m.faces.list, m, pic(n), W, H, pace || 'normal') : null;
         if (mode === 'face' && !(n.rfk && n.rfk.length)) n.rf = { mode: 'center', pace: n.rf.pace, noface: true };
         return n;
       });
@@ -3382,7 +3462,7 @@
   }
   // follow the faces in these clips: find them first (once per file)
   async function followFaces(ids, pace, say) {
-    const need = Array.from(new Set(clips.filter((c) => ids.indexOf(c.id) >= 0 && media[c.m] && media[c.m].video).map((c) => c.m)));
+    const need = Array.from(new Set(clips.filter((c) => ids.indexOf(c.id) >= 0 && media[pic(c).m] && media[pic(c).m].video).map((c) => pic(c).m)));
     for (let i = 0; i < need.length; i++) {
       await findFaces(need[i], (q) => { if (say) say(Math.round(((i + q) / need.length) * 100)); });
     }
@@ -3393,8 +3473,8 @@
     const { w: W, h: H } = E.canvasSize(fmt);
     clips = clips.map((c) => {
       if (!E.rfOn(c) || c.rf.mode !== 'face') return c;
-      const m = media[c.m];
-      return m && m.faces ? Object.assign({}, c, { rfk: E.rfTrack(m.faces.list, m, c, W, H, c.rf.pace) }) : c;
+      const pc = pic(c), m = media[pc.m];
+      return m && m.faces ? Object.assign({}, c, { rfk: E.rfTrack(m.faces.list, m, pc, W, H, c.rf.pace) }) : c;
     });
   }
   // the offer after a tall / square format is chosen for wide clips
@@ -3403,7 +3483,7 @@
   if (pv) pv.insertBefore(rfOffer, pv.firstChild);   // 1.94.98: the shape buttons moved into the control bar
   function wideClips() {
     const { w: W, h: H } = E.canvasSize(fmt);
-    return clips.filter((c) => { const m = media[c.m]; return m && m.video && !E.rfOn(c) && E.rfWindow(m, c, W, H).ww < 0.9; });
+    return clips.filter((c) => { const m = media[pic(c).m]; return m && m.video && !E.rfOn(c) && E.rfWindow(m, c, W, H).ww < 0.9; });
   }
   function showRfOffer() {
     const list = wideClips();
@@ -3426,7 +3506,7 @@
   }
   // ⚙ Clip: the framing of a wide picture in a tall frame (and the other way)
   function renderFraming(c) {
-    const m = media[c.m];
+    const m = media[pic(c).m];
     const { w: W, h: H } = E.canvasSize(fmt);
     if (!m || !m.video) return;
     const win = E.rfWindow(m, Object.assign({}, c, { fit: 'cover' }), W, H);
@@ -3446,7 +3526,7 @@
     // the clips cut the same way (taller than the frame, or wider)
     const cutKey = (w) => (w.ww < 0.97 ? 'w' : '') + (w.wh < 0.97 ? 'h' : '');
     const key = cutKey(win);
-    const others = clips.filter((x) => x.id !== c.id && media[x.m] && media[x.m].video && !media[x.m].image && cutKey(E.rfWindow(media[x.m], Object.assign({}, x, { fit: 'cover' }), W, H)) === key && (x.fit || 'cover') !== fit);
+    const others = clips.filter((x) => x.id !== c.id && media[pic(x).m] && media[pic(x).m].video && !media[pic(x).m].image && cutKey(E.rfWindow(media[pic(x).m], Object.assign({}, x, { fit: 'cover' }), W, H)) === key && (x.fit || 'cover') !== fit);
     if (others.length) clipPane.appendChild(btn('st-btn', tx('ለሌሎቹ ' + (others.length + 1) + ' ተመሳሳይ ክሊፖችም', 'The same for all ' + (others.length + 1) + ' clips of this shape'), '', () => setFit(others.map((x) => x.id).concat([c.id]), fit)));
     if (fit !== 'cover') return;
     const mode = E.rfOn(c) ? c.rf.mode : 'off';
@@ -3472,7 +3552,7 @@
     } else if (c.rf && c.rf.noface) {
       clipPane.appendChild(el('div', 'st-note', tx('በዚህ ክሊፕ ፊት አልተገኘም — መሃሉ ይታያል።', 'No face was found in this clip — the centre is shown.')));
     }
-    const all = clips.filter((x) => media[x.m] && media[x.m].video && x.id !== c.id);
+    const all = clips.filter((x) => media[pic(x).m] && media[pic(x).m].video && x.id !== c.id);
     if (all.length && mode !== 'off') {
       clipPane.appendChild(btn('st-btn', tx('ይህን ፍሬም ለሁሉም ክሊፖች', 'This framing for all clips'), '', async () => {
         const ids = clips.map((x) => x.id);
@@ -3511,6 +3591,7 @@
     if (!c) { clipPane.appendChild(el('div', 'st-note', tx('በጊዜ መስመሩ ላይ ክሊፕ ይምረጡ — ከዚያ መጠኑን፣ ቦታውንና ድምፁን እዚህ ያስተካክሉ።', 'Select a clip on the timeline — then set its size, position and volume here.'))); return; }
     const lc = L().find((x) => x.id === c.id);
     clipPane.appendChild(el('div', 'ed-cname', (media[c.m] ? media[c.m].name : '') + ' · ' + S.fmtClock(lc ? lc.e - lc.s : 0, true)));
+    renderCams(c);
     renderFraming(c);
     const slider = (label, key, min, max, step, dflt, show) => {
       const row = el('div', 'ed-row');
@@ -3555,7 +3636,7 @@
     montage: ['🎞', tx('ሞንታዥ', 'Montage')], hero: ['🦸', tx('የጀግና ቅጽበት', 'Hero moment')], bullet: ['🎯', tx('ቡሌት ታይም', 'Bullet time')],
   });
   function renderPicture(c) {
-    const m = media[c.m];
+    const m = media[pic(c).m];
     if (!m || !m.video) return;
     const set = (label, props) => change(label, () => { clips = clips.map((x) => (x.id === c.id ? Object.assign({}, x, props) : x)); });
     clipPane.appendChild(el('div', 'ed-sec', '🖼 ' + tx('ምስል', 'Picture')));
@@ -3640,6 +3721,189 @@
     });
     const lc = L().find((x) => x.id === id);
     if (lc) seek(lc.s);
+  }
+  // ── 🎥 several cameras, one talk (1.95.24) ───────────────────────────────
+  // One click: the files that filmed the same talk are found by their sound
+  // (app/amh_sync.py) and put in step, the best sound is kept for all of them,
+  // and the picture goes to whoever speaks. One ↶ takes it back. A shot's
+  // camera can be changed in ⚙ Clip.
+  const CAMCOL = ['#e0a03c', '#5fb36a', '#b074d8', '#d86a6a'];
+  let CAMJOB = null, CAMNOTE = '', CAMLEV = {};
+  const fileish = (id) => { const m = media[id]; return m && !m.image && !m.made && !m.sfx && m.audio && !OFFLINE[id]; };
+  // files that could be cameras (or a sound recorder) of one talk
+  function camFiles() {
+    const vids = Object.keys(media).filter((id) => fileish(id) && media[id].video && media[id].dur >= 8);
+    if (!vids.length) return [];
+    const longest = Math.max.apply(null, vids.map((id) => media[id].dur));
+    const snds = Object.keys(media).filter((id) => fileish(id) && !media[id].video && media[id].dur >= Math.max(20, longest * 0.5));
+    return vids.concat(snds).slice(0, 8);
+  }
+  // the cameras that go with a sound file (it is the first one when it has a picture)
+  function camsOf(snd) {
+    const out = media[snd] && media[snd].video ? [snd] : [];
+    Object.keys(media).forEach((id) => { const q = media[id].sync; if (q && q.m === snd && id !== snd && media[id].video) out.push(id); });
+    return out;
+  }
+  // 1, 2, 3: the camera a clip shows (0 = not a several-camera clip)
+  function camNo(c) {
+    if (!c || (media[c.m] || {}).made) return 0;
+    const list = camsOf(c.m);
+    return list.length > 1 || (list.length && list[0] !== c.m) ? list.indexOf(pic(c).m) + 1 : 0;
+  }
+  function runSync(ids, say) {
+    return new Promise((resolve) => {
+      const script = appDir() ? path.join(appDir(), 'amh_sync.py') : '';
+      if (!script || typeof PYTHON === 'undefined' || !PYTHON || !FFMPEG) { resolve(null); return; }
+      let p;
+      try { p = spawn(PYTHON, ['-E', '-s', script, FFMPEG].concat(ids.map((id) => (media[id].video ? '' : 'audio:') + media[id].path)), { windowsHide: true }); } catch (e) { resolve(null); return; }
+      let buf = '', res = null;
+      const line = (x) => {
+        const q = /^.sync. ([0-9.]+)/.exec(x);
+        if (q) { if (say) say(Number(q[1])); return; }
+        try { const j = JSON.parse(x); if (j && typeof j.ok === 'boolean') res = j; } catch (e) {}
+      };
+      p.stdout.on('data', (d) => {
+        buf += String(d);
+        let i;
+        while ((i = buf.indexOf(String.fromCharCode(10))) >= 0) { line(buf.slice(0, i).trim()); buf = buf.slice(i + 1); }
+      });
+      p.on('error', () => resolve(null));
+      p.on('close', () => { if (buf.trim()) line(buf.trim()); resolve(res && res.ok ? res : null); });
+    });
+  }
+  // the cameras put on the track: shots by who speaks, else a calm rhythm
+  function cutCameras(snd, pace) {
+    const K = CAMLEV[snd];
+    if (!K) return null;
+    const ids = camsOf(snd), dur = media[snd].dur;
+    const cams = ids.map((id) => {
+      const q = id === snd ? { off: 0, ppm: 0 } : media[id].sync;
+      return { id, from: -E.camOff(q, 0), to: Math.min(dur, media[id].dur - E.camOff(q, dur)) };
+    });
+    cams.forEach((c) => { c.from = Math.max(0, c.from); if (c.to >= dur - 0.15) c.to = dur; });
+    const r = E.camShots({ dur, hz: K.hz, snd, lev: K.lev, cams, pace });
+    const sync = {};
+    ids.forEach((id) => { if (id !== snd) sync[id] = media[id].sync; });
+    pause();
+    const at = time();
+    change('cameras', () => {
+      // none of them on the track yet: the whole talk, at the end
+      const grp = [snd].concat(ids);
+      let list = clips;
+      if (!list.some((c) => grp.indexOf(c.m) >= 0)) {
+        const a = Math.max(0, Math.min.apply(null, cams.map((c) => c.from))), b = Math.max.apply(null, cams.map((c) => c.to));
+        list = list.concat([{ id: newId(), m: snd, in: Math.round(a * 1000) / 1000, out: Math.round(b * 1000) / 1000 }]);
+      }
+      const done = E.applyCams(list, snd, sync, r.shots, media, newId);
+      clips = done.clips.map((c) => {
+        if (c.m !== snd) return c;
+        // the new camera's own framing
+        const n = Object.assign({}, c);
+        const f = fitFor(media[pic(c).m]).fit;
+        if (c.cam || c.fit === 'blur') n.fit = f;
+        if (c.cam && c.crop) n.crop = null;
+        if (E.rfOn(n) && n.rf.mode === 'face') { n.rf = null; n.rfk = null; n._face = c.rf.pace || 'normal'; }
+        return n;
+      });
+      follow(done.old);
+      mus = mus.filter((o) => grp.indexOf(o.m) < 0);          // the recorder's sound is the voice, not music
+      // captions made on another camera's sound go with the talk
+      if (!(SRC[snd] || []).length) {
+        const from = ids.find((id) => (SRC[id] || []).length);
+        if (from) {
+          const mv = (t) => Math.round((t - E.camOff(media[from].sync, t)) * 1000) / 1000;
+          SRC[snd] = SRC[from].map((q) => { const n = Object.assign({}, q, { start: mv(q.start), end: mv(q.end) }); if (q.wt) n.wt = q.wt.map((w) => [mv(w[0]), mv(w[1])]); return n; }).filter((q) => q.end > 0);
+        }
+      }
+    });
+    const face = clips.filter((c) => c._face);
+    clips.forEach((c) => { delete c._face; });
+    if (face.length) followFaces(face.map((c) => c.id), 'normal');
+    sel = null; picks = [];
+    fitted = false; view = S.fitView(total(), width());
+    seek(Math.min(at, Math.max(0, total() - 0.1)));
+    after(); renderMedia();
+    const all = L().filter((c) => c.m === snd);
+    return { by: r.by, shots: all.length, cams: ids.length };
+  }
+  async function syncCameras() {
+    if (CAMJOB) return;
+    const ids = camFiles();
+    if (ids.length < 2) return;
+    pause();
+    const job = CAMJOB = { pc: 0 };
+    CAMNOTE = '';
+    renderMedia();
+    const res = await runSync(ids, (q) => { job.pc = Math.round(q * 100); if (job.el && job.el.isConnected) job.el.textContent = '⏳ ' + tx('ድምፁን እያዛመድኩ… ', 'Matching the sound… ') + job.pc + '%'; });
+    if (CAMJOB !== job) return;                              // another project was opened meanwhile
+    CAMJOB = null;
+    const vids = res ? res.files.filter((f) => media[ids[f.i]] && media[ids[f.i]].video) : [];
+    if (!res || !vids.length || res.files.length < 2) {
+      CAMNOTE = '⚠ ' + (res ? tx('እነዚህ ቪዲዮዎች አንድ ንግግር አይመስሉም — ድምፃቸው አልተዛመደም። ሁሉም ካሜራዎች ድምፅ መቅረጽ አለባቸው።', 'These videos do not sound like the same talk. Every camera must record sound.')
+        : tx('ድምፁን ማንበብ አልተቻለም። እንደገና ይሞክሩ።', 'The sound could not be read. Please try again.'));
+      renderMedia(); renderInspector();
+      return;
+    }
+    const snd = ids[res.ref];
+    Object.keys(media).forEach((id) => { if (media[id].sync && (media[id].sync.m === snd || ids.indexOf(id) >= 0)) delete media[id].sync; });
+    const lev = {};
+    res.files.forEach((f) => { const id = ids[f.i]; lev[id] = f.lev; if (id !== snd) media[id].sync = { m: snd, off: f.off, ppm: f.ppm }; });
+    CAMLEV[snd] = { hz: res.hz, lev };
+    const r = cutCameras(snd, 'normal');
+    const lost = ids.filter((id, i) => !res.files.some((f) => f.i === i)).map((id) => media[id].name);
+    CAMNOTE = '✓ ' + camSaid(r, snd) + (lost.length ? ' ' + tx('ያልተዛመዱ፦ ', 'Not the same talk: ') + lost.join(', ') + tx('።', '.') : '');
+    renderMedia();
+    if (E.canvasSize(fmt).w < E.canvasSize(fmt).h) showRfOffer();
+  }
+  function camSaid(r, snd) {
+    return tx(r.cams + ' ካሜራዎች፣ ' + r.shots + ' ቀረጻዎች — ' + (r.by === 'voice' ? 'የሚናገረው ይታያል' : 'በንግግሩ እረፍቶች ይቀየራል') + '። ድምፁ ከ «' + media[snd].name + '» ነው።',
+      r.cams + ' cameras, ' + r.shots + ' shots — ' + (r.by === 'voice' ? 'showing whoever speaks' : 'changing at the pauses') + '. The sound is from "' + media[snd].name + '".');
+  }
+  const CAMPACE = () => [['calm', tx('ረጋ ያለ', 'Calm')], ['normal', tx('መደበኛ', 'Normal')], ['fast', tx('ፈጣን', 'Quick')]];
+  function paceRow(snd) {
+    const row = el('div', 'br-chips');
+    CAMPACE().forEach(([v, t]) => row.appendChild(btn('br-chip', t, tx('ካሜራው ምን ያህል ቶሎ ቶሎ ይቀየራል', 'How often the camera changes'), () => {
+      const r = cutCameras(snd, v);
+      if (r) CAMNOTE = '✓ ' + camSaid(r, snd);
+      renderMedia(); renderInspector();
+    })));
+    return row;
+  }
+  // 📁 Media: the one-click card (with two files that could be one talk)
+  function camCard() {
+    const ids = camFiles();
+    if (ids.length < 2) return null;
+    const snd = Object.keys(media).find((id) => camsOf(id).length && clips.some((c) => c.m === id && camNo(c) > 0));
+    const box = el('div', 'ed-mcams');
+    box.appendChild(el('div', 'ed-mcams-t', '🎥 ' + tx('አንድ ንግግር በ2 ወይም ከዚያ በላይ ካሜራ?', 'One talk, 2 or more cameras?')));
+    if (!CAMNOTE && !snd) box.appendChild(el('div', 'st-note', tx('ቪዲዮዎቹን በድምፃቸው ያዛምዳል፤ ከዚያ የሚናገረውን ሰው ካሜራ ያሳያል።', 'Lines the videos up by their sound, then shows the camera of whoever speaks.')));
+    if (CAMNOTE) box.appendChild(el('div', 'st-note ed-mcams-n', CAMNOTE));
+    const b = btn('st-btn' + (snd || CAMJOB ? '' : ' primary'), CAMJOB ? '⏳ ' + tx('ድምፁን እያዛመድኩ… ', 'Matching the sound… ') + CAMJOB.pc + '%' : snd ? '↻ ' + tx('እንደገና አዛምድ', 'Match again') : '🎥 ' + tx('ካሜራዎቹን አቀናብር', 'Switch the cameras for me'), '', () => syncCameras());
+    b.disabled = !!CAMJOB;
+    if (CAMJOB) CAMJOB.el = b;
+    if (snd && CAMLEV[snd] && !CAMJOB) box.appendChild(paceRow(snd));
+    box.appendChild(b);
+    return box;
+  }
+  // ⚙ Clip: this shot's camera
+  function renderCams(c) {
+    if (!camNo(c)) return;
+    const snd = c.m, shown = pic(c).m;
+    clipPane.appendChild(el('div', 'ed-sec', '🎥 ' + tx('ካሜራ', 'Camera')));
+    const row = el('div', 'br-chips');
+    camsOf(snd).forEach((id, i) => {
+      const cam = id === snd ? null : { m: id, off: E.camOff(media[id].sync, (c.in + c.out) / 2) };
+      const can = !cam || pic(Object.assign({}, c, { cam })).m === id;      // it was filming then
+      const b = btn('br-chip' + (shown === id ? ' on' : ''), (i + 1) + ' · ' + media[id].name, can ? '' : tx('ይህ ካሜራ በዚህ ጊዜ እየቀረጸ አልነበረም', 'This camera was not filming at that moment'), () => {
+        change('camera', () => {
+          clips = clips.map((x) => (x.id !== c.id ? x : Object.assign({}, x, { cam, rf: null, rfk: null, crop: null, fit: fitFor(media[id]).fit })));
+        });
+      });
+      b.disabled = !can;
+      row.appendChild(b);
+    });
+    clipPane.appendChild(row);
+    clipPane.appendChild(el('div', 'st-note', tx('ካሜራውን በመሃል ለመቀየር መጀመሪያ ይቁረጡ (S)።', 'To change the camera midway, split first (S).')));
   }
   // 🎚 1.95.14 Even out the clips: the loudness of each main clip with sound
   // (ffmpeg ebur128 over its own part of the file), then one volume each so
@@ -3751,9 +4015,10 @@
     if (!c || !lc) return;
     let t = time();
     if (t < lc.s || t > lc.e) t = lc.s;
-    const m = media[c.m];
-    const src = Math.min(c.out - 0.04, c.in + (t - lc.s) * E.speedOf(c));
-    if (OFFLINE[c.m]) { hint.textContent = tx('ፋይሉ የለም', 'The file is missing'); return; }
+    const pc = pic(c);
+    const m = media[pc.m];
+    const src = Math.min(pc.out - 0.04, pc.in + (t - lc.s) * E.speedOf(c));
+    if (OFFLINE[pc.m]) { hint.textContent = tx('ፋይሉ የለም', 'The file is missing'); return; }
     hint.textContent = '⏳ ' + tx('ፍሬሙ እየተሰራ ነው…', 'Making the frame…');
     try {
       if (!fs.existsSync(madeDir())) fs.mkdirSync(madeDir(), { recursive: true });
@@ -3789,19 +4054,20 @@
     const c = clips.find((x) => x.id === id);
     if (!c) return;
     if (c.revOf) { change('reverse', () => { clips = clips.map((x) => (x.id === id ? Object.assign({}, x, c.revOf, { revOf: null }) : x)); }); renderInspector(); return; }
-    const m = media[c.m];
-    const len = c.out - c.in;
+    const pc = pic(c);
+    const m = media[pc.m];
+    const len = pc.out - pc.in;
     if (len > 120) { hint.textContent = tx('ወደኋላ እስከ 2 ደቂቃ ብቻ — መጀመሪያ ይቁረጡት (S)', 'Reverse works up to 2 minutes — split it first (S)'); return; }
     try {
       if (!fs.existsSync(madeDir())) fs.mkdirSync(madeDir(), { recursive: true });
-      const key = crypto.createHash('sha1').update(m.path + '|' + c.in.toFixed(3) + '|' + c.out.toFixed(3)).digest('hex').slice(0, 12);
+      const key = crypto.createHash('sha1').update(m.path + '|' + pc.in.toFixed(3) + '|' + pc.out.toFixed(3)).digest('hex').slice(0, 12);
       const out = path.join(madeDir(), 'reverse_' + key + '.mp4');
       if (!fs.existsSync(out)) {
         const parts = [];
         const n = Math.ceil(len / 5);
         for (let i = 0; i < n; i++) {
           hint.textContent = '⏳ ' + tx('ወደኋላ እየተሰራ ነው… ', 'Reversing… ') + Math.round(i / n * 100) + '%';
-          const a = c.in + i * 5, dd = Math.min(5, c.out - a);
+          const a = pc.in + i * 5, dd = Math.min(5, pc.out - a);
           const pp = path.join(os.tmpdir(), 'amh_rev_' + key + '_' + i + '.mp4');
           const audio = m.audio ? ['-af', 'areverse', '-c:a', 'aac', '-b:a', '192k'] : ['-an'];
           await runMake(['-v', 'error', '-y', '-ss', a.toFixed(3), '-t', dd.toFixed(3), '-i', m.path, '-vf', 'reverse'].concat(audio, ['-c:v', 'libx264', '-preset', 'medium', '-crf', '15', '-pix_fmt', 'yuv420p', pp]));
@@ -3883,7 +4149,7 @@
   // the box's size in screen pixels (the whole picture, as shown while cropping)
   function cropBoxPx() {
     const c = clips.find((x) => x.id === cropEdit.id);
-    const m = c && media[c.m];
+    const m = c && media[pic(c).m];
     const { w: W, h: H } = E.canvasSize(fmt);
     const k = stageW() / W || 0;
     const p = E.placement(m || {}, cropFull(c), W, H);
@@ -5628,7 +5894,7 @@
       requestAnimationFrame(draw);
       if (now - last < 160) return;
       last = now;
-      const v = V();
+      const v = mainEl();
       if (!v) return;
       const T = TWINS.get(v);
       try {
@@ -5750,7 +6016,7 @@
     const f = job.fmt || st.fmt;
     const tot = E.total(st.clips);
     const used = [];
-    st.clips.concat(st.ovl || [], st.mus || []).forEach((c) => { if (st.media[c.m] && used.indexOf(c.m) < 0) used.push(c.m); });
+    st.clips.concat(st.ovl || [], st.mus || [], st.clips.filter((c) => c.cam).map((c) => ({ m: c.cam.m }))).forEach((c) => { if (st.media[c.m] && used.indexOf(c.m) < 0) used.push(c.m); });
     const info = {};
     used.forEach((id, i) => { info[id] = Object.assign({ idx: i }, st.media[id]); });
     const { w: W, h: H } = E.canvasSize(f, job.res);
@@ -6053,6 +6319,8 @@
     Object.keys(TXEL).forEach((id) => { TXEL[id].remove(); delete TXEL[id]; });
     Object.keys(OVEL).forEach((id) => { OVEL[id].remove(); delete OVEL[id]; });
     Object.keys(MUEL).forEach((id) => { MUEL[id].pause(); MUEL[id].remove(); delete MUEL[id]; });
+    Object.keys(CAMEL).forEach((id) => { untwin(CAMEL[id]); CAMEL[id].remove(); delete CAMEL[id]; });
+    camShown = null; CAMJOB = null; CAMNOTE = ''; CAMLEV = {};
     const v = V(); if (v) { delete v.dataset.m; v.removeAttribute('src'); }
     // 1.94.6: a new project's video is "m1" again — the player's file, the
     // second player and the wave were kept per id, so after Home and a new

@@ -207,6 +207,256 @@
     return out;
   }
 
+  // ── 🎥 several cameras, one talk (1.95.24) ────────────────────────────────
+  // A clip plays the file with the best sound (c.m) and can SHOW another
+  // camera: cam { m, off } - second t of c.m is second t + off of cam.m. A cut,
+  // a move, a trim or a new speed keeps the lips in step by itself, and the
+  // captions stay on the sound's file.
+  // The clip as its picture is: the other camera's file and seconds (the clip
+  // itself when that camera was not filming then).
+  function picClip(c, media) {
+    const k = c && c.cam;
+    const m = k && media && media[k.m];
+    if (!m || !m.video || c.revOf) return c;
+    const off = Number(k.off) || 0;
+    const a = c.in + off, b = c.out + off;
+    if (a < -0.02 || (m.dur != null && b > m.dur + 0.1)) return c;
+    return Object.assign({}, c, { m: k.m, in: r3(Math.max(0, a)), out: r3(b) });
+  }
+  // neighbours that are one unbroken stretch of the same file (a shot change or
+  // a plain split between them): one piece for the captions, so a caption is
+  // never torn in two by a camera change
+  function stretches(clips) {
+    const out = [];
+    layout(clips).forEach((c) => {
+      const p = out[out.length - 1];
+      if (p && p.m === c.m && Math.abs(p.out - c.in) < 1e-3 && sp(p) === sp(c)) { p.out = c.out; p.e = c.e; return; }
+      out.push(Object.assign({}, c));
+    });
+    return out;
+  }
+  const camKey = (c) => { const o = Object.assign({}, c); ['id', 'in', 'out', 'cam', 'rf', 'rfk', '_j'].forEach((k) => delete o[k]); Object.keys(o).forEach((k) => { if (o[k] == null) delete o[k]; }); return JSON.stringify(Object.keys(o).sort().map((k) => [k, o[k]])); };
+  // the camera changes taken out again (one clip where they were)
+  function joinCams(clips, m) {
+    const out = [];
+    (clips || []).forEach((c) => {
+      const p = out[out.length - 1];
+      const tr0 = Object.assign({}, c, { tr: p ? p.tr : null });
+      if (p && c.m === m && p.m === m && !c.tr && Math.abs(p.out - c.in) < 1e-3 && (p.cam || c.cam || p._j) && camKey(p) === camKey(tr0)) { p.out = c.out; p.cam = null; p._j = 1; return; }
+      out.push(Object.assign({}, c));
+    });
+    return out.map((c) => { const j = c._j; delete c._j; return c.m === m && (c.cam || j) ? Object.assign(c, { cam: null, rf: null, rfk: null }) : c; });
+  }
+  const CAM_PACE = { calm: { min: 6, max: 20, avg: 11 }, normal: { min: 3.2, max: 12, avg: 6.5 }, fast: { min: 2, max: 7, avg: 3.6 } };
+  const pct = (list, q) => { const s = list.slice().sort((x, y) => x - y); return s.length ? s[Math.max(0, Math.min(s.length - 1, Math.round(q * (s.length - 1))))] : 0; };
+  // Who speaks: two cameras whose own microphones hear the two people unlike.
+  // lev: { id: [dB | null, ...] } at hz a second -> null (not clear), or
+  // { pair: [a, b], who: Int8Array (0 = a, 1 = b, -1 = silence) }
+  function camSpeakers(lev, ids, speech) {
+    let best = null;
+    for (let i = 0; i < ids.length; i++) for (let j = i + 1; j < ids.length; j++) {
+      const A = lev[ids[i]] || [], B = lev[ids[j]] || [];
+      const n = Math.min(A.length, B.length);
+      const d = new Float64Array(n).fill(NaN);
+      const vals = [];
+      for (let k = 0; k < n; k++) {
+        if (!speech[k]) continue;
+        let x = 0, w = 0;
+        for (let q = Math.max(0, k - 3); q <= Math.min(n - 1, k + 3); q++) if (speech[q] && A[q] != null && B[q] != null) { const g = Math.pow(10, Math.max(A[q], B[q]) / 20) + 1e-6; x += (A[q] - B[q]) * g; w += g; }
+        if (w) { d[k] = x / w; vals.push(d[k]); }
+      }
+      if (vals.length < 100) continue;
+      let lo = pct(vals, 0.1), hi = pct(vals, 0.9);
+      let L1 = [], H1 = [];
+      for (let t = 0; t < 12; t++) {
+        const mid = (lo + hi) / 2;
+        L1 = vals.filter((v) => v < mid); H1 = vals.filter((v) => v >= mid);
+        if (!L1.length || !H1.length) break;
+        lo = L1.reduce((x, y) => x + y, 0) / L1.length; hi = H1.reduce((x, y) => x + y, 0) / H1.length;
+      }
+      const share = Math.min(L1.length, H1.length) / vals.length;
+      const sd = Math.sqrt((L1.reduce((x, v) => x + (v - lo) * (v - lo), 0) + H1.reduce((x, v) => x + (v - hi) * (v - hi), 0)) / vals.length) + 1e-9;
+      if (share < 0.1 || hi - lo < 4 || (hi - lo) / sd < 3) continue;
+      if (!best || hi - lo > best.gap) best = { gap: hi - lo, pair: [ids[i], ids[j]], d, mid: (lo + hi) / 2 };
+    }
+    if (!best) return null;
+    const who = new Int8Array(best.d.length).fill(-1);
+    for (let k = 0; k < who.length; k++) if (!isNaN(best.d[k])) who[k] = best.d[k] >= best.mid ? 0 : 1;
+    return { pair: best.pair, who };
+  }
+  // The shots: which camera is shown when, in the sound file's seconds.
+  // o: { dur, hz, snd (the sound file's id), lev: {id: [dB]}, cams: [{ id,
+  // from, to }] (the pictures, and when each was filming), pace }
+  // -> { by: 'voice' | 'rhythm', shots: [{ a, b, id }] }
+  function camShots(o) {
+    const P = CAM_PACE[o.pace] || CAM_PACE.normal;
+    const hz = o.hz || 10, dur = o.dur, cams = o.cams || [];
+    if (!cams.length || !(dur > 0)) return { by: 'rhythm', shots: [] };
+    const base = (o.lev && o.lev[o.snd]) || [];
+    const known = base.filter((v) => v != null);
+    const floor = pct(known, 0.04), top = pct(known, 0.95);
+    const thr = floor + (top - floor) * 0.4;
+    const n = Math.ceil(dur * hz);
+    const speech = [];
+    for (let k = 0; k < n; k++) speech.push(base[k] != null && top - floor > 6 && base[k] > thr);
+    const covers = (c, a, b) => a >= c.from - 0.02 && b <= c.to + 0.02;
+    const covId = (id, a, b) => { const c = cams.find((x) => x.id === id); return !!c && covers(c, a, b); };
+    // the breaths: where a shot change feels natural (just before the voice comes back)
+    const gaps = [];
+    for (let k = 1, q = 0; k < n; k++) {
+      if (!speech[k]) { q++; continue; }
+      if (q >= Math.max(2, Math.round(0.25 * hz))) gaps.push({ t: Math.max(0.1, (k - 1) / hz), w: Math.min(1, q / hz) });
+      q = 0;
+    }
+    const spk = camSpeakers(o.lev || {}, cams.map((c) => c.id).filter((id) => o.lev && o.lev[id]), speech);
+    // a camera starting or stopping is a cut too
+    const edges = [];
+    cams.forEach((c) => [c.from, c.to].forEach((t) => { if (t > 0.5 && t < dur - 0.5) edges.push(t); }));
+    edges.sort((x, y) => x - y);
+    const raw = [];
+    const push = (a, b, id) => { const p = raw[raw.length - 1]; if (b - a < 0.02) return; if (p && p.id === id) p.b = b; else raw.push({ a, b, id }); };
+    const best = (a, b, not, k) => {
+      const ok = cams.filter((c) => c.id !== not && covers(c, a, b));
+      if (ok.length) return ok[(k || 0) % ok.length].id;
+      const any = cams.find((c) => covers(c, a, b));
+      return any ? any.id : null;
+    };
+    const vary = [1, 0.72, 1.28, 0.86, 1.14, 0.64, 1.36];
+    let vi = 0, rr = 0;
+    // one stretch [a, b] cut at the breaths, about `avg` seconds a shot; pick(i, a, b, last) = the camera
+    const rhythm = (a, b, pick) => {
+      let t = a, last = null, i = 0;
+      while (t < b - 0.05) {
+        const want = t + P.avg * vary[vi++ % vary.length];
+        let e = b;
+        if (b - t > P.avg * 0.6 + P.min) {
+          let g = null, gs = -1e9;
+          gaps.forEach((x) => {
+            if (x.t < t + P.min || x.t > Math.min(t + P.max, b - P.min)) return;
+            const s = x.w * 2 - Math.abs(x.t - want) / P.avg;
+            if (s > gs) { gs = s; g = x; }
+          });
+          e = g ? g.t : (b - t > P.max ? Math.min(b - P.min, Math.max(t + P.min, want)) : b);
+        }
+        const id = pick(i++, t, e, last);
+        push(t, e, id); last = id; t = e;
+      }
+    };
+    const cuts = [0].concat(edges, [dur]).filter((x, i, l) => !i || x - l[i - 1] > 0.05);
+    for (let s = 0; s + 1 < cuts.length; s++) {
+      const a = cuts[s], b = cuts[s + 1];
+      if (spk && spk.pair.every((id) => covId(id, a, b))) {
+        // the turns: who is heard over about a second
+        const turns = [];
+        const R = Math.round(0.8 * hz);
+        let cur = null;
+        for (let k = Math.floor(a * hz); k < Math.ceil(b * hz); k++) {
+          let v = 0, w = 0;
+          for (let q = Math.max(0, k - R); q <= Math.min(n - 1, k + R); q++) if (spk.who[q] >= 0) { v += spk.who[q] ? 1 : -1; w++; }
+          const who = w < 2 || Math.abs(v) < w * 0.3 ? cur : (v > 0 ? 1 : 0);
+          if (who == null) continue;
+          if (who !== cur) {
+            // exactly where the new voice starts
+            let at = k, top2 = -1e9, sc = 0;
+            const q0 = Math.max(Math.floor(a * hz), k - 2 * R), q1 = Math.min(n - 1, k + 2 * R);
+            for (let q = q0; q <= q1; q++) if (spk.who[q] === who) sc++;
+            for (let q = q0; q <= q1; q++) {
+              if (spk.who[q] === who && sc > top2) { top2 = sc; at = q; }
+              if (spk.who[q] === who) sc--; else if (spk.who[q] >= 0) sc++;
+            }
+            turns.push({ a: turns.length ? Math.max(a, at / hz - 0.1) : a, who }); cur = who;
+          }
+        }
+        if (!turns.length) turns.push({ a, who: 0 });
+        turns.forEach((t, i) => { t.b = i + 1 < turns.length ? turns[i + 1].a : b; });
+        // an "hm" or a laugh is not a shot: the other one keeps the picture
+        for (let guard = 0; guard < 5000; guard++) {
+          const i = turns.findIndex((t, q) => turns.length > 1 && t.b - t.a < Math.min(P.min, 2.4) && (q > 0 || turns.length > 1));
+          if (i < 0) break;
+          const t = turns[i];
+          if (i > 0) { turns[i - 1].b = t.b; turns.splice(i, 1); } else { turns[1].a = t.a; turns.splice(0, 1); }
+          for (let q = turns.length - 1; q > 0; q--) if (turns[q].who === turns[q - 1].who) { turns[q - 1].b = turns[q].b; turns.splice(q, 1); }
+        }
+        turns.forEach((t) => {
+          const own = spk.pair[t.who], other = spk.pair[1 - t.who];
+          const wide = cams.filter((c) => spk.pair.indexOf(c.id) < 0 && covers(c, t.a, t.b)).map((c) => c.id);
+          if (t.b - t.a <= P.max) { push(t.a, t.b, own); return; }
+          // a long answer: the speaker, now and then everyone (or the listener) for a moment
+          let x = t.a;
+          while (t.b - x > P.max) {
+            const pickGap = (from, to) => { const g = gaps.filter((q) => q.t >= from && q.t <= to); return g.length ? g[Math.floor(g.length / 2)].t : (from + to) / 2; };
+            const e = pickGap(x + P.max * 0.6, x + P.max);
+            push(x, e, own);
+            const e2 = Math.min(t.b, pickGap(e + P.min * 0.8, e + P.min * 1.3));
+            push(e, e2, wide.length ? wide[rr++ % wide.length] : other);
+            x = e2;
+          }
+          push(x, t.b, own);
+        });
+      } else {
+        const p = raw[raw.length - 1];
+        let last = p ? p.id : null;
+        rhythm(a, b, (i, x, y) => { last = i || last ? best(x, y, last, cams.length > 2 ? rr++ : 0) : best(x, y, null); return last; });
+      }
+    }
+    // no flash shots: one shorter than the least joins its neighbour that was filming
+    const least = Math.min(P.min, 1.2);
+    for (let i = 0; i < raw.length && raw.length > 1; i++) {
+      const q = raw[i];
+      if (q.b - q.a >= least) continue;
+      const p = raw[i - 1], x = raw[i + 1];
+      if (p && covId(p.id, p.a, q.b)) { p.b = q.b; raw.splice(i, 1); i -= 1; } else if (x && covId(x.id, q.a, x.b)) { x.a = q.a; raw.splice(i, 1); i -= 1; }
+    }
+    const shots = [];
+    raw.forEach((q) => { const p = shots[shots.length - 1]; if (p && p.id === q.id) p.b = q.b; else shots.push(q); });
+    return { by: spk ? 'voice' : 'rhythm', shots: shots.map((q) => ({ a: r3(q.a), b: r3(q.b), id: q.id })) };
+  }
+  // the second of camera `s` (media[..].sync) at second t of its sound file
+  const camOff = (s, t) => r3((Number(s && s.off) || 0) + (Number(s && s.ppm) || 0) * 1e-6 * t);
+  // The main track with its cameras: every stretch of the sound file shows the
+  // shots' cameras. Clips of the other cameras lying on the track give way: one
+  // that shows a moment the track does not have yet stays (with the good sound).
+  // sync: { id: { m, off, ppm } } -> { clips, old } (old: for followClips)
+  function applyCams(clips, snd, sync, shots, media, idGen) {
+    const dur = media[snd] && media[snd].dur != null ? media[snd].dur : Infinity;
+    let list = joinCams(clips, snd);
+    const have = list.filter((c) => c.m === snd).map((c) => [c.in, c.out]);
+    const old = [];
+    const kept = [];
+    list.forEach((c) => {
+      const s = sync[c.m];
+      if (!s || c.m === snd) { kept.push(c); old.push(c); return; }
+      const off = camOff(s, c.in);
+      const a = r3(Math.max(0, c.in - off)), b = r3(Math.min(dur, c.out - off));
+      const twice = have.reduce((x, [p, q]) => x + Math.max(0, Math.min(b, q) - Math.max(a, p)), 0);
+      if (b - a < MIN || twice > (b - a) * 0.5) { old.push(c); return; }
+      have.push([a, b]);
+      const n = Object.assign({}, c, { m: snd, in: a, out: b, rf: null, rfk: null });
+      kept.push(n); old.push(n);
+    });
+    const out = [];
+    kept.forEach((c) => {
+      if (c.m !== snd || c.revOf) { out.push(c); return; }
+      const k = sp(c);
+      let parts = shots.filter((q) => Math.min(q.b, c.out) - Math.max(q.a, c.in) > 1e-3).map((q) => ({ a: Math.max(q.a, c.in), b: Math.min(q.b, c.out), id: q.id }));
+      // a sliver left by an earlier cut goes with its neighbour
+      for (let i = 0; i < parts.length && parts.length > 1; i++) {
+        if ((parts[i].b - parts[i].a) / k >= 0.6) continue;
+        if (i > 0) parts[i - 1].b = parts[i].b; else parts[1].a = parts[0].a;
+        parts.splice(i, 1); i -= 1;
+      }
+      if (!parts.length) parts = [{ a: c.in, b: c.out, id: snd }];
+      parts[0].a = c.in; parts[parts.length - 1].b = c.out;
+      parts.forEach((q, i) => {
+        const cam = q.id === snd || !sync[q.id] ? null : { m: q.id, off: camOff(sync[q.id], (q.a + q.b) / 2) };
+        const n = Object.assign({}, c, { id: i ? idGen() : c.id, in: r3(q.a), out: r3(q.b), cam });
+        if (i) n.tr = null;
+        out.push(n);
+      });
+    });
+    return { clips: out, old };
+  }
+
   // ── captions follow the edit ─────────────────────────────────────────────
   // the words of one caption with times (exact when the engine gave them,
   // else shared by letters) — same rule as the panel's core cleanupWords
@@ -238,7 +488,7 @@
   // S (source captions) -> the captions of the edit, in edit time
   function deriveCaptions(clips, S) {
     const out = [];
-    layout(clips).forEach((c) => {
+    stretches(clips).forEach((c) => {
       const k = sp(c);
       const shift = (x) => c.s + (x - c.in) / k;           // file time -> edit time
       (S[c.m] || []).forEach((q, ci) => {
@@ -263,7 +513,7 @@
   // does not show of a file stays as it was; what it shows is replaced by
   // what the editor has now (mapped back to the file's time).
   function syncBack(clips, S, D) {
-    const L = layout(clips);
+    const L = stretches(clips);
     const spans = {};
     L.forEach((c) => { (spans[c.m] = spans[c.m] || []).push([c.in, c.out]); });
     const shown = (m, t) => (spans[m] || []).some(([a, b]) => t >= a && t < b);
@@ -2449,10 +2699,18 @@
     const parts = [], ins = [];
     const D = L.map((c, i) => trDur(clips, i));            // D[i]: the transition into clip i
     const seg = [];
+    // 🎥 cameras (1.95.24): the sound runs on, unbroken, under the shot changes
+    // (its own join, one piece per unbroken stretch), and every picture lasts
+    // an exact number of frames, so hundreds of shots never drift from the voice
+    const multi = !D.some((x) => x > 0) && L.some((c) => c.cam);
+    const goesOn = (p, q) => !!p && !!q && p.m === q.m && Math.abs(p.out - q.in) < 1e-3 && sp(p) === sp(q) && (p.volume == null ? 1 : Number(p.volume)) === (q.volume == null ? 1 : Number(q.volume));
+    const auds = [];
     L.forEach((c, i) => {
       const m = media[c.m] || {};
+      const pc = picClip(c, media), vm = media[pc.m] || {};      // 🎥 the picture may be another camera's
       const k = sp(c);
       const len = clipLen(c);
+      const nf = Math.max(1, Math.round(c.e * fps) - Math.round(c.s * fps));
       // the media just past the cut, for a transition (edit seconds), and how much of it the file has
       const pre = D[i] / 2, post = (D[i + 1] || 0) / 2;
       const a0 = Math.max(0, c.in - pre * k), b0 = Math.min(m.dur == null ? Infinity : m.dur, c.out + post * k);
@@ -2461,11 +2719,13 @@
       const d = r3(len + pre + post);
       seg.push(d);
       const f = Math.min(0.01, d / 4).toFixed(3);
-      if (m.video) {
-        const p = placement(m, c, W, H);
-        const rx = rfOn(c) ? rfExpr(m, c, W, H, tin, holdA, k) : null;      // 📱 framed (1.63)
-        const hold = (holdA > 0.001 || holdB > 0.001) ? ',tpad=' + [holdA > 0.001 ? 'start_mode=clone:start_duration=' + holdA : '', holdB > 0.001 ? 'stop_mode=clone:stop_duration=' + holdB : ''].filter(Boolean).join(':') : '';
-        const src = '[' + m.idx + ':v]trim=start=' + tin + ':end=' + tout + ',setpts=' + (k === 1 ? 'PTS-STARTPTS' : '(PTS-STARTPTS)/' + r3(k)) + ',fps=' + fps + hold + picFilter(m, c);
+      if (vm.video) {
+        const va0 = Math.max(0, pc.in - pre * k), vb0 = Math.min(vm.dur == null ? Infinity : vm.dur, pc.out + post * k);
+        const vin = r3(va0), vout = r3(vb0), hA = r3(pre - (pc.in - va0) / k), hB = r3(post - (vb0 - pc.out) / k);
+        const p = placement(vm, pc, W, H);
+        const rx = rfOn(c) ? rfExpr(vm, pc, W, H, vin, hA, k) : null;      // 📱 framed (1.63)
+        const hold = (hA > 0.001 || hB > 0.001) ? ',tpad=' + [hA > 0.001 ? 'start_mode=clone:start_duration=' + hA : '', hB > 0.001 ? 'stop_mode=clone:stop_duration=' + hB : ''].filter(Boolean).join(':') : '';
+        const src = '[' + vm.idx + ':v]trim=start=' + vin + ':end=' + vout + ',setpts=' + (k === 1 ? 'PTS-STARTPTS' : '(PTS-STARTPTS)/' + r3(k)) + ',fps=' + fps + hold + (multi ? ',tpad=stop_mode=clone:stop_duration=0.2,trim=end_frame=' + nf : '') + picFilter(vm, pc);
         if (c.fit === 'blur') {
           // 1.95.12 Blurred back: the same frames, filling the frame, blurred
           // small (fast even from 4K) and scaled back up, behind the whole picture
@@ -2475,13 +2735,23 @@
           parts.push('[sb' + i + ']scale=' + bw + ':' + bh + ':force_original_aspect_ratio=increase,crop=' + bw + ':' + bh + ',boxblur=6:2,scale=' + W + ':' + H + ',setsar=1,eq=brightness=-0.06[b' + i + ']');
         } else {
           parts.push(src + ',scale=' + p.sw + ':' + p.sh + ',setsar=1' + colorFilter(c.col) + '[s' + i + ']');
-          parts.push('color=c=black:s=' + W + 'x' + H + ':r=' + fps + ':d=' + d + '[b' + i + ']');
+          parts.push('color=c=black:s=' + W + 'x' + H + ':r=' + fps + ':d=' + (multi ? r3((nf + 2) / fps) : d) + '[b' + i + ']');
         }
         parts.push('[b' + i + '][s' + i + ']overlay=' + (rx ? "'" + rx.x + "':'" + rx.y + "'" : p.x + ':' + p.y) + ':shortest=1,format=yuv420p[v' + i + ']');
       } else {
-        parts.push('color=c=black:s=' + W + 'x' + H + ':r=' + fps + ':d=' + d + ',format=yuv420p[v' + i + ']');
+        parts.push('color=c=black:s=' + W + 'x' + H + ':r=' + fps + ':d=' + (multi ? (nf / fps).toFixed(5) : d) + ',format=yuv420p[v' + i + ']');
       }
-      if (m.audio) {
+      if (multi) {
+        if (!goesOn(L[i - 1], c)) {
+          let z = i;
+          while (goesOn(L[z], L[z + 1])) z++;
+          const al = r3((L[z].out - c.in) / k), af = Math.min(0.01, al / 4).toFixed(3), tempo = atempo(k), na = '[a' + auds.length + ']';
+          if (m.audio) parts.push('[' + m.idx + ':a]atrim=start=' + r3(c.in) + ':end=' + r3(L[z].out) + ',asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo' + (tempo.length ? ',' + tempo.join(',') : '') +
+            ',apad=whole_dur=' + al + ',atrim=duration=' + al + ',volume=' + (c.volume == null ? 1 : Number(c.volume)) + ',afade=t=in:d=' + af + ',afade=t=out:st=' + Math.max(0, al - af).toFixed(3) + ':d=' + af + na);
+          else parts.push('anullsrc=r=48000:cl=stereo,atrim=duration=' + al + na);
+          auds.push(na);
+        }
+      } else if (m.audio) {
         const tempo = atempo(k);
         const pads = (holdA > 0.001 ? ',adelay=' + Math.round(holdA * 1000) + ':all=1' : '') + (holdB > 0.001 ? ',apad=pad_dur=' + holdB : '');
         parts.push('[' + m.idx + ':a]atrim=start=' + tin + ':end=' + tout + ',asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo' + (tempo.length ? ',' + tempo.join(',') : '') + pads + ',volume=' +
@@ -2500,7 +2770,10 @@
     // 🔍 zooms (1.60): on the main track only, before the overlays and text
     const zm = (opts.zm || []).filter((o) => ovLen(o) > 0 && o.start < total(clips));
     const vEnd = zm.length ? 'vzm' : vFinal;
-    if (!D.some((x) => x > 0)) parts.push(ins.join('') + 'concat=n=' + L.length + ':v=1:a=1[' + vEnd + '][' + aEnd + ']');
+    if (multi) {
+      parts.push(L.map((c, i) => '[v' + i + ']').join('') + (L.length > 1 ? 'concat=n=' + L.length + ':v=1:a=0' : 'null') + '[' + vEnd + ']');
+      parts.push(auds.join('') + (auds.length > 1 ? 'concat=n=' + auds.length + ':v=0:a=1' : 'anull') + '[' + aEnd + ']');
+    } else if (!D.some((x) => x > 0)) parts.push(ins.join('') + 'concat=n=' + L.length + ':v=1:a=1[' + vEnd + '][' + aEnd + ']');
     else {
       // one cut after the other: a transition (xfade + acrossfade) or a plain join
       let cv = 'v0', ca = 'a0', len = seg[0];
@@ -2595,7 +2868,7 @@
   }
 
   const api = { MIN, layout, total, locate, sourceToEdit, splitAt, removeClip, trimClip, rollCut, moveClip, dropIndex, cutRange, moveRange, rangeState, insertClips, keptSegs, mapTime, followClips,
-    words, deriveCaptions, syncBack, FORMATS, videoShape, fmtForShape, trimRange, nextCut, stripTile, boxHits, capsOptsFor, canvasSize, placement, editGraph, ovLen, ovEnd, ovAt, ovMove, ovTrim,
+    picClip, stretches, joinCams, CAM_PACE, camShots, camOff, applyCams, words, deriveCaptions, syncBack, FORMATS, videoShape, fmtForShape, trimRange, nextCut, stripTile, boxHits, capsOptsFor, canvasSize, placement, editGraph, ovLen, ovEnd, ovAt, ovMove, ovTrim,
     TFONTS, TPRESETS, assColor, textAnchor, textAss, setFontInfo, fontInfo, textSize, addFont, fontFacts,
     TITLE_ANIMS, TITLE_LOOKS, TITLE_BG, titleOf, titleLook, LOUD, MUS_DEFAULT, musicGain,
     MIX_BUSES, MIX_EQ, MIX_PRESETS, stripOf, mixOf, mixerOn, compParams, panGains, stripChain,
