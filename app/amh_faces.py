@@ -203,7 +203,7 @@ def main(argv):
         return face
 
     if at is not None:
-        faces, lums, rgs, bgs, neu = [], [], [], [], []
+        faces, lums, rgs, bgs, neu, sg, sk = [], [], [], [], [], [], []
         for i, t in enumerate(at):
             r = subprocess.run([ffmpeg, "-v", "error", "-nostdin", "-ss", "%.3f" % t, "-i", video, "-an", "-frames:v", "1", "-vf", fit, "-f", "rawvideo", "-"],
                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=flags)
@@ -217,6 +217,19 @@ def main(argv):
             q = img[y0:max(y0 + 1, int(oy + ch)), x0:max(x0 + 1, int(ox + cw))] / 255.0
             lum = q @ np.array([0.2126, 0.7152, 0.0722], np.float32)
             lums.append(lum.ravel())
+            # the light's own colour (its bright parts count most), and the skin:
+            # only when both say the same is there a colour cast (1.95.32)
+            gw = np.power(np.power(q, 6).mean((0, 1)), 1 / 6.0)
+            if gw[1] > 0.02:
+                sg.append((float(gw[0] / gw[1]), float(gw[2] / gw[1])))
+            if len(f) > 1:
+                H, W = lum.shape
+                bx = q[max(0, int((f[2] - f[4] * 0.25) * H)):int((f[2] + f[4] * 0.25) * H) + 1, max(0, int((f[1] - f[3] * 0.3) * W)):int((f[1] + f[3] * 0.3) * W) + 1].reshape(-1, 3)
+                if len(bx) > 20:
+                    bl = bx @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+                    s2 = np.median(bx[(bl >= np.percentile(bl, 40)) & (bl <= np.percentile(bl, 90))], 0)
+                    gg = max(0.004, float(s2[1]))
+                    sk.append((float(s2 @ np.array([0.2126, 0.7152, 0.0722], np.float32)), float(s2[0]) / gg, float(s2[2]) / gg))
             # what should be grey: not very colourful, neither black nor burnt, not the face
             mx, mn = q.max(2), q.min(2)
             ok = (mx - mn < 0.5 * mx) & (lum > 0.12) & (mx < 0.96)
@@ -233,6 +246,10 @@ def main(argv):
             p = np.percentile(np.concatenate(lums), [1, 50, 99])
             pic = {"p1": round(float(p[0]), 3), "p50": round(float(p[1]), 3), "p99": round(float(p[2]), 3), "neu": round(float(np.mean(neu)), 3),
                    "rg": round(float(np.median(rgs)), 3) if rgs else 1, "bg": round(float(np.median(bgs)), 3) if bgs else 1}
+            if sg:
+                pic["sg"] = [round(float(v), 3) for v in np.median(np.array(sg), 0)]
+            if sk:
+                pic["sk"] = [round(float(v), 3) for v in np.median(np.array(sk), 0)]
         print(json.dumps({"ok": True, "faces": faces, "pic": pic}), flush=True)
         return
 

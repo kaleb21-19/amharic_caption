@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.31';
+const APP_VERSION = '1.95.32';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.32': {
+    banner: {
+      am: '⬆ 🎨 የቪዲዮ ቀለም አሁን እንደ ባለሙያ ነው — ቆዳ ተፈጥሯዊ ሆኖ ይቆያል። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ 🎨 Video colour now looks professional, and skin stays natural — your license stays the same.',
+    },
+    items: [
+      { am: '🎨 14 አዲስ የተሠሩ መልኮች — ቆዳ ብርቱካናማ ወይም ግራጫ አይሆንም', en: '🎨 14 looks made again — skin no longer turns orange or grey' },
+      { am: '👀 እያንዳንዱን መልክ በራስዎ ቪዲዮ ላይ አይተው ይምረጡ', en: '👀 See every look on your own video before you choose' },
+      { am: '🪄 ምስሉን አስተካክል — ጨለማ፣ ደብዛዛ ወይም ቢጫ ቪዲዮ በአንድ ጠቅታ', en: '🪄 Fix the picture — dark, washed-out or yellow video in one click' },
+      { am: '🎚 የመልኩን ጥንካሬ በአንድ ተንሸራታች ይወስኑ', en: '🎚 One slider sets how strong the look is' },
+    ],
+  },
   '1.95.31': {
     banner: {
       am: '⬆ ✂ ዝምታን መቁረጥና 🎯 ተናጋሪውን መከተል በጣም ተሻሽሏል። ፈቃድዎ እንደቀድሞው ይቀጥላል።',

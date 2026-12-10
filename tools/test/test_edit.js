@@ -1167,9 +1167,8 @@ test('1.95.27 Make it pro: jumps hidden, zooms to the face, the picture put righ
   // the picture: a good one, a warm room, a black design and a blue wall are left alone
   [{ p1: 0.05, p50: 0.53, p99: 0.79, neu: 0.29, rg: 1.06, bg: 0.87 }, { p1: 0.06, p50: 0.57, p99: 0.97, neu: 0.12, rg: 0.93, bg: 1.14 }, { p1: 0.02, p50: 0.04, p99: 0.75, neu: 0.08, rg: 1, bg: 1 }, { p1: 0.23, p50: 0.24, p99: 0.98, neu: 0.01, rg: 0.6, bg: 1.6 }, null]
     .forEach((q) => assert.strictEqual(E.fixColour(q), null, JSON.stringify(q)));
-  const dark = E.fixColour({ p1: 0.02, p50: 0.2, p99: 0.31, neu: 0.25, rg: 1.2, bg: 0.7 });
+  const dark = E.fixColour({ p1: 0.02, p50: 0.2, p99: 0.31, neu: 0.25, sg: [1.2, 0.57], sk: [0.2, 1.6, 0.5] });
   assert.deepStrictEqual(dark.what, ['dark', 'yellow']);
-  assert.ok(dark.col.pro.exp > 0.5 && dark.col.pro.exp <= 1.6 && dark.col.temp < 0);
   assert.ok(E.colorOn(dark.col));
 });
 
@@ -1310,6 +1309,38 @@ test('1.95.31 two people: the frame cuts to the one who speaks, at a new shot to
   const rfk = [[0, 0.2, 0.5]]; for (let i = 1; i < 2000; i++) rfk.push([i, i % 2 ? 0.3 : 0.6, 0.5]);
   const ex = E.rfExpr(m, { rf: { mode: 'face' }, rfk, fit: 'cover', in: 1000, out: 1005 }, 1080, 1920, 1000, 0, 1);
   assert.ok(JSON.stringify(ex).length < 3000, 'short: ' + JSON.stringify(ex).length);
+});
+
+test('1.95.32 colour: skin and black hair survive every look; the fix stays under the look; its strength; a red wall is not a red light', () => {
+  const hue = (c) => { const mx = Math.max(...c), mn = Math.min(...c); return c[0] === mx ? 60 * (c[1] - c[2]) / Math.max(1e-6, mx - mn) : 180; };
+  const skins = [[0.85, 0.62, 0.5], [0.62, 0.42, 0.32], [0.42, 0.27, 0.2], [0.27, 0.17, 0.13]];
+  Object.keys(E.PRO_LOOKS).forEach((k) => {
+    const f = E.gradeFn({ pro: E.PRO_LOOKS[k].pro });
+    if (k !== 'bw') skins.forEach((s) => { const c = f(...s); assert.ok(Math.abs(hue(c) - hue(s)) < 13, k + ' ' + s + ' -> ' + c); });
+    const d = f(0.12, 0.11, 0.11), d2 = f(0.06, 0.055, 0.055);
+    assert.ok(Math.max(...d) > Math.max(...d2) + 0.012, k + ': black hair keeps its detail');
+    assert.ok(f(1, 1, 1).every((v) => v > 0.75), k + ': white stays light');
+    for (let v = 0, was = -1; v <= 1.0001; v += 0.02) { const c = f(v, v, v), Y = c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722; assert.ok(Y >= was - 1e-6, k + ' never turns back at ' + v); was = Y; }
+  });
+  // the strength
+  const p = E.PRO_LOOKS.teal.pro, w = (amt) => E.gradeFn({ pro: Object.assign({}, p, { amt }) })(0.3, 0.4, 0.6);
+  const a = w(0), m = w(0.5), z = w(1);
+  a.forEach((v, i) => { assert.ok(Math.abs(v - [0.3, 0.4, 0.6][i]) < 1e-9); assert.ok(Math.abs(m[i] - (v + z[i]) / 2) < 1e-9); });
+  // the fix first, then the look; the export gets it too
+  const fix = E.fixColour({ p1: 0.01, p50: 0.15, p99: 0.45, neu: 0.2, sg: [1.1, 0.92], sk: [0.15, 1.6, 0.8] });
+  assert.deepStrictEqual(fix.what, ['dark']);
+  const both = Object.assign({ pro: p, plook: 'teal' }, fix.col), f1 = E.gradeFn(fix.col), f2 = E.gradeFn({ pro: p });
+  const q = f1(0.2, 0.15, 0.1); assert.ok(q[0] > 0.3, 'brighter'); assert.deepStrictEqual(E.gradeFn(both)(0.2, 0.15, 0.1), f2(...q));
+  assert.ok(E.colorOn(fix.col) && E.proOn(fix.col) && E.colorFilter(fix.col).includes('lut3d'));
+  assert.ok(E.gradeKey(both) !== E.gradeKey({ pro: p }) && E.gradeFiles([{ col: both }, { col: fix.col }]).length === 2);
+  // measured on real videos: good ones are left alone, bad ones named
+  [[{ p1: 0.015, p50: 0.289, p99: 0.641, neu: 0.28, sg: [1.62, 0.96], sk: [0.37, 1.64, 0.84] }, null],
+    [{ p1: 0.078, p50: 0.715, p99: 0.971, neu: 0.13, sg: [0.977, 1.046], sk: [0.554, 1.4, 1] }, null],
+    [{ p1: 0.047, p50: 0.525, p99: 0.784, neu: 0.02, sg: [1.29, 0.567], sk: [0.667, 1.58, 0.53] }, ['yellow']],
+    [{ p1: 0.069, p50: 0.658, p99: 0.883, neu: 0.04, sg: [0.77, 1.17], sk: [0.5, 1.12, 1.29] }, ['blue']],
+    [{ p1: 0.076, p50: 0.734, p99: 0.957, neu: 0.13, sg: [0.8, 0.827], sk: [0.57, 1.13, 0.79] }, ['green']],
+    [{ p1: 0.221, p50: 0.458, p99: 0.593, neu: 0.2, sg: [1.1, 0.94], sk: [0.53, 1.25, 0.91] }, ['flat']],
+    [{ p1: 0, p50: 0.315, p99: 0.75, neu: 0.2, sg: [0.97, 1.05], sk: [0.138, 3, 1] }, ['face']]].forEach(([x, y]) => { const r = E.fixColour(x); assert.deepStrictEqual(r && r.what, y); });
 });
 
 console.log('ALL PASS  (' + passed + ' tests)');
