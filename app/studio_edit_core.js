@@ -2641,8 +2641,8 @@
     return { z, w, h, x: Math.max(0, Math.min(W - w, fx * W - w / 2)), y: Math.max(0, Math.min(H - h, fy * H - h / 2)) };
   }
   // ffmpeg perspective corners (sense=source, eval=frame); time = in / fps
-  function zoomExprs(zm, fps) {
-    const T = '(in/' + fps + ')';
+  function zoomExprs(zm, fps, f0) {
+    const T = f0 ? '((in+' + f0 + ')/' + fps + ')' : '(in/' + fps + ')';
     const zs = [], fxs = [], fys = [];
     (zm || []).forEach((o) => {
       const q = zoomOf(o);
@@ -2673,8 +2673,8 @@
     const right = left + '+W/ld(0)', bottom = top + '+H/ld(0)';
     return { x0: left, y0: top, x1: right, y1: top, x2: left, y2: bottom, x3: right, y3: bottom };
   }
-  function zoomFilter(zm, fps) {
-    const e = zoomExprs(zm, fps);
+  function zoomFilter(zm, fps, f0) {
+    const e = zoomExprs(zm, fps, f0);
     return 'perspective=' + ['x0', 'y0', 'x1', 'y1', 'x2', 'y2', 'x3', 'y3'].map((k) => k + "='" + e[k] + "'").join(':') +
       ':interpolation=cubic:eval=frame' +
       // 1.95.25: only while a zoom is on (it worked on every frame of the
@@ -2733,35 +2733,26 @@
     list.forEach((g) => {
       const k = key(g);
       let q = null;
-      for (let i = out.length - 1; i >= 0; i--) if (out[i].key === k && out[i].end <= g.from) { q = out[i]; break; }
-      if (!q) { q = { key: k, segs: [], end: 0 }; out.push(q); }
-      q.segs.push(g); q.end = g.from + g.n;
+      for (let i = out.length - 1; i >= 0; i--) if (out[i].key === k && out[i].end <= g.from && out[i].till <= g.to) { q = out[i]; break; }
+      if (!q) { q = { key: k, segs: [], end: -Infinity, till: 0 }; out.push(q); }
+      q.segs.push(g); q.end = g.from + g.n; q.till = g.to + g.n;
     });
     return out;
   }
-  // one unbroken run of clips (no transition inside): [vname] and [aname]
-  function runGraph(parts, list, pre, post, media, W, H, fps, tag, vname, aname) {
-    const s0 = list[0].s - pre, fr = (t) => Math.round((t - s0) * fps);
-    const vs = [], as = [];
-    let total = 0, blank = false;
+  // one unbroken run of clips (no transition inside), the edit's frames
+  // [Rs, Re) -> [vname]. A clip's own frame 0 is at round(c.s * fps).
+  function runGraph(parts, list, Rs, Re, media, W, H, fps, tag, vname) {
+    const vs = [];
+    const total = Re - Rs;
     list.forEach((c, i) => {
-      const k = sp(c), p = i ? 0 : pre, q = i === list.length - 1 ? post : 0;
-      const a = total, b = Math.max(a + 1, fr(c.e + q));
-      total = b;
-      const pc = picClip(c, media), vm = media[pc.m] || {}, m = media[c.m] || {};
-      if (vm.video) {
-        const end = vm.dur == null ? Infinity : Math.max(1, Math.round(vm.dur / k * fps));
-        vs.push({ c, pc, vm, k, to: a, n: b - a, from: Math.max(-Math.ceil(p * fps) - 1, Math.min(end + 60 - (b - a), Math.round((pc.in / k - p) * fps))) });
-      } else blank = true;
-      if (m.audio) {
-        const vol = c.volume == null ? 1 : Number(c.volume);
-        const A = Math.round(a * 1000 / fps), B = Math.round(b * 1000 / fps), from = Math.round((c.in / k - p) * 1000);
-        const z = as[as.length - 1], o = i ? list[i - 1] : null;
-        if (z && o && o.m === c.m && Math.abs(o.out - c.in) < 1e-3 && z.k === k && z.vol === vol && z.to + z.n === A) { z.n += B - A; return; }
-        // before the file's start (a transition there): silence
-        const cut = from < 0 ? -from : 0;
-        if (vol > 0 && B - A > cut) as.push({ m, k, vol, to: A + cut, n: B - A - cut, from: from + cut });
-      }
+      const k = sp(c), f0 = Math.round(c.s * fps);
+      const a = i ? Math.max(Rs, f0) : Rs, b = i === list.length - 1 ? Re : Math.min(Re, Math.round(c.e * fps));
+      if (b <= a) return;
+      const pc = picClip(c, media), vm = media[pc.m] || {};
+      if (!vm.video) return;
+      const skip = Math.floor((vm.ss || 0) / k * fps);               // the file is opened that far in
+      const end = vm.dur == null ? Infinity : Math.max(1, Math.round(vm.dur / k * fps));
+      vs.push({ c, pc, vm, k, skip, to: a - Rs, n: b - a, hold: (f0 - Rs) / fps, from: Math.max(-90, Math.min(end + 60 - (b - a), Math.round(pc.in / k * fps) + a - f0)) - skip });
     });
     const len = total / fps;
     // the picture
@@ -2777,12 +2768,12 @@
       const nums = ln.segs.map((g) => [g.from + pad, g.from + pad + g.n - 1]);
       const on = ln.segs.reduce((x, g) => x + g.n, 0) === total ? '' : ":enable='" + inAny('n', ln.segs.map((g) => [g.to, g.to + g.n - 1])) + "'";
       const p = placement(g0.vm, g0.pc, W, H), t = tag + 'l' + li;
-      const src = '[' + g0.vm.idx + ':v]' + (k === 1 ? '' : 'setpts=PTS/' + r3(k) + ',') + 'fps=' + fps + ':start_time=0,tpad=' + (pad ? 'start_mode=clone:start=' + pad + ':' : '') + 'stop_mode=clone:stop_duration=3,trim=end_frame=' + (nums[nums.length - 1][1] + 1) +
+      const src = '[' + g0.vm.idx + ':v]' + (g0.vm.ss ? 'setpts=(PTS+' + g0.vm.ss + '/TB)' + (k === 1 ? '' : '/' + r3(k)) + ',' : k === 1 ? '' : 'setpts=PTS/' + r3(k) + ',') + 'fps=' + fps + ':start_time=' + (g0.skip ? (g0.skip / fps).toFixed(6) : 0) + ',tpad=' + (pad ? 'start_mode=clone:start=' + pad + ':' : '') + 'stop_mode=clone:stop_duration=3,trim=end_frame=' + (nums[nums.length - 1][1] + 1) +
         ",select='" + inAny('n', nums) + "',setpts='" + placeExpr(ln.segs) + '/' + fps + "/TB'" + picFilter(g0.vm, g0.pc);
       const lay = (what, x, y) => { const nx = tag + 'o' + (no++); parts.push('[' + base + '][' + what + ']overlay=' + x + ':' + y + on + ':eof_action=pass[' + nx + ']'); base = nx; };
       let x = p.x, y = p.y;
       if (ln.key.split('|')[4] === 'face') {
-        const ex = ln.segs.map((g) => rfExpr(g.vm, g.pc, W, H, g.pc.in, g.to / fps + (g === vs[0] ? pre : 0), k));
+        const ex = ln.segs.map((g) => rfExpr(g.vm, g.pc, W, H, g.pc.in, g.hold, k));
         const at = ln.segs.map((g) => [g.to, g.to + g.n - 1]);
         x = "'" + inAny('n', at, (i) => ex[i].x) + "'"; y = "'" + inAny('n', at, (i) => ex[i].y) + "'";
       } else if (rfOn(g0.c)) { const r = rfPlace(g0.vm, g0.pc, W, H, g0.pc.in); x = r.x; y = r.y; }
@@ -2795,27 +2786,120 @@
       } else parts.push(src + ',scale=' + p.sw + ':' + p.sh + ',setsar=1' + colorFilter(g0.c.col) + '[' + t + ']');
       lay(t, x, y);
     });
-    void blank;
     parts.push('[' + base + ']format=yuv420p[' + vname + ']');
-    // the sound: 1 ms pieces, picked and placed the same way, with the same
-    // 10 ms fades at the cuts as a short edit has
-    const ms = Math.round(len * 1000), L3 = lanesOf(as, (g) => g.m.idx + '|' + g.k);
+  }
+  // the sound of many clips: 1 ms pieces, picked and placed the same way, with
+  // the same 10 ms fades at the cuts as a short edit has; a transition = the
+  // two sounds over each other, one fading out as the other fades in
+  function manySound(parts, L, pf, media, fps, frames, aname) {
+    const as = [], ms = (f) => Math.round(f * 1000 / fps);
+    L.forEach((c, i) => {
+      const m = media[c.m] || {};
+      if (!m.audio) return;
+      const k = sp(c), f0 = Math.round(c.s * fps), p = pf[i] || 0, q = pf[i + 1] || 0;
+      const vol = c.volume == null ? 1 : Number(c.volume);
+      const A = ms(f0 - p), B = ms(Math.round(c.e * fps) + q), from = Math.round(c.in / k * 1000) - (ms(f0) - A);
+      const z = as[as.length - 1], o = i ? L[i - 1] : null;
+      if (z && o && !p && o.m === c.m && Math.abs(o.out - c.in) < 1e-3 && z.k === k && z.vol === vol && z.to + z.n === A && !z.xo) { z.n += B - A; z.b = B; z.xo = ms(2 * q); return; }
+      const cut = from < 0 ? -from : 0;                      // before the file's start (a transition there): silence
+      if (vol > 0 && B - A > cut) as.push({ m, k, vol, a: A, b: B, xi: ms(2 * p), xo: ms(2 * q), to: A + cut, n: B - A - cut, from: from + cut });
+    });
+    const len = frames / fps;
+    const L3 = lanesOf(as, (g) => g.m.idx + '|' + g.k);
     const outs = L3.map((ln, li) => {
       const g0 = ln.segs[0], tempo = atempo(g0.k), z = ln.segs[ln.segs.length - 1];
-      const win = ln.segs.map((g) => [g.to / 1000, r3((g.to + g.n) / 1000 - 0.0005)]);
-      const t = tag + 's' + li;
+      const win = ln.segs.map((g) => [r3(g.to / 1000 - 0.0005), r3((g.to + g.n) / 1000 - 0.0005)]);
+      const t = 'ms' + li;
       parts.push('[' + g0.m.idx + ':a]aresample=48000:async=1:min_hard_comp=0.01:first_pts=0,aformat=sample_fmts=fltp:channel_layouts=stereo' + (tempo.length ? ',' + tempo.join(',') : '') + ',apad=pad_dur=3,asetnsamples=n=48,atrim=end_sample=' + ((z.from + z.n) * 48) +
-        ",aselect='" + inAny('n', ln.segs.map((g) => [g.from, g.from + g.n - 1])) + "',asetpts='(" + placeExpr(ln.segs.map((g) => ({ to: g.to * 48, n: g.n * 48 }))) + ")/SR/TB',volume=eval=frame:volume='" +
-        inAny('t', win, (i) => { const g = ln.segs[i], a = g.to / 1000, b = (g.to + g.n) / 1000, f = Math.min(0.01, g.n / 4000); return (g.vol === 1 ? '' : g.vol + '*') + 'min(1,min(t-' + r3(a) + '+0.0005,' + r3(b) + '-t)/' + f.toFixed(4) + ')'; }) +
-        "',asetnsamples=n=1024:p=0,aresample=48000:async=1:first_pts=0[" + t + ']');
+        ",aselect='" + inAny('n', ln.segs.map((g) => [g.from, g.from + g.n - 1])) + "',asetpts='" + placeExpr(ln.segs.map((g) => ({ to: g.to * 48, n: g.n * 48 }))) + "/SR/TB',volume=eval=frame:volume='" +
+        inAny('t', win, (i) => {
+          const g = ln.segs[i], a = g.a / 1000, b = g.b / 1000, f = Math.min(0.01, (g.b - g.a) / 4000).toFixed(4);
+          const up = g.xi ? 'sin(PI/2*clip((t-' + r3(a) + ')/' + r3(g.xi / 1000) + ',0,1))' : 'clip((t-' + r3(a) + '+0.0005)/' + f + ',0,1)';
+          const dn = g.xo ? 'sin(PI/2*clip((' + r3(b) + '-t)/' + r3(g.xo / 1000) + ',0,1))' : 'clip((' + r3(b) + '-t)/' + f + ',0,1)';
+          return (g.vol === 1 ? '' : g.vol + '*') + up + '*' + dn;
+        }) + "',asetnsamples=n=1024:p=0,aresample=48000:async=1:first_pts=0[" + t + ']');
       return '[' + t + ']';
     });
     const fin = 'apad=whole_dur=' + len.toFixed(5) + ',atrim=duration=' + len.toFixed(5) + '[' + aname + ']';
     if (!outs.length) parts.push('anullsrc=r=48000:cl=stereo,atrim=duration=' + len.toFixed(5) + '[' + aname + ']');
     else if (outs.length === 1) parts.push(outs[0] + fin);
     else parts.push(outs.join('') + 'amix=inputs=' + outs.length + ':duration=longest:normalize=0,' + fin);
-    void ms;
-    return len;
+  }
+  // ── heavy edits in sections (1.95.26) ────────────────────────────────────
+  // Dozens of B-rolls, photos or transitions in one ffmpeg graph: 60 photos
+  // took 6 GB of memory, 60 B-rolls never started. Such an edit is exported
+  // section by section (each with only what it shows; every file opened just
+  // before that second), the sound in one piece on its own, and all of it put
+  // together without encoding again. Frames are counted on the whole edit's
+  // clock, so a title, a zoom or a moving photo goes on over a section's edge.
+  // -> null (light: one pass) or [[first frame, past the last], ...]
+  function exportPlan(clips, ovl, fps, media) {
+    const L = layout(clips), FT = Math.round(total(clips) * fps);
+    const f = (t) => Math.round(t * fps);
+    const trs = [];
+    L.forEach((c, i) => { const d = i ? trDur(clips, i) : 0; if (d > 0) { const h = Math.max(1, f(d / 2)); trs.push([f(c.s) - h, f(c.s) + h]); } });
+    const ovs = (ovl || []).filter((o) => ovLen(o) > 0 && f(o.start) < FT).map((o) => [f(o.start), Math.min(FT, f(ovEnd(o)))]);
+    const look = L.map((c) => { const p = media ? picClip(c, media) : c; return p.m + JSON.stringify([c.col, c.crop, c.scale, c.x, c.y, c.fit, c.rot, c.tilt, c.flipH, c.flipV, c.speed]); });
+    const load = (a, b) => {
+      const n = (list) => list.reduce((x, w) => x + (w[0] < b && w[1] > a ? 1 : 0), 0);
+      const seen = {};
+      L.forEach((c, i) => { if (f(c.s) < b && f(c.e) > a) seen[look[i]] = 1; });
+      return n(ovs) + 1.5 * n(trs) + Math.max(0, Object.keys(seen).length - 2);
+    };
+    if (load(0, FT) <= 8) return null;
+    const at = {};
+    L.forEach((c) => { at[f(c.s)] = 1; });
+    trs.concat(ovs).forEach((w) => { at[w[0]] = 1; at[w[1]] = 1; });
+    for (let t = 10 * fps; t < FT; t += 10 * fps) at[t] = 1;
+    const marks = Object.keys(at).map(Number).filter((x) => x > fps && x < FT - fps && !trs.some((w) => x > w[0] && x < w[1])).sort((x, y) => x - y).concat([FT]);
+    const out = [];
+    let a = 0;
+    while (a < FT) {
+      let best = null;
+      for (let i = 0; i < marks.length; i++) {
+        const b = marks[i];
+        if (b < a + fps && b < FT) continue;
+        if (b <= a) continue;
+        const w = load(a, b);
+        if (best !== null && (w > 3 || b - a > (w <= 2 ? 300 : 60) * fps)) break;
+        best = b;
+      }
+      out.push([a, best]); a = best;
+    }
+    return out.length > 1 ? out : null;
+  }
+  // the parts of a graph that lead to one output; its inputs numbered anew
+  function onlyFor(parts, want) {
+    const io = parts.map((x) => {
+      const a = [], z = [];
+      let k = 0;
+      while (x[k] === '[') { const e = x.indexOf(']', k); a.push(x.slice(k + 1, e)); k = e + 1; }
+      let y = x;
+      while (y.length > k && y[y.length - 1] === ']') { const b = y.lastIndexOf('['); z.unshift(y.slice(b + 1, -1)); y = y.slice(0, b); }
+      return { x, in: a, out: z };
+    });
+    const by = {};
+    io.forEach((q, i) => q.out.forEach((o) => { by[o] = i; }));
+    const keep = {}, todo = [want];
+    while (todo.length) { const i = by[todo.pop()]; if (i === undefined || keep[i]) continue; keep[i] = 1; io[i].in.forEach((q) => todo.push(q)); }
+    const inputs = [];
+    const list = io.filter((q, i) => keep[i]).map((q) => {
+      let head = '', rest = q.x;
+      q.in.forEach((l) => {
+        const m = /^([0-9]+):([va])$/.exec(l);
+        rest = rest.slice(l.length + 2);
+        if (!m) { head += '[' + l + ']'; return; }
+        const n = Number(m[1]);
+        if (inputs.indexOf(n) < 0) inputs.push(n);
+        head += '[' + inputs.indexOf(n) + ':' + m[2] + ']';
+      });
+      return head + rest;
+    });
+    // an output nobody in this part uses (a split's other leg) is dropped quietly
+    const used = {};
+    io.forEach((q, i) => { if (keep[i]) q.in.forEach((l) => { used[l] = 1; }); });
+    io.forEach((q, i) => { if (keep[i]) q.out.forEach((o) => { if (o !== want && !used[o]) list.push('[' + o + ']' + (want === 'a' ? 'anullsink' : 'nullsink')); }); });
+    return { parts: list, inputs };
   }
 
   function editGraph(clips, media, fmt, fps, ovl, opts) {
@@ -2832,7 +2916,24 @@
     const multi = !D.some((x) => x > 0) && L.some((c) => c.cam);
     const goesOn = (p, q) => !!p && !!q && p.m === q.m && Math.abs(p.out - q.in) < 1e-3 && sp(p) === sp(q) && (p.volume == null ? 1 : Number(p.volume)) === (q.volume == null ? 1 : Number(q.volume));
     const auds = [];
-    const many = opts.many == null ? L.length >= MANY : !!opts.many;
+    const F1all = Math.max(1, Math.round(total(clips) * fps));
+    const win = opts.win || null, F0 = win ? win[0] : 0, F1 = win ? win[1] : F1all;
+    const many = win || opts.only ? true : opts.many == null ? L.length >= MANY : !!opts.many;
+    const pf = D.map((d) => (d > 0 ? Math.max(1, Math.round(d / 2 * fps)) : 0));      // half of each transition, in frames
+    const inWin = (o) => !win || (Math.round(o.start * fps) < F1 && Math.round(ovEnd(o) * fps) > F0);
+    // a section opens each file just before the first second it needs
+    if (win) {
+      const need = {}, want = (id, t) => { const x = Math.max(0, Math.floor(t) - 2); need[id] = need[id] == null ? x : Math.min(need[id], x); };
+      L.forEach((c, i) => {
+        const a = Math.max(F0, Math.round(c.s * fps) - pf[i]), b = Math.min(F1, Math.round(c.e * fps) + (pf[i + 1] || 0));
+        const pc = picClip(c, media);
+        if (a < b) want(pc.m, pc.in + (a / fps - c.s) * sp(c));
+      });
+      (ovl || []).filter(inWin).forEach((o) => { if (media[o.m] && !media[o.m].image) want(o.m, o.in); });
+      const copy = {};
+      Object.keys(media).forEach((id) => { copy[id] = Object.assign({}, media[id], { ss: media[id].image ? 0 : need[id] || 0 }); });
+      media = copy;
+    }
     if (!many) L.forEach((c, i) => {
       const m = media[c.m] || {};
       const pc = picClip(c, media), vm = media[pc.m] || {};      // 🎥 the picture may be another camera's
@@ -2889,14 +2990,14 @@
       }
       ins.push('[v' + i + '][a' + i + ']');
     });
-    const list = (ovl || []).filter((o) => media[o.m] && o.start < total(clips) && ovLen(o) > 0);
+    const list = (ovl || []).filter((o) => media[o.m] && o.start < total(clips) && ovLen(o) > 0 && inWin(o));
     const vOut = opts.ass ? 'vx' : 'v';
     const soundOn = (opts.mus || []).some((o) => media[o.m]) || (opts.snd && (opts.snd.clean || LOUD[opts.snd.loud])) || (opts.sfx || []).length > 0 || mixerOn(opts.snd);
     let ovb = null;                       // 🎚 the pictures' own sounds, as one strip (1.87)
     const aOut = soundOn ? 'av' : 'a';
     const vFinal = list.length ? 'vm' : vOut, aEnd = list.length ? 'am' : aOut;
     // 🔍 zooms (1.60): on the main track only, before the overlays and text
-    const zm = (opts.zm || []).filter((o) => ovLen(o) > 0 && o.start < total(clips));
+    const zm = (opts.zm || []).filter((o) => ovLen(o) > 0 && o.start < total(clips) && inWin(o));
     const vEnd = zm.length ? 'vzm' : vFinal;
     // runs of clips between the transitions
     let J = L.map((c, i) => ({ d: D[i], type: c.tr && c.tr.type }));
@@ -2905,15 +3006,23 @@
       for (let i = 0; i < L.length;) {
         let z = i + 1;
         while (z < L.length && !(D[z] > 0)) z++;
-        const n = J.length;
-        seg.push(runGraph(parts, L.slice(i, z), D[i] / 2, (D[z] || 0) / 2, media, W, H, fps, 'r' + n, 'v' + n, 'a' + n));
-        J.push({ d: D[i], type: L[i].tr && L[i].tr.type });
+        const Rs = Math.max(F0, i ? Math.round(L[i].s * fps) - pf[i] : 0), Re = Math.min(F1, z < L.length ? Math.round(L[z].s * fps) + pf[z] : F1all);
+        if (Re > Rs) {
+          const n = J.length;
+          runGraph(parts, L.slice(i, z).filter((c) => Math.round(c.s * fps) < Re && Math.round(c.e * fps) > Rs), Rs, Re, media, W, H, fps, 'r' + n, 'v' + n);
+          seg.push((Re - Rs) / fps);
+          J.push({ d: n ? 2 * pf[i] / fps : 0, type: L[i].tr && L[i].tr.type });
+        }
         i = z;
       }
-    }
-    if (many && J.length === 1) {
-      parts.push('[v0]null[' + vEnd + ']'); parts.push('[a0]anull[' + aEnd + ']');
-    } else if (multi && !many) {
+      manySound(parts, L, pf, media, fps, F1all, aEnd);
+      let cv = 'v0', len = seg[0];
+      for (let i = 1; i < J.length; i++) {
+        parts.push('[' + cv + '][v' + i + ']xfade=transition=' + J[i].type + ':duration=' + J[i].d.toFixed(5) + ':offset=' + (len - J[i].d).toFixed(5) + '[jv' + i + ']');
+        len += seg[i] - J[i].d; cv = 'jv' + i;
+      }
+      parts.push('[' + cv + ']' + (F0 ? 'setpts=PTS+' + F0 + '/' + fps + '/TB' : 'null') + '[' + vEnd + ']');
+    } else if (multi) {
       parts.push(L.map((c, i) => '[v' + i + ']').join('') + (L.length > 1 ? 'concat=n=' + L.length + ':v=1:a=0' : 'null') + '[' + vEnd + ']');
       parts.push(auds.join('') + (auds.length > 1 ? 'concat=n=' + auds.length + ':v=0:a=1' : 'anull') + '[' + aEnd + ']');
     } else if (!D.some((x) => x > 0)) parts.push(ins.join('') + 'concat=n=' + L.length + ':v=1:a=1[' + vEnd + '][' + aEnd + ']');
@@ -2939,7 +3048,7 @@
         cv = nv; ca = na;
       }
     }
-    if (zm.length) parts.push('[vzm]' + zoomFilter(zm, fps) + '[' + vFinal + ']');
+    if (zm.length) parts.push('[vzm]' + zoomFilter(zm, fps, F0) + '[' + vFinal + ']');
     if (list.length) {
       let base = 'vm';
       const mix = ['[am]'];
@@ -2947,7 +3056,7 @@
         const m = media[o.m];
         const p = placement(m, o, W, H);
         const d = Math.min(ovLen(o), total(clips) - o.start);
-        const src = m.image ? '[' + m.idx + ':v]trim=duration=' + r3(d) : '[' + m.idx + ':v]trim=start=' + o.in + ':end=' + r3(o.in + d);
+        const src = m.image ? '[' + m.idx + ':v]trim=duration=' + r3(d) : '[' + m.idx + ':v]trim=start=' + r3(o.in - (m.ss || 0)) + ':end=' + r3(o.in + d - (m.ss || 0));
         const op = o.opacity == null ? 1 : Number(o.opacity);
         const next = k === list.length - 1 ? vOut : 'vo' + k;
         const LK = ovLook(o);
@@ -3007,11 +3116,17 @@
     if (soundOn) soundChain(parts, aOut, total(clips), media, opts.mus, opts.snd || {}, opts.sfx, ovb);
     // opts.ass: one script or several (the text track, then the captions on top)
     if (opts.ass) parts.push('[vx]' + [].concat(opts.ass).map((a) => 'subtitles=' + a + ':fontsdir=fonts').join(',') + ',format=yuv420p[v]');
-    return { graph: parts.join(';'), w: W, h: H, duration: total(clips) };
+    if (!opts.only) return { graph: parts.join(';'), w: W, h: H, duration: total(clips) };
+    // only the picture (of a section) or only the sound: which of the inputs, opened where
+    let want = opts.only;
+    if (want === 'v' && F0) { parts.push('[v]setpts=PTS-' + F0 + '/' + fps + '/TB[vz]'); want = 'vz'; }
+    const o = onlyFor(parts, want), ss = {};
+    Object.keys(media).forEach((id) => { if (media[id].ss && media[id].idx != null) ss[media[id].idx] = media[id].ss; });
+    return { graph: o.parts.join(';'), out: want, inputs: o.inputs.map((n) => ({ idx: n, ss: opts.only === 'v' ? ss[n] || 0 : 0 })), w: W, h: H, duration: want === 'a' ? total(clips) : (F1 - F0) / fps };
   }
 
   const api = { MIN, layout, total, locate, sourceToEdit, splitAt, removeClip, trimClip, rollCut, moveClip, dropIndex, cutRange, moveRange, rangeState, insertClips, keptSegs, mapTime, followClips,
-    picClip, stretches, joinCams, CAM_PACE, camShots, camOff, applyCams, words, deriveCaptions, syncBack, FORMATS, videoShape, fmtForShape, trimRange, nextCut, stripTile, boxHits, capsOptsFor, canvasSize, placement, MANY, editGraph, ovLen, ovEnd, ovAt, ovMove, ovTrim,
+    picClip, stretches, joinCams, CAM_PACE, camShots, camOff, applyCams, words, deriveCaptions, syncBack, FORMATS, videoShape, fmtForShape, trimRange, nextCut, stripTile, boxHits, capsOptsFor, canvasSize, placement, MANY, exportPlan, editGraph, ovLen, ovEnd, ovAt, ovMove, ovTrim,
     TFONTS, TPRESETS, assColor, textAnchor, textAss, setFontInfo, fontInfo, textSize, addFont, fontFacts,
     TITLE_ANIMS, TITLE_LOOKS, TITLE_BG, titleOf, titleLook, LOUD, MUS_DEFAULT, musicGain,
     MIX_BUSES, MIX_EQ, MIX_PRESETS, stripOf, mixOf, mixerOn, compParams, panGains, stripChain,
