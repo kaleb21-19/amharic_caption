@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.25';
+const APP_VERSION = '1.95.26';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.26': {
+    banner: {
+      am: '⬆ ⚡ ብዙ ምስልና ሽግግር ያለበት ቪዲዮ አሁን በፍጥነት ይወጣል። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ ⚡ Videos with many B-rolls, photos and transitions export much faster — your license stays the same.',
+    },
+    items: [
+      { am: '⚡ ብዙ B-roll፣ ፎቶና ሽግግር ያለበት ቪዲዮ አሁን በጣም በፍጥነት ይወጣል', en: '⚡ A video with many B-rolls, photos and transitions now exports much faster' },
+      { am: '💻 ከባድ ቪዲዮ ሲወጣ ኮምፒውተርዎ ላይ ያነሰ ሜሞሪ ይጠቀማል', en: '💻 Big edits use less of your computer’s memory' },
+      { am: '🎞 በሽግግሮች ላይ ምስሉ ይበልጥ ለስላሳ ነው', en: '🎞 The picture is smoother around transitions' },
+      { am: '✅ ምንም መቀየር አያስፈልግዎትም — እንደቀድሞው ይጠቀሙ', en: '✅ Nothing to change — use it as before' },
+    ],
+  },
   '1.95.25': {
     banner: {
       am: '⬆ ⚡ ረጅም ቪዲዮዎች ከስቱዲዮ በጣም በፍጥነት ይወጣሉ። ፈቃድዎ እንደቀድሞው ይቀጥላል።',

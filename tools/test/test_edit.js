@@ -1091,7 +1091,7 @@ test('1.95.25 many cuts: the export reads each file once, however many cuts ther
   const g = G(cut(600));
   assert.strictEqual(count(g, '[0:v]'), 1); assert.strictEqual(count(g, '[0:a]'), 1);
   assert.strictEqual(steps(g), steps(G(cut(60))), 'no bigger with ten times the cuts');
-  assert.ok(g.endsWith('[a0]anull[a]') && g.includes('[v0]null[v]'), g.slice(-200));
+  assert.ok(g.endsWith('[v0]null[v]') && g.includes('atrim=duration=1200.00000[a]'), g.slice(-200));
   // which frames, and where: 3 s - 5 s of the file is 2 s - 4 s of the edit
   const s = G(cut(20));
   assert.ok(s.includes("select='between(n,0,59)+between(n,90,149)+"), s.slice(0, 600));
@@ -1104,9 +1104,37 @@ test('1.95.25 many cuts: the export reads each file once, however many cuts ther
   // a sentence moved to the front, a look, a transition: their own lanes and runs
   const mixed = cut(40); mixed.unshift({ id: 'm', m: 'a', in: 300, out: 302 }); mixed[9] = Object.assign({}, mixed[9], { col: { look: 'warm' } }); mixed[20].tr = { type: 'fade', d: 0.5 };
   const g3 = G(mixed);
-  assert.strictEqual(count(g3, 'xfade='), 1); assert.strictEqual(count(g3, 'acrossfade='), 1);
+  assert.strictEqual(count(g3, 'xfade='), 1); assert.strictEqual(count(g3, 'acrossfade='), 0); assert.ok(/sin[(]PI.2[*]clip/.test(g3), 'the sounds cross at equal power');
   assert.ok(count(g3, '[0:v]') >= 3 && count(g3, '[0:v]') <= 8, String(count(g3, '[0:v]')));
   assert.ok(!/trim=start/.test(g3));
+});
+
+test('1.95.26 heavy edits: exported in sections that fit together, each opening only what it shows', () => {
+  const media = { a: { idx: 0, w: 1920, h: 1080, video: true, audio: true, dur: 4000 }, b: { idx: 1, w: 1920, h: 1080, video: true, audio: true, dur: 4000 }, p: { idx: 2, w: 1600, h: 1200, video: true, image: true } };
+  const one = [{ id: 'x', m: 'a', in: 0, out: 600 }];
+  assert.strictEqual(E.exportPlan(one, [], 30, media), null, 'a light edit stays one pass');
+  assert.strictEqual(E.exportPlan(Array.from({ length: 300 }, (_, i) => ({ id: 'c' + i, m: 'a', in: i * 3, out: i * 3 + 2 })), [], 30, media), null);
+  const ovl = Array.from({ length: 60 }, (_, i) => ({ id: 'o' + i, m: i % 2 ? 'p' : 'b', in: 0, out: 4, start: i * 10 + 3, volume: 0 }));
+  const trs = Array.from({ length: 60 }, (_, i) => ({ id: 't' + i, m: i % 2 ? 'a' : 'b', in: i * 10 + 1, out: i * 10 + 11, tr: i ? { type: 'fade', d: 0.5 } : null }));
+  [[one, ovl], [trs, []], [trs, ovl]].forEach(([c, o]) => {
+    const plan = E.exportPlan(c, o, 30, media);
+    assert.ok(plan.length > 4, 'in sections');
+    assert.strictEqual(plan[0][0], 0); assert.strictEqual(plan[plan.length - 1][1], Math.round(E.total(c) * 30));
+    plan.forEach((w, i) => {
+      assert.ok(w[1] > w[0]); if (i) assert.strictEqual(w[0], plan[i - 1][1], 'no frame twice, none left out');
+      const g = E.editGraph(c, media, '16:9', 30, o, { only: 'v', win: w });
+      assert.ok(Math.abs(g.duration - (w[1] - w[0]) / 30) < 1e-9);
+      assert.ok(!/:a[\]]/.test(g.graph), 'only the picture');
+      assert.ok(g.graph.split('overlay=').length - 1 <= 20, 'few overlays in one section');
+      if (c === trs) E.layout(c).slice(1).forEach((x) => assert.ok(!(w[0] > x.s * 30 - 7 && w[0] < x.s * 30 + 7), 'never cut inside a transition'));
+    });
+    const late = E.editGraph(c, media, '16:9', 30, o, { only: 'v', win: plan[plan.length - 1] });
+    assert.ok(late.inputs.some((q) => q.ss > 400), 'a file is opened just before it is needed');
+  });
+  // only the sound (audio files too): works for a short edit, no picture filters
+  const s = E.editGraph([{ id: '1', m: 'a', in: 0, out: 5 }, { id: '2', m: 'b', in: 0, out: 5 }], media, '16:9', 30, ovl.slice(0, 1), { only: 'a' });
+  assert.ok(!/overlay=|xfade=|nullsink/.test(s.graph.replace(/anullsink/g, '')), s.graph);
+  assert.deepStrictEqual(s.inputs.map((q) => q.idx), [0, 1]);
 });
 
 console.log('ALL PASS  (' + passed + ' tests)');

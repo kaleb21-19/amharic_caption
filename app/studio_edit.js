@@ -6074,7 +6074,72 @@
       const sv = st.snd && st.snd.sfxVol != null ? Number(st.snd.sfxVol) : 0.7;
       const sfx = E.sfxEvents(st, tot).map((x) => Object.assign({}, x, sfxAt(x))).filter((x) => fs.existsSync(x.file))
         .map((x, k) => ({ idx: used.length + k, t: x.t, vol: sv * x.vol, file: x.file }));
-      const g = E.editGraph(st.clips, info, f, FPS, st.ovl || [], { ass: ass.length ? ass : null, res: job.res, mus: st.mus, snd: st.snd, zm: st.zm || [], sfx });
+      const gopts = { ass: ass.length ? ass : null, res: job.res, mus: st.mus, snd: st.snd, zm: st.zm || [], sfx };
+      // 1.95.26: one part of the edit (only its picture or only its sound), with only the files it needs
+      const passArgs = (g) => {
+        const a = ['-v', 'error', '-y'];
+        g.inputs.forEach((q) => {
+          const m = q.idx < used.length ? st.media[used[q.idx]] : null;
+          if (m && m.image) a.push('-loop', '1', '-framerate', String(FPS));
+          if (q.ss) a.push('-ss', String(q.ss));
+          a.push('-i', m ? m.path : sfx[q.idx - used.length].file);
+        });
+        const gf = path.join(os.tmpdir(), 'amh_edit_' + Date.now() + '_' + (++nid) + '.txt');
+        fs.writeFileSync(gf, g.graph, { encoding: 'utf8' }); made.push(gf);
+        return a.concat(['-/filter_complex', gf, '-map', '[' + g.out + ']', '-t', String(g.duration)]);
+      };
+      const part = (o) => E.editGraph(st.clips, info, f, FPS, st.ovl || [], Object.assign({}, gopts, o));
+      if (audioOnly) {
+        await runFfmpeg(passArgs(part({ only: 'a' })).concat(E.encoderArgs(job.enc || 'libx264', job.q, Math.min(W, H), kind, FPS), ['-progress', 'pipe:1', '-nostats', out]), cwd, tot, onProgress, ctl);
+        if (!fs.existsSync(out)) throw new Error('no file');
+        if (onProgress) onProgress(1);
+        return out;
+      }
+      const plan = E.exportPlan(st.clips, st.ovl, FPS, st.media);
+      if (plan) {
+        // a heavy edit: section by section, the sound beside it, joined without encoding again
+        folder();
+        const frames = plan[plan.length - 1][1];
+        const snd1 = path.join(cwd, 'sound.mov'), list = path.join(cwd, 'list.txt');
+        made.push(snd1, list);
+        const split = (enc) => { const x = E.encoderArgs(enc, job.q, Math.min(W, H), kind, FPS), i = x.indexOf('-c:a'); return { v: x.slice(0, i), a: x.slice(i) }; };
+        const actl = {};
+        const watch = setInterval(() => { if (ctl.stopped && actl.kill) actl.kill(); }, 200);
+        let aerr = null;
+        const sound = runFfmpeg(passArgs(part({ only: 'a', many: true })).concat(split('libx264').a, ['-vn', '-progress', 'pipe:1', '-nostats', snd1]), cwd, tot, null, actl).catch((e) => { aerr = e; });
+        try {
+          const all = async (enc) => {
+            for (let i = 0; i < plan.length; i++) {
+              if (ctl.stopped) throw new Error('stopped');
+              const w = plan[i], o2 = path.join(cwd, 'sec' + i + '.mov');
+              if (made.indexOf(o2) < 0) made.push(o2);
+              await runFfmpeg(passArgs(part({ only: 'v', win: w })).concat(split(enc).v, ['-an', '-progress', 'pipe:1', '-nostats', o2]), cwd, (w[1] - w[0]) / FPS,
+                (x) => { if (onProgress) onProgress(0.98 * (w[0] + (w[1] - w[0]) * x) / frames); }, ctl);
+              if (aerr) throw aerr;
+            }
+          };
+          const enc = job.enc || 'libx264';
+          try { await all(enc); } catch (e) {
+            if (ctl.stopped || aerr || enc === 'libx264') throw e;
+            job.enc = 'libx264'; if (ctl.onEncoder) ctl.onEncoder('libx264');
+            await all('libx264');
+          }
+          await sound;
+          if (ctl.stopped) throw new Error('stopped');
+          if (aerr) throw aerr;
+        } finally {
+          if (actl.kill) actl.kill();
+          await sound;
+          clearInterval(watch);
+        }
+        fs.writeFileSync(list, plan.map((w, i) => "file 'sec" + i + ".mov'").join(String.fromCharCode(10)), { encoding: 'utf8' });
+        await runFfmpeg(['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', 'list.txt', '-i', 'sound.mov', '-map', '0:v', '-map', '1:a', '-c', 'copy'].concat(kind === 'hevc' ? ['-tag:v', 'hvc1'] : [],
+          kind === 'h264' || kind === 'hevc' ? ['-movflags', '+faststart'] : [], ['-progress', 'pipe:1', '-nostats', out]), cwd, tot, null, ctl);
+        if (!fs.existsSync(out)) throw new Error('no file');
+        if (onProgress) onProgress(1);
+        return out;
+      }
+      const g = part({});
       let gfile = null;
       const args = (enc) => {
         const a = ['-v', 'error', '-y'];
