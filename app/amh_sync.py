@@ -40,7 +40,7 @@ def read_mono(ffmpeg, path):
     flags = 0x08000000 if os.name == "nt" else 0          # no console window
     # async: a gap in the recording stays a gap (the times stay true)
     cmd = [ffmpeg, "-v", "error", "-nostdin", "-i", path, "-vn", "-sn", "-map", "0:a:0", "-ac", "1",
-           "-af", "aresample=%d:async=1:first_pts=0" % SR, "-f", "s16le", "-"]
+           "-af", "aresample=%d:async=1:min_hard_comp=0.01:first_pts=0" % SR, "-f", "s16le", "-"]
     p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=flags)
     raw = p.stdout.read()
     p.wait()

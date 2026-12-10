@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.24';
+const APP_VERSION = '1.95.25';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.25': {
+    banner: {
+      am: '⬆ ⚡ ረጅም ቪዲዮዎች ከስቱዲዮ በጣም በፍጥነት ይወጣሉ። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ ⚡ Long videos export from the Studio much faster — your license stays the same.',
+    },
+    items: [
+      { am: '⚡ ብዙ ቁርጥ ያለበት ረጅም ቪዲዮ (ለምሳሌ ከ✂ ማጽዳት በኋላ) አሁን በጣም በፍጥነት ይወጣል', en: '⚡ A long video with many cuts (for example after ✂ Clean up) now exports much faster' },
+      { am: '🔍 ዙም ያለበት ቪዲዮም በፍጥነት ይወጣል', en: '🔍 A video with zooms exports faster too' },
+      { am: '🔊 በረጅም ቪዲዮ ድምፅና ምስል እስከ መጨረሻው አብረው ይሄዳሉ', en: '🔊 Sound and picture stay together to the end of a long video' },
+      { am: '✅ ምንም መቀየር አያስፈልግዎትም — እንደቀድሞው ይጠቀሙ', en: '✅ Nothing to change — use it as before' },
+    ],
+  },
   '1.95.24': {
     banner: {
       am: '⬆ 🎥 አዲስ በስቱዲዮ፦ በ2 ወይም 3 ካሜራ የተቀረጸ ንግግር በአንድ ጠቅታ ይቀናበራል። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
