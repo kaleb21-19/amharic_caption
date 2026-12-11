@@ -207,6 +207,23 @@ function run(editor, lang, live, srtFail) {
     assert.strictEqual(txt[0].y, 0.1);
   });
 
+  await t('1.95.42 several .srt files: each to the video of its name, the others to videos with no captions yet', async () => {
+    const run = (srts, srcBefore) => {
+      const used = [];
+      const media = { a: { path: 'C:/v/talk A.mp4', audio: true }, b: { path: 'C:/v/second.mp4', audio: true }, c: { path: 'C:/v/third.mp4', audio: true } };
+      const sb = { media, SRC: srcBefore || {}, path: require('path'), Array, String, reviewCues: [], captionsReady() {},
+        L: () => [{ m: 'b' }, { m: 'a' }, { m: 'c' }], srtTarget: () => 'b', useSrt: (id, p) => { used.push([id, require('path').basename(p)]); } };
+      vm.runInNewContext(fnSource('srtsTo') + '; this.srtsTo = srtsTo;', sb);
+      sb.srtsTo(srts);
+      return used;
+    };
+    assert.deepStrictEqual(run(['C:/s/third.srt', 'C:/s/talk A.srt']), [['c', 'third.srt'], ['a', 'talk A.srt']], 'by name, in any order');
+    assert.deepStrictEqual(run(['C:/s/talk a.am.srt']), [['a', 'talk a.am.srt']], 'talk.am.srt is talk.mp4 too');
+    assert.deepStrictEqual(run(['C:/s/x.srt', 'C:/s/y.srt']), [['b', 'x.srt'], ['a', 'y.srt']], 'no names: the videos in timeline order');
+    assert.deepStrictEqual(run(['C:/s/x.srt', 'C:/s/y.srt'], { b: [{ text: 'ሰላም' }] }), [['a', 'x.srt'], ['c', 'y.srt']], 'a video with captions is skipped');
+    assert.deepStrictEqual(run(['C:/s/x.srt']), [['b', 'x.srt']], 'one .srt, no name: the clip at the playhead, as before');
+  });
+
   console.log('\n' + passed + ' passed, ' + failed + ' failed');
   process.exit(failed ? 1 : 0);
 })();

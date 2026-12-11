@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.41';
+const APP_VERSION = '1.95.42';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.42': {
+    banner: {
+      am: '🎚 ከሁለት ስልክ የተቀረጹ ቪዲዮዎች — ድምፃቸው እኩል፣ ካፕሽናቸው በቦታው። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '🎚 Videos from two phones — one sound level, each with its own captions. And your license stays the same.',
+    },
+    items: [
+      { am: '🎚 «ፕሮ አድርግ» የቪዲዮዎቹን ድምፅ እኩል ያደርጋል — በመገጣጠሚያው ድምፁ አይወርድም', en: '🎚 Make it pro evens out the videos — no sudden drop in sound at the join' },
+      { am: '📄 ብዙ .srt ፋይሎች በአንድ ጊዜ — እያንዳንዱ በስሙ ወደ ራሱ ቪዲዮ ይሄዳል', en: '📄 Several .srt files at once — each goes to the video with its own name' },
+      { am: '🔢 «ካፕሽኖቹ ዝግጁ ናቸው» ሁሉንም ካፕሽኖች ይቆጥራል', en: '🔢 «Captions are ready» counts all the captions' },
+      { am: '✅ ሁለት ቪዲዮ ያለው ኤዲት ከመጀመሪያ እስከ መጨረሻ ተፈትኗል', en: '✅ An edit of two videos was tested from start to finish' },
+    ],
+  },
   '1.95.41': {
     banner: {
       am: '🏷 ሎጎ፣ ርዕስና ሙዚቃ — በአንድ ጠቅታ በትክክለኛ ቦታቸው። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
