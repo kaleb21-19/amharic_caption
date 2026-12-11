@@ -3104,7 +3104,7 @@
   // ever lower, and never under the buttons of TikTok / Reels.
   function captionY(clips, media, W, H, zm) {
     const tall = H > W, own = tall ? 0.76 : 0.9, low = tall ? 0.82 : 0.95, band = tall ? 0.075 : 0.1;
-    const top = [], bot = [], zbot = [];
+    const top = [], bot = [], zbot = [], head = [];
     let seen = 0, all = 0;
     layout(clips || []).forEach((c0) => {
       const c = picClip(c0, media), m = media && media[c.m];
@@ -3116,12 +3116,12 @@
       let hit = 0;
       use.forEach((f) => {
         const at = (k) => faceOn(m, c, W, H, f[0] >= c.in && f[0] <= c.out ? f[0] : c.in, { cx: f[1], cy: f[2] + (k + 0.08) * f[4], fh: f[4] });
-        const a = at(0.17), b = at(0.34);
+        const a = at(0.17), b = at(0.34), hd = at(-0.55);
         if (!a || !b) return;
         hit++;
         // (a clip counts as much as it lasts)
         const n = Math.max(1, Math.min(20, Math.round((c0.e - c0.s) / use.length)));
-        for (let i = 0; i < n; i++) { top.push(a.fy); bot.push(b.fy); }
+        for (let i = 0; i < n; i++) { top.push(a.fy); bot.push(b.fy); if (hd) head.push(hd.fy); }
         // 1.95.37: a zoom makes the face bigger - where the mouth is then
         (zm || []).forEach((o) => {
           const q = zoomOf(o), t = q.s + Math.min(q.d - 0.01, q.din + 0.05);
@@ -3136,6 +3136,12 @@
     const at = (v, q) => v.sort((x, y) => x - y)[Math.min(v.length - 1, Math.floor(v.length * q))];
     const mt = at(top, 0.4), mb = Math.max(at(bot, 0.6), zbot.length ? at(zbot, 0.6) : 0);
     if (mb <= own - band + 0.01 || mt >= own) return null;           // the mouth is well above it, or under it
+    // 1.95.38: a face that fills the tall frame (a wide video reframed for
+    // TikTok): the mouth is below the lowest safe place - over the head then
+    if (tall && mb > low - band + 0.04 && head.length > top.length * 0.6) {
+      const y = Math.min(0.3, at(head, 0.5) - 0.01);
+      if (y - band >= 0.1) return r3(y);
+    }
     const y = Math.min(low, mb + band + 0.005);
     return y > own + 0.005 && y - band * 0.6 > mt ? r3(y) : null;
   }
