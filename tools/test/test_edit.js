@@ -1390,4 +1390,19 @@ test('1.95.38 a face that fills the tall frame: the caption goes over the head',
   const s = E.captionY(clips, media(0.61, 0.45), 1080, 1920);
   assert.ok(s > 0.76 && s <= 0.82, 'a usual selfie: still under the mouth (' + s + ')');
 });
+test('1.95.43 two phones, one look: the darker, warmer video is brought to the main one', () => {
+  // measured by amh_faces.py: the main selfie, and the same room from a darker, warmer phone
+  const A = { p1: 0.051, p50: 0.531, p99: 0.811, neu: 0.261, rg: 1.062, bg: 0.871, sg: [1.161, 0.915], sk: [0.659, 1.406, 0.859] };
+  const B = { p1: 0, p50: 0.331, p99: 0.559, neu: 0.238, rg: 1.232, bg: 0.734, sg: [1.358, 0.768], sk: [0.429, 1.682, 0.702] };
+  const m = E.matchColour(A, null, B);
+  assert.ok(m && m.what[0] === 'match');
+  const f = E.gradeFn(m.col), lum = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  const px = (L, rg, bg) => { const g = L / (0.2126 * rg + 0.7152 + 0.0722 * bg); return [rg * g, g, bg * g]; };
+  const face = f(...px(B.sk[0], B.sk[1], B.sk[2])), wall = f(...px(B.p50, B.rg, B.bg));
+  assert.ok(Math.abs(lum(face) - A.sk[0]) < 0.04, 'the face as bright (' + lum(face).toFixed(3) + ')');
+  assert.ok(Math.abs(lum(f(B.p50, B.p50, B.p50)) - A.p50) < 0.03, 'the middle as bright');
+  assert.ok(Math.abs(face[0] / face[1] - A.sk[1]) < 0.1 && Math.abs(wall[0] / wall[1] - A.rg) < 0.08, 'the skin and the walls less red, as in the main one');
+  assert.strictEqual(E.matchColour(A, null, A), null, 'alike: nothing');
+  assert.strictEqual(E.matchColour(A, null, Object.assign({}, B, { sk: undefined })), null, 'no face (B-roll, another place): its own look');
+});
 console.log('ALL PASS  (' + passed + ' tests)');

@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.42';
+const APP_VERSION = '1.95.43';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.43': {
+    banner: {
+      am: '🎨 ከሁለት ስልክ የተቀረጹ ቪዲዮዎች አሁን አንድ አይነት ይመስላሉ። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '🎨 Videos from two phones now look like one — and your license stays the same.',
+    },
+    items: [
+      { am: '🎨 «ፕሮ አድርግ» ሁለተኛውን ቪዲዮ ከዋናው ጋር ያመሳስላል — ብርሃኑና የቆዳው ቀለም', en: '🎨 Make it pro matches the second video to the main one — the light and the skin colour' },
+      { am: '🌗 ጨለማ ወይም ቢጫ ስልክ የተቀረጸው ከዋናው ጋር እኩል ይበራል', en: '🌗 A darker or yellower phone comes out as bright as the main one' },
+      { am: '🏞 ሌላ ቦታ የተቀረጸ B-roll የራሱን መልክ ይይዛል', en: '🏞 B-roll filmed somewhere else keeps its own look' },
+      { am: '↶ አንድ «ተመለስ» ሁሉንም ይመልሳል', en: '↶ One Undo takes it all back' },
+    ],
+  },
   '1.95.42': {
     banner: {
       am: '🎚 ከሁለት ስልክ የተቀረጹ ቪዲዮዎች — ድምፃቸው እኩል፣ ካፕሽናቸው በቦታው። ፈቃድዎ እንደቀድሞው ይቀጥላል።',

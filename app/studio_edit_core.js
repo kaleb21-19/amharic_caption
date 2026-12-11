@@ -3279,6 +3279,62 @@
     return { col: { fix: { pro } }, what };
   }
 
+  // 1.95.43: two phones, one look. R = what amh_faces.py saw in the main
+  // file, Rcol = the fix it gets (or null), F = another file with the same
+  // kind of shot (a face in both). -> a fix that brings F's light (its dark,
+  // middle and bright parts) and the colour of its skin to R's as R will look
+  // after its own fix - or null when they already look alike. Only for faces:
+  // B-roll (another place) keeps its own look.
+  function matchColour(R, Rcol, F) {
+    if (!R || !F || !R.sk || !F.sk || !(R.p99 > 0.05) || !(F.p99 > 0.05) || R.sk[0] < 0.08 || F.sk[0] < 0.08) return null;
+    const cl = (v, a, b) => Math.max(a, Math.min(b, v));
+    const fR = Rcol ? gradeFn(Rcol) : (r, g, b) => [r, g, b];
+    const lum = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    const skin = (s) => { const g = s[0] / (0.2126 * s[1] + 0.7152 + 0.0722 * s[2]); return [s[1] * g, g, s[2] * g]; };
+    const grey = (v) => lum(fR(v, v, v));
+    const T = { p1: grey(R.p1), p50: grey(R.p50), p99: grey(R.p99) };
+    const ts = fR.apply(null, skin(R.sk)), trg = ts[0] / Math.max(1e-3, ts[1]), tbg = ts[2] / Math.max(1e-3, ts[1]);
+    const far = Math.abs(T.p50 - F.p50) > 0.05 || Math.abs(T.p99 - F.p99) > 0.07 || Math.abs(Math.log(trg / F.sk[1])) > 0.06 || Math.abs(Math.log(tbg / F.sk[2])) > 0.06;
+    if (!far) return null;
+    // the light: F's dark / middle / bright parts land where R's are
+    const a = [[0, 0]];
+    // (and the face: where people look first)
+    [[F.p1, T.p1], [F.p50, T.p50], [F.sk[0], lum(ts)], [F.p99, T.p99]].sort((p, q) => p[0] - q[0]).forEach(([x, y]) => {
+      const L = a[a.length - 1];
+      if (x > L[0] + 0.03) a.push([x, cl(y, L[1] + 0.01, L[1] + (x - L[0]) * 2.5)]);
+    });
+    const E2 = a[a.length - 1];
+    a.push([1, cl(E2[1] + (1 - E2[0]) * 1.2, E2[1] + 0.02, 1)]);
+    const at = (x) => { for (let i = 1; i < a.length; i++) if (x <= a[i][0]) return a[i - 1][1] + (a[i][1] - a[i - 1][1]) * (x - a[i - 1][0]) / (a[i][0] - a[i - 1][0]); return a[a.length - 1][1]; };
+    const curves = { m: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1].map((x) => [x, r3(cl(at(x), 0, 1))]) };
+    // the colour: the skin's red and blue against its green, as R's - checked
+    // through the grade itself (the light's curve moves the colour too) and
+    // put right in a few small steps
+    const sF = skin(F.sk);
+    // and what should be grey (the walls): a colourist weighs both - the skin
+    // alone left the room too red, the room alone the face
+    const px = (L, rg, bg) => { const g = L / (0.2126 * rg + 0.7152 + 0.0722 * bg); return [rg * g, g, bg * g]; };
+    const neu = R.neu >= 0.1 && F.neu >= 0.1 && R.rg > 0 && F.rg > 0;
+    const tn = neu ? fR.apply(null, px(R.p50, R.rg, R.bg)) : null, nF = neu ? px(F.p50, F.rg, F.bg) : null;
+    let kr = 1, kb = 1, col = null;
+    for (let i = 0; i < 4; i++) {
+      const y = 0.2126 * kr + 0.7152 + 0.0722 * kb;
+      ['r', 'g', 'b'].forEach((k) => { delete curves[k]; });
+      [['r', kr / y], ['g', 1 / y], ['b', kb / y]].forEach(([k, q]) => {
+        q = cl(q, 0.6, 1.6);
+        if (Math.abs(q - 1) > 0.01) curves[k] = q > 1 ? [[0, 0], [r3(0.7 / q), 0.7], [1, 1]] : [[0, 0], [0.7, r3(0.7 * q)], [1, r3(0.4 * q + 0.6 * Math.max(q, 0.94))]];
+      });
+      col = { fix: { pro: { curves: JSON.parse(JSON.stringify(curves)) } } };
+      const fn = gradeFn(col), o = fn.apply(null, sF), g = Math.max(1e-3, o[1]);
+      let er = trg / (o[0] / g), eb = tbg / (o[2] / g);
+      if (neu) {
+        const n = fn.apply(null, nF), gn = Math.max(1e-3, n[1]);
+        er = Math.sqrt(er * (tn[0] / tn[1]) / (n[0] / gn)); eb = Math.sqrt(eb * (tn[2] / tn[1]) / (n[2] / gn));
+      }
+      kr = cl(kr * er, 0.75, 1.33); kb = cl(kb * eb, 0.75, 1.33);
+    }
+    return { col, what: ['match'] };
+  }
   // 🎚 the export's view of the tracks (1.68): hidden / muted tracks are left
   // out, picture tracks go bottom to top (a higher track covers a lower one)
   function trackedState(st) {
@@ -3758,7 +3814,7 @@
   }
 
   const api = { MIN, layout, total, locate, sourceToEdit, splitAt, removeClip, trimClip, rollCut, moveClip, dropIndex, cutRange, moveRange, rangeState, insertClips, keptSegs, mapTime, followClips,
-    picClip, stretches, joinCams, CAM_PACE, camShots, camOff, applyCams, words, deriveCaptions, syncBack, FORMATS, videoShape, fmtForShape, trimRange, nextCut, stripTile, boxHits, capsOptsFor, canvasSize, placement, faceNear, faceOn, hideJumps, HIDE_BY, planZooms, fixColour, MANY, exportPlan, editGraph, ovLen, ovEnd, ovAt, ovMove, ovTrim,
+    matchColour, picClip, stretches, joinCams, CAM_PACE, camShots, camOff, applyCams, words, deriveCaptions, syncBack, FORMATS, videoShape, fmtForShape, trimRange, nextCut, stripTile, boxHits, capsOptsFor, canvasSize, placement, faceNear, faceOn, hideJumps, HIDE_BY, planZooms, fixColour, MANY, exportPlan, editGraph, ovLen, ovEnd, ovAt, ovMove, ovTrim,
     TFONTS, TPRESETS, assColor, textAnchor, textAss, setFontInfo, fontInfo, textSize, addFont, fontFacts,
     TITLE_ANIMS, TITLE_LOOKS, TITLE_BG, titleOf, titleLook, LOUD, MUS_DEFAULT, musicGain, CLEAN_BLOCK, cleanBlocks, speechRanges, duckSpans, duckAt, DUCK_RATE, duckRaw, musicLevel,
     MIX_BUSES, MIX_EQ, MIX_PRESETS, stripOf, mixOf, mixerOn, compParams, panGains, stripChain,

@@ -1909,10 +1909,20 @@
       if (clean || loud) snd = Object.assign({}, snd, clean ? { clean: true } : {}, loud ? { loud: 'web' } : {});
       if (wantCol) {
         const fix = {};
+        // 1.95.43: two phones, one look - the file used longest sets it; the
+        // others with a face are brought to it (after its own fix)
+        const used = {};
+        L().forEach((c) => { const id = pic(c).m; used[id] = (used[id] || 0) + (c.e - c.s); });
+        const ref = Object.keys(used).filter((id) => media[id] && media[id].video && !media[id].image && media[id].lk && media[id].lk.pic && media[id].lk.pic.sk).sort((x, y) => used[y] - used[x])[0];
+        const refFix = ref ? E.fixColour(media[ref].lk.pic) : null;
         clips = clips.map((c) => {
           const id = pic(c).m, m = media[id];
           if (!m || !m.lk || !wantsFix(c)) return c;
-          if (!(id in fix)) { fix[id] = E.fixColour(m.lk.pic); if (fix[id]) fix[id].what.forEach((w) => { if (fixed.indexOf(w) < 0) fixed.push(w); }); }
+          if (!(id in fix)) {
+            fix[id] = id === ref ? refFix : E.fixColour(m.lk.pic);
+            if (ref && id !== ref) { const mt = E.matchColour(media[ref].lk.pic, refFix && refFix.col, m.lk.pic); if (mt) fix[id] = mt; }
+            if (fix[id]) fix[id].what.forEach((w) => { if (fixed.indexOf(w) < 0) fixed.push(w); });
+          }
           return fix[id] ? Object.assign({}, c, { col: Object.assign({}, c.col, JSON.parse(JSON.stringify(fix[id].col))) }) : c;
         });
       }
@@ -1921,7 +1931,7 @@
     seek(Math.min(time(), total()));
     const C = window.__amhCuts;
     if (cut && C && C.load && C.save) C.load(Object.assign(C.save(), { overrides: {} }));
-    const FIX = { face: tx('ፊቱ በርቷል', 'face brighter'), green: tx('አረንጓዴው ተስተካክሏል', 'less green'), dark: tx('ጨለማው በርቷል', 'brighter'), bright: tx('ብርሃኑ ተቀንሷል', 'less bright'), flat: tx('ድምቀት ተጨምሯል', 'clearer'), yellow: tx('ቢጫው ተስተካክሏል', 'less yellow'), blue: tx('ሰማያዊው ተስተካክሏል', 'less blue') };
+    const FIX = { face: tx('ፊቱ በርቷል', 'face brighter'), green: tx('አረንጓዴው ተስተካክሏል', 'less green'), dark: tx('ጨለማው በርቷል', 'brighter'), bright: tx('ብርሃኑ ተቀንሷል', 'less bright'), flat: tx('ድምቀት ተጨምሯል', 'clearer'), yellow: tx('ቢጫው ተስተካክሏል', 'less yellow'), match: tx('ቪዲዮዎቹ አንድ አይነት መልክ አላቸው', 'the videos look the same'), blue: tx('ሰማያዊው ተስተካክሏል', 'less blue') };
     const said = [];
     if (cut) said.push('✂ −' + P.gone.toFixed(1) + ' ' + tx('ሰከንድ', 's') + (nj ? ' · ' + nj + ' ' + tx('ዝላዮች ተደብቀዋል', nj === 1 ? 'jump hidden' : 'jumps hidden') : ''));
     if (nz) said.push('🔍 ' + nz + ' ' + tx('ዙሞች', nz === 1 ? 'zoom' : 'zooms') + (faces ? ' ' + tx('ወደ ፊት', 'to the face') : ''));
