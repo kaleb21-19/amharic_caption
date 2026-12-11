@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.37';
+const APP_VERSION = '1.95.38';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.38': {
+    banner: {
+      am: '⬆ ሰፊ ቪዲዮ ወደ ቲክቶክ ሲቀየር ካፕሽኑ ፊት ላይ አይወድቅም። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ A wide video turned into TikTok keeps the caption off the face — and your license stays the same.',
+    },
+    items: [
+      { am: '🎯 ፊቱ ሙሉውን ምስል ሲሞላ ካፕሽኑ ከራስ በላይ ይሄዳል — አፉን አይሸፍንም', en: '🎯 When the face fills the whole picture, the caption goes over the head — never on the mouth' },
+      { am: '📱 የቲክቶክ ቁልፎችና ጽሑፎች ያሉበት ቦታ ይጠበቃል', en: '📱 The places of the TikTok buttons and text stay clear' },
+      { am: '🎬 ቅድመ እይታውና የተላከው ቪዲዮ አንድ ናቸው', en: '🎬 The preview and the exported video are the same' },
+      { am: '✅ ሁለት ሰው ያለበት ሰፊ ቪዲዮ ከመጀመሪያ እስከ መጨረሻ ተፈትኗል', en: '✅ A wide two-person video was tested from start to finish' },
+    ],
+  },
   '1.95.37': {
     banner: {
       am: '⬆ ካፕሽን በዙም ጊዜም ከአፍ በታች ይቆያል። ፈቃድዎ እንደቀድሞው ይቀጥላል።',

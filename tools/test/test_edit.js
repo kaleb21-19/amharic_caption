@@ -1382,4 +1382,12 @@ test('1.95.37 a zoom to the face: the caption still goes under the mouth', () =>
   assert.ok(zoomed != null && (flat == null || zoomed > flat), 'lower while the face is bigger (' + flat + ' -> ' + zoomed + ')');
   assert.strictEqual(E.captionY(clips, media, 1080, 1920, []), flat, 'no zoom: as before');
 });
+test('1.95.38 a face that fills the tall frame: the caption goes over the head', () => {
+  const media = (cy, fh) => ({ m1: { src: 'a.mp4', video: true, w: 1080, h: 1920, dur: 60, lk: { f: [0.2, 0.5, 0.8].map((k) => [k * 60, 0.5, cy, 0.4, fh]) } } });
+  const clips = [{ id: 'c1', m: 'm1', in: 0, out: 60 }];
+  const y = E.captionY(clips, media(0.62, 0.6), 1080, 1920);
+  assert.ok(y != null && y <= 0.3 && y - 0.075 >= 0.1, 'over the head, under the top buttons (' + y + ')');
+  const s = E.captionY(clips, media(0.61, 0.45), 1080, 1920);
+  assert.ok(s > 0.76 && s <= 0.82, 'a usual selfie: still under the mouth (' + s + ')');
+});
 console.log('ALL PASS  (' + passed + ' tests)');
