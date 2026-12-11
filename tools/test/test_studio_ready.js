@@ -134,6 +134,46 @@ function run(editor, lang, live, srtFail) {
     assert.strictEqual(badBtn.textContent, '⚠ disk full');
   });
 
+  await t('1.95.40 Export in another shape: the face is framed for that shape, a phone video in 16:9 is whole on its blur', async () => {
+    const E = require('../../app/studio_edit_core.js');
+    const faces = { fps: 4, list: [0, 10, 20, 30].map((s) => [s, 0.5, 0.3, 0.3, 0.17]), cuts: [], v: 2 };
+    const media = { m1: { id: 'm1', video: true, w: 576, h: 1024, dur: 40, faces } };
+    let asked = 0;
+    const sb = { E, media, findFaces: async () => { asked++; }, rfFaces: (m) => m.faces.list, Promise, JSON, Math, Object, Array, Set };
+    vm.runInNewContext(fnSource('autoFit') + ';async ' + fnSource('fitFormat') + '; this.fitFormat = fitFormat;', sb);
+    const state = { fmt: '9:16', clips: [{ id: 'a', m: 'm1', in: 0, out: 40 }, { id: 'b', m: 'm1', in: 0, out: 40, rf: { mode: 'left' } }], zm: [], media: { m1: Object.assign({}, media.m1, { faces: undefined }) } };
+    const sq = { state, fmt: '1:1' };
+    await sb.fitFormat(sq);
+    assert.notStrictEqual(sq.state, state, 'each video its own copy of the edit');
+    assert.strictEqual(state.clips[0].rf, undefined, 'the shared edit is not changed');
+    assert.strictEqual(sq.state.clips[0].rf.mode, 'face');
+    assert.ok(sq.state.clips[0].rfk.length && sq.state.clips[0].rfk[0][2] < 0.5, 'the window moves up to the face');
+    assert.strictEqual(sq.state.clips[1].rf.mode, 'left', 'framed by hand: stays');
+    const yt = { state, fmt: '16:9' };
+    await sb.fitFormat(yt);
+    assert.strictEqual(yt.state.clips[0].fit, 'blur', 'a phone video in 16:9: whole, on its own blur');
+    const same = { state, fmt: '9:16' };
+    await sb.fitFormat(same);
+    assert.strictEqual(same.state, state, 'the same shape: nothing to do');
+    assert.strictEqual(asked, 0, 'faces already known: not looked for again');
+  });
+
+  await t('1.95.40 a project opened while a file is read keeps its own media (the faces stayed)', async () => {
+    let media = { m1: { id: 'm1' } };
+    let done;
+    const sb = { probe: () => new Promise((r) => { done = r; }), failNote() {}, path: require('path'), loadPeaks() {}, previewCopy() {}, renderMedia() {}, Object, Date, String };
+    Object.defineProperty(sb, 'media', { get: () => media, set: (v) => { media = v; } });
+    vm.runInNewContext(fnSource('addMedia').replace('function addMedia', 'this.addMedia = async function'), sb);
+    const was = media;
+    const p = sb.addMedia('C:/v.mp4', { id: 'm1' });
+    const saved = { m1: { id: 'm1', path: 'C:/v.mp4', faces: { list: [1, 2] } } };
+    media = saved;                              // the project opens meanwhile
+    done({ dur: 10, w: 576, h: 1024, video: true });
+    assert.strictEqual(await p, null);
+    assert.deepStrictEqual(saved.m1.faces.list, [1, 2], 'not written over');
+    assert.strictEqual(was.m1.path, undefined);
+  });
+
   console.log('\n' + passed + ' passed, ' + failed + ' failed');
   process.exit(failed ? 1 : 0);
 })();

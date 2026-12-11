@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.39';
+const APP_VERSION = '1.95.40';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.40': {
+    banner: {
+      am: '📐 ከአንድ ፕሮጀክት ለዩቲዩብ፣ ለኢንስታግራምና ለካሬ ፖስት — ፊቱ ሁልጊዜ በፍሬሙ ውስጥ። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '📐 One project for YouTube, Instagram and a square post — the face is always in the frame. And your license stays the same.',
+    },
+    items: [
+      { am: '▦ የስልክ ቪዲዮ ለዩቲዩብ 16:9 ሙሉውን በደብዛዛ ጀርባ ይወጣል — ግንባሩ ብቻ አይቆረጥም', en: '▦ A phone video for YouTube 16:9 comes out whole on a blurred back — not cut to the forehead' },
+      { am: '🎯 ኢንስታግራም 4:5 እና ካሬ 1:1 ፊቱን ተከትለው ይቆረጣሉ', en: '🎯 Instagram 4:5 and Square 1:1 are framed on the face' },
+      { am: '🎬 በማጫወቻው ያዩት ቅርጽ ከሚወጣው ቪዲዮ ጋር አንድ ነው', en: '🎬 The shape you see in the player is the video you get' },
+      { am: '💾 የተገኙት ፊቶች ፕሮጀክቱ እንደገና ሲከፈት አይጠፉም', en: '💾 The faces found stay when the project is opened again' },
+    ],
+  },
   '1.95.39': {
     banner: {
       am: '✂ ማጽጃው አሁን እንደገና የተጀመሩ ዓረፍተ ነገሮችን በደንብ ያገኛል። ፈቃድዎ እንደቀድሞው ይቀጥላል።',

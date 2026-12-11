@@ -395,8 +395,8 @@
       const other = picked.map((id) => PFMT[id]).filter((f) => f && f !== fmtName);
       note.textContent = '';
       if (other.length) {
-        note.appendChild(el('span', '', '↻ ' + tx(other.join(' · ') + ' ከ ' + fmtName + ' ኤዲትዎ በራሱ ይሰራል (ምስሉ ፍሬሙን ይሞላል)። ',
-          other.join(' · ') + ' is made from your ' + fmtName + ' edit automatically (the picture fills the frame). ')));
+        note.appendChild(el('span', '', '↻ ' + tx(other.join(' · ') + ' ከ ' + fmtName + ' ኤዲትዎ በራሱ ይሰራል — ምስሉ ፊቱን ተከትሎ ፍሬሙን ይሞላል፤ የስልክ ቪዲዮ በሰፊ ፍሬም ሙሉውን በደብዛዛ ጀርባ ይታያል። ',
+          other.join(' · ') + ' is made from your ' + fmtName + ' edit automatically — the picture fills the frame and follows the face; a phone video in a wide frame shows whole, on a blurred copy of itself. ')));
         note.appendChild(btn('st-link', tx(other[0] + ' በማጫወቻው ይዩ', 'See ' + other[0] + ' in the player'), '', () => { editor.setFormat(other[0]); closeSheet(); }));
       }
       make.textContent = picked.length > 1 ? tx(picked.length + ' ቪዲዮዎች ይስሩ', 'Make ' + picked.length + ' videos') : tx('ቪዲዮ ይስሩ', 'Make video');
@@ -539,7 +539,8 @@
       if (it.status === 'run') {
         const bar = el('div', 'st-busy-bar'); const i = el('i'); i.style.width = Math.round(it.p * 100) + '%'; bar.appendChild(i);
         row.appendChild(bar);
-        row.appendChild(el('div', 'st-sub', Math.round(it.p * 100) + '%' + (it.eta != null ? ' · ' + tx('የቀረው ' + mins(it.eta) + ' ገደማ', 'about ' + mins(it.eta) + ' left') : '') +
+        if (it.faces != null) row.appendChild(el('div', 'st-sub', '🎯 ' + tx('ፊቱን ለዚህ ቅርጽ እያገኘሁ… ', 'Finding the face for this shape… ') + it.faces + '%'));
+        else row.appendChild(el('div', 'st-sub', Math.round(it.p * 100) + '%' + (it.eta != null ? ' · ' + tx('የቀረው ' + mins(it.eta) + ' ገደማ', 'about ' + mins(it.eta) + ' left') : '') +
           ' · ' + (it.enc && it.enc !== 'libx264' ? '⚡ ' + editor.gpuName(it.enc) : tx('ፕሮሰሰር', 'processor'))));
       } else if (it.status === 'wait') row.appendChild(el('div', 'st-sub', tx('በተራ ይጠብቃል…', 'Waiting its turn…')));
       else if (it.status === 'done') row.appendChild(el('div', 'st-ok', '✓ ' + APP.path.basename(it.out) + ' · ' + mins(it.secs || 0)));
