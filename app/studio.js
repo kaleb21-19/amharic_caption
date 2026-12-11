@@ -342,7 +342,7 @@
   // ── 🎬 video exports (1.25.0): where it goes (several at once), the
   // graphics card, the queue — editing goes on while it works ──────────────
   const PRESETS = () => [['youtube', 'YouTube', '16:9'], ['shorts', 'TikTok · Reels · Shorts', '9:16'], ['insta', 'Instagram', '4:5'],
-    ['square', tx('ካሬ', 'Square'), '1:1'], ['telegram', tx('ቴሌግራም — ቀላል ፋይል', 'Telegram — light file'), '720p'], ['master', tx('ማስተር — ምርጥ ጥራት', 'Master — best quality'), '']];
+    ['square', tx('ካሬ', 'Square'), '1:1'], ['telegram', tx('ቴሌግራም', 'Telegram'), tx('ቀላል ፋይል', 'small file')], ['master', tx('ማስተር', 'Master'), tx('ምርጥ ጥራት', 'best quality')]];
   const PFMT = { youtube: '16:9', shorts: '9:16', insta: '4:5', square: '1:1' };
   let picked = null;
   let pickedFor = '';      // 1.94.56: the format they were picked for
@@ -385,6 +385,9 @@
           paint();
           if (typeof paintSetLater === 'function') paintSetLater();
         });
+        const f = PFMT[id] || '';
+        b.appendChild(el('i', 'st-shape' + (f ? ' s' + f.replace(':', 'x') : ' any')));
+        b.setAttribute('aria-pressed', picked.indexOf(id) >= 0 ? 'true' : 'false');
         b.appendChild(el('b', '', name));
         if (sub) b.appendChild(el('span', '', sub));
         chips.appendChild(b);
@@ -401,7 +404,7 @@
     };
     let paintSetLater = null;
     paint();
-    v.h.appendChild(make);
+    v.c.classList.add('st-expcard');
     v.c.appendChild(chips);
     v.c.appendChild(note);
     // ⚙ 1.83 Pro export: what kind of file, how big, how good, where it goes
@@ -417,12 +420,12 @@
       return s;
     };
     const KINDS = [
-      ['h264', tx('🎬 MP4 — በሁሉም ቦታ ይጫወታል', '🎬 MP4 — plays everywhere')],
-      ['hevc', tx('🎬 MP4 H.265 — ግማሽ መጠን', '🎬 MP4 H.265 — half the size')],
-      ['prores', tx('🎞 MOV ProRes — ለኤዲቲንግ (Premiere · DaVinci · Final Cut)', '🎞 MOV ProRes — to edit on (Premiere · DaVinci · Final Cut)')],
-      ['alpha', tx('🔤 ካፕሽን ብቻ — ግልጽ ዳራ (ከማንኛውም ኤዲት ላይ)', '🔤 Captions only — transparent (lay over any edit)')],
-      ['wav', tx('🔊 ድምፅ ብቻ — WAV', '🔊 Sound only — WAV')],
-      ['mp3', tx('🔊 ድምፅ ብቻ — MP3', '🔊 Sound only — MP3')],
+      ['h264', tx('MP4 — በሁሉም ቦታ ይጫወታል', 'MP4 — plays everywhere')],
+      ['hevc', tx('MP4 H.265 — ግማሽ መጠን', 'MP4 H.265 — half the size')],
+      ['prores', tx('MOV ProRes — ለኤዲቲንግ (Premiere · DaVinci · Final Cut)', 'MOV ProRes — to edit on (Premiere · DaVinci · Final Cut)')],
+      ['alpha', tx('ካፕሽን ብቻ — ግልጽ ዳራ (ከማንኛውም ኤዲት ላይ)', 'Captions only — transparent (lay over any edit)')],
+      ['wav', tx('ድምፅ ብቻ — WAV', 'Sound only — WAV')],
+      ['mp3', tx('ድምፅ ብቻ — MP3', 'Sound only — MP3')],
     ];
     const kindSel = pick('st-exp-kind', KINDS, expOpts.kind, (x) => { expOpts.kind = x; });
     const resSel = pick('st-exp-res', [['auto', tx('መጠን፦ እንደ ቅርጹ', 'Size: as the preset')], [720, '720p'], [1080, '1080p (Full HD)'], [1440, '1440p (2K)'], [2160, '2160p (4K)']],
@@ -444,7 +447,7 @@
     adv.open = EXP_ADV_OPEN || expOpts.kind !== 'h264' || expOpts.res !== 'auto' || expOpts.q !== 'auto';
     adv.addEventListener('toggle', () => { EXP_ADV_OPEN = adv.open; });
     adv.appendChild(row1); adv.appendChild(row2); adv.appendChild(kindNote);
-    set.appendChild(adv); set.appendChild(sizeLine); set.appendChild(dirLine);
+    set.appendChild(adv); set.appendChild(dirLine);
     const NOTES = {
       prores: tx('ትልቅ ፋይል — ለቀጣይ ኤዲቲንግ የሚሆን ምርጥ ጥራት።', 'A big file — the best quality to keep editing on.'),
       alpha: tx('ቪዲዮ የለውም፤ ካፕሽኖቹና ጽሑፎቹ ብቻ፣ ከኋላቸው ምንም የለም — በPremiere፣ DaVinci ወይም Final Cut ውስጥ ከቪዲዮዎ በላይ ያድርጉት።',
@@ -516,7 +519,10 @@
       gpuRow.appendChild(lab);
     });
     qList = el('div', 'st-queue');
-    v.c.appendChild(qList);
+    // 1.95.36: the one main action, full width at the bottom, always in view
+    const go = el('div', 'st-expgo');
+    go.appendChild(qList); go.appendChild(sizeLine); go.appendChild(make);   // (the progress too: below the fold nobody saw it)
+    v.c.appendChild(go);
     paintQueue(editor.queue());
   }
   function paintQueue(Q) {
@@ -1185,7 +1191,7 @@
     const q = el('input', 'st-lib-q');
     q.type = 'text'; q.value = LIB.q;
     q.setAttribute('data-amh-type', '1');
-    q.placeholder = '🔎 ' + tx('በስም ወይም በተነገረ ቃል ፈልግ…', 'Search by name or by a word said…');
+    q.placeholder = tx('በስም ወይም በተነገረ ቃል ፈልግ…', 'Search by name or by a word said…');
     let qt = 0;
     q.addEventListener('input', () => { clearTimeout(qt); qt = setTimeout(() => { LIB.q = q.value; LIB.shown = 48; renderLibBody(all); }, 160); });
     head.appendChild(q);

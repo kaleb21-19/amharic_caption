@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.35';
+const APP_VERSION = '1.95.36';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.36': {
+    banner: {
+      am: '⬆ መነሻ ገጹና የመላኪያው መስኮት ንጹህ ሆነዋል። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ A cleaner home page and Export window — and your license stays the same.',
+    },
+    items: [
+      { am: '🎬 «ቪዲዮ ይስሩ» አሁን ትልቅና ሁልጊዜ የሚታይ አዝራር ነው', en: '🎬 Make video is now one big button, always in view' },
+      { am: '📐 የቪዲዮውን ቅርጽ በምስል ይምረጡ — ረጅም፣ ሰፊ ወይም ካሬ', en: '📐 Pick the video shape by its picture — tall, wide or square' },
+      { am: '⏳ የሥራው ሂደት ከአዝራሩ በላይ ይታያል', en: '⏳ The progress shows right above the button' },
+      { am: '🏠 መነሻ ገጹ ላይ ፕሮጀክቶችዎን በቀላሉ ያገኛሉ', en: '🏠 Your projects are easier to find on the home page' },
+    ],
+  },
   '1.95.35': {
     banner: {
       am: '⬆ የስቱዲዮው አዝራሮች ንጹህና ቀላል ሆነዋል። ፈቃድዎ እንደቀድሞው ይቀጥላል።',

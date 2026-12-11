@@ -131,7 +131,7 @@
     return s;
   }
   // where icons belong: buttons, tabs, card / section heads, timeline labels
-  const WHERE = 'button, label, summary, .card-head, .card-title, .tc-title, .bq-phone, #recentLink, #feedbackLink, #supportLink, #renewTitle, #searchStatus, .cli-note, .clean-opt > span, .row-hint .hint-pair, .st-tab, .st-card-ico, .st-home-h, .ed-labels > div, .ed-mthumb, .ed-cname, .st-ednote > b, .st-capsec, .st-sheet-head > b, .style-title, .app-drop-icon, .st-cchint, .st-how-ic, .ed-sec, .ed-lab2, .ed-mcap';
+  const WHERE = 'button, label, summary, .card-head, .card-title, .tc-title, .bq-phone, #recentLink, #feedbackLink, #supportLink, #renewTitle, #searchStatus, .cli-note, .clean-opt > span, .row-hint .hint-pair, .st-tab, .st-card-ico, .st-home-h, .ed-labels > div, .ed-mthumb, .ed-cname, .st-ednote > b, .st-capsec, .st-sheet-head > b, .style-title, .app-drop-icon, .st-cchint, .st-how-ic, .ed-sec, .ed-lab2, .ed-mcap, .app-drop-cta, .st-exp-dir > span, .st-sub > span';
   const NOT = '[contenteditable="true"], textarea, input, .review-text, .st-script-body';
   const LEAD = /^\s*([^\s\wሀ-፿])️?\s?/u;
   function fix(node) {
