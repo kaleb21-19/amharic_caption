@@ -775,7 +775,7 @@ test('1.85 Title studio: 30 animations, outline / shadow / glow, backgrounds, an
   // backgrounds, under the words
   ['box', 'pill', 'mark', 'line'].forEach((bg) => assert.strictEqual(E.tplLayers(Object.assign({}, base, { bg, anim: 'fade' }), 1920, 1080).layers[0].kind, 'rect', bg));
   // a look in one tap; nonsense is kept in range
-  assert.strictEqual(E.titleLook('neon').sb, 12);
+  assert.strictEqual(E.titleLook('neon').sb, 14);
   assert.strictEqual(E.titleLook('nope'), null);
   const q = E.titleOf({ ow: 99, sd: -3, bg: 'x', anim: 'nope', align: 'z', oc: 'red' });
   assert.deepStrictEqual([q.ow, q.sd, q.bg, q.anim, q.align, q.oc], [16, 0, 'none', 'pop', 'c', '#000000']);
@@ -1350,5 +1350,28 @@ test('1.95.33 captions stay off the speaker’s mouth', () => {
   assert.ok(y > 0.76 && y <= 0.82, 'a close selfie: lower, clear of the buttons (' + y + ')');
   assert.strictEqual(E.captionY(clips, media(0.35, 0.25), 1080, 1920), null, 'a face high up: the own place of the style');
   assert.strictEqual(E.captionY(clips, { m1: { src: 'a.mp4', video: true, w: 1080, h: 1920, dur: 60 } }, 1080, 1920), null, 'nobody found');
+});
+test('1.95.34 a new title keeps off the face', () => {
+  assert.strictEqual(E.titleShift({ top: 0.45, bot: 0.55 }, { top: 0.1, bot: 0.35 }), 0, 'clear already');
+  const d = E.titleShift({ top: 0.45, bot: 0.55 }, { top: 0.25, bot: 0.5 });
+  assert.ok(0.45 + d >= 0.52 && 0.55 + d <= 0.8, 'under the chin');
+  const up = E.titleShift({ top: 0.45, bot: 0.55 }, { top: 0.38, bot: 0.82 });
+  assert.ok(0.55 + up <= 0.38 && 0.45 + up >= 0.06, 'a face low in the frame: over the head');
+});
+test('1.95.34 titles: any length stays big and inside the frame; gold is a real gradient', () => {
+  const long = 'one two three four five six seven eight nine ten';
+  const len = (s) => Array.from(s).length;
+  Object.keys(E.TEMPLATES).forEach((id) => [[1080, 1920], [1920, 1080], [1080, 1080]].forEach(([W, H]) => {
+    const T = E.tplLayers({ tpl: id, text: long, start: 0, in: 0, out: 4 }, W, H);
+    T.layers.filter((l) => l.kind === 'text').forEach((l) => assert.ok(l.x - l.w2 > -2 && l.x + l.w2 < W + 2, id + ' ' + W + 'x' + H + ': "' + l.text + '" ' + Math.round(l.x - l.w2) + '..' + Math.round(l.x + l.w2)));
+  }));
+  ['hook', 'slam', 'stack', 'quote', 'studio'].forEach((id) => {
+    const T = E.tplLayers({ tpl: id, text: long, sub: '', anim: 'fade', start: 0, in: 0, out: 4 }, 1080, 1920);
+    const said = T.layers.filter((l) => l.kind === 'text' && !l.under && !l.slit && len(l.text) > 3).map((l) => l.text);
+    assert.ok(said.length >= 2 && said.join(' ') === long, id + ' wraps: ' + said.join(' | '));
+  });
+  const gold = E.tplLayers(Object.assign({ tpl: 'studio', text: 'gold', start: 0, in: 0, out: 4, anim: 'pop' }, E.titleLook('gold')), 1080, 1920).layers.filter((l) => l.clipY);
+  assert.ok(gold.length > 10 && new Set(gold.map((l) => l.color)).size > 6);
+  assert.strictEqual(E.titleLook('clean').gr, 0, 'another look ends the gradient');
 });
 console.log('ALL PASS  (' + passed + ' tests)');
