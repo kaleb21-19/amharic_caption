@@ -1374,4 +1374,12 @@ test('1.95.34 titles: any length stays big and inside the frame; gold is a real 
   assert.ok(gold.length > 10 && new Set(gold.map((l) => l.color)).size > 6);
   assert.strictEqual(E.titleLook('clean').gr, 0, 'another look ends the gradient');
 });
+test('1.95.37 a zoom to the face: the caption still goes under the mouth', () => {
+  const media = { m1: { src: 'a.mp4', video: true, w: 1080, h: 1920, dur: 60, lk: { f: [0.2, 0.5, 0.8].map((k) => [k * 60, 0.5, 0.5, 0.4, 0.4]) } } };
+  const clips = [{ id: 'c1', m: 'm1', in: 0, out: 60 }];
+  const flat = E.captionY(clips, media, 1080, 1920);
+  const zoomed = E.captionY(clips, media, 1080, 1920, [{ id: 'z', start: 10, in: 0, out: 3, style: 'punch', amt: 1.3, fx: 0.5, fy: 0.4 }]);
+  assert.ok(zoomed != null && (flat == null || zoomed > flat), 'lower while the face is bigger (' + flat + ' -> ' + zoomed + ')');
+  assert.strictEqual(E.captionY(clips, media, 1080, 1920, []), flat, 'no zoom: as before');
+});
 console.log('ALL PASS  (' + passed + ' tests)');
