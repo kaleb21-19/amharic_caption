@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.34';
+const APP_VERSION = '1.95.35';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,19 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.35': {
+    banner: {
+      am: '⬆ የስቱዲዮው አዝራሮች ንጹህና ቀላል ሆነዋል። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ Clean, simple buttons in the Studio — and your license stays the same.',
+    },
+    items: [
+      { am: '✨ ሁሉም አዝራሮች አንድ ዓይነት መጠንና ቅርጽ አላቸው', en: '✨ Every button has the same size and shape' },
+      { am: '🟢 አረንጓዴው አዝራር ዋናው ሥራ ነው — የቀሩት ጸጥ ያሉ ናቸው', en: '🟢 The green button is the main action — the rest stay quiet' },
+      { am: '📁 በሚዲያ ላይ አንድ ዋና አዝራር — ሌላው በ⋯ ውስጥ', en: '📁 One main button on each Media card — the rest are under ⋯' },
+      { am: '⚙ «ክሊፕ» ሲጫኑ ክሊፑ ራሱ ይመረጣል', en: '⚙ Press Clip and the clip is selected for you' },
+      { am: '💻 በትንሽ ላፕቶፕ ላይ «ፕሮ አድርግ» ምናሌ አይቆረጥም', en: '💻 On a small laptop the Make it pro menu is no longer cut off' },
+    ],
+  },
   '1.95.34': {
     banner: {
       am: '⬆ ✍ ርዕሶች ተሻሽለዋል — ረጅም ርዕስም ትልቅና ግልጽ ነው። ፈቃድዎ እንደቀድሞው ይቀጥላል።',

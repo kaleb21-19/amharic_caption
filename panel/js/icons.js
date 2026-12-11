@@ -83,6 +83,24 @@
     ear: 'M7 9a5 5 0 0110 0c0 3-3 4-3 7a3 3 0 01-6 0M10 10a2 2 0 014 0',
     type: 'M4 7V5h16v2M12 5v14M9 19h6',
     cloud: 'M7 18h10a4 4 0 000-8 6 6 0 00-11.5 1.5A3.5 3.5 0 007 18z',
+    // 1.95.35: the last emoji on the Studio's own buttons and headings
+    unlock: 'M6 11h12v10H6zM8 11V7a4 4 0 017.5-2',
+    eyeoff: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM4 20L20 4',
+    rotl: 'M4 11a8 8 0 112.3 5.7M4 4v7h7',
+    fliph: 'M12 3v18M9 7l-6 10h6zM15 7l6 10h-6z',
+    flipv: 'M3 12h18M7 9l10-6v6zM7 15l10 6v-6z',
+    rewind: 'M21 6l-8 6 8 6zM11 6l-8 6 8 6z',
+    target: 'M12 21a9 9 0 100-18 9 9 0 000 18zM12 16a4 4 0 100-8 4 4 0 000 8z',
+    mic: 'M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3',
+    stop: 'M6 6h12v12H6z',
+    save: 'M4 4h13l3 3v13H4zM8 4v5h8V4M7 20v-7h10v7',
+    sliders: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9a2 2 0 100-4 2 2 0 000 4zM9 19a2 2 0 100-4 2 2 0 000 4z',
+    speaker: 'M3 10v4h4l9 5V5l-9 5zM19 9v6',
+    dots: 'M5 12h.01M12 12h.01M19 12h.01',
+    bookmark: 'M6 3h12v18l-6-4-6 4z',
+    curve: 'M3 19c8 0 8-14 18-14',
+    sun: 'M12 16a4 4 0 100-8 4 4 0 000 8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19',
+    books: 'M4 4h4v16H4zM10 4h4v16h-4zM16 5l3-1 3 15-3 1z',
     hourglass: 'M7 3h10M7 21h10M8 3c0 5 8 5 8 9s-8 4-8 9M16 3c0 5-8 5-8 9s8 4 8 9',
   };
   // the symbols the Studio's labels start with -> icon
@@ -96,6 +114,9 @@
     '🎁': 'gift', '🕘': 'clock', '💡': 'idea', '📨': 'send', '📋': 'copy', '💻': 'laptop', '⌨': 'keys', '〰': 'wave',
     '📶': 'wifi', '🔌': 'plug', '📎': 'clip', '🔍': 'search', '⬇': 'download', '★': 'star',
     '🔄': 'refresh', '🔎': 'search', '🔁': 'repeat', '➕': 'plus', '📥': 'download', '💳': 'card', '🔒': 'lock',
+    '🔓': 'unlock', '⊘': 'eyeoff', '⟲': 'rotl', '⟳': 'refresh', '↺': 'rotl', '⇋': 'fliph', '⇵': 'flipv', '⏪': 'rewind',
+    '🎯': 'target', '🎥': 'video', '🎙': 'mic', '■': 'stop', '💾': 'save', '🎛': 'sliders', '🎚': 'sliders', '📢': 'speaker', '⋯': 'dots',
+    '🔖': 'bookmark', '🎢': 'curve', '📈': 'curve', '☀': 'sun', '📚': 'books', '🪄': 'sparkle', '⧉': 'copy',
     '🎵': 'music', '👁': 'eye', '👂': 'ear', '⌛': 'wait', '📺': 'monitor', '☁': 'cloud', '🔤': 'type',
   };
   const NS = 'http://www.w3.org/2000/svg';
@@ -110,7 +131,7 @@
     return s;
   }
   // where icons belong: buttons, tabs, card / section heads, timeline labels
-  const WHERE = 'button, label, summary, .card-head, .card-title, .tc-title, .bq-phone, #recentLink, #feedbackLink, #supportLink, #renewTitle, #searchStatus, .cli-note, .clean-opt > span, .row-hint .hint-pair, .st-tab, .st-card-ico, .st-home-h, .ed-labels > div, .ed-mthumb, .ed-cname, .st-ednote > b, .st-capsec, .st-sheet-head > b, .style-title, .app-drop-icon, .st-cchint, .st-how-ic';
+  const WHERE = 'button, label, summary, .card-head, .card-title, .tc-title, .bq-phone, #recentLink, #feedbackLink, #supportLink, #renewTitle, #searchStatus, .cli-note, .clean-opt > span, .row-hint .hint-pair, .st-tab, .st-card-ico, .st-home-h, .ed-labels > div, .ed-mthumb, .ed-cname, .st-ednote > b, .st-capsec, .st-sheet-head > b, .style-title, .app-drop-icon, .st-cchint, .st-how-ic, .ed-sec, .ed-lab2, .ed-mcap';
   const NOT = '[contenteditable="true"], textarea, input, .review-text, .st-script-body';
   const LEAD = /^\s*([^\s\wሀ-፿])️?\s?/u;
   function fix(node) {

@@ -1719,6 +1719,10 @@
   // ── the timeline ───────────────────────────────────────────────────────
   const tl = el('div', 'studio-tl ed-tl');
   const tbar = el('div', 'ed-tbar');
+  // 1.95.35: a menu opens upwards from here; never taller than the room above
+  // (on a small laptop the top of Make it pro was cut off)
+  function popRoom() { tbar.style.setProperty('--room', Math.max(160, Math.round(tbar.getBoundingClientRect().top) - 10) + 'px'); }
+  tbar.addEventListener('click', popRoom, true);
   const bSplit = btn('ed-tool', '', '', () => splitHere());
   const bDel = btn('ed-tool', '', '', () => deleteSel());
   const bDup = btn('ed-tool', '', '', () => duplicate());
@@ -1803,6 +1807,7 @@
   let PRO = { cuts: true, clean: true, loud: true, zoom: true, colour: true };
   let proBusy = false;
   function openPro(done) {
+    popRoom();
     pmenu.textContent = '';
     pmenu.style.display = '';
     const P = proPlan();
@@ -3420,6 +3425,7 @@
       const caps = (SRC[id] || []).length;
       // 💬 captions for this file too (1.29.0)
       // (a song used only as music needs none)
+      const extra = [];                // 1.95.35: the less used buttons, behind ⋯
       const onlyMusic = !m.video && !clips.some((c) => c.m === id) && mus.some((o) => o.m === id);
       // 1.95.7: a photo or a song never gets captions - «no captions» on it was noise
       const capInfo = m.image || onlyMusic ? '' : (caps ? '✓ ' + tx('ካፕሽን አለው', 'captions') : tx('ካፕሽን የለውም', 'no captions'));
@@ -3444,16 +3450,23 @@
           }
           it.appendChild(btn('st-btn primary ed-mcapbtn', '💬 ' + tx('ካፕሽን ይስሩ', 'Make captions'), tx('ይህን ፋይል ወደ ጽሑፍ ቀይር', 'Turn this file\'s speech into captions'), () => makeCaptions(id)));
           // 📄 1.95.20: or the captions it already has
-          it.appendChild(btn('st-btn ed-msrt', '📄 ' + tx('.srt ይጠቀሙ', 'Use an .srt'), tx('ያለዎትን የ.srt ካፕሽን ለዚህ ፋይል ያስገቡ (ወይም .srt ፋይሉን ወደዚህ ይጣሉ)', 'Bring in captions you already have for this file (or drop the .srt here)'), () => useSrt(id)));
+          extra.push(btn('st-btn ed-msrt', '📄 ' + tx('.srt ይጠቀሙ', 'Use an .srt'), tx('ያለዎትን የ.srt ካፕሽን ለዚህ ፋይል ያስገቡ (ወይም .srt ፋይሉን ወደዚህ ይጣሉ)', 'Bring in captions you already have for this file (or drop the .srt here)'), () => useSrt(id)));
         }
       }
       const row = el('div', 'ed-madd');
       // 🎬 1.90: the one thing most people want, said plainly
       const capShown = !!it.querySelector('.ed-mcapbtn');
-      if (m.video) it.appendChild(btn('st-btn ed-maddtl' + (capShown || used ? '' : ' primary'), '＋ ' + tx('ወደ ጊዜ መስመሩ', 'Add to the timeline'), tx('ከማጫወቻው ክፍል በኋላ (ማጫወቻው መጨረሻ ላይ ከሆነ በመጨረሻ) — ወይም ወደ ጊዜ መስመሩ ይጎትቱት', 'After the shot at the playhead (at the end when the playhead is there) — or drag it onto the timeline'), () => { addToTimeline(id); renderMedia(); }));
-      if (m.video) row.appendChild(btn('st-btn', '＋ ' + tx('ከላይ', 'On top'), tx('ከዋናው ቪዲዮ በላይ (ተደራቢ)፣ ማጫወቻው ባለበት', 'Above the main video (overlay), at the playhead'), () => addOverlay(id)));
-      if (m.audio && !m.image) row.appendChild(btn('st-btn', '＋ ♪ ' + tx('ሙዚቃ', 'Music'), tx('ከዋናው መስመር በታች፣ ሰው ሲናገር ይቀንሳል', 'Under the main track; quieter while someone speaks'), () => addMusic(id)));
-      it.appendChild(row);
+      const main = el('div', 'ed-mmain');
+      if (m.video) main.appendChild(btn('st-btn ed-maddtl' + (capShown || used ? '' : ' primary'), '＋ ' + tx('ጨምር', 'Add'), tx('ወደ ጊዜ መስመሩ ጨምር፦ ከማጫወቻው ክፍል በኋላ (ማጫወቻው መጨረሻ ላይ ከሆነ በመጨረሻ) — ወይም ወደ ጊዜ መስመሩ ይጎትቱት', 'After the shot at the playhead (at the end when the playhead is there) — or drag it onto the timeline'), () => { addToTimeline(id); renderMedia(); }));
+      if (m.video) extra.push(btn('st-btn', '＋ ' + tx('ከላይ', 'On top'), tx('ከዋናው ቪዲዮ በላይ (ተደራቢ)፣ ማጫወቻው ባለበት', 'Above the main video (overlay), at the playhead'), () => addOverlay(id)));
+      if (m.audio && !m.image) (m.video ? extra : { push: (b) => main.appendChild(b) }).push(btn('st-btn', '♪ ' + tx('ሙዚቃ', 'Music'), tx('ከዋናው መስመር በታች፣ ሰው ሲናገር ይቀንሳል', 'Under the main track; quieter while someone speaks'), () => addMusic(id)));
+      if (extra.length) {
+        const dots = btn('st-btn ed-mdots' + (mediaMore === id ? ' on' : ''), '⋯', tx('ተጨማሪ', 'More'), () => { mediaMore = mediaMore === id ? null : id; renderMedia(); });
+        dots.setAttribute('aria-expanded', mediaMore === id ? 'true' : 'false');
+        main.appendChild(dots);
+      }
+      it.appendChild(main);
+      if (mediaMore === id) { extra.forEach((b) => row.appendChild(b)); it.appendChild(row); }
       grid.appendChild(it);
     });
     mediaPane.appendChild(grid);
@@ -3462,6 +3475,7 @@
   // 💬 captions for another file of the project: the same engine as the first
   // one; they belong to that file, so every clip of it shows them
   const CAPJOBS = {};
+  let mediaMore = null;
   let capTimer = 0;
   async function makeCaptions(id) {
     const m = media[id];
@@ -3959,6 +3973,18 @@
   // closed (35-139 ms with a 1,000-caption project); now it is marked and drawn
   // when the tab opens
   let inspDirty = false;
+  // 1.95.35: the main clip under the playhead (the Clip tab opens on it)
+  function clipHere() {
+    const t = time(), l = L();
+    const hit = l.find((x) => t >= x.s && t < x.e) || l[l.length - 1];
+    return hit ? clips.find((x) => x.id === hit.id) : null;
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target && e.target.closest ? e.target.closest('.st-tab[data-tab="clip"]') : null;
+    if (!b || sel != null || !clips.length) return;
+    const c = clipHere();
+    if (c) { sel = c.id; renderInspector(); drawSoon(); }
+  });
   function renderInspector() {
     if (clipPane.style.display === 'none') { inspDirty = true; return; }
     inspDirty = false;
@@ -3982,6 +4008,10 @@
     const mu = mus.find((x) => x.id === sel);
     if (mu) { renderMusicInspector(mu); return; }
     const c = clips.find((x) => x.id === sel);
+    if (!c) {
+      const at = clipHere();
+      if (at) clipPane.appendChild(btn('st-btn primary st-capcard-b', '✏ ' + tx('ይህን ክሊፕ አስተካክል', 'Edit this clip'), '', () => { sel = at.id; renderInspector(); drawSoon(); }));
+    }
     if (!c) { clipPane.appendChild(el('div', 'st-note', tx('በጊዜ መስመሩ ላይ ክሊፕ ይምረጡ — ከዚያ መጠኑን፣ ቦታውንና ድምፁን እዚህ ያስተካክሉ።', 'Select a clip on the timeline — then set its size, position and volume here.'))); return; }
     const lc = L().find((x) => x.id === c.id);
     clipPane.appendChild(el('div', 'ed-cname', (media[c.m] ? media[c.m].name : '') + ' · ' + S.fmtClock(lc ? lc.e - lc.s : 0, true)));
@@ -4083,7 +4113,6 @@
     const N = RAMPN();
     Object.keys(E.RAMPS).forEach((id) => {
       const b = btn('ed-ramp' + (c.ramp && c.ramp.name === id ? ' on' : ''), '', N[id][1], () => rampClip(c.id, id));
-      b.appendChild(el('span', 'ed-ramp-i', N[id][0]));
       b.appendChild(rampSvg(E.RAMPS[id]));
       b.appendChild(el('span', 'ed-ramp-n', N[id][1]));
       rg.appendChild(b);
@@ -6983,7 +7012,7 @@
     zFit.title = tx('ሁሉንም አሳይ (Shift+Z)', 'Show it all (Shift+Z)');
     labelSig = '';
     renderLabels();
-    bText.textContent = '＋ T ' + tx('ጽሑፍ እና ቴምፕሌቶች', 'Text & templates');
+    bText.textContent = '🔤 ' + tx('ጽሑፍ እና ቴምፕሌቶች', 'Text & templates');
     bText.title = tx('ርዕሶች፣ የስም ጽሑፍ፣ ሰብስክራይብ፣ በዓላት… ተንቀሳቃሽ ቴምፕሌቶች', 'Titles, lower thirds, subscribe, holidays… animated templates');
     renderModeSw();
     renderSound();
