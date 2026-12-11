@@ -1804,7 +1804,11 @@
     const items = C && C.items ? C.items().filter((x) => x.on) : [];
     const ranges = mergeRanges(items);
     const gone = ranges.reduce((n, r) => n + r.end - r.start, 0);
-    return { ranges, gone, n: items.length, clean: !snd.clean, loud: snd.loud !== 'web', zooms: zoomPlan(ranges).length,
+    // 1.95.42: clips from two or more files (two phones, two rooms): one level
+    // for all of them first - a 6 dB drop at the join stayed after -14 LUFS
+    const lv = levelable(), files = Array.from(new Set(lv.map((c) => c.m)));
+    const even = files.length > 1 && lv.every((c) => c.volume == null || Number(c.volume) === 1) ? files.length : 0;
+    return { ranges, gone, n: items.length, clean: !snd.clean, loud: snd.loud !== 'web', even, zooms: zoomPlan(ranges).length,
       colour: clips.some((c) => { const m = media[pic(c).m]; return m && m.video && !m.image && wantsFix(c); }) };
   }
   // not put right yet, and no colour made by hand
@@ -1828,7 +1832,8 @@
       ['cuts', '✂ ' + tx('ዝምታ፣ የተደገመና እ… ድምፆችን አስወግድ — ዝላዩ ሳይታይ', 'Remove pauses, repeats and እ… sounds — and hide the jumps'),
         P.n ? P.n + ' ' + tx('ቦታዎች', P.n === 1 ? 'place' : 'places') + ' · −' + P.gone.toFixed(1) + ' ' + tx('ሰከንድ', 's') : tx('የሚወገድ የለም — አስቀድሞ ጥብቅ ነው', 'Nothing to remove — already tight'), P.n > 0],
       ['clean', '🎙 ' + tx('ድምፁን አጽዳ', 'Clean the voice'), P.clean ? tx('ጫጫታና ጉምጉምታ ይቀንሳል', 'Less noise and hum') : tx('✓ አስቀድሞ በርቷል', '✓ Already on'), P.clean],
-      ['loud', '🔊 ' + tx('እንደ TikTok እና YouTube ጮክ አድርግ', 'Loud like TikTok and YouTube'), P.loud ? '−14 LUFS' : tx('✓ አስቀድሞ በርቷል', '✓ Already on'), P.loud],
+      ['loud', '🔊 ' + tx('እንደ TikTok እና YouTube ጮክ አድርግ', 'Loud like TikTok and YouTube'),
+        P.even ? tx('የ' + P.even + 'ቱ ፋይሎች ድምፅ እኩል ይሆናል', 'The ' + P.even + ' files evened out to one level') + (P.loud ? ' · −14 LUFS' : '') : (P.loud ? '−14 LUFS' : tx('✓ አስቀድሞ በርቷል', '✓ Already on')), P.loud || P.even > 0],
       ['zoom', '🔍 ' + tx('ወደ ተናጋሪው ፊት ዙም', 'Zoom to the speaker’s face'),
         P.zooms ? tx('ወደ ', 'About ') + P.zooms + ' ' + tx('ቦታዎች — አስፈላጊ ቃላትና ምስሉ ረጅም ጊዜ የሚቆምበት', P.zooms === 1 ? 'place — important words, and where the picture stands still' : 'places — important words, and where the picture stands still') : tx('✓ አስቀድሞ በቂ ነው', '✓ There are enough already'), P.zooms > 0],
       ['colour', '🎨 ' + tx('ምስሉን አስተካክል', 'Fix the picture'), P.colour ? tx('ጨለማ፣ ደብዛዛ ወይም ቢጫ ከሆነ ብቻ', 'Only if it is dark, dull or yellow') : tx('✓ አስቀድሞ ተስተካክሏል', '✓ Already done'), P.colour],
@@ -1859,8 +1864,15 @@
     if (proBusy) return;
     let P = proPlan();
     const wantCut = PRO.cuts && P.n > 0, wantZoom = PRO.zoom && P.zooms > 0, wantCol = PRO.colour && P.colour;
-    const clean = PRO.clean && P.clean, loud = PRO.loud && P.loud;
-    if (!wantCut && !wantZoom && !wantCol && !clean && !loud) return;
+    const clean = PRO.clean && P.clean, loud = PRO.loud && P.loud, wantEven = PRO.loud && P.even > 0;
+    if (!wantCut && !wantZoom && !wantCol && !clean && !loud && !wantEven) return;
+    // each file's level, measured before the one change (so one ↶ takes it back too)
+    let evenG = null;
+    if (wantEven) {
+      proBusy = true;
+      openPro();
+      try { evenG = await clipGains((k, n) => { proSay.textContent = '⏳ ' + tx('ድምፁን እየለካሁ… ', 'Measuring the sound… ') + k + ' / ' + n; }); } catch (e) {} finally { proBusy = false; }
+    }
     if (wantCut || wantZoom || wantCol) {
       // the moments to look at, in each file: spread over what is used, and every zoom
       const look = {};
@@ -1883,6 +1895,7 @@
     const fixed = [];
     const list = cut ? P.ranges.slice().sort((a, b) => b.start - a.start) : [];
     change('make it pro', () => {
+      if (evenG) clips = clips.map((c) => (evenG.gain[c.id] != null ? Object.assign({}, c, { volume: evenG.gain[c.id] }) : c));
       // a moment is found on the edit as it is now; its place after the cuts follows
       const moments = wantZoom ? zoomMoments(cut ? P.ranges : []) : [];
       if (cut) {
@@ -1914,6 +1927,7 @@
     if (nz) said.push('🔍 ' + nz + ' ' + tx('ዙሞች', nz === 1 ? 'zoom' : 'zooms') + (faces ? ' ' + tx('ወደ ፊት', 'to the face') : ''));
     if (wantCol) said.push('🎨 ' + (fixed.length ? fixed.map((w) => FIX[w]).join(', ') : tx('ምስሉ አስቀድሞ ጥሩ ነው', 'the picture is already good')));
     if (clean) said.push('🎙 ' + tx('ድምፁ ጸድቷል', 'voice cleaned'));
+    if (evenG && Object.keys(evenG.gain).length) said.push('🎚 ' + tx(Object.keys(evenG.gain).length + ' ክሊፖች እኩል ሆኑ', Object.keys(evenG.gain).length + ' clips evened out') + (evenG.most >= 1 ? ' (' + Math.round(evenG.most) + ' dB)' : ''));
     if (loud) said.push('🔊 −14 LUFS');
     openPro('✓ ' + said.join(' · '));
     if (loud) log(tx('የድምፅ መጠኑ (loudness) ሲላክ ይስተካከላል።', 'The loudness is set when you export.'));
@@ -3417,7 +3431,7 @@
   }
   async function addAndPlace(p) {
     // an .srt dropped on the home with its video: that video's captions
-    if (SRT.test(p)) { const c = clips[0]; if (c) useSrt(c.m, p); return; }
+    if (SRT.test(p)) { if (clips.length) srtsTo([p]); return; }
     const id = await addMedia(p);
     if (!id) return;
     const m = media[id];
@@ -3745,12 +3759,36 @@
   }
   // the file a dropped .srt is for: the clip at the playhead, else the first with sound
   const srtTarget = () => { const c = L()[cur]; if (c && media[c.m] && !media[c.m].image && media[c.m].made !== 'photo') return c.m; return Object.keys(media).find((k) => media[k].audio && !media[k].image) || null; };
+  // 1.95.42: several .srt files (one per video): each to the video of its own
+  // name (talk.srt -> talk.mp4, talk.am.srt too); the others to the videos
+  // with no captions yet, in timeline order - before, only the first was used
+  function srtsTo(srts) {
+    const base = (p) => path.basename(String(p || '')).replace(/\.[^.]+$/, '').toLowerCase();
+    const said = (id) => (SRC[id] || []).some((q) => String(q.text || '').trim());
+    const order = [];
+    L().forEach((c) => { const m = media[c.m]; if (m && m.audio && !m.image && m.made !== 'photo' && order.indexOf(c.m) < 0) order.push(c.m); });
+    Object.keys(media).forEach((k) => { if (media[k].audio && !media[k].image && order.indexOf(k) < 0) order.push(k); });
+    const done = [], left = [];
+    const fresh = !((typeof reviewCues !== 'undefined' && reviewCues) || []).some((q) => String(q.text || '').trim());
+    srts.forEach((p) => {
+      const b = base(p);
+      const id = order.find((k) => done.indexOf(k) < 0 && (base(media[k].path) === b || b.indexOf(base(media[k].path) + '.') === 0));
+      if (id) { done.push(id); useSrt(id, p); } else left.push(p);
+    });
+    left.forEach((p, i) => {
+      const id = srts.length === 1 ? srtTarget() : order.find((k) => done.indexOf(k) < 0 && !said(k));
+      if (id) { done.push(id); useSrt(id, p); }
+      else if (i === 0 && !done.length) { const t = srtTarget(); if (t) useSrt(t, p); }
+    });
+    // the "N captions are ready" note: all of them (it said the first file's)
+    if (fresh && done.length > 1) captionsReady(((typeof reviewCues !== 'undefined' && reviewCues) || []).length);
+  }
   let pendingFiles = [];
   window.__amhDropped = (paths) => {
     if (typeof reviewOpen !== 'undefined' && reviewOpen && built) {
       const srts = (paths || []).filter((p) => SRT.test(p));
       paths = (paths || []).filter((p) => !SRT.test(p));
-      if (srts.length) { const tid = srtTarget(); if (tid) useSrt(tid, srts[0]); }
+      if (srts.length) srtsTo(srts);
       if (!paths.length) return;
       const spot = fileSpot();
       if (spot) {
@@ -4487,14 +4525,24 @@
     });
   }
   async function evenOut(b) {
+    const g = await clipGains((k, n) => { if (b) b.textContent = '⏳ ' + tx('እየለካሁ…', 'Measuring…') + ' ' + k + ' / ' + n; });
+    if (!g) { renderSound(); return; }
+    const { gain, most } = g;
+    change('even out', () => { clips = clips.map((c) => (gain[c.id] != null ? Object.assign({}, c, { volume: gain[c.id] }) : c)); });
+    after();
+    hint.textContent = '✓ ' + tx(Object.keys(gain).length + ' ክሊፖች እኩል ሆኑ (እስከ ' + Math.round(most) + ' dB)', Object.keys(gain).length + ' clips evened out (up to ' + Math.round(most) + ' dB)');
+    setTimeout(() => { if (/✓/.test(hint.textContent)) hint.textContent = ''; }, 5000);
+  }
+  // -> { gain: { clip id: volume }, most: dB } or null (fewer than two with sound)
+  async function clipGains(say) {
     const list = levelable();
     const got = [];
     for (let k = 0; k < list.length; k++) {
-      if (b) b.textContent = '⏳ ' + tx('እየለካሁ…', 'Measuring…') + ' ' + (k + 1) + ' / ' + list.length;
+      if (say) say(k + 1, list.length);
       got.push(await measureLufs(list[k]));
     }
     const vals = got.filter((v) => v != null).map((v) => v.i).sort((x, y) => x - y);
-    if (vals.length < 2) { renderSound(); return; }
+    if (vals.length < 2) return null;
     // 1.95.16: up to +12 dB (was +6 - a very quiet camera stayed quiet), never
     // past -1 dB true peak (no clipping); when a quiet clip cannot reach the
     // middle level, the level is lowered to where it can (as long as the loud
@@ -4511,10 +4559,7 @@
       gain[c.id] = Math.round(Math.pow(10, db / 20) * 100) / 100;
       most = Math.max(most, Math.abs(db));
     });
-    change('even out', () => { clips = clips.map((c) => (gain[c.id] != null ? Object.assign({}, c, { volume: gain[c.id] }) : c)); });
-    after();
-    hint.textContent = '✓ ' + tx(Object.keys(gain).length + ' ክሊፖች እኩል ሆኑ (እስከ ' + Math.round(most) + ' dB)', Object.keys(gain).length + ' clips evened out (up to ' + Math.round(most) + ' dB)');
-    setTimeout(() => { if (/✓/.test(hint.textContent)) hint.textContent = ''; }, 5000);
+    return { gain, most };
   }
   // a made clip (freeze / reverse): kept with the projects, made once
   const madeDir = () => path.join(ST.projDir(), 'made');
@@ -7196,6 +7241,7 @@
     const known = new Set(Object.keys(media).map((k) => norm(media[k].path)));
     // a saved edit that already has a file keeps it once (the same files dropped again)
     const more = pendingFiles.filter((p) => !skipKnown || !known.has(norm(p))); pendingFiles = [];
+    more.sort((a, b) => SRT.test(a) - SRT.test(b));      // (the videos first: an .srt finds its own by name)
     const failed = [];
     for (const p of more) { try { await addAndPlace(p); } catch (e) { failed.push(path.basename(p)); } }
     if (failed.length) failNote('እነዚህ ፋይሎች አልገቡም፦ ' + failed.join('፣ '), 'These files were not added: ' + failed.join(', '));
