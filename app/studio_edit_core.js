@@ -3102,9 +3102,9 @@
   // caption goes (0-1 of the height), or null: the style's own place is fine.
   // One height for the whole video - a caption that wanders is worse. Only
   // ever lower, and never under the buttons of TikTok / Reels.
-  function captionY(clips, media, W, H) {
+  function captionY(clips, media, W, H, zm) {
     const tall = H > W, own = tall ? 0.76 : 0.9, low = tall ? 0.82 : 0.95, band = tall ? 0.075 : 0.1;
-    const top = [], bot = [];
+    const top = [], bot = [], zbot = [];
     let seen = 0, all = 0;
     layout(clips || []).forEach((c0) => {
       const c = picClip(c0, media), m = media && media[c.m];
@@ -3122,12 +3122,19 @@
         // (a clip counts as much as it lasts)
         const n = Math.max(1, Math.min(20, Math.round((c0.e - c0.s) / use.length)));
         for (let i = 0; i < n; i++) { top.push(a.fy); bot.push(b.fy); }
+        // 1.95.37: a zoom makes the face bigger - where the mouth is then
+        (zm || []).forEach((o) => {
+          const q = zoomOf(o), t = q.s + Math.min(q.d - 0.01, q.din + 0.05);
+          if (q.d <= 0 || t < c0.s || t >= c0.e) return;
+          const r = zoomRect(zm, t, W, H);
+          if (r.z > 1.01) zbot.push((b.fy * H - r.y) / r.h);
+        });
       });
       if (hit) seen += c0.e - c0.s;
     });
     if (!top.length || seen < all * 0.4) return null;
     const at = (v, q) => v.sort((x, y) => x - y)[Math.min(v.length - 1, Math.floor(v.length * q))];
-    const mt = at(top, 0.4), mb = at(bot, 0.6);
+    const mt = at(top, 0.4), mb = Math.max(at(bot, 0.6), zbot.length ? at(zbot, 0.6) : 0);
     if (mb <= own - band + 0.01 || mt >= own) return null;           // the mouth is well above it, or under it
     const y = Math.min(low, mb + band + 0.005);
     return y > own + 0.005 && y - band * 0.6 > mt ? r3(y) : null;

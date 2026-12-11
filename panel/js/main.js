@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.36';
+const APP_VERSION = '1.95.37';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.37': {
+    banner: {
+      am: '⬆ ካፕሽን በዙም ጊዜም ከአፍ በታች ይቆያል። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ Captions stay under the mouth during zooms too — and your license stays the same.',
+    },
+    items: [
+      { am: '🔍 «ፕሮ አድርግ» ዙም ሲያደርግ አፉ ባለበት ይቆያል — ካፕሽኑ አይሸፍነውም', en: '🔍 Make it pro zooms keep the mouth in place — the caption never covers it' },
+      { am: '👄 ካፕሽኑ ዙሙን አይቶ ቦታውን ይመርጣል', en: '👄 The caption takes the zooms into account when it picks its place' },
+      { am: '📄 በ.srt ካፕሽን ሲያስገቡ የቀድሞው የስህተት መልእክት ይጠፋል', en: '📄 Adding captions from an .srt clears the old error message' },
+      { am: '✅ ሙሉ ቪዲዮ ከመጀመሪያ እስከ መጨረሻ ተፈትኗል', en: '✅ A full edit was tested from start to finish' },
+    ],
+  },
   '1.95.36': {
     banner: {
       am: '⬆ መነሻ ገጹና የመላኪያው መስኮት ንጹህ ሆነዋል። ፈቃድዎ እንደቀድሞው ይቀጥላል።',

@@ -2000,7 +2000,7 @@
     const add = planNow(moments, total()).map((z) => {
       const it = zoomItem(z.start, { style: z.style, amt: z.amt, len: z.len, speed: 'normal' });
       if (!it || Math.abs(it.start - z.start) > 0.01) return null;
-      const q = clipAt(it.start + Math.min(0.4, it.out / 2)), f = q && faceSpot(q.c, q.s);
+      const q = clipAt(it.start + Math.min(0.4, it.out / 2)), f = q && keepMouth(q.c, q.s, faceSpot(q.c, q.s), it.amt);
       if (f) faces++;
       return Object.assign(it, f ? Object.assign({ face: 1 }, f) : {});
     }).filter(Boolean);
@@ -3653,6 +3653,8 @@
   function capCard() {
     if (!built) return null;
     const words = ((typeof reviewCues !== 'undefined' && reviewCues) || []).some((q) => String(q.text || '').trim());
+    // 1.95.37: captions came after all (an .srt, another file): an old error is over
+    if (words && capAll && capAll.state === 'err') capAll = null;
     if (words && !capAll) return null;
     return capAll || { state: 'idle' };
   }
@@ -3684,6 +3686,8 @@
     const first = !((typeof reviewCues !== 'undefined' && reviewCues) || []).some((q) => String(q.text || '').trim());
     change('captions', () => { SRC[id] = cues; });
     CAPJOBS[id] = { busy: false };
+    if (capAll && capAll.state === 'err') capAll = null;
+    if (window.__amhScriptRender) window.__amhScriptRender();
     log(tx('✓ ካፕሽን ከ.srt ገብቷል፦ ', '✓ Captions from the .srt: ') + m.name + ' (' + cues.length + ')');
     // timed for another (longer) video? said, not refused
     if (m.dur && cues[cues.length - 1].end > m.dur + 2) {
@@ -3805,6 +3809,23 @@
     const t = s == null ? null : s + (pc.in - c.in);
     return E.faceOn(m, pc, W, H, t == null ? pc.in : t, E.faceNear(list, t, t));
   }
+  // 1.95.37: on tall video with captions a zoom to the face holds the mouth
+  // where it is (the point a zoom aims at stays still), so the face grows
+  // upwards and the caption under the mouth stays clear
+  function keepMouth(c, s, f, amt) {
+    const pc = pic(c), m = media[pc.m];
+    const { w: W, h: H } = E.canvasSize(fmt);
+    const caps = typeof STYLE !== 'undefined' && STYLE !== 'plain' && ((typeof reviewCues !== 'undefined' && reviewCues) || []).length;
+    if (!m || !f || !caps || !(H > W) || !(amt > 1.01)) return f;
+    const list = m.faces && m.faces.list && m.faces.list.length ? m.faces.list : m.lk && m.lk.f;
+    const t = s + (pc.in - c.in), n = E.faceNear(list, t, t);
+    if (!n) return f;
+    const mo = E.faceOn(m, pc, W, H, t, { cx: n.cx, cy: n.cy + 0.42 * n.fh, fh: n.fh });
+    if (!mo) return f;
+    const top = (E.captionY(clips, media, W, H) || 0.76) - 0.075 - 0.01;
+    const need = (mo.fy * amt - top) / (amt - 1);
+    return need > f.fy ? Object.assign({}, f, { fy: Math.round(Math.min(mo.fy, need) * 1000) / 1000 }) : f;
+  }
   // the clip at edit time t, and that moment in its file
   function clipAt(t) {
     const c = L().find((x) => t >= x.s - 1e-3 && t < x.e) || null;
@@ -3819,7 +3840,7 @@
     const pc = pic(q.c);
     await lookAt(pc.m, [q.s + (pc.in - q.c.in)]);
     q = at();
-    const f = q && faceSpot(q.c, q.s);
+    const f = q && keepMouth(q.c, q.s, faceSpot(q.c, q.s), z() ? z().amt : 1);
     if (!f) return false;
     const g = Object.assign({ face: 1 }, f);
     if (say) say(g); else { zm = zm.map((x) => (x.id === id ? Object.assign({}, x, g) : x)); after(); }
@@ -6857,7 +6878,7 @@
   // 1.95.33: a caption the editor has not placed stays off the speaker's mouth
   function offMouth(opts, st, W, H) {
     if (!opts || opts.y != null || (opts.pos && opts.pos !== 'bottom')) return opts;
-    const y = E.captionY(st.clips, st.media, W, H);
+    const y = E.captionY(st.clips, st.media, W, H, st.zm);
     return y == null ? opts : Object.assign({}, opts, { y });
   }
   // (each file is looked at once, at a few moments, when there are captions to
