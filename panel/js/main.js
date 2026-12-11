@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.38';
+const APP_VERSION = '1.95.39';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.39': {
+    banner: {
+      am: '✂ ማጽጃው አሁን እንደገና የተጀመሩ ዓረፍተ ነገሮችን በደንብ ያገኛል። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '✂ Clean up now finds restarted sentences much better — and your license stays the same.',
+    },
+    items: [
+      { am: '🔁 «ዛሬ ስለ… ዛሬ ስለ ቡና» — የተቋረጠ የመጀመሪያ ሙከራ ይቆረጣል', en: '🔁 «ዛሬ ስለ… ዛሬ ስለ ቡና» — a stopped first try is cut' },
+      { am: '😶 መሃል ላይ «እ…» ቢኖርም ድግግሞሹ ይገኛል', en: '😶 A retake is found even with an «እ…» between the tries' },
+      { am: '🎯 ሁልጊዜ የመጨረሻው (ጥሩው) ሙከራ ይቀራል', en: '🎯 The last (good) try is always the one that stays' },
+      { am: '🗣 ለማጉላት የተደገመ ቃል አይቆረጥም', en: '🗣 Words repeated for emphasis are not cut' },
+    ],
+  },
   '1.95.38': {
     banner: {
       am: '⬆ ሰፊ ቪዲዮ ወደ ቲክቶክ ሲቀየር ካፕሽኑ ፊት ላይ አይወድቅም። ፈቃድዎ እንደቀድሞው ይቀጥላል።',

@@ -611,20 +611,39 @@ function findSilences(env, opts) {
 // ቡና ታሪክ"): the FIRST try is cut, the last one stays. Short repeats (two
 // words, "በጣም በጣም") are how people speak and are never offered.
 function findRepeats(cues) {
+  // 1.95.39: a retake as people really make it - not only the same words
+  // straight after: a sound or a filler word between the tries (ዛሬ ስለ ቡና እ…
+  // ዛሬ ስለ ቡና ታሪክ), a two-word false start after a stop (ዛሬ ስለ… ዛሬ ስለ ቡና),
+  // one word heard differently in a long sentence. The LAST take stays.
   const W = cleanupWords(cues).filter((x) => x.n);
+  const filler = (x) => CLEANUP_FILLERS.indexOf(x.n) >= 0 || CLEANUP_FILLER_WORDS.indexOf(x.n) >= 0;
+  const chars = (a, b) => W.slice(a, b).map((x) => x.n).join('').length;
   const out = [];
   let p = 0;
   while (p < W.length) {
-    let hit = 0;
-    for (let k = Math.min(10, Math.floor((W.length - p) / 2)); k >= 3; k--) {
-      let same = true;
-      for (let j = 0; j < k && same; j++) same = W[p + j].n === W[p + k + j].n;
-      if (same && W.slice(p, p + k).map((x) => x.n).join('').length >= 5) { hit = k; break; }
+    let hit = null;
+    if (!filler(W[p])) {
+      for (let k = Math.min(10, W.length - p - 1); k >= 2 && !hit; k--) {
+        if (chars(p, p + k) < (k === 2 ? 4 : 5)) continue;
+        for (let gap = 0; gap <= 3 && !hit; gap++) {
+          const q = p + k + gap;
+          if (q + Math.min(k, 2) > W.length) break;
+          if (W[q].n !== W[p].n || W.slice(p + k, q).some((x) => !filler(x))) continue;
+          const n = Math.min(k, W.length - q);
+          let miss = k - n;
+          for (let j = 0; j < n; j++) if (W[p + j].n !== W[q + j].n) miss++;
+          if (miss > (k >= 6 ? 1 : 0)) continue;
+          // two words again only after a stop or a sound (else: emphasis, how people talk)
+          if (k === 2 && !(gap > 0 || W[q].s - W[p + 1].e >= 0.35)) continue;
+          if (W[q].s - W[p + k - 1].e > 8) continue;           // much later: said again on purpose
+          hit = q;
+        }
+      }
     }
     if (hit) {
-      out.push({ start: W[p].s, end: W[p + hit].s, text: W.slice(p, p + hit).map((x) => x.w).join(' '),
-        words: W.slice(p, p + hit).map((x) => [x.cue, x.k]) });
-      p += hit;
+      out.push({ start: W[p].s, end: W[hit].s, text: W.slice(p, hit).map((x) => x.w).join(' '),
+        words: W.slice(p, hit).map((x) => [x.cue, x.k]) });
+      p = hit;
     } else p++;
   }
   return out;

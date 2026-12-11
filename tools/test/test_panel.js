@@ -421,6 +421,16 @@ t('clean up: a repeated take (3+ words said again) cuts the FIRST try; two-word 
   assert.strictEqual(core.findRepeats([{ text: 'ሀ ለ መ ሀ ለ መ', start: 0, end: 2 }]).length, 0, 'too short to be a sentence');
 });
 
+t('1.95.39 clean up: retakes as people make them (a sound between, a two-word false start, one word heard differently)', () => {
+  const r = (cues) => core.findRepeats(cues).map((x) => x.text);
+  assert.deepStrictEqual(r([{ text: 'ዛሬ ስለ ቡና እ ዛሬ ስለ ቡና ታሪክ እናወራለን', start: 0, end: 5 }]), ['ዛሬ ስለ ቡና እ']);
+  assert.deepStrictEqual(r([{ text: 'ዛሬ ስለ', start: 0, end: 1 }, { text: 'ዛሬ ስለ ቡና ታሪክ', start: 1.6, end: 4 }]), ['ዛሬ ስለ']);
+  assert.strictEqual(r([{ text: 'ቡና በኢትዮጵያ ውስጥ ትልቅ ታሪክ ያለው መጠጥ ነው ቡና በኢትዮጵያ ውስጥ ረጅም ታሪክ ያለው መጠጥ ነው', start: 0, end: 8 }]).length, 1);
+  // not a retake: emphasis said straight on, or the same words much later
+  assert.strictEqual(r([{ text: 'እኛ ሁላችን እኛ ሁላችን አንድ ነን', start: 0, end: 3 }]).length, 0);
+  assert.strictEqual(r([{ text: 'ዛሬ ስለ ቡና', start: 0, end: 2 }, { text: 'ዛሬ ስለ ቡና', start: 30, end: 32 }]).length, 0);
+});
+
 t('clean up: hesitation sounds are ticked, "filler words" (እንግዲህ, ያው, ማለቴ) are only offered', () => {
   const f = core.findFillers([{ text: 'እ… እንግዲህ ዛሬ ኧኧ', start: 0, end: 4 }]);
   assert.deepStrictEqual(f.map((x) => [x.text, x.word]), [['እ…', false], ['እንግዲህ', true], ['ኧኧ', false]]);
