@@ -1106,3 +1106,122 @@ html.amh-studio .sc-fname { font-size: 10.5px; line-height: 1.2; color: var(--te
 @keyframes trCircB { 0%, 30% { clip-path: circle(0% at 50% 50%); } 55%, 100% { clip-path: circle(75% at 50% 50%); } }
 @media (prefers-reduced-motion: reduce) { .tr-card .tr-a, .tr-card .tr-b, .tr-leak::after { animation: none !important; } }
 .br-d-pip .br-d-pic { outline: 0; border-radius: 4px; box-shadow: 0 2px 6px rgba(0, 0, 0, .6); }
+
+/* ══ 1.95.35 one button system for the whole Studio ══════════════════════
+   Before: ten heights (18-42 px) and nine corner shapes on one screen.
+   Now:    --b  32 px  every normal button
+           --bs 28 px  small (inside cards, timeline, choices in a row)
+           8 px corners everywhere; solid green = the one main action;
+           a chosen option = green tint + green edge, never a second solid. */
+html.amh-studio { --b: 32px; --bs: 28px; --br: 8px; --on: rgba(52,199,132,.16); color-scheme: dark; }
+html.amh-studio #review :is(.st-btn, .st-chip, .st-ico, .ed-tool, .ed-tbtn, .br-chip) {
+  display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box;
+  height: var(--b); min-width: var(--b); border-radius: var(--br); font-size: 12.5px; font-family: inherit; line-height: 1;
+  transition: background .12s, border-color .12s, color .12s;
+}
+html.amh-studio #review :is(.st-btn, .ed-tool, .br-chip) { padding: 0 12px; font-weight: 500; background: #1a2420; border-color: #2a3833; color: var(--text-primary); }
+html.amh-studio #review :is(.st-btn, .ed-tool, .br-chip):hover:not(:disabled) { background: #22302b; border-color: #3a4d46; color: var(--text-primary); }
+html.amh-studio #review :is(.st-btn, .ed-tool, .br-chip, .st-chip, .st-ico, .ed-tbtn, .tl-btn):active:not(:disabled) { transform: translateY(1px); }
+html.amh-studio #review .st-btn.primary { background: var(--accent); border-color: var(--accent); color: #06110c; font-weight: 700; }
+html.amh-studio #review .st-btn.primary:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); color: #06110c; filter: brightness(1.08); }
+html.amh-studio #review :is(.st-btn, .br-chip, .ed-ramp).on { background: var(--on); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+html.amh-studio #review :is(button).amh-ic-only > .amh-ic { width: 16px; height: 16px; margin: 0; }
+html.amh-studio #review :is(.st-btn, .ed-tool, .st-ico, .st-chip).amh-ic-only { padding: 0; width: var(--b); }
+/* the top bar */
+html.amh-studio #review .st-top { gap: 6px; }
+html.amh-studio #review .st-chip { border-color: transparent; padding: 0 10px; }
+html.amh-studio #review .st-chip:hover { background: #1b2521; border-color: #2a3833; }
+html.amh-studio #review .st-export { height: var(--b); padding: 0 18px; border-radius: var(--br); font-size: 13px; font-weight: 700; margin-left: 4px; display: inline-flex; align-items: center; justify-content: center; }
+/* choices in a row */
+html.amh-studio #review :is(.st-seg, .st-viewsw, .ed-fmt) { gap: 2px; padding: 2px; border: 0; border-radius: var(--br); background: #1a2420; overflow: visible; }
+html.amh-studio #review :is(.st-seg, .st-viewsw, .ed-fmt) button { min-height: var(--bs); height: auto; padding: 0 10px; border: 0; border-radius: 6px; font-size: 12px; line-height: 1.2; color: var(--text-secondary); background: none; }
+html.amh-studio #review :is(.st-seg, .st-viewsw, .ed-fmt) button:hover { color: var(--text-primary); background: #22302b; }
+html.amh-studio #review :is(.st-seg, .st-viewsw, .ed-fmt) button.on { background: #2d3f38; color: #fff; font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.35); }
+html.amh-studio #review .ed-fmt .ed-safeb { border: 0; }
+html.amh-studio #review .ed-fmt .ed-safeb.on { background: var(--on); color: var(--accent); }
+html.amh-studio #review .st-seg { min-width: 0; }
+/* the player */
+html.amh-studio #review .ed-play { width: 38px; height: 38px; display: inline-flex; align-items: center; justify-content: center; }
+html.amh-studio #review .ed-play .amh-ic { width: 17px; height: 17px; }
+/* the tabs on the right: the icon over its name, so the names fit */
+html.amh-studio #review .st-tab { height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11.5px; line-height: 1.2; padding: 0 4px; }
+html.amh-studio #review .st-tab .amh-ic { display: block; width: 17px; height: 17px; margin: 0; }
+html.amh-studio #review .st-tab.on { color: var(--accent); font-weight: 600; }
+/* the timeline's tools: quiet, one line, the main one tinted */
+html.amh-studio #review .ed-tbar { height: 48px; box-sizing: border-box; gap: 4px; padding: 0 12px; container-type: inline-size; }
+html.amh-studio #review .ed-tbar > .ed-tool, html.amh-studio #review .ed-tbar > .ed-tdrop > .ed-tool { background: none; border-color: transparent; white-space: nowrap; flex: 0 0 auto; }
+html.amh-studio #review .ed-tbar > .ed-tool:hover:not(:disabled), html.amh-studio #review .ed-tbar > .ed-tdrop > .ed-tool:hover { background: #1f2b26; }
+html.amh-studio #review .ed-tbar .ed-tool .amh-ic { width: 15px; height: 15px; }
+html.amh-studio #review .ed-tbar > .ed-tdrop > .ed-tool-pro { background: var(--on); border-color: rgba(52,199,132,.5); color: var(--accent); font-weight: 600; margin-right: 4px; }
+html.amh-studio #review .ed-tbar > .ed-tdrop > .ed-tool-pro:hover { background: var(--accent); color: #06110c; }
+html.amh-studio #review .ed-tbar > .ed-tdrop { flex: 0 0 auto; }
+html.amh-studio #review .ed-tbar .ed-mode button { padding: 0 12px; }
+html.amh-studio #review .studio-tl .tl-btn { width: var(--bs); height: var(--bs); border: 0; border-radius: var(--br); background: none; color: var(--text-secondary); font-size: 15px; display: inline-flex; align-items: center; justify-content: center; }
+html.amh-studio #review .studio-tl .tl-btn:hover { background: #1f2b26; color: var(--text-primary); }
+html.amh-studio #review .ed-moremenu { gap: 2px; }
+html.amh-studio #review .ed-moremenu .ed-tool { background: none; border-color: transparent; justify-content: flex-start; }
+html.amh-studio #review .ed-moremenu .ed-tool:hover { background: #22302b; }
+/* a narrow window: the icons stay, the words go */
+@container (max-width: 760px) {
+  .ed-tbar > .ed-tool:has(.amh-ic), .ed-tbar > .ed-tdrop > .ed-tool-more { font-size: 0 !important; padding: 0 !important; width: 32px; }
+  .ed-tbar > .ed-tool > .amh-ic, .ed-tbar > .ed-tdrop > .ed-tool-more > .amh-ic { margin: 0; }
+}
+@container (max-width: 560px) {
+  .ed-tbar > .ed-tdrop > .ed-tool-text { font-size: 0 !important; padding: 0 !important; width: 32px; }
+  .ed-tbar > .ed-tdrop > .ed-tool-text > .amh-ic { margin: 0; }
+  .ed-tbar .ed-mode { display: none; }
+}
+/* the track's own buttons: quiet until you point at the row */
+html.amh-studio #review .ed-trk-b { width: 22px; height: 22px; border-radius: 6px; opacity: .55; display: inline-flex; align-items: center; justify-content: center; }
+html.amh-studio #review .ed-trk-b .amh-ic { width: 13px; height: 13px; }
+html.amh-studio #review :is(.ed-trk:hover .ed-trk-b, .ed-trk-b:focus-visible, .ed-trk-b.on) { opacity: 1; }
+/* the Media card: one main button, ⋯ for the rest */
+html.amh-studio #review .ed-mmain { display: flex; gap: 4px; padding: 0 8px; margin-top: 6px; }
+html.amh-studio #review .ed-mmain .st-btn, html.amh-studio #review .ed-madd .st-btn, html.amh-studio #review .ed-mcapbtn { height: var(--bs); margin: 0; width: auto; min-width: 0; padding: 0 8px; font-size: 12px; }
+html.amh-studio #review .ed-mitem > .ed-mcapbtn { margin: 6px 8px 0; width: calc(100% - 16px); }
+html.amh-studio #review .ed-mmain .st-btn:not(.ed-mdots) { flex: 1 1 auto; }
+html.amh-studio #review .ed-mmain .ed-mdots { flex: 0 0 var(--bs); width: var(--bs); padding: 0; }
+html.amh-studio #review .ed-madd { flex-direction: column; }
+html.amh-studio #review .ed-madd .st-btn { flex: 0 0 auto; justify-content: flex-start; }
+/* the right side: Crop, turn, flip… in one even row; sliders slim */
+html.amh-studio #review .st-panes { font-size: 12.5px; }
+html.amh-studio #review .ed-pic .st-btn { height: var(--b); }
+html.amh-studio #review .br-chips { gap: 6px; }
+html.amh-studio #review .style-more { height: var(--b); padding: 0; border-style: solid; border-radius: var(--br); }
+html.amh-studio #review .style-chip { border-radius: var(--br); }
+html.amh-studio #review input[type=range] { accent-color: var(--accent); height: 18px; min-width: 0; }
+html.amh-studio #review .sc-toggle { height: var(--bs); border-radius: var(--br); padding: 0 10px; }
+html.amh-studio #review .ed-sec { display: flex; align-items: center; text-transform: none; letter-spacing: 0; font-weight: 600; font-size: 12.5px; color: var(--text-primary); margin: 18px 0 8px; }
+html.amh-studio #review .ed-sec .amh-ic { color: var(--text-secondary); }
+html.amh-studio #review .ed-mdots .amh-ic, html.amh-studio #review .ed-tool-more .amh-ic { stroke-width: 3; }
+html.amh-studio #review .st-seg button { padding: 0 6px; }
+html.amh-studio #review .ed-fmt button, html.amh-studio #review .ed-tbar .ed-mode button { padding: 0 10px; }
+/* sliders: a thin line and a round handle, the same on every PC */
+html.amh-studio #review input[type=range] { -webkit-appearance: none; appearance: none; background: none; cursor: pointer; }
+html.amh-studio #review input[type=range]::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: #33433c; }
+html.amh-studio #review input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; margin-top: -5px; border-radius: 50%; background: var(--accent); border: 2px solid #0f1613; box-shadow: 0 0 0 1px var(--accent); transition: transform .1s; }
+html.amh-studio #review input[type=range]:hover::-webkit-slider-thumb { transform: scale(1.15); }
+html.amh-studio #review input[type=range]:disabled { opacity: .45; }
+/* the toolbar's menus: always fully on the screen; the main button stays in view */
+html.amh-studio #review :is(.ed-pmenu, .ed-tmenu, .ed-moremenu) { bottom: 38px; max-height: var(--room, 60vh); box-sizing: border-box; overflow-y: auto; }
+html.amh-studio #review .ed-pmenu > * { flex-shrink: 0; }
+html.amh-studio #review .ed-pmenu > .st-btn.primary { position: sticky; bottom: -12px; min-height: 36px; box-shadow: 0 0 0 12px #1a2320; z-index: 1; }
+html.amh-studio #review .tg-tab { height: var(--bs); border-radius: var(--br); border-color: transparent; background: none; font-size: 12px; }
+html.amh-studio #review .tg-tab:hover { background: #22302b; border-color: transparent; }
+html.amh-studio #review .tg-tab.on { background: var(--on); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+html.amh-studio #review .tg-card:hover { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+html.amh-studio #review .ed-tmi { border: 1px solid #2a3833; border-radius: var(--br); background: #1a2420; padding: 10px 12px; }
+html.amh-studio #review .ed-tmi:hover { border-color: var(--accent); background: #22302b; }
+/* small laptops: nothing is pushed off its panel */
+@media (max-width: 1080px) {
+  html.amh-studio #review .st-viewsw button .amh-ic { display: none; }
+  html.amh-studio #review .st-viewsw button { padding: 0 8px; }
+  html.amh-studio #review .st-thead { padding: 8px; gap: 4px; }
+}
+@container (max-width: 480px) {
+  html.amh-studio #review .ed-fmt button { padding: 0 5px; }
+  html.amh-studio #review .ed-fmt .ed-safeb { width: 26px; min-width: 0; }
+  html.amh-studio #review .ed-tright { gap: 2px; }
+}
+@container (max-width: 330px) { html.amh-studio #review .ed-fmt .ed-safeb { display: none; } }
+html.amh-studio #review .ed-sbtn { width: 24px; height: 22px; border-radius: 5px; font-size: 11px; }

@@ -158,6 +158,18 @@ t('1.94.52 icons: the buttons, titles and notes of the panel show line icons, no
   }
 });
 
+t('1.95.35 one button system: every mapped symbol has a drawing; the Studio has two button heights', () => {
+  const icons = fs.readFileSync(path.join(ROOT, 'panel', 'js', 'icons.js'), 'utf8');
+  const map = icons.slice(icons.indexOf('const MAP = {'), icons.indexOf('const NS ='));
+  let n = 0;
+  map.replace(/'[^'\w\s]{1,3}': '([a-z]+)'/g, (x, v) => { n++; assert.ok(icons.indexOf('\n    ' + v + ": '") > 0, v + ' has a drawing'); });
+  assert.ok(n > 80);
+  const css = fs.readFileSync(path.join(ROOT, 'app', 'app.css'), 'utf8');
+  assert.match(css, /--b: 32px; --bs: 28px;/);
+  const ed = fs.readFileSync(path.join(ROOT, 'app', 'studio_edit.js'), 'utf8');
+  assert.match(ed, /function popRoom\(\)/, 'a toolbar menu never opens past the top of the window');
+});
+
 t('1.94.53 the panel policy: scripts from the panel only; the one exception is a frame from this computer', () => {
   const m = /<meta http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html);
   assert.ok(m);
