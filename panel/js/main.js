@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.33';
+const APP_VERSION = '1.95.34';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.34': {
+    banner: {
+      am: '⬆ ✍ ርዕሶች ተሻሽለዋል — ረጅም ርዕስም ትልቅና ግልጽ ነው። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬆ ✍ Better titles — a long title stays big and clear, and your license stays the same.',
+    },
+    items: [
+      { am: '✍ ረጅም ርዕስ ራሱ በ2 ወይም 3 መስመር ይከፈላል — ከምስሉ አይወጣም', en: '✍ A long title splits into 2 or 3 lines by itself — it never runs off the screen' },
+      { am: '🙂 አዲስ ርዕስ የተናጋሪውን ፊት አይሸፍንም', en: '🙂 A new title keeps off the speaker’s face' },
+      { am: '🥇 እውነተኛ ወርቅ፣ እሳትና በረዶ — 20ዎቹም የርዕስ መልኮች ተሻሽለዋል', en: '🥇 Real gold, fire and ice — all 20 title looks improved' },
+      { am: '📱 በ9:16 ቪዲዮ ላይ ጽሑፎች ትልቅ ሆነዋል', en: '📱 Bigger text on 9:16 video' },
+    ],
+  },
   '1.95.33': {
     banner: {
       am: '⬆ 👄 ካፕሽኖች የተናጋሪውን አፍ አይሸፍኑም፣ ስታይሎቹም ጠርተዋል። ፈቃድዎ እንደቀድሞው ይቀጥላል።',

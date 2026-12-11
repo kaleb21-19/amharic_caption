@@ -1800,42 +1800,43 @@
     return {
       ow: tnum(t.ow, 0, 16, 0), oc: thex(t.oc, '#000000'),
       sd: tnum(t.sd, 0, 24, 0), sb: tnum(t.sb, 0, 24, 0), shc: thex(t.shc, '#000000'), sha: tnum(t.sha, 0, 1, 0.6),
-      bg: TITLE_BG.indexOf(t.bg) >= 0 ? t.bg : 'none', lsp: tnum(t.lsp, -6, 40, 0),
+      bg: TITLE_BG.indexOf(t.bg) >= 0 ? t.bg : 'none', lsp: tnum(t.lsp, -6, 40, 0), gr: !!t.gr,
       align: TITLE_ALIGN.indexOf(t.align) >= 0 ? t.align : 'c',
       anim: TITLE_ANIMS[t.anim] || t.anim === 'none' ? t.anim : 'pop',
     };
   }
   // one tap: a whole look (outline, shadow, background, colours)
   const TITLE_LOOKS = {
-    clean: { name: ['ንጹሕ', 'Clean'], v: { ow: 0, sd: 3, sb: 4, bg: 'none', color: '#FFFFFF' } },
-    outline: { name: ['ወፍራም ጠርዝ', 'Bold outline'], v: { ow: 7, oc: '#000000', sd: 0, sb: 0, bg: 'none', color: '#FFFFFF' } },
-    yellow: { name: ['ቢጫ ኃይል', 'Yellow punch'], v: { ow: 8, oc: '#000000', sd: 6, sb: 0, bg: 'none', color: '#FFD60A' } },
-    neon: { name: ['ኒዮን', 'Neon glow'], v: { ow: 3, oc: '#00E5FF', sd: 0, sb: 12, bg: 'none', color: '#FFFFFF' } },
-    gold: { name: ['ወርቅ', 'Gold'], v: { ow: 2, oc: '#5C3D00', sd: 5, sb: 6, bg: 'none', color: '#F5C542' } },
-    box: { name: ['በሳጥን', 'On a box'], v: { ow: 0, sd: 0, sb: 0, bg: 'box', accent: '#111111', color: '#FFFFFF' } },
-    pill: { name: ['ካፕሱል', 'Pill'], v: { ow: 0, sd: 0, sb: 0, bg: 'pill', accent: '#FFD60A', color: '#111111' } },
-    marker: { name: ['ማርከር', 'Marker'], v: { ow: 0, sd: 0, sb: 0, bg: 'mark', accent: '#2ECC71', color: '#FFFFFF' } },
+    clean: { name: ['ንጹሕ', 'Clean'], v: { ow: 0, sd: 4, sb: 10, bg: 'none', color: '#FFFFFF', font: 'sansblack' } },
+    outline: { name: ['ወፍራም ጠርዝ', 'Bold outline'], v: { ow: 8, oc: '#000000', sd: 0, sb: 0, bg: 'none', color: '#FFFFFF', font: 'sansblack' } },
+    yellow: { name: ['ቢጫ ኃይል', 'Yellow punch'], v: { ow: 8, oc: '#000000', sd: 6, sb: 0, sha: 0.9, bg: 'none', color: '#FFD60A', font: 'sansblack' } },
+    neon: { name: ['ኒዮን', 'Neon glow'], v: { ow: 4, oc: '#00C2FF', sd: 0, sb: 14, bg: 'none', color: '#FFFFFF', font: 'sans' } },
+    gold: { name: ['ወርቅ', 'Gold'], v: { ow: 0, sd: 4, sb: 12, sha: 0.8, bg: 'none', color: '#E2B755', font: 'serifblack', gr: 1 } },
+    box: { name: ['በሳጥን', 'On a box'], v: { ow: 0, sd: 0, sb: 0, bg: 'box', accent: '#111111', color: '#FFFFFF', font: 'sansblack' } },
+    pill: { name: ['ካፕሱል', 'Pill'], v: { ow: 0, sd: 0, sb: 0, bg: 'pill', accent: '#FFD60A', color: '#111111', font: 'sansblack' } },
+    marker: { name: ['ማርከር', 'Marker'], v: { ow: 0, sd: 0, sb: 0, bg: 'mark', accent: '#3DDC84', color: '#06210F', font: 'sansblack' } },
     // 1.94.4 pack: our own looks (gold / luxury in the spirit of the owner's Luxury titles)
-    luxury: { name: ['ቅንጦት', 'Luxury'], v: { ow: 1, oc: '#5C3D00', sd: 0, sb: 14, shc: '#B8860B', sha: 0.85, bg: 'none', color: '#E9C46A', font: 'serif', lsp: 6 } },
-    goldbar: { name: ['የወርቅ መስመር', 'Gold bar'], v: { ow: 0, sd: 3, sb: 4, bg: 'line', accent: '#F5C542', color: '#FFFFFF', font: 'serif' } },
-    fire: { name: ['እሳት', 'Fire'], v: { ow: 3, oc: '#7A0000', sd: 0, sb: 14, shc: '#FF3D00', sha: 0.9, bg: 'none', color: '#FFB020', font: 'yebse' } },
-    ice: { name: ['በረዶ', 'Ice'], v: { ow: 2, oc: '#0B3A55', sd: 0, sb: 14, shc: '#38BDF8', sha: 0.9, bg: 'none', color: '#EAF6FF' } },
-    pinkpill: { name: ['ሮዝ ካፕሱል', 'Pink pill'], v: { ow: 0, sd: 0, sb: 0, bg: 'pill', accent: '#FF3EA5', color: '#FFFFFF', font: 'menbere' } },
+    luxury: { name: ['ቅንጦት', 'Luxury'], v: { ow: 1, oc: '#3A2400', sd: 0, sb: 12, bg: 'none', color: '#E9C46A', font: 'serifmedium', lsp: 6, gr: 1 } },
+    goldbar: { name: ['የወርቅ መስመር', 'Gold bar'], v: { ow: 0, sd: 4, sb: 10, bg: 'line', accent: '#F5C542', color: '#FFFFFF', font: 'serifblack' } },
+    fire: { name: ['እሳት', 'Fire'], v: { ow: 3, oc: '#B31900', sd: 0, sb: 14, bg: 'none', color: '#FF7A1A', font: 'yebse', gr: 1 } },
+    ice: { name: ['በረዶ', 'Ice'], v: { ow: 3, oc: '#0B4F8A', sd: 0, sb: 12, bg: 'none', color: '#8FD6FF', font: 'sansblack', gr: 1 } },
+    pinkpill: { name: ['ሮዝ ካፕሱል', 'Pink pill'], v: { ow: 0, sd: 0, sb: 0, bg: 'pill', accent: '#FF2E97', color: '#FFFFFF', font: 'sansblack' } },
     news: { name: ['ዜና', 'News'], v: { ow: 0, sd: 0, sb: 0, bg: 'box', accent: '#C8102E', color: '#FFFFFF', font: 'washra' } },
-    sticker: { name: ['ስቲከር', 'Sticker'], v: { ow: 0, sd: 6, sb: 6, shc: '#000000', sha: 0.45, bg: 'pill', accent: '#FFFFFF', color: '#111111', font: 'agbalumo' } },
-    hacker: { name: ['ሀከር', 'Hacker'], v: { ow: 0, sd: 0, sb: 10, shc: '#00FF41', sha: 0.9, bg: 'none', color: '#39FF14', font: 'hibur' } },
-    brush: { name: ['ብሩሽ', 'Brush'], v: { ow: 2, oc: '#000000', sd: 6, sb: 2, bg: 'none', color: '#FFFFFF', font: 'tint' } },
-    minimal: { name: ['ቀላል', 'Minimal'], v: { ow: 0, sd: 2, sb: 3, bg: 'none', color: '#FFFFFF', lsp: 10, font: 'sans' } },
-    comic: { name: ['ኮሚክ', 'Comic'], v: { ow: 9, oc: '#000000', sd: 8, sb: 0, bg: 'none', color: '#FFE000', font: 'washra' } },
-    royal: { name: ['ንጉሣዊ', 'Royal'], v: { ow: 2, oc: '#3B2A00', sd: 4, sb: 6, bg: 'none', color: '#F3E3B5', font: 'abyssinica' } },
+    sticker: { name: ['ስቲከር', 'Sticker'], v: { ow: 0, sd: 0, sb: 0, bg: 'pill', accent: '#FFFFFF', color: '#111111', font: 'agbalumo' } },
+    hacker: { name: ['ሀከር', 'Hacker'], v: { ow: 3, oc: '#00751E', sd: 0, sb: 12, bg: 'none', color: '#7CFF9B', font: 'hibur' } },
+    brush: { name: ['ብሩሽ', 'Brush'], v: { ow: 2, oc: '#000000', sd: 5, sb: 4, sha: 0.8, bg: 'none', color: '#FFFFFF', font: 'tint' } },
+    minimal: { name: ['ቀላል', 'Minimal'], v: { ow: 0, sd: 3, sb: 8, bg: 'none', color: '#FFFFFF', lsp: 6, font: 'sansmedium' } },
+    comic: { name: ['ኮሚክ', 'Comic'], v: { ow: 9, oc: '#000000', sd: 8, sb: 0, sha: 0.9, bg: 'none', color: '#FFE000', font: 'washra' } },
+    royal: { name: ['ንጉሣዊ', 'Royal'], v: { ow: 1, oc: '#2A1E00', sd: 4, sb: 12, sha: 0.8, bg: 'none', color: '#E8C878', font: 'abyssinica', gr: 1 } },
   };
-  function titleLook(name) { const L = TITLE_LOOKS[name]; return L ? Object.assign({ oc: '#000000', shc: '#000000' }, L.v) : null; }
+  function titleLook(name) { const L = TITLE_LOOKS[name]; return L ? Object.assign({ oc: '#000000', shc: '#000000', sha: 0.6, lsp: 0, gr: 0 }, L.v) : null; }
   // layers in canvas px: { kind, x, y (centre), w, h, r, color, a, text, S, font, bold, ob (outline), oc, sh,
   //   on, off (s, relative), an: [{ p, t0, t1, from, to, accel }] } — p: 'sc' (scale %), 'al' (0-1),
   //   'mv' ([dx, dy] -> [0, 0], linear like \move), 'sp' (letter spacing), 'wipe' (0-1 shown from the left), 'rot' (deg)
   function tplLayers(t, W, H) {
     const P = tplOf(t);
-    const u = Math.min(W, H) / 1080 * P.size, k = P.k;
+    // (a phone held tall: everything a little bigger)
+    const u = Math.min(W, H) / 1080 * P.size * (H > W * 1.5 ? 1.22 : H > W ? 1.1 : 1), k = P.k;
     const len = Math.max(0.5, ovLen(t));
     const ax = P.fx * W, ay = P.fy * H, F = P.font;
     const L = [];
@@ -1864,17 +1865,36 @@
     const fitS = (s, S, f, max, fsp) => { const w = mw(s, S, f, fsp); return w > max ? S * max / w : S; };
     const MAXW = W * 0.86;
     const clampv = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-    // one line, or two balanced lines when one is too long
-    const split2 = (s, S, f, max) => {
-      const ws = s.split(/\s+/);
-      if (ws.length < 2 || mw(s, S, f) <= max) return [s];
-      let best = null;
-      for (let i = 1; i < ws.length; i++) {
-        const a = ws.slice(0, i).join(' '), b = ws.slice(i).join(' '), m = Math.max(mw(a, S, f), mw(b, S, f));
-        if (!best || m < best.m) best = { m, r: [a, b] };
+    // 1.95.34: a title of any length: 1, 2 or 3 balanced lines, as few as keep
+    // it big (a long one was one tiny line, or ran off the frame)
+    const fitL = (s, S, f, max, o) => {
+      o = o || {};
+      const ws = String(s).split(/\s+/).filter(Boolean), most = Math.min(o.n || 3, Math.max(1, ws.length)), fsp = o.fsp || 0;
+      const cut = (n) => {                          // the most even cut into n lines
+        const memo = {};
+        const go = (i, m) => {
+          const key = i + ',' + m;
+          if (memo[key]) return memo[key];
+          if (m === 1) { const t2 = ws.slice(i).join(' '); return (memo[key] = { m: mw(t2, S, f, fsp), r: [t2] }); }
+          let best = null;
+          for (let j = i + 1; j <= ws.length - m + 1; j++) {
+            const a = ws.slice(i, j).join(' '), rest = go(j, m - 1), v = Math.max(mw(a, S, f, fsp), rest.m);
+            if (!best || v < best.m) best = { m: v, r: [a].concat(rest.r) };
+          }
+          return (memo[key] = best);
+        };
+        return go(0, n);
+      };
+      let win = null;
+      for (let n = 1; n <= most; n++) {
+        const c = ws.length ? cut(n) : { m: 0, r: [''] }, f2 = Math.min(1, max / Math.max(1, c.m));
+        if (!win || f2 > win.f * 1.12) win = { f: f2, lines: c.r, w: c.m * f2 };
+        if (win.f >= 0.9) break;
       }
-      return best.r;
+      const SS = S * win.f;
+      return { lines: win.lines, S: SS, w: win.w, n: win.lines.length, lh: SS * 1.14, half: (win.lines.length - 1) / 2 * SS * 1.14 };
     };
+    const eachL = (B, y, fn) => B.lines.forEach((ln, i) => fn(ln, y - B.half + i * B.lh, i));
     const T2 = (o) => text(Object.assign({ bold: wb(o.font || F) }, o));
     // a soft shadow under a text (only the shadow: the letters come on top)
     // (with a faint dark halo, so even light, thin words read on a bright picture)
@@ -1941,12 +1961,13 @@
     const lineW = (arr, S, f) => (arr.length ? wordsAt(arr, S, f, 0, 0, () => {}) - Math.max(S * 0.22, mw('a a', S, f) - mw('aa', S, f)) : 0);
     if (id === 'studio') {
       const Q = titleOf(t), AN = Q.anim === 'none' ? null : TITLE_ANIMS[Q.anim];
-      const S = 96 * u, S2 = 52 * u, fsp = Q.lsp * u;
-      const rows = [{ text: P.text, S }].concat(P.sub ? [{ text: P.sub, S: S2 }] : []);
-      const hh = S * 1.2 + (P.sub ? S2 * 1.35 : 0);
-      rows[0].y = ay - hh / 2 + S * 0.6;
-      if (rows[1]) rows[1].y = rows[0].y + S * 0.6 + S2 * 0.75;
-      rows.forEach((r) => { r.w = tw(r.text, r.S, true, fsp) - fsp; r.left = Q.align === 'l' ? ax : Q.align === 'r' ? ax - r.w : ax - r.w / 2; });
+      const fsp = Q.lsp * u, SB = wb(F), room = MAXW - (Q.bg === 'pill' ? 120 : Q.bg === 'box' ? 74 : Q.bg === 'mark' ? 40 : 0) * u;
+      const B0 = fitL(P.text, 96 * u, F, room, { fsp }), S = B0.S, S2 = P.sub ? fitS(P.sub, 52 * u, F, room, fsp) : 0;
+      const rows = B0.lines.map((ln) => ({ text: ln, S })), hT = S * 1.2 + (B0.n - 1) * B0.lh;
+      const hh = hT + (P.sub ? S2 * 1.35 : 0);
+      rows.forEach((r, i) => { r.y = ay - hh / 2 + S * 0.6 + i * B0.lh; });
+      if (P.sub) rows.push({ text: P.sub, S: S2, y: ay - hh / 2 + hT + S2 * 0.75 });
+      rows.forEach((r) => { r.w = tw(r.text, r.S, SB, fsp) - fsp; r.left = Q.align === 'l' ? ax : Q.align === 'r' ? ax - r.w : ax - r.w / 2; });
       // the background, behind everything
       const wmax = Math.max.apply(null, rows.map((r) => r.w));
       const lft = Math.min.apply(null, rows.map((r) => r.left));
@@ -1957,11 +1978,11 @@
             : (d) => [A('sc', d, d + 0.25, 0, 100, 0.5), A('al', d, d + 0.1, 0, 1)];
         if (Q.bg === 'box' || Q.bg === 'pill') {
           const ph = Q.bg === 'pill' ? S * 0.62 : S * 0.38, h = hh + S * 0.3;
-          rect({ x: lft + wmax / 2, y: ay, w: wmax + ph * 2, h, r: Q.bg === 'pill' ? h / 2 : 12 * u, color: P.accent, an: bgAn(0) });
+          rect({ x: lft + wmax / 2, y: ay, w: wmax + ph * 2, h, r: Q.bg === 'pill' ? Math.min(h / 2, S * 0.8) : 14 * u, color: P.accent, an: bgAn(0) });
         } else if (Q.bg === 'mark') {
-          rows.forEach((r) => rect({ x: r.left + r.w / 2, y: r.y + r.S * 0.12, w: r.w + r.S * 0.4, h: r.S * 0.62, color: P.accent, an: bgAn(0) }));
+          rows.forEach((r) => rect({ x: r.left + r.w / 2, y: r.y + r.S * 0.04, w: r.w + r.S * 0.4, h: r.S * 0.94, r: 6 * u, color: P.accent, an: bgAn(0) }));
         } else {
-          rect({ x: rows[0].left + rows[0].w / 2, y: rows[0].y + S * 0.66, w: rows[0].w, h: Math.max(4, 9 * u), color: P.accent, an: bgAn(0) });
+          const RL = rows[B0.n - 1]; rect({ x: RL.left + RL.w / 2, y: RL.y + S * 0.66, w: RL.w, h: Math.max(4, 9 * u), color: P.accent, an: bgAn(0) });
         }
         if (AN && AN.unit !== 'all') d0 = 0.15;
       }
@@ -1972,7 +1993,7 @@
         let pre = '';
         parts.forEach((p) => {
           if (p && p.trim()) {
-            const x0 = r.left + (pre ? tw(pre, r.S, true, fsp) : 0), w = tw(p, r.S, true, fsp) - fsp;
+            const x0 = r.left + (pre ? tw(pre, r.S, SB, fsp) : 0), w = tw(p, r.S, SB, fsp) - fsp;
             units.push({ text: p, S: r.S, x: x0 + w / 2, y: r.y });
           }
           pre += p;
@@ -1983,9 +2004,11 @@
       const order = units.map((_, i) => i);
       if (AN && AN.rand) order.sort((a, b) => trand(a, 7) - trand(b, 7));
       const ans = units.map((un, i) => (AN ? AN.f(A, d0 + step * order.indexOf(i), u, i, AN.unit === 'all' ? fsp : 0) : []));
-      const base = (un, i) => ({ x: un.x, y: un.y, text: un.text, S: un.S, fsp: !AN || AN.unit === 'all' ? fsp : 0, sy: !!(AN && AN.sy), an: ans[i] });
+      const base = (un, i) => ({ x: un.x, y: un.y, text: un.text, S: un.S, bold: SB, fsp: !AN || AN.unit === 'all' ? fsp : 0, sy: !!(AN && AN.sy), an: ans[i] });
       // outline and shadow under every unit first, then the letters on top
       // (one unit's outline never covers the letters next to it)
+      // (a strong glow: a second, wider and fainter one around it)
+      if (Q.ow > 0 && Q.sb >= 12 && Q.sd === 0) units.forEach((un, i) => text(Object.assign(base(un, i), { under: true, color: Q.oc, a: 0, ob: Q.ow * 2.2 * u, oc: Q.oc, oa: 0.45, sh: 0, bl: Q.sb * 2 * u })));
       if (Q.ow > 0 || Q.sd > 0) {
         units.forEach((un, i) => text(Object.assign(base(un, i), { under: true, color: Q.ow > 0 ? Q.oc : P.color, a: Q.ow > 0 ? 1 : 0,
           ob: Q.ow * u, oc: Q.oc, sh: Q.sd * u, shc: Q.shc, sha: Q.sha, bl: Q.sb * u })));
@@ -1993,73 +2016,78 @@
         // softness alone: a soft glow in the outline colour
         units.forEach((un, i) => text(Object.assign(base(un, i), { under: true, color: Q.oc, a: 1, ob: 2 * u, oc: Q.oc, sh: 0, bl: Q.sb * u })));
       }
-      units.forEach((un, i) => text(Object.assign(base(un, i), { color: P.color })));
+      // 1.95.34: real metal / fire / ice: the colour runs from light to deep down the letters
+      const still = !AN || (AN.unit !== 'letter' && !AN.f(A, 0, u, 0, 0).some((a) => a.p === 'rot' || a.p === 'wipe'));
+      const GR = [mix(P.color, '#FFFFFF', 0.72), mix(P.color, '#FFFFFF', 0.3), P.color, mix(P.color, '#000000', 0.3), mix(P.color, '#FFFFFF', 0.18)];
+      units.forEach((un, i) => { if (Q.gr && still) gtext(Object.assign(base(un, i), { font: F }), GR, !AN || AN.unit === 'all' ? 24 : 14); else text(Object.assign(base(un, i), { color: P.color })); });
     } else if (id === 'hook') {
       // the title on a bold box: big, fitted, a soft shadow; pops, the words come in out of a blur
-      const S = fitS(P.text, 92 * u, HV, MAXW - 72 * u), w = mw(P.text, S, HV) + 72 * u, h = S * 1.2 + 40 * u;
+      const B = fitL(P.text, 92 * u, HV, MAXW - 72 * u), S = B.S, w = B.w + 72 * u, h = S * 1.2 + (B.n - 1) * B.lh + 40 * u;
       shade(ax, ay, w, h, 18 * u, popIn(0));
       rect({ x: ax, y: ay, w, h, r: 18 * u, color: P.accent, an: popIn(0) });
-      T2({ x: ax, y: ay, text: P.text, S, font: HV, color: P.color, an: blurIn(0.1, 112, 0.45) });
-      if (P.sub) { const o = { x: ax, y: ay + h / 2 + 46 * u, text: P.sub, S: 40 * u, font: MD, color: '#FFFFFF', an: rise2(0.3, 18 * u) }; soft(o, 3, 8, 0.6); T2(o); }
+      eachL(B, ay, (ln, y, i) => T2({ x: ax, y, text: ln, S, font: HV, color: P.color, an: blurIn(0.1 + i * 0.1, 112, 0.45) }));
+      if (P.sub) { const o = { x: ax, y: ay + h / 2 + 46 * u, text: P.sub, S: fitS(P.sub, 40 * u, MD, MAXW), font: MD, color: '#FFFFFF', an: rise2(0.3, 18 * u) }; soft(o, 3, 8, 0.6); T2(o); }
     } else if (id === 'slam') {
       // one huge line hits and settles out of a blur; a light runs across it; the second line on a pill
-      const S = fitS(P.text, 150 * u, HV, MAXW);
-      const o = { x: ax, y: ay, text: P.text, S, font: HV, color: P.color, an: [A('sc', 0, 0.32, 150, 100, 0.35), A('bl', 0, 0.3, 16 * u, 0, 0.5), A('al', 0, 0.12, 0, 1)] };
-      soft(o, 5, 16, 0.6); T2(o); sweep(o, 0.55, 0.8);
+      const B = fitL(P.text, 150 * u, HV, MAXW), S = B.S;
+      eachL(B, ay, (ln, y, i) => {
+        const d = i * 0.14, o = { x: ax, y, text: ln, S, font: HV, color: P.color, an: [A('sc', d, d + 0.32, 150, 100, 0.35), A('bl', d, d + 0.3, 16 * u, 0, 0.5), A('al', d, d + 0.12, 0, 1)] };
+        soft(o, 5, 16, 0.6); T2(o); sweep(o, 0.55 + d, 0.8);
+      });
       if (P.sub) {
-        const S2 = 42 * u, w2 = mw(P.sub, S2, HV) + 52 * u, h2 = S2 + 32 * u, y2 = ay + S * 0.5 + h2 / 2 + 22 * u;
+        const S2 = fitS(P.sub, 42 * u, HV, MAXW - 52 * u), w2 = mw(P.sub, S2, HV) + 52 * u, h2 = S2 + 32 * u, y2 = ay + B.half + S * 0.5 + h2 / 2 + 22 * u;
         rect({ x: ax, y: y2, w: w2, h: h2, r: h2 / 2, color: P.accent, an: grow(0.3, 0.4) });
         T2({ x: ax, y: y2, text: P.sub, S: S2, font: HV, color: ink(P.accent), an: fadeIn(0.45, 0.3) });
       }
     } else if (id === 'cinema') {
       // a film title: a dark band of soft gradient, the title opens up (letter spacing) out of a blur,
       // a spaced kicker between two fine lines
-      const TF = MD, fs1 = 6 * u, S = fitS(P.text, 96 * u, TF, MAXW, fs1);
+      const TF = MD, fs1 = 6 * u, B = fitL(P.text, 96 * u, TF, MAXW, { fsp: fs1 }), S = B.S;
       scrim(ay - 300 * u, ay, 0, 0.6, fadeIn(0, 0.8)); scrim(ay, ay + 300 * u, 0.6, 0, fadeIn(0, 0.8));
-      const o = { x: ax, y: ay, text: P.text, S, font: TF, color: P.color, fsp: fs1, an: [A('sp', 0, 1.6, 28 * u, fs1, 0.4), A('al', 0, 0.7, 0, 1), A('bl', 0, 0.7, 8 * u, 0, 0.5)] };
-      soft(o, 3, 10, 0.5); T2(o);
-      rect({ x: ax, y: ay + S * 0.62, w: 110 * u, h: 3 * u, color: P.accent, an: [A('sc', 0.7, 1.3, 0, 100, 0.5), A('al', 0.7, 0.71, 0, 1)] });
+      eachL(B, ay, (ln, y) => {
+        const o = { x: ax, y, text: ln, S, font: TF, color: P.color, fsp: fs1, an: [A('sp', 0, 1.6, (B.n > 1 ? 14 : 28) * u, fs1, 0.4), A('al', 0, 0.7, 0, 1), A('bl', 0, 0.7, 8 * u, 0, 0.5)] };
+        soft(o, 3, 10, 0.5); T2(o);
+      });
+      rect({ x: ax, y: ay + B.half + S * 0.62, w: 110 * u, h: 3 * u, color: P.accent, an: [A('sc', 0.7, 1.3, 0, 100, 0.5), A('al', 0.7, 0.71, 0, 1)] });
       if (P.sub) {
-        const S2 = 30 * u, fs2 = 7 * u, w2 = mw(P.sub, S2, TF, fs2), y2 = ay - S * 0.66;
+        const fs2 = 7 * u, S2 = fitS(P.sub, 34 * u, TF, MAXW - 260 * u, fs2), w2 = mw(P.sub, S2, TF, fs2), y2 = ay - B.half - S * 0.72;
         T2({ x: ax, y: y2, text: P.sub, S: S2, font: TF, color: P.accent, fsp: fs2, an: [A('sp', 0.3, 1.5, 20 * u, fs2, 0.4), A('al', 0.3, 0.9, 0, 1)] });
         [-1, 1].forEach((sd) => rect({ x: ax + sd * (w2 / 2 + 34 * u + 45 * u), y: y2, w: 90 * u, h: 2 * u, color: P.accent, an: [A('sc', 0.5, 1.1, 0, 100, 0.5), A('al', 0.5, 0.51, 0, 1)] }));
       }
     } else if (id === 'stack') {
       // left aligned: a spaced kicker, a heavy title, a bar that grows beside them
-      const x0 = ax + 30 * u, S = fitS(P.text, 104 * u, HV, Math.max(200 * u, W * 0.94 - x0)), S2 = 36 * u, fs2 = 6 * u;
-      const hsub = P.sub ? S2 * 1.55 : 0, hh = hsub + S * 1.1, top = ay - hh / 2;
+      const x0 = ax + 30 * u, B = fitL(P.text, 104 * u, HV, Math.max(200 * u, W * 0.94 - x0)), S = B.S, fs2 = 6 * u, S2 = fitS(P.sub || 'a', 36 * u, MD, Math.max(200 * u, W * 0.9 - x0), fs2);
+      const hsub = P.sub ? S2 * 1.55 : 0, hh = hsub + S * 1.1 + (B.n - 1) * B.lh, top = ay - hh / 2;
       rect({ x: ax + 4 * u, y: top + hh / 2, w: 8 * u, h: hh, r: 4 * u, color: P.accent, sy: true, an: growY(0, 0.45) });
       if (P.sub) { const o2 = { x: x0 + mw(P.sub, S2, MD, fs2) / 2, y: top + S2 * 0.6, text: P.sub, S: S2, font: MD, color: P.accent, fsp: fs2, an: grow(0.15, 0.5) }; soft(o2, 2, 6, 0.5); T2(o2); }
-      const o = { x: x0 + mw(P.text, S, HV) / 2, y: top + hsub + S * 0.55, text: P.text, S, font: HV, color: P.color, an: rise2(0.28, 26 * u) };
-      soft(o, 5, 12, 0.55); T2(o);
+      B.lines.forEach((ln, i) => { const o = { x: x0 + mw(ln, S, HV) / 2, y: top + hsub + S * 0.55 + i * B.lh, text: ln, S, font: HV, color: P.color, an: rise2(0.28 + i * 0.1, 26 * u) }; soft(o, 5, 12, 0.55); T2(o); });
     } else if (id === 'lower') {
       // a dark glass card, a thin accent bar inside, the name heavy, the role spaced in the accent
-      const S = 56 * u, S2 = 30 * u, fs2 = 3 * u, wn = mw(P.text, S, HV), ws = P.sub ? mw(P.sub, S2, MD, fs2) : 0;
-      const pad = 34 * u, h = S * 1.2 + (P.sub ? S2 * 1.55 : 0) + pad * 1.1, top = ay - h, w = Math.max(wn, ws) + pad * 2 + 18 * u;
+      const pad = 34 * u, rm = Math.max(W * 0.4, W * 0.96 - ax - pad * 2 - 18 * u), B = fitL(P.text, 56 * u, HV, rm, { n: 2 }), S = B.S, fs2 = 3 * u, S2 = fitS(P.sub || 'a', 32 * u, MD, rm, fs2), wn = B.w, ws = P.sub ? mw(P.sub, S2, MD, fs2) : 0;
+      const h = S * 1.2 + (B.n - 1) * B.lh + (P.sub ? S2 * 1.55 : 0) + pad * 1.1, top = ay - h, w = Math.max(wn, ws) + pad * 2 + 18 * u;
       card(ax + w / 2, top + h / 2, w, h, 16 * u, grow(0.05, 0.5), fadeIn(0.1, 0.5));
       rect({ x: ax + pad * 0.62, y: top + h / 2, w: 6 * u, h: h - pad * 0.9, r: 3 * u, color: P.accent, sy: true, an: growY(0.25, 0.4) });
       const xt = ax + pad + 18 * u, yn = top + pad * 0.55 + S * 0.6;
-      T2({ x: xt + wn / 2, y: yn, text: P.text, S, font: HV, color: P.color, an: grow(0.3, 0.5) });
-      if (P.sub) T2({ x: xt + ws / 2, y: yn + S * 0.6 + S2 * 0.9, text: P.sub, S: S2, font: MD, color: P.accent, fsp: fs2, an: rise2(0.5, 12 * u) });
+      B.lines.forEach((ln, i) => T2({ x: xt + mw(ln, S, HV) / 2, y: yn + i * B.lh, text: ln, S, font: HV, color: P.color, an: grow(0.3 + i * 0.1, 0.5) }));
+      if (P.sub) T2({ x: xt + ws / 2, y: yn + (B.n - 1) * B.lh + S * 0.6 + S2 * 0.9, text: P.sub, S: S2, font: MD, color: P.accent, fsp: fs2, an: rise2(0.5, 12 * u) });
     } else if (id === 'minimal') {
       // no box: a soft dark gradient at the bottom, the name, a fine line drawn under it, the role
-      const S = 62 * u, S2 = 32 * u, fs2 = 3 * u, wn = mw(P.text, S, HV), ws = P.sub ? mw(P.sub, S2, MD, fs2) : 0;
-      const h = S * 1.25 + (P.sub ? S2 * 1.6 : 0), top = ay - h;
+      const rm = Math.max(W * 0.4, W * 0.95 - ax), B = fitL(P.text, 62 * u, HV, rm, { n: 2 }), S = B.S, fs2 = 3 * u, S2 = fitS(P.sub || 'a', 34 * u, MD, rm, fs2), wn = B.w, ws = P.sub ? mw(P.sub, S2, MD, fs2) : 0;
+      const hn = S * 1.25 + (B.n - 1) * B.lh, h = hn + (P.sub ? S2 * 1.6 : 0), top = ay - h;
       scrim(top - 300 * u, Math.max(H, ay + 40 * u), 0, 0.7, fadeIn(0, 0.6));
-      const o = { x: ax + wn / 2, y: top + S * 0.6, text: P.text, S, font: HV, color: P.color, an: rise2(0.05, 22 * u) };
-      soft(o, 3, 10, 0.5); T2(o);
-      rect({ x: ax + Math.max(wn, ws) / 2, y: top + S * 1.22, w: Math.max(wn, ws), h: 3 * u, color: P.accent, an: grow(0.3, 0.55) });
-      if (P.sub) { const o2 = { x: ax + ws / 2, y: top + S * 1.25 + S2 * 0.95, text: P.sub, S: S2, font: MD, color: '#E9EDF0', fsp: fs2, an: rise2(0.45, 12 * u) }; soft(o2, 2, 6, 0.5); T2(o2); }
+      B.lines.forEach((ln, i) => { const o = { x: ax + mw(ln, S, HV) / 2, y: top + S * 0.6 + i * B.lh, text: ln, S, font: HV, color: P.color, an: rise2(0.05 + i * 0.1, 22 * u) }; soft(o, 3, 10, 0.5); T2(o); });
+      rect({ x: ax + Math.max(wn, ws) / 2, y: top + hn - S * 0.03, w: Math.max(wn, ws), h: 3 * u, color: P.accent, an: grow(0.3, 0.55) });
+      if (P.sub) { const o2 = { x: ax + ws / 2, y: top + hn + S2 * 0.95, text: P.sub, S: S2, font: MD, color: '#E9EDF0', fsp: fs2, an: rise2(0.45, 12 * u) }; soft(o2, 2, 6, 0.5); T2(o2); }
     } else if (id === 'pill') {
       // a white capsule with an accent dot; pops in, the name comes in out of a blur
-      const S = 44 * u, h = 86 * u, w = mw(P.text, S, HV) + h + 46 * u;
+      const h = 86 * u, S = fitS(P.text, 44 * u, HV, MAXW - h - 46 * u), w = mw(P.text, S, HV) + h + 46 * u;
       shade(ax, ay, w, h, h / 2, popIn(0));
       rect({ x: ax, y: ay, w, h, r: h / 2, color: '#FFFFFF', a: 0.97, an: popIn(0) });
       rect({ x: ax - w / 2 + h / 2, y: ay, w: h - 30 * u, h: h - 30 * u, r: (h - 30 * u) / 2, color: P.accent, an: popIn(0.1) });
       T2({ x: ax + h / 2 - 8 * u, y: ay, text: P.text, S, font: HV, color: P.color, an: blurIn(0.15, 108, 0.4) });
     } else if (id === 'subscribe') {
       // red, then pressed (1.2 s): grey with the second text
-      const S = 42 * u, h = 92 * u, press = 1.2 * k, r = 20 * u;
+      const S = Math.min(fitS(P.text, 42 * u, HV, MAXW - 136 * u), fitS(P.sub || 'a', 42 * u, HV, MAXW - 136 * u)), h = 92 * u, press = 1.2 * k, r = 20 * u;
       const w1 = mw(P.text, S, HV) + 136 * u, w2 = mw(P.sub || P.text, S, HV) + 136 * u;
       const tri = (cx, cy, s) => [[cx - s * 0.45, cy - s * 0.55], [cx + s * 0.6, cy], [cx - s * 0.45, cy + s * 0.55]];
       const pr = (d) => [A('sc', press, press + 0.1, 100, 88), A('sc', press + 0.1, press + 0.25, 88, 100, 0.5)].concat(d ? popIn(0) : []);
@@ -2075,7 +2103,7 @@
         color: '#FFFFFF', on: press + 0.1, cx: ax, cy: ay, an: back });
     } else if (id === 'follow') {
       // a dark glass capsule: the handle, then the accent button (it beats once)
-      const S = 42 * u, S2 = 32 * u, h = 88 * u, w1 = mw(P.text, S, HV), w2 = mw(P.sub, S2, HV) + 44 * u;
+      const S2 = fitS(P.sub || 'a', 32 * u, HV, MAXW * 0.4), h = 88 * u, w2 = mw(P.sub, S2, HV) + 44 * u, S = fitS(P.text, 42 * u, HV, MAXW - w2 - 74 * u), w1 = mw(P.text, S, HV);
       const w = w1 + w2 + 74 * u;
       const up = [A('mv', 0, 0.45, [0, 50 * u], [0, 0]), A('al', 0, 0.3, 0, 1)];
       const beat = up.concat([A('sc', 0.5, 0.65, 100, 110, 0.5), A('sc', 0.65, 0.85, 110, 100, 0.7)]);
@@ -2084,10 +2112,10 @@
       rect({ x: ax + w / 2 - 14 * u - w2 / 2, y: ay, w: w2, h: h - 28 * u, r: (h - 28 * u) / 2, color: P.accent, an: beat });
       T2({ x: ax + w / 2 - 14 * u - w2 / 2, y: ay, text: P.sub, S: S2, font: HV, color: ink(P.accent), an: beat });
     } else if (id === 'cta') {
-      const S = fitS(P.text, 52 * u, HV, MAXW - 70 * u), w = mw(P.text, S, HV) + 70 * u, h = S + 38 * u;
+      const B = fitL(P.text, 52 * u, HV, MAXW - 70 * u), S = B.S, w = B.w + 70 * u, h = S + (B.n - 1) * B.lh + 38 * u;
       shade(ax, ay, w, h, 18 * u, popIn(0));
       rect({ x: ax, y: ay, w, h, r: 18 * u, color: P.accent, an: popIn(0) });
-      T2({ x: ax, y: ay, text: P.text, S, font: HV, color: P.color, an: blurIn(0.1, 108, 0.4) });
+      eachL(B, ay, (ln, y) => T2({ x: ax, y, text: ln, S, font: HV, color: P.color, an: blurIn(0.1, 108, 0.4) }));
       // the arrow bounces, one bounce every 0.6 s
       const ay2 = ay + h / 2 + 56 * u, s = 32 * u;
       const arrow = [[ax - s, ay2 - s * 0.5], [ax, ay2 + s * 0.55], [ax + s, ay2 - s * 0.5], [ax + s * 0.6, ay2 - s * 0.85], [ax, ay2 - s * 0.2], [ax - s * 0.6, ay2 - s * 0.85]];
@@ -2098,15 +2126,15 @@
       }
     } else if (id === 'banner') {
       // the bottom of the frame darkens softly; an accent mark, the line, the second line in the accent
-      const S = fitS(P.text, 54 * u, HV, MAXW), S2 = 36 * u, fs2 = 2 * u, h = (P.sub ? 170 : 120) * u, cy = Math.min(H - h / 2 - 20 * u, ay);
+      const B = fitL(P.text, 54 * u, HV, MAXW, { n: 2 }), S = B.S, fs2 = 2 * u, S2 = fitS(P.sub || 'a', 40 * u, MD, MAXW, fs2), h = (P.sub ? 170 : 120) * u + (B.n - 1) * B.lh, cy = Math.min(H - h / 2 - 20 * u, ay);
       scrim(cy - h / 2 - 220 * u, H, 0, 0.82, fadeIn(0, 0.5));
       rect({ x: ax, y: cy - h / 2 + 10 * u, w: 72 * u, h: 6 * u, r: 3 * u, color: P.accent, an: [A('sc', 0.15, 0.55, 0, 100, 0.5), A('al', 0.15, 0.16, 0, 1)] });
-      T2({ x: ax, y: cy - (P.sub ? S2 * 0.7 : 0) + 12 * u, text: P.text, S, font: HV, color: P.color, an: rise2(0.1, 24 * u) });
-      if (P.sub) T2({ x: ax, y: cy + S * 0.62 + 14 * u, text: P.sub, S: S2, font: MD, color: P.accent, fsp: fs2, an: rise2(0.3, 16 * u) });
+      eachL(B, cy - (P.sub ? S2 * 0.7 : 0) + 12 * u, (ln, y, i) => T2({ x: ax, y, text: ln, S, font: HV, color: P.color, an: rise2(0.1 + i * 0.1, 24 * u) }));
+      if (P.sub) T2({ x: ax, y: cy + B.half + S * 0.62 + 14 * u, text: P.sub, S: S2, font: MD, color: P.accent, fsp: fs2, an: rise2(0.3, 16 * u) });
     } else if (id === 'quote') {
       // a dark glass card, a big accent quote mark, the words (two lines when long), who said it
-      const QF = MD, lines = split2(P.text, 56 * u, QF, MAXW - 150 * u);
-      const S = Math.min.apply(null, lines.map((ln) => fitS(ln, 56 * u, QF, MAXW - 150 * u))), lh = S * 1.4;
+      const QF = MD, B = fitL(P.text, 60 * u, QF, MAXW - 150 * u, { n: 4 }), lines = B.lines;
+      const S = B.S, lh = S * 1.4;
       const wt = Math.max.apply(null, lines.map((ln) => mw(ln, S, QF))), bw = wt + 150 * u, bh = lines.length * lh + (P.sub ? 96 * u : 60 * u);
       const cy = ay, top = cy - bh / 2;
       card(ax, cy, bw, bh, 20 * u, [A('al', 0, 0.35, 0, 1), A('sc', 0, 0.4, 96, 100, 0.5)], fadeIn(0.05, 0.5));
@@ -2114,23 +2142,22 @@
       lines.forEach((ln, i) => T2({ x: ax, y: top + 34 * u + lh * (i + 0.5), text: ln, S, font: QF, color: P.color, an: rise2(0.25 + i * 0.12, 18 * u) }));
       if (P.sub) { const sub = '— ' + P.sub, S3 = 32 * u; T2({ x: ax + wt / 2 - mw(sub, S3, MD) / 2, y: top + 34 * u + lh * lines.length + 26 * u, text: sub, S: S3, font: MD, color: P.accent, an: rise2(0.5, 12 * u) }); }
     } else if (id === 'number') {
-      const d = 116 * u, S = fitS(P.text, 58 * u, HV, Math.max(200 * u, W * 0.94 - ax - d - 30 * u)), w = mw(P.text, S, HV);
+      const d = 116 * u, B = fitL(P.text, 58 * u, HV, Math.max(200 * u, W * 0.94 - ax - d - 30 * u)), S = B.S;
       shade(ax + d / 2, ay, d, d, d / 2, popIn(0));
       rect({ x: ax + d / 2, y: ay, w: d, h: d, r: d / 2, color: P.accent, an: popIn(0) });
       T2({ x: ax + d / 2, y: ay, text: P.sub || '1', S: 64 * u, font: HV, color: ink(P.accent), an: blurIn(0.1, 120, 0.4) });
-      const o = { x: ax + d + 30 * u + w / 2, y: ay, text: P.text, S, font: HV, color: P.color, an: grow(0.2, 0.55) };
-      soft(o, 4, 10, 0.55); T2(o);
+      eachL(B, ay, (ln, y, i) => { const o = { x: ax + d + 30 * u + mw(ln, S, HV) / 2, y, text: ln, S, font: HV, color: P.color, an: grow(0.2 + i * 0.1, 0.55) }; soft(o, 4, 10, 0.55); T2(o); });
     } else if (id === 'price') {
       const R = 152 * u, pts = [], spts = [];
       for (let i = 0; i < 24; i++) { const ang = Math.PI * 2 * i / 24 - Math.PI / 2, r = i % 2 ? R * 0.86 : R; pts.push([ax + r * Math.cos(ang), ay + r * Math.sin(ang)]); spts.push([ax + r * Math.cos(ang), ay + 12 * u + r * Math.sin(ang)]); }
       const sp = [A('sc', 0, 0.24, 0, 110, 0.5), A('sc', 0.24, 0.4, 110, 100, 0.7), A('al', 0, 0.1, 0, 1), A('rot', 0, 0.55, -40, -8, 0.5)];
       poly({ pts: spts, color: '#000000', a: 0.36, bl: 18 * u, cx: ax, cy: ay + 12 * u, an: sp });
       poly({ pts, color: P.accent, cx: ax, cy: ay, an: sp });
-      T2({ x: ax, y: ay + (P.sub ? 18 * u : 0), text: P.text, S: fitS(P.text, 84 * u, HV, R * 1.5), font: HV, color: P.color, an: sp });
-      if (P.sub) T2({ x: ax, y: ay - 54 * u, text: P.sub, S: 34 * u, font: MD, color: P.color, an: sp });
+      { const B = fitL(P.text, 88 * u, HV, R * 1.45, { n: 3 }); eachL(B, ay + (P.sub ? 20 * u : 0), (ln, y) => T2({ x: ax, y, cx: ax, cy: ay, text: ln, S: B.S, font: HV, color: P.color, an: sp })); }
+      if (P.sub) T2({ x: ax, y: ay - 58 * u, cx: ax, cy: ay, text: P.sub, S: fitS(P.sub, 42 * u, MD, R * 1.15), font: MD, color: P.color, an: sp });
     } else if (id === 'holiday') {
-      const th = P.th, lines = split2(P.text, 62 * u, HV, MAXW);
-      const S = Math.min.apply(null, lines.map((ln) => fitS(ln, 62 * u, HV, MAXW))), lh = S * 1.22, S2 = 36 * u, gap = 34 * u;
+      const th = P.th, B = fitL(P.text, 72 * u, HV, MAXW), lines = B.lines;
+      const S = B.S, lh = S * 1.22, S2 = 36 * u, gap = 34 * u;
       const top = ay - lh * lines.length / 2;
       scrim(top - 220 * u, ay, 0, 0.5, fadeIn(0, 0.6)); scrim(ay, ay + lh * lines.length / 2 + 220 * u, 0.5, 0, fadeIn(0, 0.6));
       for (let i = -2; i <= 2; i++) {
@@ -2214,7 +2241,7 @@
         soft({ x: kl + wk / 2, y: ay, text: KEY, S: SK, font: HV, an: slamA(at(ki)) }, 6, 16, 0.5);
         T2({ x: kl + wk / 2, y: ay, text: KEY, S: SK, font: HV, color: P.color, an: slamA(at(ki)) });
         const w2 = lineW(post, SS, MD);
-        wordsAt(post, SS, MD, Math.min(kl + wk - w2, W * 0.93 - w2), ay + SK * 0.44 + SS * 0.7, (wd, x, y, i) => small({ x, y, text: wd, S: SS, color: P.accent }, ki + 1 + i));
+        wordsAt(post, SS, MD, Math.max(W * 0.07, Math.min(kl + wk - w2, W * 0.93 - w2)), ay + SK * 0.44 + SS * 0.7, (wd, x, y, i) => small({ x, y, text: wd, S: SS, color: P.accent }, ki + 1 + i));
       } else {
         // k_ladder: one word a line, each line a step to the right; the key word big in the accent
         const rows = [];
@@ -2244,32 +2271,31 @@
       const G = [mix(P.accent, '#FFFFFF', 0.72), mix(P.accent, '#FFFFFF', 0.32), P.accent, mix(P.accent, '#000000', 0.26), mix(P.accent, '#FFFFFF', 0.28)];
       const TF = HV, KF = MD;
       if (id === 'g_title' || id === 'g_offer') {
-        const S = fitS(P.text, id === 'g_offer' ? 240 * u : 210 * u, TF, MAXW);
-        const o = { x: ax, y: ay, text: P.text, S, font: TF, an: [A('sc', 0, 0.9, 112, 100, 0.4), A('al', 0, 0.5, 0, 1), A('bl', 0, 0.6, 10 * u, 0, 0.5)] };
-        soft(o, 6, 16, 0.6); gtext(o, G); sweep(o, 0.95, 1.0);
+        const B = fitL(P.text, id === 'g_offer' ? 240 * u : 210 * u, TF, MAXW), S = B.S;
+        eachL(B, ay, (ln, y) => { const o = { x: ax, y, text: ln, S, font: TF, an: [A('sc', 0, 0.9, 112, 100, 0.4), A('al', 0, 0.5, 0, 1), A('bl', 0, 0.6, 10 * u, 0, 0.5)] };
+        soft(o, 6, 16, 0.6); gtext(o, G); sweep(o, 0.95, 1.0); });
         if (P.sub) {
-          const S2 = id === 'g_offer' ? 40 * u : 34 * u, fs2 = (id === 'g_offer' ? 6 : 9) * u, w2 = mw(P.sub, S2, KF, fs2);
-          const y2 = id === 'g_offer' ? ay - S * 0.46 - 50 * u : ay + S * 0.44 + 36 * u;
+          const fs2 = (id === 'g_offer' ? 6 : 9) * u, S2 = fitS(P.sub, id === 'g_offer' ? 40 * u : 38 * u, KF, MAXW - (id === 'g_offer' ? 70 : 0) * u, fs2), w2 = mw(P.sub, S2, KF, fs2);
+          const y2 = id === 'g_offer' ? ay - B.half - S * 0.46 - 50 * u : ay + B.half + S * 0.44 + 36 * u;
           if (id === 'g_offer') card(ax, y2, w2 + 70 * u, S2 + 34 * u, (S2 + 34 * u) / 2, grow(0.45, 0.45), fadeIn(0.5, 0.4), '#0B0A08', 0.82);
           const o2 = { x: ax, y: y2, text: P.sub, S: S2, font: KF, color: id === 'g_offer' ? G[1] : P.color, fsp: fs2, an: [A('sp', 0.5, 1.5, fs2 + 14 * u, fs2, 0.4), A('al', 0.5, 1.0, 0, 1)] };
           if (id !== 'g_offer') soft(o2, 2, 8, 0.75);
           T2(o2);
-          if (id === 'g_title') [-1, 1].forEach((sd) => rect({ x: ax + sd * (w2 / 2 + 30 * u + 60 * u), y: y2, w: 120 * u, h: 2 * u, color: P.accent, an: [A('sc', 0.7, 1.3, 0, 100, 0.5), A('al', 0.7, 0.71, 0, 1)] }));
+          if (id === 'g_title' && w2 + 300 * u < MAXW) [-1, 1].forEach((sd) => rect({ x: ax + sd * (w2 / 2 + 30 * u + 60 * u), y: y2, w: 120 * u, h: 2 * u, color: P.accent, an: [A('sc', 0.7, 1.3, 0, 100, 0.5), A('al', 0.7, 0.71, 0, 1)] }));
         }
       } else if (id === 'g_name') {
         // a gold lower third: a fine gold line, the name in gold, the role spaced and light
-        const S = 66 * u, S2 = 30 * u, fs2 = 4 * u, wn = mw(P.text, S, TF), ws = P.sub ? mw(P.sub, S2, KF, fs2) : 0;
-        const h = S * 1.15 + (P.sub ? S2 * 1.7 : 0), top = ay - h, xt = ax + 30 * u, wmax = Math.max(wn, ws);
+        const rm = Math.max(W * 0.4, W * 0.95 - ax - 60 * u), B = fitL(P.text, 66 * u, TF, rm, { n: 2 }), S = B.S, fs2 = 4 * u, S2 = fitS(P.sub || 'a', 32 * u, KF, rm, fs2), wn = B.w, ws = P.sub ? mw(P.sub, S2, KF, fs2) : 0;
+        const hn = S * 1.15 + (B.n - 1) * B.lh, h = hn + (P.sub ? S2 * 1.7 : 0), top = ay - h, xt = ax + 30 * u, wmax = Math.max(wn, ws);
         card(ax + (wmax + 84 * u) / 2 - 24 * u, top + h / 2, wmax + 84 * u, h + 56 * u, 14 * u, fadeIn(0, 0.5), fadeIn(0.05, 0.5), '#0B0A08', 0.62);
         rect({ x: ax + 2 * u, y: top + h / 2, w: 3 * u, h: h + 10 * u, color: P.accent, sy: true, an: growY(0.1, 0.5) });
-        const o = { x: xt + wn / 2, y: top + S * 0.58, text: P.text, S, font: TF, an: [A('al', 0.3, 0.8, 0, 1), A('bl', 0.3, 0.8, 8 * u, 0, 0.5)] };
-        gtext(o, G); sweep(o, 1.1, 0.9);
-        if (P.sub) { const o2 = { x: xt + ws / 2, y: top + S * 1.15 + S2 * 0.85, text: P.sub, S: S2, font: KF, color: P.color, fsp: fs2, an: [A('sp', 0.55, 1.4, fs2 + 10 * u, fs2, 0.4), A('al', 0.55, 1.0, 0, 1)] }; T2(o2); }
+        B.lines.forEach((ln, i) => { const o = { x: xt + mw(ln, S, TF) / 2, y: top + S * 0.58 + i * B.lh, text: ln, S, font: TF, an: [A('al', 0.3, 0.8, 0, 1), A('bl', 0.3, 0.8, 8 * u, 0, 0.5)] }; gtext(o, G); sweep(o, 1.1, 0.9); });
+        if (P.sub) { const o2 = { x: xt + ws / 2, y: top + hn + S2 * 0.85, text: P.sub, S: S2, font: KF, color: P.color, fsp: fs2, an: [A('sp', 0.55, 1.4, fs2 + 10 * u, fs2, 0.4), A('al', 0.55, 1.0, 0, 1)] }; T2(o2); }
       } else {
         // g_frame: a fine gold frame drawn around a glass panel; the title in gold, a small line under it
-        const S = fitS(P.text, 112 * u, TF, MAXW - 180 * u), S2 = 32 * u, fs2 = 7 * u;
-        const wt = mw(P.text, S, TF), ws = P.sub ? mw(P.sub, S2, KF, fs2) : 0;
-        const bw = Math.min(W * 0.94, Math.max(wt, ws) + 170 * u), bh = S * 1.05 + (P.sub ? S2 * 1.9 : 0) + 110 * u;
+        const B = fitL(P.text, 112 * u, TF, MAXW - 150 * u), S = B.S, fs2 = 7 * u, S2 = fitS(P.sub || 'a', 36 * u, KF, MAXW - 150 * u, fs2);
+        const wt = B.w, ws = P.sub ? mw(P.sub, S2, KF, fs2) : 0;
+        const bw = Math.min(W * 0.94, Math.max(wt, ws) + 170 * u), bh = S * 1.05 + (B.n - 1) * B.lh + (P.sub ? S2 * 1.9 : 0) + 110 * u;
         const ty = ay - (P.sub ? S2 * 0.9 : 0);
         card(ax, ay, bw, bh, 4 * u, fadeIn(0, 0.6), fadeIn(0, 0.6), '#0B0A08', 0.6);
         const ln = 2.5 * u;
@@ -2277,9 +2303,8 @@
         rect({ x: ax, y: ay + bh / 2, w: bw, h: ln, color: P.accent, an: [A('sc', 0.1, 0.8, 0, 100, 0.5), A('al', 0.1, 0.11, 0, 1)] });
         [-1, 1].forEach((sd) => rect({ x: ax + sd * bw / 2, y: ay, w: ln, h: bh, color: P.accent, sy: true, an: growY(0.4, 0.5) }));
         [-1, 1].forEach((sd) => { const cy = ay + sd * bh / 2, s = 11 * u; poly({ pts: [[ax, cy - s], [ax + s, cy], [ax, cy + s], [ax - s, cy]], color: P.accent, cx: ax, cy, an: [A('sc', 0.75, 1.05, 0, 100, 0.5), A('al', 0.75, 0.8, 0, 1)] }); });
-        const o = { x: ax, y: ty, text: P.text, S, font: TF, an: [A('sc', 0.3, 1.1, 110, 100, 0.4), A('al', 0.3, 0.8, 0, 1)] };
-        soft(o, 5, 12, 0.55); gtext(o, G); sweep(o, 1.2, 0.9);
-        if (P.sub) T2({ x: ax, y: ty + S * 0.55 + S2 * 0.95, text: P.sub, S: S2, font: KF, color: P.color, fsp: fs2, an: [A('sp', 0.7, 1.6, fs2 + 12 * u, fs2, 0.4), A('al', 0.7, 1.2, 0, 1)] });
+        eachL(B, ty, (ln, y) => { const o = { x: ax, y, text: ln, S, font: TF, an: [A('sc', 0.3, 1.1, 110, 100, 0.4), A('al', 0.3, 0.8, 0, 1)] }; soft(o, 5, 12, 0.55); gtext(o, G); sweep(o, 1.2, 0.9); });
+        if (P.sub) T2({ x: ax, y: ty + B.half + S * 0.55 + S2 * 0.95, text: P.sub, S: S2, font: KF, color: P.color, fsp: fs2, an: [A('sp', 0.7, 1.6, fs2 + 12 * u, fs2, 0.4), A('al', 0.7, 1.2, 0, 1)] });
       }
     }
     L.forEach((l) => {
@@ -2333,7 +2358,7 @@
       const baseA = l.a == null ? 1 : l.a;
       const al = (k) => '\\1a' + a2(baseA * k) + '\\3a' + a2((l.oa == null ? 1 : l.oa) * k) + '\\4a' + a2((l.sha == null ? 0.55 : l.sha) * k);
       const blur = (v) => '\\blur' + r3(Math.max(0, (l.bl || 0) + v));
-      let tags = '\\an5';
+      let tags = '\\an5\\q2';                     // (our own lines: libass must not break one again)
       const mv = l.an.find((a) => a.p === 'mv' && a.t1 > l.on);
       if (mv) tags += '\\move(' + r3(l.x + mv.from[0]) + ',' + r3(l.y + mv.from[1]) + ',' + r3(l.x + mv.to[0]) + ',' + r3(l.y + mv.to[1]) + ',' + Math.max(0, ms(mv.t0, l)) + ',' + Math.max(0, ms(mv.t1, l)) + ')';
       else tags += '\\pos(' + r3(l.x) + ',' + r3(l.y) + ')';
@@ -3107,6 +3132,18 @@
     const y = Math.min(low, mb + band + 0.005);
     return y > own + 0.005 && y - band * 0.6 > mt ? r3(y) : null;
   }
+  // 1.95.34: a new title off the face. face: { top, bot } of the face on the
+  // canvas (0-1); box: { top, bot } of the title where it stands. -> how far
+  // to move it (0-1 of the height, + is down), 0 = it is fine there.
+  function titleShift(box, face) {
+    const gap = 0.025, hh = box.bot - box.top;
+    if (!(hh > 0) || box.bot < face.top - gap || box.top > face.bot + gap) return 0;
+    const below = face.bot + gap, above = face.top - gap - hh - 0.2 * (face.bot - face.top);      // (and the hair)
+    // under the chin when it stays off the buttons, else over the head, else as low as it may go
+    if (below + hh <= 0.8) return r3(below - box.top);
+    if (above >= 0.06 || face.top - gap - hh >= 0.06) return r3(Math.max(0.06, above) - box.top);
+    return r3(Math.max(0, 0.86 - hh - box.top));
+  }
   // Hide the jumps: where a pause was cut out the picture jumps. As editors
   // do, every second piece is a little closer, so a jump looks like a second
   // camera. Only in one file going on (a short hop forward), never over a
@@ -3714,7 +3751,7 @@
     MIX_BUSES, MIX_EQ, MIX_PRESETS, stripOf, mixOf, mixerOn, compParams, panGains, stripChain,
     PRESETS, presetFor, GPU_ENCODERS, encoderArgs, rateCap, autoRes, eta, EXPORT_KINDS, KIND_NEEDS, HEVC_GPU, sizeEstimate,
     MO_EASES, MO_PRESETS, moOf, moAt, moEase, moPreset, moPerspective,
-    speedOf: sp, clipLen, cropOf, rotOf, tiltOf, picOn, picDims, tiltScale, picFilter, picCss, cropToFile, cropToView, RAMPS, rampPieces, unRamp, trackedState, SFX, SFX_LEN, SFX_LEAD, sfxEvents, RF_PACE, rfWindow, rfTrack, rfList, captionY, rfAt, rfPlace, rfExpr, rfOn, TEMPLATES, TPL_GROUPS, HOLIDAYS, TPL_SPEED, tplOf, tplLayers, tplState, tplAss, wipeX, setMeasure, tplFade: fadeOut, OV_LAYOUTS, OV_ANIMS, OV_AUTO, OV_SHAPES, ovCard, spkMove, pipCorner, OV_MOTION, ovLook, ovBox, ovAnim, ovChain, ovPos, ZOOM_STYLES, ZOOM_SPEED, ZOOM_DEFAULT, zoomEnv, zoomRect, zoomExprs, zoomFilter, TRANSITIONS, TR_LEN, TR_WAYS, trWay, trMove, trCam, trDur, atempo, LOOKS, colorMatrix, colorOn, colorFilter,
+    speedOf: sp, clipLen, cropOf, rotOf, tiltOf, picOn, picDims, tiltScale, picFilter, picCss, cropToFile, cropToView, RAMPS, rampPieces, unRamp, trackedState, SFX, SFX_LEN, SFX_LEAD, sfxEvents, RF_PACE, rfWindow, rfTrack, rfList, captionY, titleShift, rfAt, rfPlace, rfExpr, rfOn, TEMPLATES, TPL_GROUPS, HOLIDAYS, TPL_SPEED, tplOf, tplLayers, tplState, tplAss, wipeX, setMeasure, tplFade: fadeOut, OV_LAYOUTS, OV_ANIMS, OV_AUTO, OV_SHAPES, ovCard, spkMove, pipCorner, OV_MOTION, ovLook, ovBox, ovAnim, ovChain, ovPos, ZOOM_STYLES, ZOOM_SPEED, ZOOM_DEFAULT, zoomEnv, zoomRect, zoomExprs, zoomFilter, TRANSITIONS, TR_LEN, TR_WAYS, trWay, trMove, trCam, trDur, atempo, LOOKS, colorMatrix, colorOn, colorFilter,
     HSL_BANDS, GRADE_N, PRO_LOOKS, gradeOf, proOn, fixOn, basicOn, parseCube, setLut, sampleCube, curveFn, wheelRgb, gradeFn, gradeLut, cubeText, gradeKey, gradeFiles };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AmhEdit = api;

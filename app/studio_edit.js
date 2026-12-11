@@ -5715,7 +5715,7 @@
   if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { TPLCACHE = {}; });
   function tplLayersOf(it, W, H) {
     const key = JSON.stringify([it.tpl, it.text, it.sub, it.accent, it.color, it.font, it.size, it.fx, it.fy, it.speed, it.end, it.theme, it.in, it.out, W, H,
-      it.ow, it.oc, it.sd, it.sb, it.shc, it.sha, it.bg, it.lsp, it.align, it.anim, hasFont(it.font)]);
+      it.ow, it.oc, it.sd, it.sb, it.shc, it.sha, it.bg, it.lsp, it.align, it.anim, it.gr, hasFont(it.font)]);
     if (!TPLCACHE[key]) TPLCACHE[key] = E.tplLayers(it, W, H);
     return TPLCACHE[key];
   }
@@ -5956,6 +5956,33 @@
     luxury: 'lfade', goldbar: 'wipe', fire: 'slam', ice: 'lblur', pinkpill: 'jelly', news: 'left', sticker: 'pop', hacker: 'type',
     brush: 'wrise', minimal: 'spread', comic: 'wslam', royal: 'lzoom' };
   const TPL_LEN = { subscribe: 3.2, cta: 4, banner: 5, price: 3, holiday: 5, cinema: 4.5, k_stack: 3.5, k_side: 3.5, k_center: 3.5, k_tag: 3.5, k_ladder: 4, k_hollow: 4, g_title: 4.5, g_name: 5, g_frame: 4.5, g_offer: 4 };
+  // a title just added moves off the speaker's face (never one the editor has moved)
+  async function offFace(it) {
+    const q = clipAt(it.start + 0.2);
+    if (!q) return;
+    const pc = pic(q.c), m = media[pc.m], s = q.s + (pc.in - q.c.in);
+    if (!m || !m.video || m.image) return;
+    try { await lookAt(pc.m, [s]); } catch (e) {}
+    const list = m.faces && m.faces.list && m.faces.list.length ? m.faces.list : m.lk && m.lk.f;
+    const f = E.faceNear(list, s, s), now = txt.find((x) => x.id === it.id);
+    if (!f || !now || now.fy != null) return;
+    const { w: W, h: H } = E.canvasSize(fmt);
+    const on = (k) => E.faceOn(m, pc, W, H, s, { cx: f.cx, cy: f.cy + (k + 0.08) * f.fh, fh: f.fh });
+    const a = on(-0.5), b = on(0.5);
+    if (!a || !b) return;
+    let top = Infinity, bot = -Infinity;
+    tplLayersOf(now, W, H).layers.forEach((l) => {
+      if (l.kind === 'poly' || l.under || l.gb) return;
+      const hh = (l.kind === 'text' ? l.S : l.h) / 2;
+      top = Math.min(top, l.y - hh); bot = Math.max(bot, l.y + hh);
+    });
+    const dy = E.titleShift({ top: top / H, bot: bot / H }, { top: a.fy, bot: b.fy });
+    if (!dy) return;
+    const fy = Math.round((E.tplOf(now).fy + dy) * 1000) / 1000;
+    txt = txt.map((x) => (x.id === it.id ? Object.assign({}, x, { fy }) : x));
+    frame(); drawSoon(); ST.saveSoon();
+    if (sel === it.id) renderInspector();
+  }
   function addTemplate(spec) {
     const D = E.TEMPLATES[spec.tpl];
     const at = Math.min(time(), Math.max(0, total() - 0.5));
@@ -5967,7 +5994,7 @@
     it.out = Math.min(it.out, Math.max(0.5, total() - it.start));
     change('add template', () => { txt = txt.concat([it]); });
     sel = id; after(); ST.showTab('clip');
-    void D;
+    if (spec.fy == null && D.fx === 0.5 && D.fy < 0.75 && D.g !== 'kinetic') offFace(it);
   }
   const TPL_SUB = { studio: tx('ሁለተኛ መስመር (ካስፈለገ)', 'Second line (if you want one)'), subscribe: tx('ከተጫነ በኋላ', 'After the click'), follow: tx('የአዝራሩ ጽሑፍ', 'Button text'), number: tx('ቁጥር', 'Number'),
     price: tx('ከላይ ያለው ጽሑፍ', 'Small text on top'), quote: tx('ማን አለው', 'Who said it'), banner: tx('ሁለተኛ መስመር', 'Second line'),
@@ -6087,7 +6114,7 @@
     acts.appendChild(btn('st-btn', '★ ' + tx('እንደ የኔ አስቀምጥ', 'Save as mine'), tx('ይህን መልክ በ«የኔ» ውስጥ ያስቀምጡ', 'Keep this look under «Mine»'), () => {
       const name = (it.text || tx(D.name[0], D.name[1])).slice(0, 24);
       const keep = { name, tpl: it.tpl };
-      ['text', 'sub', 'accent', 'color', 'font', 'size', 'fx', 'fy', 'speed', 'end', 'theme', 'ow', 'oc', 'sd', 'sb', 'shc', 'sha', 'bg', 'lsp', 'align', 'anim'].forEach((k) => { if (it[k] != null) keep[k] = it[k]; });
+      ['text', 'sub', 'accent', 'color', 'font', 'size', 'fx', 'fy', 'speed', 'end', 'theme', 'ow', 'oc', 'sd', 'sb', 'shc', 'sha', 'bg', 'lsp', 'align', 'anim', 'gr'].forEach((k) => { if (it[k] != null) keep[k] = it[k]; });
       const list = myTemplates().filter((x) => x.name !== name).concat([keep]).slice(-24);
       saveSettings({ myTemplates: list });
       log('★ ' + tx('ተቀምጧል፦ ', 'Saved: ') + name);
