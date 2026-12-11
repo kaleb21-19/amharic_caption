@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.40';
+const APP_VERSION = '1.95.41';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.41': {
+    banner: {
+      am: '🏷 ሎጎ፣ ርዕስና ሙዚቃ — በአንድ ጠቅታ በትክክለኛ ቦታቸው። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '🏷 Logo, title and music — each in the right place in one click. And your license stays the same.',
+    },
+    items: [
+      { am: '🏷 «＋ ሎጎ» — ሎጎው ትንሽ ሆኖ በላይኛው ጥግ፣ በሙሉ ቪዲዮው ላይ ይቀመጣል', en: '🏷 «＋ Logo» — your logo goes small in the top corner, on the whole video' },
+      { am: '🔠 ርዕሱ ፊት ላይ አይወድቅም — ከራስ በላይ ወይም ከአገጭ በታች ይሄዳል', en: '🔠 A title never lands on the face — it goes over the head or under the chin' },
+      { am: '📏 ርዕሱ በማጫወቻውና በተላከው ቪዲዮ እኩል በአንድ መስመር ይታያል', en: '📏 A title wraps the same in the player and in the video you export' },
+      { am: '🎵 ሙዚቃው ከድምፅዎ በታች ይቀራል — ሲናገሩ ይቀንሳል', en: '🎵 Music stays under your voice — quieter while you speak' },
+    ],
+  },
   '1.95.40': {
     banner: {
       am: '📐 ከአንድ ፕሮጀክት ለዩቲዩብ፣ ለኢንስታግራምና ለካሬ ፖስት — ፊቱ ሁልጊዜ በፍሬሙ ውስጥ። ፈቃድዎ እንደቀድሞው ይቀጥላል።',

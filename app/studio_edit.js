@@ -78,7 +78,8 @@
         const d = t.match(/Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)/);
         const vm = t.match(/Stream[^\n]*Video:[^\n]*?\s(\d{2,5})x(\d{2,5})/);
         const sh = E.videoShape(t);       // 1.94.56: as shown (a phone's turn applied)
-        if (IMAGE.test(p)) { resolve({ dur: 0, image: true, w: sh.w, h: sh.h, video: !!vm, audio: false }); return; }
+        // (alpha, 1.95.41: a see-through picture - a logo)
+        if (IMAGE.test(p)) { resolve({ dur: 0, image: true, w: sh.w, h: sh.h, video: !!vm, audio: false, alpha: /Video:[^\n]*\b(rgba|rgba64\w*|ya8|ya16\w*|pal8|bgra|argb|yuva\w*)\b/.test(t) }); return; }
         const vc = t.match(/Stream[^\n]*Video:\s*(\w+)/), ac = t.match(/Stream[^\n]*Audio:\s*(\w+)/);
         resolve({ dur: d ? Number(d[1]) * 3600 + Number(d[2]) * 60 + Number(d[3]) : 0,
           w: sh.w, h: sh.h, video: !!vm && !/attached pic/.test(t.slice(t.indexOf(vm[0]), t.indexOf(vm[0]) + 300)),
@@ -425,7 +426,7 @@
     mk = E.followClips(old, clips, mk, true, skip);
     if (io) { const r = E.followClips(old, clips, [io], false, skip); io = r.length ? r[0] : null; }
   }
-  function after() { brSoon(); cleanSoon(); speechGone(); frame(); renderInspector(); if (typeof renderSound === 'function') renderSound(); drawSoon(); ST.saveSoon(); mediaSoon(); }
+  function after() { tTot.textContent = ' / ' + S.fmtClock(total()); brSoon(); cleanSoon(); speechGone(); frame(); renderInspector(); if (typeof renderSound === 'function') renderSound(); drawSoon(); ST.saveSoon(); mediaSoon(); }
   // 1.95.12: the Media cards say how often each file is used - they stayed
   // «not on the timeline yet» after a B-roll was added (redrawn only on import)
   let mediaT = 0;
@@ -2113,6 +2114,30 @@
     change('add text', () => { txt = txt.concat([it]); });
     sel = id; after(); ST.showTab('clip');
     setTimeout(() => { const ta = clipPane.querySelector('textarea'); if (ta) { ta.focus(); ta.select(); } }, 30);
+    if (preset !== 'lower') offFaceText(it);
+  }
+  // 1.95.41: a Title / Plain / On a box text (in the middle) keeps off the
+  // face too, as a template does (1.95.34) - a title sat on a selfie's eyes
+  async function offFaceText(it) {
+    const q = clipAt(it.start + 0.2);
+    if (!q) return;
+    const pc = pic(q.c), m = media[pc.m], s = q.s + (pc.in - q.c.in);
+    if (!m || !m.video || m.image) return;
+    try { await lookAt(pc.m, [s]); } catch (e) {}
+    const list = m.faces && m.faces.list && m.faces.list.length ? m.faces.list : m.lk && m.lk.f;
+    const f = E.faceNear(list, s, s), now = txt.find((x) => x.id === it.id);
+    if (!f || !now || Number(now.y)) return;                // (moved by hand meanwhile)
+    const { w: W, h: H } = E.canvasSize(fmt);
+    const on = (k) => E.faceOn(m, pc, W, H, s, { cx: f.cx, cy: f.cy + (k + 0.08) * f.fh, fh: f.fh });
+    const a = on(-0.5), b = on(0.5);
+    if (!a || !b) return;
+    const hh = (E.textSize(now, H) * 1.25 * Math.max(1, String(now.text || '').split('\n').length)) / H;
+    const dy = E.titleShift({ top: 0.5 - hh / 2, bot: 0.5 + hh / 2 }, { top: a.fy, bot: b.fy });
+    if (!dy) return;
+    txt = txt.map((x) => (x.id === it.id ? Object.assign({}, x, { y: Math.round(dy * 1000) / 1000 }) : x));
+    frame(); drawSoon(); ST.saveSoon();
+    // (not while the text is being typed: the box would lose the typing)
+    if (sel === it.id && !(document.activeElement && clipPane.contains(document.activeElement))) renderInspector();
   }
   const lanes = el('div', 'ed-lanes');
   const labels = el('div', 'ed-labels');
@@ -3258,15 +3283,29 @@
     if (p) await addToMedia(p);
   }
   // above the main video, from the playhead: B-roll up to 5 s (silent), a photo 5 s
+  // a logo: a see-through picture, or a small one (a big photo is not, even as .png)
+  const isLogo = (m) => !!(m && m.image && ((m.alpha != null ? m.alpha : /\.(png|webp|gif|svg)$/i.test(m.path || m.name || '')) || (m.w || 9999) < E.canvasSize(fmt).w * 0.4));
+  // 1.95.41: a logo from its button is a mark on the whole video: small, in
+  // the top corner (under the app buttons of a tall video), start to end -
+  // before it filled the whole picture for 5 s
+  function logoSpot(m) {
+    const { w: W, h: H } = E.canvasSize(fmt);
+    const mw = m.w || 200, mh = m.h || 200, k = Math.min(W / mw, H / mh), s0 = Math.min(W, H);
+    const box = s0 * 0.16, sc = Math.min((box * 1.7) / (mw * k), box / (mh * k));
+    const sw = mw * k * sc, sh = mh * k * sc, mg = s0 * 0.04, top = H > W ? H * 0.1 : mg;
+    const r = (v) => Math.round(v * 10000) / 10000;
+    return { scale: r(sc), x: r(0.5 - (mg + sw / 2) / W), y: r((top + sh / 2 - H / 2) / H) };
+  }
   function addOverlay(id, atT, row) {
     const m = media[id];
-    const at = Math.min(atT == null ? time() : atT, Math.max(0, total() - 0.5));
-    const len = Math.min(m.image ? 5 : Math.min(5, m.dur), Math.max(0.5, total() - at));   // never past the end
+    const logo = isLogo(m);
+    const mark = logo && atT == null && row == null;
+    const at = mark ? 0 : Math.min(atT == null ? time() : atT, Math.max(0, total() - 0.5));
+    const len = mark ? total() : Math.min(m.image ? 5 : Math.min(5, m.dur), Math.max(0.5, total() - at));   // never past the end
     const oid = newId();
     // a see-through picture (a logo) stays as it is, free; a photo or a video
     // gets the B-roll look
-    const logo = m.image && (/\.(png|webp|gif)$/i.test(m.path || m.name || '') || (m.w || 9999) < E.canvasSize(fmt).w * 0.4);
-    const look = logo ? { ain: 'fade', aout: 'fade' } : Object.assign({ auto: 1 }, brollLast(m));
+    const look = mark ? logoSpot(m) : logo ? { ain: 'fade', aout: 'fade' } : Object.assign({ auto: 1 }, brollLast(m));
     change('add overlay', () => { ovl = ovl.concat([Object.assign({ id: oid, m: id, in: 0, out: Math.round(len * 1000) / 1000, start: Math.round(at * 1000) / 1000, volume: 0 }, look, row != null ? { row } : {})]); });
     sel = oid; after(); ST.showTab('clip');
   }
@@ -3461,8 +3500,11 @@
       // 🎬 1.90: the one thing most people want, said plainly
       const capShown = !!it.querySelector('.ed-mcapbtn');
       const main = el('div', 'ed-mmain');
-      if (m.video) main.appendChild(btn('st-btn ed-maddtl' + (capShown || used ? '' : ' primary'), '＋ ' + tx('ጨምር', 'Add'), tx('ወደ ጊዜ መስመሩ ጨምር፦ ከማጫወቻው ክፍል በኋላ (ማጫወቻው መጨረሻ ላይ ከሆነ በመጨረሻ) — ወይም ወደ ጊዜ መስመሩ ይጎትቱት', 'After the shot at the playhead (at the end when the playhead is there) — or drag it onto the timeline'), () => { addToTimeline(id); renderMedia(); }));
-      if (m.video) extra.push(btn('st-btn', '＋ ' + tx('ከላይ', 'On top'), tx('ከዋናው ቪዲዮ በላይ (ተደራቢ)፣ ማጫወቻው ባለበት', 'Above the main video (overlay), at the playhead'), () => addOverlay(id)));
+      // 1.95.41: a logo's one button puts it on the whole video, in the corner
+      if (isLogo(m)) main.appendChild(btn('st-btn ed-maddtl' + (used ? '' : ' primary'), '＋ ' + tx('ሎጎ', 'Logo'), tx('በሙሉ ቪዲዮው ላይ፣ በላይኛው ጥግ — ትንሽ', 'On the whole video, small, in the top corner'), () => { addOverlay(id); renderMedia(); }));
+      else if (m.video) main.appendChild(btn('st-btn ed-maddtl' + (capShown || used ? '' : ' primary'), '＋ ' + tx('ጨምር', 'Add'), tx('ወደ ጊዜ መስመሩ ጨምር፦ ከማጫወቻው ክፍል በኋላ (ማጫወቻው መጨረሻ ላይ ከሆነ በመጨረሻ) — ወይም ወደ ጊዜ መስመሩ ይጎትቱት', 'After the shot at the playhead (at the end when the playhead is there) — or drag it onto the timeline'), () => { addToTimeline(id); renderMedia(); }));
+      if (isLogo(m)) extra.push(btn('st-btn', '＋ ' + tx('እንደ ክፍል', 'As a shot'), tx('እንደ አንድ ክፍል በጊዜ መስመሩ ላይ', 'As a shot on the timeline'), () => { addToTimeline(id); renderMedia(); }));
+      else if (m.video) extra.push(btn('st-btn', '＋ ' + tx('ከላይ', 'On top'), tx('ከዋናው ቪዲዮ በላይ (ተደራቢ)፣ ማጫወቻው ባለበት', 'Above the main video (overlay), at the playhead'), () => addOverlay(id)));
       if (m.audio && !m.image) (m.video ? extra : { push: (b) => main.appendChild(b) }).push(btn('st-btn', '♪ ' + tx('ሙዚቃ', 'Music'), tx('ከዋናው መስመር በታች፣ ሰው ሲናገር ይቀንሳል', 'Under the main track; quieter while someone speaks'), () => addMusic(id)));
       if (extra.length) {
         const dots = btn('st-btn ed-mdots' + (mediaMore === id ? ' on' : ''), '⋯', tx('ተጨማሪ', 'More'), () => { mediaMore = mediaMore === id ? null : id; renderMedia(); });
