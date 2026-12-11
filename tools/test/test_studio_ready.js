@@ -174,6 +174,39 @@ function run(editor, lang, live, srtFail) {
     assert.strictEqual(was.m1.path, undefined);
   });
 
+  await t('1.95.41 a logo is a small mark in the top corner (under a tall video app buttons), not the whole picture', async () => {
+    const E = require('../../app/studio_edit_core.js');
+    for (const [fmt, W, H] of [['9:16', 1080, 1920], ['16:9', 1920, 1080]]) {
+      const sb = { E, fmt, Math };
+      vm.runInNewContext(fnSource('logoSpot') + '; this.logoSpot = logoSpot;', sb);
+      const m = { image: true, w: 240, h: 240 };
+      const o = Object.assign({ m: 'l' }, sb.logoSpot(m));
+      const p = E.placement(m, o, W, H);
+      const s0 = Math.min(W, H);
+      assert.ok(p.sw <= s0 * 0.17 && p.sw >= s0 * 0.14, fmt + ': small (' + p.sw + ')');
+      assert.ok(W - (p.x + p.sw) >= s0 * 0.03 && W - (p.x + p.sw) <= s0 * 0.05, fmt + ': at the right edge, with a margin');
+      if (H > W) assert.ok(Math.abs(p.y - H * 0.1) < 3, 'tall: under the top app buttons (' + p.y + ')');
+      else assert.ok(Math.abs(p.y - s0 * 0.04) < 3, 'wide: in the corner (' + p.y + ')');
+    }
+  });
+
+  await t('1.95.41 a Title (Basic text) keeps off the face, as a template does', async () => {
+    const E = require('../../app/studio_edit_core.js');
+    const m = { video: true, w: 1080, h: 1920, dur: 60, lk: { f: [[1, 0.5, 0.55, 0.45, 0.4]] } };
+    let txt = [{ id: 't1', preset: 'title', start: 0, in: 0, out: 3, font: 'menbere', text: 'የኢትዮጵያ ታሪክ' }];
+    const sb = { E, fmt: '9:16', media: { m1: m }, Math, Number, String, Object, document: { activeElement: null },
+      clipAt: () => ({ c: { m: 'm1', in: 0 }, s: 0.2 }), pic: (c) => c, lookAt: async () => {}, frame() {}, drawSoon() {}, ST: { saveSoon() {} }, sel: null, renderInspector() {}, clipPane: { contains: () => false } };
+    Object.defineProperty(sb, 'txt', { get: () => txt, set: (v) => { txt = v; } });
+    vm.runInNewContext('this.offFaceText = async ' + fnSource('offFaceText').replace('function offFaceText', 'function'), sb);
+    await sb.offFaceText(txt[0]);
+    const y = 0.5 + txt[0].y;
+    assert.ok(txt[0].y < -0.15 && y > 0.06, 'moved over the head (' + y + ')');
+    // moved by hand meanwhile: stays
+    txt = [Object.assign({}, txt[0], { y: 0.1 })];
+    await sb.offFaceText(txt[0]);
+    assert.strictEqual(txt[0].y, 0.1);
+  });
+
   console.log('\n' + passed + ' passed, ' + failed + ' failed');
   process.exit(failed ? 1 : 0);
 })();
