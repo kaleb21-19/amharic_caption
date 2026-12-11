@@ -170,6 +170,12 @@ t('1.95.35 one button system: every mapped symbol has a drawing; the Studio has 
   assert.match(ed, /function popRoom\(\)/, 'a toolbar menu never opens past the top of the window');
 });
 
+t('1.95.36 Export: one main button at the bottom, with the progress beside it', () => {
+  const st = fs.readFileSync(path.join(ROOT, 'app', 'studio.js'), 'utf8');
+  assert.match(st, /go\.appendChild\(qList\); go\.appendChild\(sizeLine\); go\.appendChild\(make\);/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'app', 'app.css'), 'utf8'), /\.st-expgo \{ position: sticky; bottom/);
+});
+
 t('1.94.53 the panel policy: scripts from the panel only; the one exception is a frame from this computer', () => {
   const m = /<meta http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html);
   assert.ok(m);

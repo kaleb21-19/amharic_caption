@@ -1225,3 +1225,72 @@ html.amh-studio #review .ed-tmi:hover { border-color: var(--accent); background:
 }
 @container (max-width: 330px) { html.amh-studio #review .ed-fmt .ed-safeb { display: none; } }
 html.amh-studio #review .ed-sbtn { width: 24px; height: 22px; border-radius: 5px; font-size: 11px; }
+
+/* ══ 1.95.36 the same clean-up for the home page and the Export window ══ */
+html.amh-studio .lang-toggle { height: 28px; min-width: 40px; border-radius: 8px; font-size: 12px; }
+html.amh-studio #statusPill { height: 28px; box-sizing: border-box; border-radius: 8px; border-color: transparent; }
+/* what's new: two columns, so the projects stay in view */
+html.amh-studio .whats-new { border-radius: 12px; padding: 12px 16px; }
+html.amh-studio .whats-new .wn-title { font-size: 13px; }
+html.amh-studio .whats-new .wn-list { columns: 2; column-gap: 28px; font-size: 12px; margin: 8px 0 10px; }
+html.amh-studio .whats-new .wn-list li { break-inside: avoid; margin: 3px 0; }
+html.amh-studio .whats-new .btn { height: 28px; padding: 0 14px; border-radius: 8px; font-size: 12px; box-shadow: none; }
+html.amh-studio .whats-new .update-later { width: 28px; height: 28px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; }
+html.amh-studio .whats-new .update-later:hover { background: #1f2b26; }
+/* the start row */
+html.amh-studio .app-drop-cta { display: inline-flex; align-items: center; height: 40px; padding: 0 22px; border-radius: 10px; font-size: 14px; font-weight: 700; box-shadow: none; white-space: nowrap; }
+html.amh-studio .app-drop-cta .amh-ic { color: inherit; width: 17px; height: 17px; }
+/* your projects */
+html.amh-studio .st-lib-head { margin: 18px 0 10px; }
+html.amh-studio .st-lib-head .st-home-h { font-size: 15px; font-weight: 700; text-transform: none; letter-spacing: 0; color: var(--text-primary); }
+html.amh-studio .st-lib-q { flex: 0 1 300px; height: 32px; box-sizing: border-box; padding: 0 12px 0 34px; border: 1px solid #2a3833; border-radius: 8px; font-size: 12.5px;
+  background: #141c19 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238fa39a' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M11 18a7 7 0 100-14 7 7 0 000 14zM21 21l-5-5'/%3E%3C/svg%3E") no-repeat 11px 50% / 15px; }
+html.amh-studio .st-lib-sort { border-color: #2a3833; font-size: 12.5px; }
+html.amh-studio .studio-proj { border-color: transparent; }
+html.amh-studio .studio-proj:hover { border-color: rgba(52,199,132,.55); background: #17211d; }
+html.amh-studio .st-lib-more { opacity: .75; display: inline-flex; align-items: center; justify-content: center; }
+html.amh-studio .st-lib-more .amh-ic { stroke-width: 3; margin: 0; }
+html.amh-studio .st-lib-mi { font-size: 12.5px; height: 32px; padding: 0 10px; display: flex; align-items: center; }
+html.amh-studio .panel-body .st-btn { height: 32px; padding: 0 14px; border-radius: 8px; border-color: #2a3833; background: #1a2420; font-size: 12.5px; }
+/* the licence: calm, three plans, one button of a normal size */
+html.amh-studio .panel-body .notice { border-radius: 10px; }
+html.amh-studio #trialBanner { border-color: #2a3833; border-left: 3px solid var(--warn); background: #171c17; margin-top: 18px; }
+html.amh-studio .license-box { border: 1px solid #2a3833; border-radius: 12px; background: #131b18; padding: 14px; }
+html.amh-studio .license-box .tc-plan { border: 1px solid #2a3833; border-radius: 8px; padding: 10px 14px; background: #1a2420; }
+html.amh-studio .license-box #buyBtn { width: auto !important; min-width: 280px; height: 38px; border-radius: 8px; margin: 12px auto 8px; display: block; padding: 0 22px; box-shadow: none; }
+html.amh-studio .license-box .lic-how { text-align: center; }
+html.amh-studio .panel-body .lic-keyopen { height: 32px; border-radius: 8px; font-size: 12.5px; }
+/* ── Export ── */
+html.amh-studio #review .st-sheet-box { width: min(460px, 100%); padding: 16px; box-sizing: border-box; }
+html.amh-studio #review .st-sheet-head { margin: 0 0 12px; font-size: 15px; }
+html.amh-studio #review .st-card { border: 1px solid #24302b; border-radius: 12px; padding: 12px; }
+html.amh-studio #review .st-expcard { border: 0; padding: 0; background: none; margin: 0; }
+html.amh-studio #review .st-presets { gap: 8px; margin: 12px 0; }
+html.amh-studio #review .st-pchip { align-items: center; justify-content: flex-end; text-align: center; gap: 3px; min-height: 96px; padding: 10px 6px 9px; border: 1px solid #2a3833; border-radius: 10px; background: #1a2420; }
+html.amh-studio #review .st-pchip:hover { background: #22302b; border-color: #3a4d46; }
+html.amh-studio #review .st-pchip b { font-size: 12px; line-height: 1.25; }
+html.amh-studio #review .st-pchip span { font-size: 11px; }
+html.amh-studio #review .st-pchip.on { background: var(--on); border-color: var(--accent); box-shadow: none; }
+.st-shape { display: block; width: 30px; height: 30px; margin: 0 auto auto; box-sizing: border-box; border: 2px solid #6f8279; border-radius: 4px; }
+.st-shape.s16x9 { width: 38px; height: 22px; margin-top: 5px; }
+.st-shape.s9x16 { width: 19px; height: 32px; }
+.st-shape.s4x5 { width: 25px; height: 31px; }
+.st-shape.s1x1 { width: 28px; height: 28px; margin-top: 2px; }
+.st-shape.any { width: 34px; height: 25px; border-style: dashed; margin-top: 4px; }
+.st-pchip.on .st-shape { border-color: var(--accent); background: rgba(52,199,132,.25); }
+html.amh-studio #review .st-expset { margin: 0; padding: 12px; border: 0; border-radius: 10px; background: #111816; }
+html.amh-studio #review .st-expadv > summary { font-size: 12.5px; list-style: none; display: flex; align-items: center; }
+html.amh-studio #review .st-expadv > summary::after { content: '▾'; margin-left: auto; opacity: .7; }
+html.amh-studio #review .st-expadv[open] > summary::after { content: '▴'; }
+html.amh-studio #review .st-sel { height: 32px; border-radius: 8px; border-color: #2a3833; background: #1a2420; padding: 0 8px; font-size: 12.5px; }
+html.amh-studio #review .st-exp-dir { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+html.amh-studio #review .st-exp-dir .st-link { margin: 0; display: inline; }
+html.amh-studio #review .st-expgo { position: sticky; bottom: -16px; margin: 12px -16px 0; padding: 10px 16px 14px; background: #141c19; border-top: 1px solid #24302b; z-index: 2; }
+html.amh-studio #review .st-expgo .st-exp-size { text-align: center; margin: 0 0 8px; font-weight: 500; }
+html.amh-studio #review .st-expgo .st-btn.primary { width: 100%; height: 42px; font-size: 14px; border-radius: 10px; }
+html.amh-studio #review .st-more > summary { padding: 6px 4px; }
+html.amh-studio .whats-new .wn-list li { margin: 0 0 6px; }
+/* under "More ways" nothing competes with Make video */
+html.amh-studio #review .st-more .st-btn.primary { background: #1a2420; border-color: rgba(52,199,132,.5); color: var(--accent); }
+html.amh-studio #review .st-more .st-btn.primary:hover:not(:disabled) { background: var(--accent); color: #06110c; }
+html.amh-studio #review .st-expgo .st-queue { max-height: 150px; overflow-y: auto; margin: 0 0 8px; }
