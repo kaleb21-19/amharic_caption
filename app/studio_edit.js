@@ -207,7 +207,11 @@
   const noSound = () => L().filter((c) => { const m = media[c.m]; return m && (m.image || !m.audio); }).map((c) => ({ start: c.s, end: c.e }));
   async function addMedia(p, opts) {
     opts = opts || {};
+    const into = media;
     const info = await probe(p);
+    // 1.95.40: a project opened while the file was read keeps its own media
+    // (the new-edit read wrote over its m1: the faces found were lost)
+    if (media !== into) return null;
     if (!info.dur && !(info.image && info.w)) { failNote('ይህ ፋይል ሊከፈት አልቻለም፦ ' + path.basename(p), 'This file could not be opened: ' + path.basename(p)); return null; }
     const id = opts.id || ('m' + (Object.keys(media).length + 1) + '_' + Date.now().toString(36));
     media[id] = Object.assign({ id, path: p, name: path.basename(p) }, info);
@@ -1169,7 +1173,7 @@
   }
   const fmtBar = el('div', 'ed-fmt');
   ['16:9', '9:16', '1:1', '4:5'].forEach((f) => {
-    const b = btn('', f, '', () => { if (f !== fmt) { change('format', () => { fmt = f; reframeAll(); }); showRfOffer(); } });
+    const b = btn('', f, '', () => { if (f !== fmt) { change('format', () => { fmt = f; clips = autoFit(clips, media, fmt); reframeAll(); }); showRfOffer(); } });
     b.dataset.f = f;
     fmtBar.appendChild(b);
   });
@@ -3851,7 +3855,7 @@
   // a framing for these clips (face: the camera path from the faces)
   function setFit(ids, fit) {
     change('framing', () => {
-      clips = clips.map((c) => (ids.indexOf(c.id) < 0 ? c : Object.assign({}, c, fit === 'cover' ? { fit: undefined } : { fit, rf: null, rfk: null, x: 0, y: 0, scale: 1 })));
+      clips = clips.map((c) => (ids.indexOf(c.id) < 0 ? c : Object.assign({}, c, fit === 'cover' ? { fit: undefined, fitAuto: undefined } : { fit, fitAuto: undefined, rf: null, rfk: null, x: 0, y: 0, scale: 1 })));
     });
     after();
   }
@@ -3899,6 +3903,72 @@
     });
     refocus();
   }
+  // 1.95.40: a phone video in a wide frame (less than half its height would
+  // show) goes whole on its own blur, as a phone video added to a wide edit
+  // (1.95.12); in a taller shape again it fills the frame again. fitAuto: the
+  // app chose it - a framing chosen by hand stays.
+  function autoFit(list, md, f) {
+    const { w: W, h: H } = E.canvasSize(f);
+    return list.map((c) => {
+      const pc = c.cam ? E.picClip(c, md) : c, m = md[pc.m];
+      if (!m || !m.video || m.image || (c.fit && !c.fitAuto) || (c.rf && c.rf.mode && !c.rf.noface) || c.x || c.y) return c;
+      const wh = E.rfWindow(m, Object.assign({}, pc, { fit: 'cover' }), W, H).wh;
+      if (wh < 0.5) return c.fitAuto ? c : Object.assign({}, c, { fit: 'blur', fitAuto: 1, rf: null, rfk: null, scale: 1 });
+      return c.fitAuto ? Object.assign({}, c, { fit: undefined, fitAuto: undefined }) : c;
+    });
+  }
+  // 1.95.40: an export in another shape than the edit (a phone video for
+  // YouTube 16:9, a square post): the picture follows the face for THAT
+  // shape - a centre cut showed only the forehead and the eyes. A phone video
+  // in a wide frame (less than half its height would show) goes whole on its
+  // own blur, as a phone video added to a wide edit (1.95.12). Clips framed
+  // by hand (moved, Left / Right / Centre, Whole, Blurred back) stay.
+  async function fitFormat(job, say) {
+    if (!job.state || !job.fmt || job.fmt === job.state.fmt) return;
+    // (the videos of one press share one copy of the edit: each its own)
+    const st = job.state = JSON.parse(JSON.stringify(job.state));
+    const { w: W, h: H } = E.canvasSize(job.fmt);
+    const pk = (c) => (c && c.cam ? E.picClip(c, st.media) : c);
+    const want = (c) => {
+      const pc = pk(c), m = st.media[pc.m];
+      if (!m || !m.video || m.image || (c.fit && c.fit !== 'cover')) return false;
+      if (c.rf && c.rf.mode && c.rf.mode !== 'face' && !c.rf.noface) return false;
+      if (!(c.rf && c.rf.mode === 'face') && (c.x || c.y)) return false;
+      const w = E.rfWindow(m, Object.assign({}, pc, { fit: 'cover' }), W, H);
+      return w.ww < 0.9 || w.wh < 0.9 || !!(c.rf && c.rf.mode === 'face');
+    };
+    st.clips = autoFit(st.clips, st.media, job.fmt);
+    const list = st.clips.filter(want);
+    const ids = Array.from(new Set(list.map((c) => pk(c).m)));
+    for (let i = 0; i < ids.length; i++) {
+      const id = ids[i];
+      if (media[id] && media[id].video && !(media[id].faces && media[id].faces.list)) {
+        try { await findFaces(id, (q) => { if (say) say(Math.round(((i + q) / ids.length) * 100)); }); } catch (e) {}
+      }
+      if (media[id] && media[id].faces) st.media[id] = Object.assign({}, st.media[id], { faces: media[id].faces });
+    }
+    st.clips = st.clips.map((c) => {
+      if (list.indexOf(c) < 0) return c;
+      const pc = pk(c), m = st.media[pc.m];
+      if (!m.faces || !m.faces.list) return c;
+      const pace = (c.rf && c.rf.pace) || 'normal';
+      const n = Object.assign({}, c, { rf: { mode: 'face', pace }, x: 0, y: 0 });
+      n.rfk = E.rfTrack(rfFaces(m, pk(n), W, H), m, pk(n), W, H, pace);
+      return n.rfk && n.rfk.length ? n : c;
+    });
+    // a zoom to the face aims at it again in this shape
+    const lay = E.layout(st.clips);
+    st.zm = (st.zm || []).map((z) => {
+      if (!z.face) return z;
+      const t = z.start + Math.min(0.4, E.ovLen(z) / 2), q = lay.find((x) => t >= x.s - 1e-3 && t < x.e);
+      if (!q) return z;
+      const pc = pk(q), m = st.media[pc.m];
+      const fl = m && (m.faces && m.faces.list && m.faces.list.length ? m.faces.list : m.lk && m.lk.f);
+      const s = q.in + Math.max(0, t - q.s) * E.speedOf(q) + (pc.in - q.in);
+      const f = m && E.faceOn(m, pc, W, H, s, E.faceNear(fl, s, s));
+      return f ? Object.assign({}, z, f) : z;
+    });
+  }
   // a zoom on the face stays on it in a new format or framing
   function refocus() {
     zm = zm.map((z) => {
@@ -3912,7 +3982,11 @@
   if (pv) pv.insertBefore(rfOffer, pv.firstChild);   // 1.94.98: the shape buttons moved into the control bar
   function wideClips() {
     const { w: W, h: H } = E.canvasSize(fmt);
-    return clips.filter((c) => { const m = media[pic(c).m]; return m && m.video && !E.rfOn(c) && E.rfWindow(m, c, W, H).ww < 0.9; });
+    return clips.filter((c) => { const m = media[pic(c).m];
+      // (1.95.40: and a phone video in a wide or square frame - cut top and bottom)
+      if (!m || !m.video || m.image || E.rfOn(c) || (c.fit && c.fit !== 'cover') || c.x || c.y) return false;
+      const w = E.rfWindow(m, c, W, H);
+      return w.ww < 0.9 || (w.wh < 0.9 && w.wh >= 0.5); });
   }
   function showRfOffer() {
     const list = wideClips();
@@ -6980,6 +7054,8 @@
       it.status = 'run'; it.t0 = Date.now(); it.ctl = { onEncoder: (e) => { it.enc = e; qSoon(); } };
       qChanged();
       try {
+        await fitFormat(it.job, (pc) => { it.faces = pc; qSoon(); });
+        it.faces = null;
         await renderJob(it.job, it.out, (x) => { it.p = x; it.eta = E.eta(x, (Date.now() - it.t0) / 1000); qSoon(); }, it.ctl);
         it.status = 'done'; it.p = 1; it.secs = Math.round((Date.now() - it.t0) / 1000);
         if (window.__amhMarkDone) window.__amhMarkDone('video');
@@ -7177,7 +7253,7 @@
   loadLuts();
   ST.attachEditor({ draw, drawSoon, seek, duration: total, peaks: editPeaks, open, shown, saveState, loadState, exportVideo, markedPart, format: () => fmt, sourceShort,
     queueExports, stopExport, clearDone, detectGpu, gpuName: (e) => GPU_NAMES[e] || '', queue: () => QUEUE, onQueue: (f) => qWatch.push(f),
-    setFormat: (f) => { if (f !== fmt) { change('format', () => { fmt = f; reframeAll(); }); showRfOffer(); } } });
+    setFormat: (f) => { if (f !== fmt) { change('format', () => { fmt = f; clips = autoFit(clips, media, fmt); reframeAll(); }); showRfOffer(); } } });
   window.__amhEditor = { strips: () => STRIPS, renderJob, snapshot, open, copySel, paste, duplicate, togglePick, selected, state: () => ({ clips, ovl, txt, mus, snd, zm, media, SRC, fmt, sel, built }), addOverlay, addText, addZoom, autoZooms, addBroll, brollPicker, findFaces, followFaces, frameClips, useSoundFolder, addMusic, addTransition, seek, play, pause, time, splitHere, deleteSel, cutRanges, cleanCut, offMouth, noSound, playing: () => playing, moveRange, total, redo,
     hideReady, select: (id) => { sel = id; picks = []; renderInspector(); frame(); drawSoon(); }, addMedia: addAndPlace, transcribeAll, stopCaptions, capCard, captionsReady, capLeft, sourceShort, addToTimeline, insertMain, insertFound, startCrop, endCrop, cropState: () => cropEdit, setCropView: (v) => { if (cropEdit) { cropEdit.v = v; frame(); } }, freezeFrame, reverseClip, rampClip, guide: () => maybeGuide(true), queueExports, kinds, queue: () => QUEUE, markedPart, toggleMarker, markIO, clearIO, setShuttle, markers: () => mk, addToMedia, findFile, missingFiles, checkFiles, render, exportVideo, frame, setFormat: (f) => { if (f !== fmt) { change('format', () => { fmt = f; reframeAll(); }); showRfOffer(); } } };
 })();
