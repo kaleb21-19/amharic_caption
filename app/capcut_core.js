@@ -525,6 +525,54 @@
     const r4 = (v) => Math.round(v * 1e4) / 1e4;
     return { scale: r4(q[1] / (s.w * fit)), x: r4((q[3] + q[1] / 2 - W / 2) / (W / 2)), y: r4(-(q[4] + q[2] / 2 - H / 2) / (H / 2)) };
   }
+  // 1.95.50: a title's size in CapCut: its em (px) of the frame WIDTH - the
+  // caption numbers above (23 on 1080x1920 = 0.0755 H; 6.4 on 1920x1080 =
+  // 0.0676 H) are 171.3 and 168.3 x em / W
+  function ccTitleSize(em, W, H) {
+    const k = H > W * 1.2 ? 171.3 : W > H * 1.2 ? 168.3 : 170;
+    return Math.round(em / W * k * 10) / 10;
+  }
+  const TITLES_NAME = 'Amharic titles';
+  function titleTrack(titles, W, H, rand) {
+    if (!titles || !titles.length) return null;
+    const texts = [], animations = [], segs = [];
+    let order = 15000;
+    titles.forEach((ti) => {
+      const text = String(ti.text || '').trim();
+      if (!text) return;
+      const look = { fontPath: ti.fontPath || '', fontSize: ccTitleSize(ti.em, W, H), color: ti.color || '#FFFFFF', bold: !!ti.bold,
+        stroke: ti.ow > 0 ? ti.oc || '#000000' : '', strokeWidth: Math.max(0.02, Math.min(0.2, Math.round(2 * ti.ow / ti.em * 1000) / 1000)) };
+      const mat = clone(TEMPLATE.text), seg = clone(TEMPLATE.segment), an = clone(TEMPLATE.animation);
+      mat.id = uuid(rand); an.id = uuid(rand); seg.id = uuid(rand);
+      mat.type = 'text';
+      mat.content = contentOf({ text, ranges: [] }, look);
+      mat.base_content = mat.content;
+      mat.font_path = look.fontPath;
+      mat.font_size = look.fontSize;
+      mat.text_color = look.color;
+      mat.border_color = look.stroke;
+      mat.border_width = look.stroke ? look.strokeWidth : 0;
+      mat.line_max_width = 1;
+      if (ti.bg) { mat.background_style = 1; mat.background_color = ti.bg; mat.background_alpha = Math.round((ti.bga == null ? 1 : ti.bga) * 100) / 100; mat.background_round_radius = 0.2; }
+      seg.material_id = mat.id;
+      seg.extra_material_refs = [an.id];
+      seg.target_timerange = { start: Math.round(ti.at * US), duration: Math.max(1, Math.round(ti.len * US)) };
+      seg.clip.transform = { x: Math.round((ti.cx - W / 2) / (W / 2) * 1e4) / 1e4, y: Math.round(-(ti.cy - H / 2) / (H / 2) * 1e4) / 1e4 };
+      seg.render_index = ++order;
+      texts.push(mat); animations.push(an); segs.push(seg);
+    });
+    if (!segs.length) return null;
+    // lines that overlap in time each need a track of their own in CapCut: one track, sorted; overlaps go up
+    const lanes = [];
+    segs.sort((a, b) => a.target_timerange.start - b.target_timerange.start).forEach((s) => {
+      const a = s.target_timerange.start, b = a + s.target_timerange.duration;
+      let i = 0;
+      while ((lanes[i] || []).some((q) => a < q.target_timerange.start + q.target_timerange.duration && b > q.target_timerange.start)) i++;
+      (lanes[i] = lanes[i] || []).push(s);
+    });
+    const tracks = lanes.map((l) => Object.assign(clone(TEMPLATE.track), { id: uuid(rand), name: TITLES_NAME, is_default_name: false, segments: l }));
+    return { track: tracks[0], more: tracks.slice(1), texts, animations, placed: segs.length };
+  }
   function editDraft(sk, plan, where, rand) {
     const W = plan.W, H = plan.H;
     const total = plan.segs.reduce((n, s) => Math.max(n, Math.round((s.at + s.len) * US)), 1);
@@ -636,6 +684,14 @@
         volume: o.gain, last_nonzero_volume: o.gain || 1 }));
     });
     if (aSegs.length) d.tracks.push(Object.assign(clone(sk.audioTrack), { id: uuid(rand), segments: aSegs.sort((a, b) => a.target_timerange.start - b.target_timerange.start) }));
+    // 1.95.50: the titles - one editable text per line, on a track of their own
+    const tt = titleTrack(plan.titles, W, H, rand);
+    if (tt) {
+      d.materials.texts = (d.materials.texts || []).concat(tt.texts);
+      d.materials.material_animations = (d.materials.material_animations || []).concat(tt.animations);
+      d.tracks.push(tt.track);
+      tt.more.forEach((x) => d.tracks.push(x));
+    }
     const sec = Math.floor(now / 1e6);
     const meta = Object.assign(clone(sk.meta), { draft_id: did, draft_name: where.name, draft_fold_path: fold, draft_root_path: root,
       tm_draft_create: now, tm_draft_modified: now, tm_duration: total,
@@ -670,7 +726,7 @@
     for (let i = 2; ; i++) { const n = clean + ' (' + i + ')'; if (low.indexOf(n.toLowerCase()) < 0) return n; }
   }
 
-  const api = { editDraft, clipPlace, ccSize, STYLE_SIZE, CC_ANIMS, ccAnimEntry, twoLines, newDraft, freeName, TEMPLATE, NAME, uuid, rgb, placements, placeCue, styledText, contentOf, lookFor, buildTrack, buildTrackAll, videosOf, addTrack, chosenAnims, spreadAnims, fitAnims, sentMap, userEdits, keepEdits, wordPairs, textOf, expectedSent, removeOurs, ourTracks, summary, normPath };
+  const api = { editDraft, ccTitleSize, titleTrack, TITLES_NAME, clipPlace, ccSize, STYLE_SIZE, CC_ANIMS, ccAnimEntry, twoLines, newDraft, freeName, TEMPLATE, NAME, uuid, rgb, placements, placeCue, styledText, contentOf, lookFor, buildTrack, buildTrackAll, videosOf, addTrack, chosenAnims, spreadAnims, fitAnims, sentMap, userEdits, keepEdits, wordPairs, textOf, expectedSent, removeOurs, ourTracks, summary, normPath };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AmhCapCut = api;
 })(typeof window !== 'undefined' ? window : this);
