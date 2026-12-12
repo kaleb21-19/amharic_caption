@@ -6933,23 +6933,29 @@
       if (goal && hasSound && kind !== 'alpha') {
         // twice: what it has, then what is left after the peaks are held down
         prepped = true;
-        const hear = () => new Promise((resolve) => {
+        // 1.95.44: the two listens move the bar too (a 20-minute talk sat at 0%
+        // for most of a minute, as if nothing was happening)
+        const hear = (k) => new Promise((resolve) => {
           const a = passArgs(E.editGraph(st.clips, info, f, FPS, st.ovl || [], Object.assign({}, gopts, { only: 'a', many: true, ass: null, snd: Object.assign({}, snd2, { measure: true }) })));
           a[a.indexOf('error')] = 'info';
-          const p = execFile(FFMPEG, ['-hide_banner', '-nostats'].concat(a, ['-f', 'null', '-']), Object.assign({ timeout: 30 * 60 * 1000, maxBuffer: 16 * 1024 * 1024 }, cwd ? { cwd } : {}), (err, so, se) => {
+          const p = execFile(FFMPEG, ['-hide_banner', '-nostats'].concat(a, ['-progress', 'pipe:1', '-f', 'null', '-']), Object.assign({ timeout: 30 * 60 * 1000, maxBuffer: 64 * 1024 * 1024 }, cwd ? { cwd } : {}), (err, so, se) => {
             ctl.kill = null;
             const q = String(se || '').match(/I:\s+(-?[0-9.]+) LUFS/g);
             const v = q ? parseFloat(q[q.length - 1].replace(/^[^-0-9]*/, '')) : NaN;
             resolve(!err && isFinite(v) && v > -60 ? v : null);
           });
           ctl.kill = () => { ctl.stopped = true; try { p.kill(); } catch (e) {} };
+          if (p.stdout && tot > 0) p.stdout.on('data', (d) => {
+            const m = String(d).match(/out_time_us=(\d+)/g);
+            if (m) prepSay(k + 0.5 * Math.min(1, parseInt(m[m.length - 1].slice(12), 10) / 1e6 / tot));
+          });
         });
-        const i1 = await hear();
+        const i1 = await hear(0);
         if (ctl.stopped) throw new Error('stopped');
-        prepSay(0.85);
+        prepSay(0.5);
         if (i1 != null) {
           snd2.gain = Math.max(-40, Math.min(30, goal - i1));
-          const i2 = await hear();
+          const i2 = await hear(0.5);
           if (ctl.stopped) throw new Error('stopped');
           if (i2 != null) snd2.gain = Math.max(-40, Math.min(30, snd2.gain + Math.max(-3, Math.min(4, goal - i2))));
         }
