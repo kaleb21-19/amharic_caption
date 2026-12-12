@@ -391,6 +391,12 @@ test('1.95.49 B-roll, photos and music go to CapCut: own tracks, the MP4\'s plac
   assert.ok(/ተደራቢ ምስሎች/.test(E.sendNote(plan, {}, true).came));
 });
 
+test('1.95.52 a 16:9 title is as wide in CapCut as in the MP4 (measured: 0.204 of the frame at 213, 0.218 at 228)', () => {
+  assert.strictEqual(C.ccTitleSize(100, 1920, 1080), 11.9, 'wide frames use 228');
+  assert.strictEqual(C.ccTitleSize(100, 1080, 1920), 20.1, 'tall frames keep 217');
+  assert.strictEqual(C.ccTitleSize(100, 1080, 1080), 19.9, 'square keeps 215');
+});
+
 test('1.95.50 titles go to CapCut as editable text: the MP4\'s words, place, size, box', () => {
   const E = require('../../app/studio_edit_core.js');
   const sk = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../../app/capcut_new.json'), 'utf8'));
