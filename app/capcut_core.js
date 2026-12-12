@@ -527,9 +527,11 @@
   }
   // 1.95.50: a title's size in CapCut: its em (px) of the frame WIDTH -
   // measured in CapCut 9.6 against the Studio's MP4 (a 9:16 title as wide as
-  // the MP4's at 217 x em / W; the caption numbers above, 171, drew it at 78%)
+  // the MP4's at 217 x em / W; the caption numbers above, 171, drew it at 78%).
+  // 1.95.52: a 16:9 title measured 0.204 of the frame in CapCut against the
+  // MP4's 0.218 at 213, so wide frames use 228 (213 x 0.218 / 0.204)
   function ccTitleSize(em, W, H) {
-    const k = H > W * 1.2 ? 217 : W > H * 1.2 ? 213 : 215;
+    const k = H > W * 1.2 ? 217 : W > H * 1.2 ? 228 : 215;
     return Math.round(em / W * k * 10) / 10;
   }
   const TITLES_NAME = 'Amharic titles';

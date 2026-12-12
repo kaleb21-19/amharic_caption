@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.51';
+const APP_VERSION = '1.95.52';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.52': {
+    banner: {
+      am: '📐 16:9 ቪዲዮ ወደ CapCut ሲላክ ርዕሶች አሁን ልክ እንደ MP4ው መጠን ይመጣሉ። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '📐 When a 16:9 video goes to CapCut, titles now come in at the MP4\u2019s size — and your license stays the same.',
+    },
+    items: [
+      { am: '📐 በ16:9 ርዕሶች በCapCut ከMP4ው ትንሽ አንሰው ይመጡ ነበር — አሁን እኩል ናቸው (በCapCut 9.6 ተለክቷል)', en: '📐 16:9 titles came into CapCut a little smaller than in the MP4 — now they match (measured in CapCut 9.6)' },
+      { am: '✅ ሙሉ የ16:9 (YouTube) ሥራ በCapCut ተፈትሿል፦ ጽሑፎች፣ ርዕሶች፣ የስም መስመር፣ ሳጥንና B-roll በMP4ው ቦታ', en: '✅ A full 16:9 (YouTube) job was checked in CapCut: captions, titles, name line, box and B-roll in the MP4\u2019s place' },
+      { am: '📱 9:16 እና ካሬ ቪዲዮዎች እንደነበሩ ናቸው', en: '📱 9:16 and square videos are unchanged' },
+      { am: '▶️ በCapCut ቆሞ ባለ ምስል ላይ ጽሑፍ አንዳንዴ ላይታይ ይችላል — Play ሲጫኑ ይታያል', en: '▶️ In CapCut a paused frame sometimes shows no captions — press Play and they appear' },
+    ],
+  },
   '1.95.51': {
     banner: {
       am: '🔤 ርዕሶች አሁን ወደ DaVinci ይሄዳሉ — የሚታረም ጽሑፍ ሆነው፣ በMP4ው ቦታ፣ መጠንና ቀለም። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
