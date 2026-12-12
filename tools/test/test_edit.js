@@ -1356,7 +1356,8 @@ test('1.95.33 captions stay off the speaker’s mouth', () => {
   const media = (cy, fh) => ({ m1: { src: 'a.mp4', video: true, w: 1080, h: 1920, dur: 60, lk: { f: [0.2, 0.5, 0.8].map((k) => [k * 60, 0.5, cy, 0.4, fh]) } } });
   const clips = [{ id: 'c1', m: 'm1', in: 0, out: 60 }];
   const y = E.captionY(clips, media(0.61, 0.45), 1080, 1920);
-  assert.ok(y > 0.76 && y <= 0.82, 'a close selfie: lower, clear of the buttons (' + y + ')');
+  // (1.95.46: its lips reach 0.80 - the lowest place, 0.745-0.82, was on them: over the head)
+  assert.ok(y >= 0.2 && y <= 0.3, 'a close selfie: over the head, not on the lips (' + y + ')');
   assert.strictEqual(E.captionY(clips, media(0.35, 0.25), 1080, 1920), null, 'a face high up: the own place of the style');
   assert.strictEqual(E.captionY(clips, { m1: { src: 'a.mp4', video: true, w: 1080, h: 1920, dur: 60 } }, 1080, 1920), null, 'nobody found');
 });
@@ -1397,7 +1398,11 @@ test('1.95.38 a face that fills the tall frame: the caption goes over the head',
   const y = E.captionY(clips, media(0.62, 0.6), 1080, 1920);
   assert.ok(y != null && y <= 0.3 && y - 0.075 >= 0.1, 'over the head, under the top buttons (' + y + ')');
   const s = E.captionY(clips, media(0.61, 0.45), 1080, 1920);
-  assert.ok(s > 0.76 && s <= 0.82, 'a usual selfie: still under the mouth (' + s + ')');
+  // 1.95.46: a face 45% of the height has its lips at 0.80 - over the head too
+  assert.ok(s != null && s <= 0.3, 'a very close selfie: over the head (' + s + ')');
+  assert.strictEqual(E.captionY(clips, media(0.5, 0.3), 1080, 1920), null, 'a usual selfie: the style keeps its own place');
+  const mid = E.captionY(clips, media(0.58, 0.36), 1080, 1920);
+  assert.ok(mid > 0.76 && mid <= 0.82, 'a little closer: lower, under the mouth (' + mid + ')');
 });
 test('1.95.43 two phones, one look: the darker, warmer video is brought to the main one', () => {
   // measured by amh_faces.py: the main selfie, and the same room from a darker, warmer phone

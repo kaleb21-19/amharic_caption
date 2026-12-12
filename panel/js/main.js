@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.45';
+const APP_VERSION = '1.95.46';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.46': {
+    banner: {
+      am: '🎯 ሰፊ ቪዲዮ ወደ TikTok ሲቀየር ጽሑፉ ከአፍ ላይ ተነሥቶ ከራስ በላይ ይቀመጣል። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '🎯 When a wide video becomes a TikTok, the captions move off the mouth to above the head — and your license stays the same.',
+    },
+    items: [
+      { am: '👄 ቅርብ በሆነ ፊት ጽሑፉ ከንፈርን አይሸፍንም', en: '👄 On a close face the captions no longer cover the lips' },
+      { am: '⬆️ ቦታ ከሌለ ከራስ በላይ፣ ከTikTok ቁልፎች ርቆ', en: '⬆️ With no room below, they go above the head, clear of the TikTok buttons' },
+      { am: '📱 የተለመደ ሰልፊ እንደቀድሞው ከታች ይቀራል', en: '📱 A usual selfie keeps its captions at the bottom, as before' },
+      { am: '✅ በ15 ደቂቃ ቪዲዮ ተሞክሯል፦ ፊቱን መከተል + Make it pro + ማውጣት', en: '✅ Tried on a 15-minute video: follow the face + Make it pro + export' },
+    ],
+  },
   '1.95.45': {
     banner: {
       am: '⚡ ረጅም ቪዲዮዎች በእጥፍ ፍጥነት ይወጣሉ፣ ኮምፒውተሩንም አያጨናንቁም። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
