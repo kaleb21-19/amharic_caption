@@ -1435,14 +1435,14 @@
     while (i1 + 1 < all.length && all[i1][0] <= t1) i1++;
     const pts = all.slice(i0, i1 + 1).map((q) => [segT(q[0]), W / 2 - q[1] * p.sw, H / 2 - q[2] * p.sh]);
     const line = (j) => {
-      let e = String(r3(pts[0][j]));
+      const e = [String(r3(pts[0][j]))];
       for (let i = 1; i < pts.length; i++) {
         const d = pts[i][0] - pts[i - 1][0], dv = pts[i][j] - pts[i - 1][j];
         if (Math.abs(dv) < 1e-6 || d <= 0) continue;
         const u = 'clip((t-' + r3(pts[i - 1][0]) + ')/' + r3(d) + ',0,1)';
-        e += '+' + r3(dv) + '*(3*pow(' + u + ',2)-2*pow(' + u + ',3))';
+        e.push(r3(dv) + '*(3*pow(' + u + ',2)-2*pow(' + u + ',3))');
       }
-      return e;
+      return sumX(e);
     };
     return { x: line(1), y: line(2) };
   }
@@ -3056,8 +3056,8 @@
         fys.push('0.009*cos(2*PI*11*' + x + ')*' + f + '*' + inside);
       }
     });
-    const Z = 'max(1,1+' + (zs.join('+') || '0') + ')';
-    const FX = '(0.5' + fxs.map((v) => '+' + v).join('') + ')', FY = '(0.5' + fys.map((v) => '+' + v).join('') + ')';
+    const Z = 'max(1,1+(' + (sumX(zs) || '0') + '))';
+    const FX = '(0.5+(' + (sumX(fxs) || '0') + '))', FY = '(0.5+(' + (sumX(fys) || '0') + '))';
     // st(0) = the zoom, then the window's edge, kept inside the picture
     const left = 'st(0,' + Z + ');clip(' + FX + '*W-W/(2*ld(0)),0,W-W/ld(0))';
     const top = 'st(0,' + Z + ');clip(' + FY + '*H-H/(2*ld(0)),0,H-H/ld(0))';
@@ -3065,12 +3065,27 @@
     return { x0: left, y0: top, x1: right, y1: top, x2: left, y2: bottom, x3: right, y3: bottom };
   }
   function zoomFilter(zm, fps, f0) {
-    const e = zoomExprs(zm, fps, f0);
-    return 'perspective=' + ['x0', 'y0', 'x1', 'y1', 'x2', 'y2', 'x3', 'y3'].map((k) => k + "='" + e[k] + "'").join(':') +
-      ':interpolation=cubic:eval=frame' +
-      // 1.95.25: only while a zoom is on (it worked on every frame of the
-      // edit - one 3-second zoom made a whole export 3x slower)
-      ":enable='" + inAny('t', zm.map((o) => [r3(Math.max(0, o.start - 0.05)), r3(ovEnd(o) + 0.05)])) + "'";
+    // 1.95.44: a few zooms per filter. ffmpeg reads the whole formula again
+    // on every zoomed frame: with 96 zooms in one (a 24-minute talk after
+    // Make it pro) that was 8 x 31 KB per frame. Zooms that overlap in time
+    // stay together (they add up inside one formula).
+    const list = (zm || []).slice().sort((a, b) => (Number(a.start) || 0) - (Number(b.start) || 0));
+    const groups = [];
+    let end = -Infinity;
+    list.forEach((o) => {
+      const s = Number(o.start) || 0;
+      if (groups.length && s < end + 0.1) { groups[groups.length - 1].push(o); end = Math.max(end, ovEnd(o)); } else { groups.push([o]); end = ovEnd(o); }
+    });
+    const chunks = [];
+    groups.forEach((g) => { const c = chunks[chunks.length - 1]; if (c && c.length + g.length <= 6) c.push(...g); else chunks.push(g.slice()); });
+    return chunks.map((c) => {
+      const e = zoomExprs(c, fps, f0);
+      return 'perspective=' + ['x0', 'y0', 'x1', 'y1', 'x2', 'y2', 'x3', 'y3'].map((k) => k + "='" + e[k] + "'").join(':') +
+        ':interpolation=cubic:eval=frame' +
+        // 1.95.25: only while a zoom is on (it worked on every frame of the
+        // edit - one 3-second zoom made a whole export 3x slower)
+        ":enable='" + inAny('t', c.map((o) => [r3(Math.max(0, o.start - 0.05)), r3(ovEnd(o) + 0.05)])) + "'";
+    }).join(',');
   }
 
   // ── ✨ Make it pro, the thinking (1.95.27) ────────────────────────────────
@@ -3359,6 +3374,17 @@
   const MANY = 12;
   // 'is n in one of these [from, to] stretches', quick also with hundreds:
   // term(i) multiplied in (or 1); asked only inside its group's stretch
+  // 1.95.44: a + b + c ... for ffmpeg. Its formula reader goes one step deeper
+  // for every + and gives up near 100 ("Missing ')'" / "Cannot allocate
+  // memory"): a 24-minute talk with 96 face zooms could not be exported. In
+  // groups of 32 in brackets the depth stays small for any number of parts.
+  function sumX(terms) {
+    const t = (terms || []).filter((x) => x !== '' && x != null).map(String);
+    if (t.length <= 32) return t.join('+');
+    const g = [];
+    for (let i = 0; i < t.length; i += 32) g.push('(' + t.slice(i, i + 32).join('+') + ')');
+    return sumX(g);
+  }
   function inAny(v, list, term) {
     const G = 24, out = [];
     for (let i = 0; i < list.length; i += G) {
@@ -3366,19 +3392,19 @@
       const sum = part.map((w, j) => 'between(' + v + ',' + w[0] + ',' + w[1] + ')' + (term ? '*(' + term(i + j) + ')' : '')).join('+');
       out.push(list.length <= G ? sum : 'if(between(' + v + ',' + Math.min.apply(null, part.map((w) => w[0])) + ',' + Math.max.apply(null, part.map((w) => w[1])) + '),' + sum + ',0)');
     }
-    return out.join('+');
+    return sumX(out);
   }
   // picked frame number N -> its place: N + how far its piece moved
   function placeExpr(segs) {
     let cum = 0, last = null, e = '';
-    const G = 24, steps = [];
+    const G = 24, steps = [], terms = [];
     segs.forEach((g) => { const off = g.to - cum; if (last === null) e = 'N+' + off; else if (off !== last) steps.push([cum, off - last]); last = off; cum += g.n; });
     for (let i = 0; i < steps.length; i += G) {
       const part = steps.slice(i, i + G), all = part.reduce((x, q) => x + q[1], 0), z = part[part.length - 1][0];
       const sum = part.map((q) => 'gte(N,' + q[0] + ')*' + q[1]).join('+');
-      e += '+' + (steps.length <= G ? sum : 'if(gte(N,' + z + '),' + all + ',if(gte(N,' + part[0][0] + '),' + sum + ',0))');
+      terms.push(steps.length <= G ? sum : 'if(gte(N,' + z + '),' + all + ',if(gte(N,' + part[0][0] + '),' + sum + ',0))');
     }
-    return '(' + e.replace(/[+]-/g, '-') + ')';
+    return '(' + sumX([e].concat(terms)).replace(/[+]-/g, '-') + ')';
   }
   // clips -> lanes: same key, going forward in the file
   function lanesOf(list, key) {
@@ -3814,7 +3840,7 @@
   }
 
   const api = { MIN, layout, total, locate, sourceToEdit, splitAt, removeClip, trimClip, rollCut, moveClip, dropIndex, cutRange, moveRange, rangeState, insertClips, keptSegs, mapTime, followClips,
-    matchColour, picClip, stretches, joinCams, CAM_PACE, camShots, camOff, applyCams, words, deriveCaptions, syncBack, FORMATS, videoShape, fmtForShape, trimRange, nextCut, stripTile, boxHits, capsOptsFor, canvasSize, placement, faceNear, faceOn, hideJumps, HIDE_BY, planZooms, fixColour, MANY, exportPlan, editGraph, ovLen, ovEnd, ovAt, ovMove, ovTrim,
+    sumX, inAny, matchColour, picClip, stretches, joinCams, CAM_PACE, camShots, camOff, applyCams, words, deriveCaptions, syncBack, FORMATS, videoShape, fmtForShape, trimRange, nextCut, stripTile, boxHits, capsOptsFor, canvasSize, placement, faceNear, faceOn, hideJumps, HIDE_BY, planZooms, fixColour, MANY, exportPlan, editGraph, ovLen, ovEnd, ovAt, ovMove, ovTrim,
     TFONTS, TPRESETS, assColor, textAnchor, textAss, setFontInfo, fontInfo, textSize, addFont, fontFacts,
     TITLE_ANIMS, TITLE_LOOKS, TITLE_BG, titleOf, titleLook, LOUD, MUS_DEFAULT, musicGain, CLEAN_BLOCK, cleanBlocks, speechRanges, duckSpans, duckAt, DUCK_RATE, duckRaw, musicLevel,
     MIX_BUSES, MIX_EQ, MIX_PRESETS, stripOf, mixOf, mixerOn, compParams, panGains, stripChain,

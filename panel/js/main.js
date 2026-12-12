@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.43';
+const APP_VERSION = '1.95.44';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.44': {
+    banner: {
+      am: '🎬 ረጅም ቪዲዮዎች (20+ ደቂቃ) ከ«ፕሮ አድርግ» በኋላ አሁን ይሠራሉ — በፍጥነትም። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '🎬 Long videos (20+ minutes) after Make it pro now export — and faster. And your license stays the same.',
+    },
+    items: [
+      { am: '🎬 ረጅም ንግግር ከብዙ ዙም ጋር አሁን ይሠራል (ከዚህ በፊት «Not made» ይል ነበር)', en: '🎬 A long talk with many face zooms now exports (it said «Not made» before)' },
+      { am: '⚡ ዙሞቹ 4 እጥፍ በፍጥነት ይሠራሉ', en: '⚡ The zooms are made 4x faster' },
+      { am: '📊 መቶኛው ከመጀመሪያው ጀምሮ ይንቀሳቀሳል — 0% ላይ አይቆምም', en: '📊 The progress moves from the start — it no longer sits at 0%' },
+      { am: '✅ የ24 ደቂቃ ቪዲዮ ከመጀመሪያ እስከ መጨረሻ ተሞከረ', en: '✅ A 24-minute video was tested from start to finish' },
+    ],
+  },
   '1.95.43': {
     banner: {
       am: '🎨 ከሁለት ስልክ የተቀረጹ ቪዲዮዎች አሁን አንድ አይነት ይመስላሉ። ፈቃድዎ እንደቀድሞው ይቀጥላል።',

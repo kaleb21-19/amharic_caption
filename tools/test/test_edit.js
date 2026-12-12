@@ -1405,4 +1405,37 @@ test('1.95.43 two phones, one look: the darker, warmer video is brought to the m
   assert.strictEqual(E.matchColour(A, null, A), null, 'alike: nothing');
   assert.strictEqual(E.matchColour(A, null, Object.assign({}, B, { sk: undefined })), null, 'no face (B-roll, another place): its own look');
 });
+test('1.95.44 a long talk: ffmpeg can read every formula (96 face zooms, a long face path, 2000 cuts)', () => {
+  // ffmpeg goes one step deeper for every + or - in a row and gives up near 100
+  // (a 24-minute talk with 96 zooms: "Missing ')'", the export failed at 0:10)
+  const deep = (s) => {
+    const st = [0]; let most = 0;
+    for (let i = 0; i < s.length; i++) {
+      const c = s[i], p = s[i - 1];
+      if (c === '(') st.push(0);
+      else if (c === ')') st.pop();
+      else if ((c === '+' || c === '-') && p && /[0-9A-Za-z_)]/.test(p) && !/[0-9.]e$/i.test(s.slice(Math.max(0, i - 2), i))) st[st.length - 1]++;
+      most = Math.max(most, st.reduce((a, b) => a + b, 0) + st.length);
+    }
+    return most;
+  };
+  const zm = [];
+  for (let i = 0; i < 300; i++) zm.push({ start: 10 + i * 4.3, in: 0, out: 3, amt: 1.12, fx: 0.47, fy: 0.42, style: i % 2 ? 'punch' : 'slow' });
+  const zf = E.zoomFilter(zm, 30), worst = Math.max(...zf.split("'").filter((x, i) => i % 2).map(deep));
+  assert.ok(worst < 70, '300 zooms: depth ' + worst);
+  // and a few zooms per filter: ffmpeg reads the formula again on every zoomed frame
+  const pf = zf.split(/,(?=perspective=)/);
+  assert.ok(pf.length >= 50 && pf.every((x) => x.length < 40000), pf.length + ' filters');
+  // zooms that overlap in time stay in one filter (they add up)
+  const two = E.zoomFilter([{ start: 1, in: 0, out: 3, amt: 1.1 }, { start: 2, in: 0, out: 3, amt: 1.2 }, { start: 30, in: 0, out: 2, amt: 1.1 }], 30);
+  assert.strictEqual(two.split(/,(?=perspective=)/).length, 1, 'six or fewer: one filter');
+  const ov = []; for (let i = 0; i < 8; i++) ov.push({ start: i, in: 0, out: 1.5, amt: 1.1 });
+  assert.strictEqual(E.zoomFilter(ov, 30).split(/,(?=perspective=)/).length, 1, 'overlapping: never split');
+  const many = []; for (let i = 0; i < 2000; i++) many.push([i * 2, i * 2 + 1]);
+  assert.ok(deep(E.inAny('t', many)) < 70, '2000 windows: depth ' + deep(E.inAny('t', many)));
+  assert.strictEqual(E.sumX(['a', 'b', 'c']), 'a+b+c', 'short: as before');
+  const s = E.sumX(Array.from({ length: 1000 }, () => '1'));
+  assert.strictEqual(Function('return ' + s)(), 1000, 'the same sum');
+  assert.ok(deep(s) < 70);
+});
 console.log('ALL PASS  (' + passed + ' tests)');
