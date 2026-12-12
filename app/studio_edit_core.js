@@ -3153,7 +3153,9 @@
     if (mb <= own - band + 0.01 || mt >= own) return null;           // the mouth is well above it, or under it
     // 1.95.38: a face that fills the tall frame (a wide video reframed for
     // TikTok): the mouth is below the lowest safe place - over the head then
-    if (tall && mb > low - band + 0.04 && head.length > top.length * 0.6) {
+    // 1.95.46: as soon as the lowest place would touch the lips (it was
+    // 0.04 into them: a reframed 15-minute talk had its captions on the chin)
+    if (tall && mb > low - band - 0.005 && head.length > top.length * 0.6) {
       const y = Math.min(0.3, at(head, 0.5) - 0.01);
       if (y - band >= 0.1) return r3(y);
     }
