@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.50';
+const APP_VERSION = '1.95.51';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.51': {
+    banner: {
+      am: '🔤 ርዕሶች አሁን ወደ DaVinci ይሄዳሉ — የሚታረም ጽሑፍ ሆነው፣ በMP4ው ቦታ፣ መጠንና ቀለም። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '🔤 Titles now go to DaVinci as text you can edit — in the MP4\u2019s place, size and colour — and your license stays the same.',
+    },
+    items: [
+      { am: '🔤 ርዕሶችና የስም መስመሮች በDaVinci የሚታረሙ Text ርዕሶች ሆነው ይገባሉ', en: '🔤 Titles and name lines come into DaVinci as Text titles you can edit' },
+      { am: '📐 ልክ እንደ MP4ው ቦታ፣ መጠን፣ ፊደልና ቀለም — በDaVinci 21 በ9:16 እና 16:9 ተለክቷል', en: '📐 The same place, size, font and colour as in the MP4 — measured in DaVinci 21, 9:16 and 16:9' },
+      { am: '✒️ የርዕሱ ጠርዝ አብሮ ይሄዳል', en: '✒️ The title\u2019s outline comes along' },
+      { am: 'ℹ የርዕሶቹ እንቅስቃሴና ከጀርባቸው ያለው ሳጥን በMP4 ብቻ ይቀራሉ', en: 'ℹ The titles\u2019 animation and the box behind them stay in the MP4' },
+    ],
+  },
   '1.95.50': {
     banner: {
       am: '🔤 ርዕሶች አሁን ወደ CapCut ይሄዳሉ — የሚታረም ጽሑፍ ሆነው፣ በMP4ው ቦታ፣ መጠንና ቀለም። ፈቃድዎ እንደቀድሞው ይቀጥላል።',

@@ -216,4 +216,28 @@ test('1.95.49 B-roll and music go to DaVinci too: own tracks, measured places an
   assert.ok(ui.includes('E.trackedState(st)') && ui.includes('V.dvBox'), 'the Studio sends the pictures and music');
 });
 
+test('1.95.51 titles go to DaVinci as editable Text titles: measured size, place, outline', () => {
+  const E = require('../../app/studio_edit_core.js');
+  const media = { v: { path: 'C:/v.mp4', w: 1080, h: 1920, video: true, dur: 60 } };
+  const st = { clips: [{ id: 'c', m: 'v', in: 0, out: 30 }],
+    txt: [{ id: 'a', preset: 'title', start: 2, in: 0, out: 3, text: 'ሰላም <ለሁላችሁ>', font: 'sans' },
+      { id: 'b', preset: 'lower', start: 6, in: 0, out: 4, text: 'ካሌብ', sub: 'የቪዲዮ ፈጣሪ', font: 'sans' },
+      { id: 'c', tpl: 'studio', start: 12, in: 0, out: 3, text: 'ትልቅ ዜና', bg: 'pill', accent: '#FFD60A', color: '#111111', font: 'sansblack' }] };
+  const plan = E.capcutPlan(st.clips, media, '9:16', [], E.trackedState(st));
+  const x = V.editXml(plan, 't', 30).xml;
+  const titles = x.match(/<title [^>]*>/g) || [];
+  assert.strictEqual(titles.length, plan.titles.length, 'every line a title');
+  assert.ok(/<effect id="e0" name="Basic Title"/.test(x), 'the title DaVinci 21 reads (its own export writes the same)');
+  assert.ok(x.includes('ሰላም &lt;ለሁላችሁ&gt;'), 'the words, escaped');
+  const a = plan.titles.find((t) => t.id === 'a');
+  const sz = Math.round(a.em / 1920 * 1210 * 10) / 10;
+  assert.ok(x.includes('fontSize="' + sz + '" fontFace="Bold" fontColor="1 1 1 1" strokeColor="0 0 0 1" strokeWidth="' + Math.round(2 * a.ow / a.em * sz) + '"'), 'size of the frame height x 1210, an outline (measured)');
+  assert.ok(/<title ref="e0" lane="1" offset="60\/30s" [^>]*name="Amharic title 1">[\s\S]*?position="0 0"/.test(x), 'at 2 s, in the middle');
+  assert.ok(/position="-20\.[0-9]+ -14\.[0-9]+"/.test(x), 'the lower third at the left, low (% of the frame height)');
+  assert.deepStrictEqual(V.dvFont('sansblack'), ['Noto Sans Ethiopic', 'Black']);
+  assert.deepStrictEqual(V.dvFont('menbere'), ['Menbere', 'Bold']);
+  const n = E.sendNote(plan, st, false, V.dvBox);
+  assert.ok(/3 titles \(as text you can edit\)/.test(n.came) && /the box behind titles/.test(n.left), 'the note: titles came, their box stays in the MP4');
+});
+
 console.log('\n' + passed + ' passed');

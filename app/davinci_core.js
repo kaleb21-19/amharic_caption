@@ -142,6 +142,15 @@
     const fullW = o.sw / (c[2] - c[0]), fullH = o.sh / (c[3] - c[1]);
     return { x: o.x + o.sw / 2 - fullW / 2, y: o.y + o.sh / 2 - fullH / 2, w: fullW, h: fullH, fit: false };
   }
+  // 1.95.50: a Studio font id -> [family, face] as DaVinci lists it
+  function dvFont(id) {
+    const k = String(id || 'sans');
+    if (FONTS[k]) return FONTS[k];
+    const m = /^(sans|serif|menbere)(cond)?(black|medium|light|thin)?$/.exec(k);
+    if (!m) return FONTS.sans;
+    const fam = { sans: 'Noto Sans Ethiopic', serif: 'Noto Serif Ethiopic', menbere: 'Menbere' }[m[1]];          // a condensed face: the family's own (DaVinci names it by file)
+    return [fam, m[3] ? m[3][0].toUpperCase() + m[3].slice(1) : 'Bold'];
+  }
   // plan = AmhEdit.capcutPlan(...) -> { xml, sig: clip starts (frames), len (frames), clips }
   function editXml(plan, name, fps) {
     fps = fps || 30;
@@ -153,6 +162,8 @@
     ovs.forEach((o) => { if (!(o.path in idx)) { idx[o.path] = files.length; files.push({ path: o.path, w: o.w, h: o.h, dur: o.dur, audio: o.audio !== false }); } });
     (plan.mus || []).forEach((o) => { if (!(o.path in idx)) { idx[o.path] = files.length; files.push({ path: o.path, dur: o.dur, audio: true, sound: true }); } });
     const res = ['    <format id="r0" name="FFVideoFormatRateUndefined" frameDuration="1/' + fps + 's" width="' + W + '" height="' + H + '"/>'];
+    const titles = (plan.titles || []).filter((x) => String(x.text || '').trim() && x.len > 0);
+    if (titles.length) res.push('    <effect id="e0" name="Basic Title" uid=".../Titles.localized/Bumper:Opener.localized/Basic Title.localized/Basic Title.moti"/>');
     files.forEach((s, i) => {
       const nm = String(s.path).replace(/\\/g, '/').split('/').pop();
       if (!s.sound) res.push('    <format id="f' + i + '" frameDuration="1/' + fps + 's" width="' + s.w + '" height="' + s.h + '"/>');
@@ -233,6 +244,26 @@
         fade.length ? '            <adjust-volume amount="' + db + 'dB">\n' + fade.join('\n') + '\n            </adjust-volume>' : '            <adjust-volume amount="' + db + 'dB"/>',
         '          </asset-clip>'].join('\n'));
     });
+    // 1.95.50: the titles - each line a DaVinci Text title (editable there),
+    // above the pictures. Measured in DaVinci 21: Size = the Studio's em of
+    // the frame HEIGHT x 1210 (9:16 and 16:9 alike), position in % of the
+    // frame height, an outline of w = 2 x outline/em x Size looks like the MP4's
+    const top = ovs.reduce((m, o) => Math.max(m, 1 + o.lane), 0);
+    const tLanes = [];
+    titles.forEach((ti, n) => {
+      const at = fr(ti.at, fps), len = Math.max(1, fr(ti.len, fps));
+      let ln = 0;
+      while ((tLanes[ln] || []).some((q) => at < q[1] && at + len > q[0])) ln++;
+      (tLanes[ln] = tLanes[ln] || []).push([at, at + len]);
+      const f = dvFont(ti.font), size = Math.round(ti.em / H * 1210 * 10) / 10;
+      const col = (hex) => rgb(hex).map((v) => r4(v)).join(' ') + ' 1';
+      const stroke = ti.ow > 0 ? ' strokeColor="' + col(ti.oc || '#000000') + '" strokeWidth="' + Math.max(1, Math.min(20, Math.round(2 * ti.ow / ti.em * size))) + '"' : '';
+      tie(at, ['          <title ref="e0" lane="' + (top + 1 + ln) + '" offset="@OFF@" start="0s" duration="' + rt(len, fps) + '" name="' + xmlEsc('Amharic title ' + (n + 1)) + '">',
+        '            <text><text-style ref="ts' + n + '">' + xmlEsc(String(ti.text).trim()) + '</text-style></text>',
+        '            <text-style-def id="ts' + n + '"><text-style font="' + xmlEsc(f[0]) + '" fontSize="' + size + '" fontFace="' + f[1] + '" fontColor="' + col(ti.color || '#FFFFFF') + '"' + stroke + ' alignment="center"/></text-style-def>',
+        '            <adjust-transform position="' + r4((ti.cx - W / 2) / H * 100) + ' ' + r4((H / 2 - ti.cy) / H * 100) + '" scale="1 1" anchor="0 0"/>',
+        '          </title>'].join('\n'));
+    });
     kids.forEach((k, i) => {
       if (!k.length) return;
       const s = spine[i], end = s.lastIndexOf('\n        </');
@@ -278,7 +309,7 @@
   }
 
   const SCRIPT_NAME = 'Amharic Captions.lua';
-  const api = { FONTS, STYLE_SIZE, DV_PER, luaStr, rgb, plain, lookFor, dataLua, editXml, editMark, dvPlace, dvBox, fileUrl, withData, scriptsDir, resolveHome, SCRIPT_NAME };
+  const api = { FONTS, STYLE_SIZE, DV_PER, luaStr, rgb, plain, lookFor, dataLua, editXml, dvFont, editMark, dvPlace, dvBox, fileUrl, withData, scriptsDir, resolveHome, SCRIPT_NAME };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AmhDaVinci = api;
 })(typeof window !== 'undefined' ? window : this);
