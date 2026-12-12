@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.47';
+const APP_VERSION = '1.95.48';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.48': {
+    banner: {
+      am: '🎞️ «ወደ DaVinci» አሁን ኤዲቱን ራሱን ይልካል፦ 9:16፣ ቁርጦቹ፣ ፍጥነት፣ ፊትን መከተልና ማጉላት። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '🎞️ Send to DaVinci now sends your edit itself: the 9:16 frame, the cuts, speed, face-follow and zooms — and your license stays the same.',
+    },
+    items: [
+      { am: '🎞️ ኤዲትዎ በDaVinci ውስጥ እንደ አዲስ Timeline ይገባል (በፊት ያልተቆረጠው ሙሉ ቪዲዮ ነበር)', en: '🎞️ Your edit comes into DaVinci as its own timeline (it used to be the whole uncut video)' },
+      { am: '🎯 ፊትን መከተልና ማጉላት እንደ DaVinci keyframe — ማረም ይቻላል', en: '🎯 Face-follow and zooms come in as DaVinci keyframes you can change' },
+      { am: '🔤 ካፕሽኖቹ በDaVinci ውስጥ ልክ እንደ MP4ዎ መጠን፣ ቦታና ጥቁር ጠርዝ (በፊት ትንሽ፣ ጠርዛቸውም ቀይ ነበር)', en: '🔤 Captions in DaVinci have the size, place and black outline of your MP4 (they were small, with a red outline)' },
+      { am: '🧹 የDaVinci ካርድ አጭር ሆኗል — የሚከተሉት አንድ መስመር ብቻ', en: '🧹 A shorter DaVinci card — one line to follow' },
+    ],
+  },
   '1.95.47': {
     banner: {
       am: '✂️ «ወደ CapCut» አሁን ኤዲቱን ራሱን ይልካል፦ 9:16፣ ቁርጦቹ፣ ፊትን መከተልና ማጉላት። ፈቃድዎ እንደቀድሞው ይቀጥላል።',

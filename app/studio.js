@@ -608,18 +608,14 @@
     edNote.textContent = '';
     const name = ed === 'capcut' ? 'CapCut' : 'DaVinci';
     edNote.appendChild(el('summary', '', (ed === 'capcut' ? '✂️ ' : '🎞️ ') + tx('በ' + name + ' ውስጥ የሚደርሰው ምንድን ነው?', 'What reaches ' + name + '?')));
-    edNote.appendChild(el('div', '', '✓ ' + (ed === 'capcut'
-      ? tx('ኤዲቱ (ቅርጹ፣ ቁርጦቹ፣ ፊትን መከተል፣ ማጉላት) እና ካፕሽኖቹ በስታይሉ — እያንዳንዱ ካፕሽን የሚታረም ጽሑፍ ነው።',
-        'Your edit (frame, cuts, face-follow, zooms) and the captions in their style — every caption is a text you can edit.')
-      : tx('ፎንት · መጠን · ቀለም · ጠርዝ ወይም ሳጥን · ቦታ — እያንዳንዱ ካፕሽን የሚታረም ጽሑፍ ነው።',
-        'Font · size · colour · outline or box · place — every caption is a text you can edit.'))));
-    edNote.appendChild(el('div', 'st-sub', ed === 'capcut'
-      ? tx('በMP4 ብቻ፦ የቃላት እንቅስቃሴ (Bounce፣ Karaoke…)፣ B-roll፣ ርዕሶች፣ ሙዚቃ።',
-        'In the MP4 only: the word movement (Bounce, Karaoke…), B-roll, titles, music.')
-      : tx('እንቅስቃሴው (Bounce፣ Karaoke…) በMP4 ብቻ ነው።', 'The movement (Bounce, Karaoke…) is in the MP4 only.')));
+    // 1.95.48: DaVinci gets the edit too (as CapCut since 1.95.47)
+    edNote.appendChild(el('div', '', '✓ ' + tx('ኤዲቱ (ቅርጹ፣ ቁርጦቹ፣ ፍጥነት፣ ፊትን መከተል፣ ማጉላት) እና ካፕሽኖቹ በስታይሉ — እያንዳንዱ ካፕሽን የሚታረም ጽሑፍ ነው።',
+      'Your edit (frame, cuts, speed, face-follow, zooms) and the captions in their style — every caption is a text you can edit.')));
+    edNote.appendChild(el('div', 'st-sub', tx('በMP4 ብቻ፦ የቃላት እንቅስቃሴ (Bounce፣ Karaoke…)፣ B-roll፣ ርዕሶች፣ ሙዚቃ።',
+      'In the MP4 only: the word movement (Bounce, Karaoke…), B-roll, titles, music.')));
     sendB.textContent = ed === 'capcut' ? '✂️ ' + tx('ወደ CapCut ላክ', 'Send to CapCut') : '🎞️ ' + tx('ወደ DaVinci ላክ', 'Send to DaVinci');
     sendB.title = ed === 'capcut' ? tx('ካፕሽኖቹ በስታይሉ፣ እንደሚታረሙ ጽሑፎች በCapCut ፕሮጀክት ውስጥ', 'The captions, styled, as editable texts in a CapCut project')
-      : tx('ካፕሽኖቹ በስታይሉ፣ እንደሚታረሙ Text+ በDaVinci Timelineዎ ላይ', 'The captions, styled, as editable Text+ on your DaVinci timeline');
+      : tx('ኤዲቱ እንደ DaVinci Timeline፣ ካፕሽኖቹ በስታይሉ እንደሚታረሙ Text+', 'Your edit as a DaVinci timeline, the captions styled as editable Text+');
   }
   function syncHead() {
     const cues = (typeof reviewCues !== 'undefined' && reviewCues) || [];
@@ -982,8 +978,8 @@
       pickBox.appendChild(line);
       if (now === 'premiere') pickBox.appendChild(el('div', 'st-sub', tx('በPremiere ውስጥ፦ Window → Extensions → Amharic Captions Pro — ካፕሽኖቹ በቀጥታ ታይምላይኑ ላይ ይገባሉ።',
         'In Premiere: Window → Extensions → Amharic Captions Pro — the captions go straight onto the timeline.')));
-      if (now === 'davinci') pickBox.appendChild(el('div', 'st-sub', tx('ለDaVinci፦ ⬆ ይላኩ → DaVinci — ካፕሽኖቹ በስታይሉ፣ እንደሚታረሙ Text+ በTimelineዎ ላይ ይገባሉ።',
-        'For DaVinci: ⬆ Export → DaVinci — the captions go on your timeline, styled, as editable Text+.')));
+      if (now === 'davinci') pickBox.appendChild(el('div', 'st-sub', tx('ለDaVinci፦ ⬆ ይላኩ → DaVinci — ኤዲቱ እንደ Timeline፣ ካፕሽኖቹ በስታይሉ እንደሚታረሙ Text+ ይገባሉ።',
+        'For DaVinci: ⬆ Export → DaVinci — your edit comes in as a timeline, the captions styled as editable Text+.')));
       document.documentElement.classList.toggle('amh-ed-capcut', now === 'capcut');
       if (typeof syncSend === 'function') syncSend();
       if (!listProjects().length) renderRecent();

@@ -8,6 +8,9 @@
  * small Lua table; the script builds them as Text+ titles over the timeline.
  * Times stay in each video FILE's seconds: the script finds every piece of
  * the video on the timeline and places the captions of that part.
+ * 1.95.48: with a Studio edit, the EDIT goes too - an FCPXML timeline (frame,
+ * cuts, speeds, face-follow and zooms as keyframes) the script imports, and
+ * the captions at the edit's own seconds.
  */
 (function (root) {
   'use strict';
@@ -19,6 +22,14 @@
     jiret: ['Ethiopia Jiret', 'Regular'], hibur: ['Hibur Mono', 'Regular'], gothic: ['Ethiopic Yigezu Bisrat Gothic', 'Regular'],
   };
   const SIZES = { s: 0.8, m: 1, l: 1.2, xl: 1.45 };
+  // 1.95.48: the style's own caption size, [tall, wide] of the frame height
+  // (the same numbers CapCut uses: measured from amh_styles.build), and what a
+  // Text+ needs for it (measured in DaVinci 21 against the Studio's MP4)
+  const STYLE_SIZE = { glide: [0.0729, 0.0657], spotlight: [0.0703, 0.062], bounce: [0.0729, 0.0657], karaoke: [0.0651, 0.0602],
+    fill: [0.0651, 0.0602], highlight: [0.0729, 0.0657], bold: [0.0755, 0.0676], podcast: [0.0521, 0.05], reveal: [0.0651, 0.0602],
+    typewriter: [0.0599, 0.0556], pop: [0.0938, 0.0852], word: [0.1104, 0.0954], impact: [0.0911, 0.0824], neon: [0.0703, 0.0639],
+    retro: [0.0781, 0.0704], habesha: [0.0781, 0.0704], cinema: [0.0521, 0.0444], clean: [0.0599, 0.05] };
+  const DV_PER = 1.25;
 
   // a Lua string literal (any text: quotes, backslashes, new lines, Amharic)
   function luaStr(s) {
@@ -47,19 +58,22 @@
     // 1.94.18: the Customize box colour must reach DaVinci; without one the
     // Lua script keeps its old black box.
     const boxColor = o.color && /^#?[0-9a-f]{6}$/i.test(String(o.color)) ? rgb(o.color) : null;
-    return { font: f[0], style: f[1], k: Math.round(k * 100) / 100, color: rgb(o.text || '#FFFFFF'), boxColor,
+    const ss = STYLE_SIZE[style] || [0.07, 0.064];
+    const ems = ss.map((v) => Math.round(v * k * 10000) / 10000);
+    return { font: f[0], style: f[1], k: Math.round(k * 100) / 100, ems, dv: DV_PER, color: rgb(o.text || '#FFFFFF'), boxColor,
       pos: ['bottom', 'middle', 'top', 'safe'].indexOf(o.pos) >= 0 ? o.pos : 'bottom', y, box: !!o.box, outline: !o.box,
       lines: Number(o.lines) === 2 ? 2 : 1 };
   }
 
   // the captions file: items = [{ path, cues: [{ start, end, text }] }] (file seconds)
-  function dataLua(items, look, lang) {
+  function dataLua(items, look, lang, edit) {
     const L = look || {};
     const out = ['-- Amharic Captions Studio: captions for DaVinci Resolve (made ' + new Date().toISOString().slice(0, 10) + ')', 'return {',
       '  version = 1, lang = ' + luaStr(lang === 'en' ? 'en' : 'am') + ',',
       '  look = { font = ' + luaStr(L.font || 'Noto Sans Ethiopic') + ', style = ' + luaStr(L.style || 'Bold') + ', k = ' + num(L.k || 1) +
         ', color = { ' + (L.color || [1, 1, 1]).map(num).join(', ') + ' }, pos = ' + luaStr(L.pos || 'bottom') +
         (L.lines === 2 ? ', lines = 2' : '') +
+        (L.ems ? ', ems = { ' + L.ems.map(String).join(', ') + ' }, dv = ' + num(L.dv || 1) : '') +
         (typeof L.y === 'number' ? ', y = ' + num(L.y) : '') +
         (L.boxColor ? ', boxColor = { ' + L.boxColor.map(num).join(', ') + ' }' : '') +
         ', box = ' + (L.box ? 'true' : 'false') + ', outline = ' + (L.outline === false ? 'false' : 'true') + ' },',
@@ -74,8 +88,106 @@
       out.push('    } },');
       n += cues.length;
     });
-    out.push('  },', '}', '');
-    return { text: out.join('\n'), cues: n };
+    out.push('  },');
+    // 1.95.48: the Studio edit - the timeline file, its name, where its clips
+    // start (frames: the script knows its own timeline by them) and the
+    // captions in the edit's seconds
+    let en = 0;
+    if (edit && edit.file && edit.cues && edit.cues.length) {
+      out.push('  edit = { file = ' + luaStr(String(edit.file).replace(/\\/g, '/')) + ', name = ' + luaStr(edit.name) +
+        ', fps = ' + num(edit.fps) + ', len = ' + Math.round(edit.len) + ', sig = { ' + edit.sig.join(', ') + ' }, cues = {');
+      edit.cues.forEach((c) => { const t = plain(c.text); if (t && c.end > c.start) { out.push('    { ' + num(c.start) + ', ' + num(c.end) + ', ' + luaStr(t) + ' },'); en++; } });
+      out.push('  } },');
+    }
+    out.push('}', '');
+    return { text: out.join('\n'), cues: edit && en ? en : n };
+  }
+
+  // ── 1.95.48: the Studio edit as a DaVinci timeline (FCPXML 1.9) ─────────
+  // Measured in DaVinci 21: a time must be a fraction ("605/2s"; "302.5s" is
+  // read as 0 and a keyframe lands at the clip's start), x is in % of the
+  // frame HEIGHT, y (up) in % of a 16:9 frame as wide as ours (DaVinci moves a
+  // tall picture only W*9/16/H of its "Position Y": 0.32 on 9:16, 0.45 on
+  // 4:5, 0.56 on 1:1, 1 on 16:9), scale 1 = the picture fits the frame, a
+  // keyframe's time = the clip's start + seconds on the timeline (also on a
+  // sped-up clip), and a speed is a timeMap (DaVinci makes it a compound clip).
+  const xmlEsc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const fr = (s, fps) => Math.round(Number(s) * fps);
+  const rt = (f, fps) => (f ? f + '/' + fps + 's' : '0s');
+  function fileUrl(p) {
+    let s = String(p || '').replace(/\\/g, '/');
+    if (!s.startsWith('/')) s = '/' + s;
+    return 'file://' + s.split('/').map((x) => encodeURIComponent(x)).join('/').replace(/^\/([A-Za-z])%3A/, '/$1:');
+  }
+  const r4 = (n) => Math.round(n * 10000) / 10000 || 0;
+  // where a clip's picture is: kf entry [t, sw, sh, x, y] (canvas pixels) -> DaVinci
+  function dvPlace(s, q, W, H) {
+    const fit = Math.min(W / s.w, H / s.h);
+    return { sx: r4(q[1] / (s.w * fit)), sy: r4(q[2] / (s.h * fit)),
+      px: r4((q[3] + q[1] / 2 - W / 2) / H * 100), py: r4(-(q[4] + q[2] / 2 - H / 2) / (W * 9 / 16) * 100) };
+  }
+  // plan = AmhEdit.capcutPlan(...) -> { xml, sig: clip starts (frames), len (frames), clips }
+  function editXml(plan, name, fps) {
+    fps = fps || 30;
+    const W = plan.W, H = plan.H, files = [], idx = {};
+    (plan.segs || []).forEach((s) => { if (!(s.path in idx)) { idx[s.path] = files.length; files.push(s); } });
+    const res = ['    <format id="r0" name="FFVideoFormatRateUndefined" frameDuration="1/' + fps + 's" width="' + W + '" height="' + H + '"/>'];
+    files.forEach((s, i) => {
+      const nm = String(s.path).replace(/\\/g, '/').split('/').pop();
+      res.push('    <format id="f' + i + '" frameDuration="1/' + fps + 's" width="' + s.w + '" height="' + s.h + '"/>');
+      res.push('    <asset id="a' + i + '" name="' + xmlEsc(nm) + '" start="0s" duration="' + rt(Math.max(1, fr(s.dur || 0, fps)), fps) +
+        '" hasVideo="1" hasAudio="' + (s.audio ? 1 : 0) + '" format="f' + i + '"' + (s.audio ? ' audioSources="1" audioChannels="2"' : '') + '>');
+      res.push('      <media-rep kind="original-media" src="' + xmlEsc(fileUrl(s.path)) + '"/>');
+      res.push('    </asset>');
+    });
+    const spine = [], sig = [];
+    let t = 0;
+    (plan.segs || []).forEach((s, n) => {
+      let at = fr(s.at, fps);
+      const len = Math.max(1, fr(s.len, fps));
+      if (at > t) spine.push('        <gap name="Gap" offset="' + rt(t, fps) + '" duration="' + rt(at - t, fps) + '"/>');
+      if (at < t) at = t;
+      const st = fr(s.in, fps), k = Number(s.speed) || 1;
+      const p = ['        <asset-clip ref="a' + idx[s.path] + '" offset="' + rt(at, fps) + '" start="' + rt(st, fps) + '" duration="' + rt(len, fps) +
+        '" name="' + xmlEsc('Clip ' + (n + 1)) + '" format="f' + idx[s.path] + '" tcFormat="NDF">'];
+      if (Math.abs(k - 1) > 0.001) {
+        p.push('          <timeMap>', '            <timept time="' + rt(st, fps) + '" value="' + rt(st, fps) + '" interp="linear"/>',
+          '            <timept time="' + rt(st + len, fps) + '" value="' + rt(st + Math.round(len * k), fps) + '" interp="linear"/>', '          </timeMap>');
+      }
+      p.push('          <adjust-conform type="fit"/>');
+      const kf = (s.kf && s.kf.length ? s.kf : [[0, s.w, s.h, 0, 0]]).map((q) => [q, dvPlace(s, q, W, H)]);
+      const a0 = kf[0][1];
+      if (kf.length < 2) {
+        p.push('          <adjust-transform position="' + a0.px + ' ' + a0.py + '" scale="' + a0.sx + ' ' + a0.sy + '" anchor="0 0"/>');
+      } else {
+        const keys = [], seen = {};
+        kf.forEach(([q, a]) => { const f = st + Math.max(0, Math.min(len, fr(q[0], fps))); if (!seen[f]) { seen[f] = 1; keys.push([f, a]); } });
+        p.push('          <adjust-transform position="' + a0.px + ' ' + a0.py + '" scale="' + a0.sx + ' ' + a0.sy + '" anchor="0 0">');
+        [['position', (a) => a.px + ' ' + a.py], ['scale', (a) => a.sx + ' ' + a.sy]].forEach(([nm, v]) => {
+          p.push('            <param name="' + nm + '">', '              <keyframeAnimation>');
+          keys.forEach(([f, a]) => p.push('                <keyframe time="' + rt(f, fps) + '" value="' + v(a) + '" curve="linear"/>'));
+          p.push('              </keyframeAnimation>', '            </param>');
+        });
+        p.push('          </adjust-transform>');
+      }
+      const vol = Number(s.volume);
+      if (s.audio && isFinite(vol) && Math.abs(vol - 1) > 0.01) p.push('          <adjust-volume amount="' + (vol > 0.0001 ? (20 * Math.log10(vol)).toFixed(1) : '-96') + 'dB"/>');
+      p.push('        </asset-clip>');
+      spine.push(p.join('\n'));
+      sig.push(at);
+      t = at + len;
+    });
+    const xml = ['<?xml version="1.0" encoding="UTF-8"?>', '<!DOCTYPE fcpxml>', '<fcpxml version="1.9">', '  <resources>', res.join('\n'), '  </resources>',
+      '  <library>', '    <event name="Amharic Captions">', '      <project name="' + xmlEsc(name) + '">',
+      '        <sequence format="r0" duration="' + rt(t, fps) + '" tcStart="0s" tcFormat="NDF">', '          <spine>',
+      spine.join('\n'), '          </spine>', '        </sequence>', '      </project>', '    </event>', '  </library>', '</fcpxml>', ''].join('\n');
+    return { xml, sig, len: t, clips: sig.length };
+  }
+  // a short mark of one edit (its timeline's name changes when the edit does)
+  function editMark(s) {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return ((h >>> 0) % 1679616).toString(36).padStart(4, '0');
   }
 
   // the installed script = ours with the captions file's place written in
@@ -104,7 +216,7 @@
   }
 
   const SCRIPT_NAME = 'Amharic Captions.lua';
-  const api = { FONTS, luaStr, rgb, plain, lookFor, dataLua, withData, scriptsDir, resolveHome, SCRIPT_NAME };
+  const api = { FONTS, STYLE_SIZE, DV_PER, luaStr, rgb, plain, lookFor, dataLua, editXml, editMark, dvPlace, fileUrl, withData, scriptsDir, resolveHome, SCRIPT_NAME };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AmhDaVinci = api;
 })(typeof window !== 'undefined' ? window : this);
