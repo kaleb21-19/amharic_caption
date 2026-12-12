@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.44';
+const APP_VERSION = '1.95.45';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.45': {
+    banner: {
+      am: '⚡ ረጅም ቪዲዮዎች በእጥፍ ፍጥነት ይወጣሉ፣ ኮምፒውተሩንም አያጨናንቁም። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⚡ Long videos export twice as fast and no longer fill up your computer — and your license stays the same.',
+    },
+    items: [
+      { am: '⚡ የ22 ደቂቃ ቪዲዮ፦ ከ4½ ደቂቃ ወደ 2½ ደቂቃ', en: '⚡ A 22-minute video: from 4½ minutes down to 2½' },
+      { am: '🧠 ሜሞሪ፦ ከ7 GB ወደ 1.5 ገደማ — 8 GB ያለው ላፕቶፕም ይችላል', en: '🧠 Memory: from 7 GB down to about 1.5 — an 8 GB laptop can do it' },
+      { am: '🔊 ድምጹ ሲለካ ምስሉ በዚያው ጊዜ ይሠራል', en: '🔊 The picture is made while the sound is being measured' },
+      { am: '✕ «አቁም» ሁሉንም በአንድ ጊዜ ያቆማል', en: '✕ Stop ends every part at once' },
+    ],
+  },
   '1.95.44': {
     banner: {
       am: '🎬 ረጅም ቪዲዮዎች (20+ ደቂቃ) ከ«ፕሮ አድርግ» በኋላ አሁን ይሠራሉ — በፍጥነትም። ፈቃድዎ እንደቀድሞው ይቀጥላል።',

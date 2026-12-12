@@ -3442,13 +3442,33 @@
     });
     parts.push('color=c=black:s=' + W + 'x' + H + ':r=' + fps + ':d=' + len.toFixed(5) + ',format=yuv420p[' + tag + 'b]');
     let base = tag + 'b', no = 0;
+    // a file's frames, picked and put at their place in the edit
+    const pick = (segs) => {
+      const g0 = segs[0], k = g0.k, first = Math.min.apply(null, segs.map((g) => g.from)), pad = first < 0 ? -first : 0;
+      const nums = segs.map((g) => [g.from + pad, g.from + pad + g.n - 1]);
+      return '[' + g0.vm.idx + ':v]' + (g0.vm.ss ? 'setpts=(PTS+' + g0.vm.ss + '/TB)' + (k === 1 ? '' : '/' + r3(k)) + ',' : k === 1 ? '' : 'setpts=PTS/' + r3(k) + ',') + 'fps=' + fps + ':start_time=' + (g0.skip ? (g0.skip / fps).toFixed(6) : 0) + ',tpad=' + (pad ? 'start_mode=clone:start=' + pad + ':' : '') + 'stop_mode=clone:stop_duration=3,trim=end_frame=' + (nums[nums.length - 1][1] + 1) +
+        ",select='" + inAny('n', nums) + "',setpts='" + placeExpr(segs) + '/' + fps + "/TB'" + picFilter(g0.vm, g0.pc);
+    };
+    // 1.95.45: lanes of the same file at the same speed (the "hide the jump"
+    // punch-ins of Clean up) are read ONCE and split: two picks of one file
+    // made ffmpeg keep up to half a minute of frames while one lane waited for
+    // its next shot - 6 GB of memory for a 24-minute talk
+    const feed = {}, same = {};
+    L2.forEach((ln, li) => { const g = ln.segs[0], sk = [g.vm.idx, g.k, g.skip, picFilter(g.vm, g.pc)].join('|'); (same[sk] = same[sk] || []).push(li); });
+    Object.keys(same).forEach((sk) => {
+      const ids = same[sk];
+      if (ids.length < 2) return;
+      const all = [].concat.apply([], ids.map((li) => L2[li].segs)).sort((a, b) => a.to - b.to);
+      if (!all.every((g, i) => !i || all[i - 1].from + all[i - 1].n <= g.from)) return;      // not forward in the file: each on its own
+      const t = tag + 'u' + ids[0];
+      parts.push(pick(all) + ',split=' + ids.length + ids.map((li, j) => '[' + t + 's' + j + ']').join(''));
+      ids.forEach((li, j) => { feed[li] = '[' + t + 's' + j + ']null'; });
+    });
     L2.forEach((ln, li) => {
-      const g0 = ln.segs[0], k = g0.k, first = Math.min.apply(null, ln.segs.map((g) => g.from)), pad = first < 0 ? -first : 0;
-      const nums = ln.segs.map((g) => [g.from + pad, g.from + pad + g.n - 1]);
+      const g0 = ln.segs[0], k = g0.k;
       const on = ln.segs.reduce((x, g) => x + g.n, 0) === total ? '' : ":enable='" + inAny('n', ln.segs.map((g) => [g.to, g.to + g.n - 1])) + "'";
       const p = placement(g0.vm, g0.pc, W, H), t = tag + 'l' + li;
-      const src = '[' + g0.vm.idx + ':v]' + (g0.vm.ss ? 'setpts=(PTS+' + g0.vm.ss + '/TB)' + (k === 1 ? '' : '/' + r3(k)) + ',' : k === 1 ? '' : 'setpts=PTS/' + r3(k) + ',') + 'fps=' + fps + ':start_time=' + (g0.skip ? (g0.skip / fps).toFixed(6) : 0) + ',tpad=' + (pad ? 'start_mode=clone:start=' + pad + ':' : '') + 'stop_mode=clone:stop_duration=3,trim=end_frame=' + (nums[nums.length - 1][1] + 1) +
-        ",select='" + inAny('n', nums) + "',setpts='" + placeExpr(ln.segs) + '/' + fps + "/TB'" + picFilter(g0.vm, g0.pc);
+      const src = feed[li] || pick(ln.segs);
       const lay = (what, x, y) => { const nx = tag + 'o' + (no++); parts.push('[' + base + '][' + what + ']overlay=' + x + ':' + y + on + ':eof_action=pass[' + nx + ']'); base = nx; };
       let x = p.x, y = p.y;
       if (ln.key.split('|')[4] === 'face') {
@@ -3525,12 +3545,33 @@
       L.forEach((c, i) => { if (f(c.s) < b && f(c.e) > a) seen[look[i]] = 1; });
       return n(ovs) + 1.5 * n(trs) + Math.max(0, Object.keys(seen).length - 2);
     };
-    if (load(0, FT) <= 8) return null;
+    // 1.95.45: a long edit in sections too, even a light one - they are made
+    // a few at a time (one ffmpeg keeps only a part of the processor busy)
+    const heavy = load(0, FT) > 8;
+    if (!heavy && FT < 150 * fps) return null;
     const at = {};
     L.forEach((c) => { at[f(c.s)] = 1; });
     trs.concat(ovs).forEach((w) => { at[w[0]] = 1; at[w[1]] = 1; });
     for (let t = 10 * fps; t < FT; t += 10 * fps) at[t] = 1;
     const marks = Object.keys(at).map(Number).filter((x) => x > fps && x < FT - fps && !trs.some((w) => x > w[0] && x < w[1])).sort((x, y) => x - y).concat([FT]);
+    if (!heavy) {
+      // about 100 s each, cut at the closest clip start (or 10-second mark)
+      const k = Math.max(2, Math.min(16, Math.round(FT / (100 * fps)))), cuts = [];
+      const starts = {};
+      L.forEach((c) => { starts[f(c.s)] = 1; });
+      for (let j = 1; j < k; j++) {
+        const want = FT * j / k;
+        let b = null;
+        const near = (list) => list.forEach((x) => { if (x < FT && (b === null || Math.abs(x - want) < Math.abs(b - want))) b = x; });
+        near(marks.filter((x) => starts[x] && Math.abs(x - want) < 20 * fps));
+        if (b === null) near(marks);
+        if (b !== null && cuts.indexOf(b) < 0) cuts.push(b);
+      }
+      const secs = [];
+      let a0 = 0;
+      cuts.sort((x, y) => x - y).concat([FT]).forEach((b) => { if (b - a0 >= fps || b === FT) { secs.push([a0, b]); a0 = b; } });
+      return secs.length > 1 ? secs : null;
+    }
     const out = [];
     let a = 0;
     while (a < FT) {

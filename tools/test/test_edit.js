@@ -1112,8 +1112,17 @@ test('1.95.25 many cuts: the export reads each file once, however many cuts ther
 test('1.95.26 heavy edits: exported in sections that fit together, each opening only what it shows', () => {
   const media = { a: { idx: 0, w: 1920, h: 1080, video: true, audio: true, dur: 4000 }, b: { idx: 1, w: 1920, h: 1080, video: true, audio: true, dur: 4000 }, p: { idx: 2, w: 1600, h: 1200, video: true, image: true } };
   const one = [{ id: 'x', m: 'a', in: 0, out: 600 }];
-  assert.strictEqual(E.exportPlan(one, [], 30, media), null, 'a light edit stays one pass');
-  assert.strictEqual(E.exportPlan(Array.from({ length: 300 }, (_, i) => ({ id: 'c' + i, m: 'a', in: i * 3, out: i * 3 + 2 })), [], 30, media), null);
+  assert.strictEqual(E.exportPlan([{ id: 'x', m: 'a', in: 0, out: 120 }], [], 30, media), null, 'a short light edit stays one pass');
+  assert.strictEqual(E.exportPlan(Array.from({ length: 60 }, (_, i) => ({ id: 'c' + i, m: 'a', in: i * 3, out: i * 3 + 2 })), [], 30, media), null);
+  // 1.95.45: a long light edit in ~100 s sections (made a few at a time), cut at clip starts
+  const talk = Array.from({ length: 300 }, (_, i) => ({ id: 'c' + i, m: 'a', in: i * 5, out: i * 5 + 4.5 }));
+  [[one, 6], [talk, 13]].forEach(([c, n]) => {
+    const pl = E.exportPlan(c, [], 30, media), FT = Math.round(E.total(c) * 30);
+    assert.ok(pl && Math.abs(pl.length - n) <= 1, String(pl && pl.length));
+    assert.strictEqual(pl[0][0], 0); assert.strictEqual(pl[pl.length - 1][1], FT);
+    pl.forEach((w, i) => { if (i) assert.strictEqual(w[0], pl[i - 1][1]); assert.ok(w[1] - w[0] > 60 * 30 && w[1] - w[0] < 150 * 30, 'about 100 s'); });
+    if (c === talk) pl.slice(1).forEach((w) => assert.ok(E.layout(c).some((x) => Math.round(x.s * 30) === w[0]), 'at a clip start'));
+  });
   const ovl = Array.from({ length: 60 }, (_, i) => ({ id: 'o' + i, m: i % 2 ? 'p' : 'b', in: 0, out: 4, start: i * 10 + 3, volume: 0 }));
   const trs = Array.from({ length: 60 }, (_, i) => ({ id: 't' + i, m: i % 2 ? 'a' : 'b', in: i * 10 + 1, out: i * 10 + 11, tr: i ? { type: 'fade', d: 0.5 } : null }));
   [[one, ovl], [trs, []], [trs, ovl]].forEach(([c, o]) => {
@@ -1437,5 +1446,23 @@ test('1.95.44 a long talk: ffmpeg can read every formula (96 face zooms, a long 
   const s = E.sumX(Array.from({ length: 1000 }, () => '1'));
   assert.strictEqual(Function('return ' + s)(), 1000, 'the same sum');
   assert.ok(deep(s) < 70);
+});
+test('1.95.45 Clean up with hidden jumps: the one file is read once and split (no 6 GB of waiting frames)', () => {
+  const media = { a: { idx: 0, w: 576, h: 1024, video: true, audio: true, dur: 4000 }, b: { idx: 1, w: 576, h: 1024, video: true, audio: true, dur: 4000 } };
+  // a long talk after Clean up: every other clip pushed in (scale 1.12)
+  const talk = Array.from({ length: 180 }, (_, i) => Object.assign({ id: 'c' + i, m: 'a', in: i * 8, out: i * 8 + 7.5 }, i % 2 ? { scale: 1.12, x: 0.002, y: -0.013 } : {}));
+  const g = E.editGraph(talk, media, '9:16', 30, [], { only: 'v', res: 720, many: true }).graph;
+  assert.strictEqual((g.match(/\[0:v\]/g) || []).length, 1, 'the file is picked once');
+  assert.ok(/split=2/.test(g), 'and split into the two sizes');
+  assert.strictEqual((g.match(/overlay=/g) || []).length, 2);
+  // two files: each picked on its own, as before
+  const two = talk.slice(0, 20).map((c, i) => ({ id: c.id, m: i < 10 ? 'a' : 'b', in: c.in, out: c.out }));
+  const g2 = E.editGraph(two, media, '9:16', 30, [], { only: 'v', res: 720, many: true }).graph;
+  assert.ok(!/split=/.test(g2) && /\[0:v\]/.test(g2) && /\[1:v\]/.test(g2));
+  // a section of the long talk too
+  const pl = E.exportPlan(talk, [], 30, media);
+  assert.ok(pl && pl.length > 5);
+  const gs = E.editGraph(talk, media, '9:16', 30, [], { only: 'v', res: 720, win: pl[3] }).graph;
+  assert.strictEqual((gs.match(/\[0:v\]/g) || []).length, 1);
 });
 console.log('ALL PASS  (' + passed + ' tests)');
