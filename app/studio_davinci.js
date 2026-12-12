@@ -9,6 +9,9 @@
  * every other track locked, and checks nothing of the editor's moved.
  * "Decompose in Place" then makes every caption its own Text+.
  * Nothing of DaVinci's own is changed: one file in its Scripts folder.
+ * 1.95.48: with a Studio edit, the edit itself goes too (davinci/edit.fcpxml:
+ * frame, cuts, speeds, face-follow, zooms) - the script imports it as its own
+ * timeline and puts the captions at the edit's seconds.
  */
 (function () {
   'use strict';
@@ -57,7 +60,24 @@
     const style = typeof STYLE !== 'undefined' ? STYLE : 'plain';
     const o = typeof styleOpts === 'function' ? styleOpts(style) : {};
     const look = V.lookFor(style, o, window.__amhSubs && window.__amhSubs.state().capY);
-    const data = V.dataLua(items(videoPath), look, typeof AMH_LANG !== 'undefined' ? AMH_LANG : 'am');
+    // 🎞️ 1.95.48: the EDIT goes to DaVinci too (it came in as the raw, uncut
+    // video in its own shape - the 9:16 frame, the cuts and the zooms lost)
+    const ed = window.__amhEditor, E = window.AmhEdit;
+    const st = ed && ed.state ? ed.state() : null;
+    const plan = st && st.built && E && E.capcutPlan ? E.capcutPlan(st.clips, st.media, st.fmt, st.zm) : null;
+    const its = items(videoPath);
+    let edit = null, xml = '';
+    if (plan && plan.segs.length) {
+      const chosen = window.__amhAppChosen && window.__amhAppChosen();
+      const base = String((chosen && chosen.name) || path.basename(videoPath)).replace(/\.[^.]+$/, '');
+      const name = base + ' · Studio ' + V.editMark(V.editXml(plan, base, 30).xml);
+      const x = V.editXml(plan, name, 30);
+      xml = x.xml;
+      // the captions as the Studio holds them = the edit's own seconds
+      const cues = ((typeof reviewCues !== 'undefined' && reviewCues) || []).filter((c) => c.end > c.start && c.start < x.len / 30);
+      edit = { file: path.join(path.dirname(dataFile()), 'edit.fcpxml'), name, fps: 30, len: x.len, sig: x.sig, cues };
+    }
+    const data = V.dataLua(its, look, typeof AMH_LANG !== 'undefined' ? AMH_LANG : 'am', edit);
     if (!data.cues) { say(tx('የሚላክ ካፕሽን የለም።', 'There are no captions to send.'), 'st-warn'); return; }
     const wait = say('⏳ ' + tx('እየተዘጋጀ ነው…', 'Getting it ready…'));
     // the fonts on this PC first, so DaVinci can draw them
@@ -68,6 +88,7 @@
       const df = dataFile();
       if (!fs.existsSync(path.dirname(df))) fs.mkdirSync(path.dirname(df), { recursive: true });
       fs.writeFileSync(df, data.text, { encoding: 'utf8' });
+      if (edit) fs.writeFileSync(edit.file, xml, { encoding: 'utf8' });
       const dir = scriptsDir();
       if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(path.join(dir, V.SCRIPT_NAME), V.withData(src, df), { encoding: 'utf8' });
@@ -77,27 +98,29 @@
       return;
     }
     wait.remove();
-    say('✓ ' + data.cues + ' ' + tx('ካፕሽኖች ለDaVinci ተዘጋጅተዋል።', 'captions are ready for DaVinci.'), 'st-ok');
+    if (edit) {
+      say('✓ ' + tx('«' + edit.name + '» ለDaVinci ዝግጁ ነው — ' + st.fmt + '፣ ' + plan.segs.length + ' ክፍሎች፣ ' + data.cues + ' ካፕሽኖች።',
+        '«' + edit.name + '» is ready for DaVinci — ' + st.fmt + ', ' + plan.segs.length + ' clips, ' + data.cues + ' captions.'), 'st-ok');
+      // what stays in the MP4 only - said plainly, once
+      const left = [];
+      if (st.ovl && st.ovl.length) left.push('B-roll');
+      if (st.txt && st.txt.length) left.push(tx('ርዕሶች', 'titles'));
+      if (st.mus && st.mus.length) left.push(tx('ሙዚቃ', 'music'));
+      if (plan.photos) left.push(tx('ፎቶዎች', 'photos'));
+      if (left.length) say('ℹ ' + tx('በMP4 ብቻ፦ ', 'In the MP4 only: ') + left.join(' · '));
+    } else say('✓ ' + data.cues + ' ' + tx('ካፕሽኖች ለDaVinci ተዘጋጅተዋል።', 'captions are ready for DaVinci.'), 'st-ok');
     if (window.__amhMarkDone) window.__amhMarkDone('davinci');
-    const ol = el('ol', 'st-steps');
-    [tx('DaVinciን ከፍተው ማንኛውንም Project ይክፈቱ (ወይም New Project) — ቪዲዮው Timeline ላይ ከሌለ ስክሪፕቱ ራሱ ያስገባዋል።',
-        'Open DaVinci and open any project (or New Project) — if the video is not on a timeline yet, the script brings it in by itself.'),
-      tx('Workspace → Scripts → Amharic Captions ይጫኑ — ካፕሽኖቹ ከቪዲዮው በላይ በአዲስ track ይገባሉ (ቪዲዮዎ አይነካም)።',
-        'Click Workspace → Scripts → Amharic Captions — the captions go on a new track above the video (your video is not touched).'),
-      tx('ለማረም፦ ብሎኩን Right-click → «Decompose in Place» — እያንዳንዱ ካፕሽን Text+ ይሆናል (Inspector → Text)።',
-        'To edit: right-click the block → «Decompose in Place» — every caption becomes a Text+ (Inspector → Text).')]
-      .forEach((t) => ol.appendChild(el('li', '', t)));
-    out.appendChild(ol);
     if (fresh) say(tx('DaVinci አሁን ክፍት ከሆነ አንድ ጊዜ ዘግተው ይክፈቱት — አዲሶቹን የአማርኛ ፎንቶች እንዲያይ።',
       'If DaVinci is open now, close and open it once — so it sees the new Amharic fonts.'));
-    say(tx('ቪዲዮውን በDaVinci ውስጥ ቢቆርጡ፣ ብቻ Scriptሩን እንደገና ያስኪዱ — ካፕሽኖቹ ከአዲሱ ቆረጣ ጋር ይስተካከላሉ (የቀድሞው track ይጠፋል እንጂ አይሰረዝም)።',
-      'Cut the video again in DaVinci? Just run the script again — the captions follow the new cut (the older track is turned off, not deleted).'));
     let here = {};
     try { here = (window.__amhAppExport && window.__amhAppExport.editors && window.__amhAppExport.editors()) || {}; } catch (e) {}
     // 1.80.2: the owner opened DaVinci, saw an empty project and stopped — the
     // script step was a line in a list. Now it is the big last thing said.
-    const next = el('div', 'st-ok st-dv-next', '👉 ' + tx('በDaVinci ውስጥ፦ Project ይክፈቱ፣ ከዚያ ከላይ ሜኑ Workspace → Scripts → Amharic Captions ይጫኑ — ቪዲዮውና ካፕሽኖቹ በራሳቸው ይገባሉ።',
-      'In DaVinci: open a project, then in the top menu click Workspace → Scripts → Amharic Captions — the video and the captions come in by themselves.'));
+    const next = el('div', 'st-ok st-dv-next', '👉 ' + (edit
+      ? tx('በDaVinci ውስጥ፦ Project ይክፈቱ (ወይም New Project)፣ ከዚያ ከላይ ሜኑ Workspace → Scripts → Amharic Captions ይጫኑ — ኤዲቱ እንደ አዲስ Timeline፣ ካፕሽኖቹም ከላዩ በራሳቸው ይገባሉ።',
+        'In DaVinci: open a project (or New Project), then in the top menu click Workspace → Scripts → Amharic Captions — the edit comes in as a new timeline, with the captions on top.')
+      : tx('በDaVinci ውስጥ፦ Project ይክፈቱ፣ ከዚያ ከላይ ሜኑ Workspace → Scripts → Amharic Captions ይጫኑ — ቪዲዮውና ካፕሽኖቹ በራሳቸው ይገባሉ።',
+        'In DaVinci: open a project, then in the top menu click Workspace → Scripts → Amharic Captions — the video and the captions come in by themselves.')));
     if (here.davinci) {
       out.appendChild(btn('st-btn primary', '🎞️ ' + tx('DaVinciን ክፈት', 'Open DaVinci'), '', () => {
         try { APP.call('openEditor', ['davinci']); } catch (e) {}
@@ -111,9 +134,9 @@
   window.__amhDaVinciCard = function (card) {
     const c = window.__amhAppChosen && window.__amhAppChosen();
     if (!c) return;
-    const k = card('🎞️', 'DaVinci Resolve — ' + tx('የሚታረሙ ካፕሽኖች', 'editable captions'),
-      tx('በስታይሉ ያሉ ካፕሽኖች እንደ Text+ በDaVinci Timelineዎ ላይ — እያንዳንዱ ይታረማል። ነፃው DaVinciም ይሰራል።',
-        'The captions, styled, as Text+ on your DaVinci timeline — each one editable. The free DaVinci works too.'));
+    const k = card('🎞️', 'DaVinci Resolve — ' + tx('ኤዲቱና ካፕሽኖቹ', 'the edit + captions'),
+      tx('ኤዲትዎ እንደ DaVinci Timeline፣ ካፕሽኖቹም እንደ Text+ — እያንዳንዱ ይታረማል። ነፃው DaVinciም ይሰራል።',
+        'Your edit as a DaVinci timeline, the captions as Text+ — each one editable. The free DaVinci works too.'));
     k.h.appendChild(btn('st-btn primary', tx('ወደ DaVinci ላክ', 'Send to DaVinci'), '', () => send(c.path, k.out)));
     k.run = () => send(c.path, k.out);
     return k;

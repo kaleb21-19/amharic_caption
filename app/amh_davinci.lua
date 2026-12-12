@@ -10,6 +10,9 @@
 --  * right-click it > "Decompose in Place" = every caption is its own Text+.
 -- Each piece of each video on the timeline gets the captions of that part of
 -- the file (cut, moved, reordered: still in sync). Speed changes are not followed.
+-- 1.95.48: with a Studio edit the EDIT comes in first - its own timeline (an
+-- FCPXML the Studio wrote: frame, cuts, speeds, face-follow, zooms) - and the
+-- captions go at the edit's own seconds (sped-up parts too).
 local DATA = nil   -- set by the Studio on install: the captions file
 
 local R = resolve or (Resolve and Resolve()) or (bmd and bmd.scriptapp and bmd.scriptapp("Resolve"))
@@ -40,6 +43,12 @@ local function say(lines, item)
       if t:AddMarker(at + i, "Red", "Amharic Captions", msg, 1) then break end
     end
   end)
+  -- 1.95.48: the free DaVinci answers a script window with a "You have reached
+  -- a limitation ... Buy Now" advert (seen in DaVinci 21) - the window is for
+  -- the Studio version only; the marker says it everywhere
+  local studio = false
+  pcall(function() studio = tostring(R:GetProductName() or ""):find("Studio") ~= nil end)
+  if not studio then return end
   pcall(function()
     local ui = FU.UIManager
     local disp = bmd.UIDispatcher(ui)
@@ -65,6 +74,41 @@ end
 local proj = R:GetProjectManager():GetCurrentProject()
 if not proj then say({ tx("መጀመሪያ በDaVinci ውስጥ አንድ Project ይክፈቱ (ወይም New Project)።", "First open a project in DaVinci (or New Project).") }); return end
 local mp = proj:GetMediaPool()
+
+-- ── 1.95.48: the Studio edit. Its timeline is used when it is in the project
+-- (else imported); one the editor has re-cut since is captioned piece by
+-- piece below, like any timeline of theirs.
+local E = type(D.edit) == "table" and D.edit or nil
+local editTl, imported = nil, nil
+local function sigOk(t)
+  local f = tonumber(t:GetSetting("timelineFrameRate")) or 30
+  local s0 = t:GetStartFrame()
+  local its = t:GetItemListInTrack("video", 1) or {}
+  if #its ~= #(E.sig or {}) then return false end
+  for i, it in ipairs(its) do
+    if math.abs((it:GetStart() - s0) / f - E.sig[i] / E.fps) > 1.5 / f then return false end
+  end
+  return true
+end
+if E and E.file and E.name then
+  local has = nil
+  local cur = proj:GetCurrentTimeline()
+  if cur and cur:GetName() == E.name then has = cur end
+  if not has then
+    for i = 1, proj:GetTimelineCount() do
+      local t2 = proj:GetTimelineByIndex(i)
+      if t2 and t2:GetName() == E.name then has = t2; break end
+    end
+  end
+  if not has then
+    local ok2, t3 = pcall(function() return mp:ImportTimelineFromFile(E.file, { timelineName = E.name, importSourceClips = true }) end)
+    if ok2 and t3 then has, imported = t3, E.name end
+  end
+  if has then
+    proj:SetCurrentTimeline(has)
+    if sigOk(has) then editTl = has end
+  end
+end
 
 -- ── where each of our videos is on a timeline: [tlStart, tlEnd) <- file seconds from src
 local wanted = {}
@@ -113,7 +157,12 @@ end
 -- size and frame rate) — nothing of yours is changed for that
 local tl = proj:GetCurrentTimeline()
 local pieces, vw, vh = {}, nil, nil
-if tl then pieces, vw, vh = findPieces(tl) end
+if editTl then
+  -- the Studio's own edit: one piece, the captions at the edit's seconds
+  local f = tonumber(editTl:GetSetting("timelineFrameRate")) or 30
+  tl = editTl
+  pieces = { { v = { cues = E.cues or {} }, a = tl:GetStartFrame(), b = tl:GetStartFrame() + math.floor(E.len / E.fps * f + 0.5), cands = { 0 }, src = 0, track = 1 } }
+elseif tl then pieces, vw, vh = findPieces(tl) end
 if #pieces == 0 then
   for i = 1, proj:GetTimelineCount() do
     local t2 = proj:GetTimelineByIndex(i)
@@ -241,7 +290,8 @@ local L = D.look or {}
 local picW = W
 if vw and vh and vh > 0 then picW = math.min(W, H * vw / vh) end
 local tall = (vw and vh and vh > vw) or H > W
-local em = (L.em or ((tall and 0.05 or 0.065) * (L.k or 1))) * H   -- pixels
+-- 1.95.48: the style's own size (the Studio's numbers, tall / wide frame)
+local em = ((L.ems and L.ems[tall and 1 or 2]) or L.em or ((tall and 0.05 or 0.065) * (L.k or 1))) * H   -- pixels
 -- the text's middle (0-1 from the top) for n lines: the Studio's dragged
 -- height = the bottom edge; else its position (as amh_styles places them)
 local lineH = em * 1.25 / H
@@ -253,8 +303,11 @@ local function middle(n)
   if L.pos == "safe" then return (tall and 0.70 or 0.84) - h / 2 end
   return (tall and 0.76 or 0.90) - h / 2
 end
-local size = em / W                                    -- Text+ Size: of the frame width
-local perLine = math.max(6, math.floor(0.86 * picW / (0.62 * em)))
+-- Text+ Size: of the frame width; 1.95.48: a Text+ draws smaller than the
+-- Studio's font at the same em (dv, measured in DaVinci 21 against the MP4),
+-- and an Ethiopic letter is ~0.48 em wide (one line where the MP4 has one)
+local size = em * (L.dv or 1) / W
+local perLine = math.max(6, math.floor(0.86 * picW / ((L.ems and 0.5 or 0.62) * em)))
 local function chars(s) local n = 0; for _ in s:gmatch("[^\128-\191][\128-\191]*") do n = n + 1 end; return n end
 local function wrap(s)
   -- two balanced lines (1.50): the space nearest the middle, when it fits
@@ -286,9 +339,11 @@ local function style(tool, text)
   tool:SetInput("Center", { 0.5, 1 - middle(n) })   -- Text+ counts from the bottom
   if L.box then
     local bc = L.boxColor or { 0, 0, 0 }
-    tool:SetInput("Enabled4", 1); tool:SetInput("Red4", bc[1]); tool:SetInput("Green4", bc[2]); tool:SetInput("Blue4", bc[3]); tool:SetInput("Alpha4", 0.6)
+    -- 1.95.48: an element's colour can be set only after the tool lists its
+    -- new inputs (else it stays Text+'s default: measured, a red outline)
+    tool:SetInput("Enabled4", 1); tool:GetInputList(); tool:SetInput("Red4", bc[1]); tool:SetInput("Green4", bc[2]); tool:SetInput("Blue4", bc[3]); tool:SetInput("Alpha4", 0.6)
   elseif L.outline ~= false then
-    tool:SetInput("Enabled2", 1); tool:SetInput("Thickness2", 0.08)
+    tool:SetInput("Enabled2", 1); tool:GetInputList(); tool:SetInput("Thickness2", 0.08)
     tool:SetInput("Red2", 0); tool:SetInput("Green2", 0); tool:SetInput("Blue2", 0)
   end
 end
@@ -399,6 +454,11 @@ end
 if vw and vh and vh > vw and W > H then
   lines[#lines + 1] = tx("ምክር፦ ቪዲዮው ቁመታዊ ነው ግን Timeline ስፋታዊ (" .. W .. "×" .. H .. ") ነው — ለTikTok/Reels Timeline 1080×1920 ያድርጉ።",
                          "Tip: the video is vertical but the timeline is wide (" .. W .. "×" .. H .. ") — for TikTok/Reels use a 1080×1920 timeline.")
+end
+if editTl then
+  lines[#lines + 1] = imported and tx("✓ የStudio ኤዲትዎ Timeline «" .. imported .. "» ሆኖ ገብቷል — ፍሬም፣ ቆረጣዎች፣ ፍጥነት፣ ፊት መከተል እና zoom።",
+                                      "✓ Your Studio edit came in as the timeline «" .. imported .. "» — frame, cuts, speed, face-follow and zooms.")
+                               or tx("✓ የStudio ኤዲትዎ፦ Timeline «" .. tl:GetName() .. "»።", "✓ Your Studio edit: the timeline «" .. tl:GetName() .. "».")
 end
 if created then
   lines[#lines + 1] = tx("✓ አዲስ Timeline «" .. created .. "» ከቪዲዮዎ ጋር ተሰርቷል (በMedia Pool ውስጥ)።", "✓ A new timeline «" .. created .. "» was made with your video (in the Media Pool).")

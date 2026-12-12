@@ -121,4 +121,70 @@ test('the script keeps its safety steps', () => {
   assert.ok(LUA.includes('tried %s; captions 0-%.1f s'), 'when nothing fits, the marker says what DaVinci answered');
 });
 
+test('1.95.48 Send to DaVinci takes the EDIT: frame, cuts, speed, face-follow and zooms as a timeline', () => {
+  // two pieces of one file (a cut between), the second at 2x with a zoom
+  const plan = { W: 1080, H: 1920, segs: [
+    { path: 'C:\\Vids\\my talk ሙከራ.mp4', w: 1280, h: 720, audio: true, dur: 900, in: 30, out: 35, at: 0, len: 5, speed: 1, volume: 1,
+      kf: [[0, 3413.3, 1920, -1166.65, 0]] },
+    { path: 'C:\\Vids\\my talk ሙከራ.mp4', w: 1280, h: 720, audio: true, dur: 900, in: 200, out: 210, at: 5.5, len: 5, speed: 2, volume: 0.5,
+      kf: [[0, 3413.3, 1920, -1166.65, 0], [2.5, 5120, 2880, -2020, -480]] }] };
+  const r = V.editXml(plan, 'talk · Studio ab12', 30);
+  const x = r.xml;
+  assert.ok(x.startsWith('<?xml') && x.includes('<fcpxml version="1.9">'), 'FCPXML 1.9 (DaVinci 21 imports it)');
+  assert.ok(x.includes('width="1080" height="1920"'), 'the 9:16 frame');
+  assert.strictEqual((x.match(/<asset id=/g) || []).length, 1, 'one asset per file');
+  assert.ok(x.includes('src="file:///C:/Vids/my%20talk%20%E1%88%99%E1%8A%A8%E1%88%AB.mp4"'), 'a file URL: spaces and Amharic encoded');
+  assert.ok(x.includes('offset="0s" start="900/30s" duration="150/30s"'), 'the first piece: file second 30, 5 s');
+  assert.ok(x.includes('<gap name="Gap" offset="150/30s" duration="15/30s"/>'), 'a hole stays a hole');
+  assert.ok(x.includes('<timept time="6150/30s" value="6300/30s"'), 'the speed: 5 s on the timeline = 10 s of the file');
+  // measured in DaVinci 21: "302.5s" is read as 0 - every time is a fraction
+  assert.ok(!/(time|offset|start|duration)="\d+\.\d+s"/.test(x), 'no decimal times');
+  assert.ok(x.includes('scale="3.1605 3.1605"'), 'scale 1 = fits: 3.16 fills the tall frame');
+  assert.ok(x.includes('<keyframe time="6000/30s"') && x.includes('<keyframe time="6075/30s" value="4.7407 4.7407"'),
+    'a keyframe at the clip start + timeline seconds (also on a sped-up clip)');
+  assert.ok(x.includes('<adjust-volume amount="-6.0dB"/>'), 'the clip volume');
+  assert.deepStrictEqual([r.sig, r.len, r.clips], [[0, 165], 315, 2], 'where the clips start (the script knows its timeline by it)');
+  // position: x in % of the frame HEIGHT (Pan 384 = 20 on 1080x1920, measured)
+  const p = V.dvPlace({ w: 1280, h: 720 }, [0, 3413.3, 1920, -1166.65 + 384, 0], 1080, 1920);
+  assert.deepStrictEqual([p.sx, p.px, p.py], [3.1605, 20, 0]);
+  // y (up = +) in % of a 16:9 frame as wide: measured, a tall picture moves only
+  // W*9/16/H of its Position Y (9:16 0.32, 4:5 0.46, 1:1 0.56, 16:9 1)
+  assert.strictEqual(V.dvPlace({ w: 1280, h: 720 }, [0, 3413.3, 1920, -1166.65, -192], 1080, 1920).py, 31.6049, '192 px up on 9:16');
+  assert.strictEqual(V.dvPlace({ w: 1280, h: 720 }, [0, 1920, 1080, 0, -108], 1920, 1080).py, 10, '108 px up on 16:9 = 10');
+  assert.ok(V.editXml(plan, 'a & <b>', 30).xml.includes('<project name="a &amp; &lt;b&gt;">'), 'names are escaped');
+  assert.ok(V.editMark(x) !== V.editMark(V.editXml(Object.assign({}, plan, { segs: plan.segs.slice(1) }), 'talk · Studio ab12', 30).xml),
+    'another edit = another timeline name');
+});
+
+test('1.95.48 the captions file carries the edit, the captions in the edit\'s seconds', () => {
+  const look = V.lookFor('bold', {});
+  const r = V.dataLua([{ path: 'a.mp4', cues: [{ start: 0, end: 1, text: 'file' }] }], look, 'am',
+    { file: 'C:\\S\\davinci\\edit.fcpxml', name: 'talk · Studio ab12', fps: 30, len: 315, sig: [0, 165], cues: [{ start: 0.5, end: 1.5, text: 'ሰላም *ነው*' }, { start: 2, end: 3, text: 'two' }] });
+  assert.ok(r.text.includes('edit = { file = "C:/S/davinci/edit.fcpxml", name = "talk · Studio ab12", fps = 30, len = 315, sig = { 0, 165 }, cues = {'));
+  assert.ok(r.text.includes('{ 0.5, 1.5, "ሰላም ነው" },'), 'the edit\'s seconds, plain words');
+  assert.strictEqual(r.cues, 2, 'what the Studio says = the captions on the edit');
+  const open = (r.text.match(/\{/g) || []).length, close = (r.text.match(/\}/g) || []).length;
+  assert.strictEqual(open, close);
+  assert.ok(!V.dataLua([], look, 'am').text.includes('edit ='), 'no edit: as before');
+  // the script: imports it once, knows it again by its clips, captions at edit seconds
+  assert.ok(LUA.includes('ImportTimelineFromFile(E.file, { timelineName = E.name, importSourceClips = true })'));
+  assert.ok(LUA.includes('if sigOk(has) then editTl = has end'), 'a timeline re-cut in DaVinci is captioned piece by piece');
+  assert.ok(LUA.includes('v = { cues = E.cues or {} }'), 'the captions at the edit\'s seconds');
+  const ui = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'studio_davinci.js'), 'utf8');
+  assert.ok(ui.includes('E.capcutPlan(st.clips, st.media, st.fmt, st.zm)') && ui.includes("'edit.fcpxml'"), 'the Studio writes the edit');
+  assert.ok(!ui.includes("'st-steps'"), 'no step list repeating the one line to follow');
+});
+
+test('1.95.48 DaVinci captions as big as the MP4\'s: the style\'s own size', () => {
+  const b = V.lookFor('bold', {}), p = V.lookFor('podcast', { size: 'l' });
+  assert.deepStrictEqual([b.ems, b.dv], [[0.0755, 0.0676], 1.25], 'the Studio\'s em; a Text+ needs 1.25x of it (measured: same line width as the MP4)');
+  assert.ok(p.ems[0] < b.ems[0] * 1.2 && p.ems[0] > b.ems[0] * 0.75, 'a smaller style, a bigger setting');
+  assert.ok(V.dataLua([{ path: 'a.mp4', cues: [{ start: 0, end: 1, text: 'x' }] }], b, 'am').text.includes(', ems = { '));
+  assert.ok(LUA.includes('L.ems and L.ems[tall and 1 or 2]') && LUA.includes('em * (L.dv or 1) / W'), 'the script takes tall / wide');
+  assert.ok(LUA.includes('(L.ems and 0.5 or 0.62) * em'), 'one line where the MP4 has one');
+  assert.ok(/if not studio then return end\s+pcall\(function\(\)\s+local ui = FU.UIManager/.test(LUA), 'no "Buy Now" advert in the free DaVinci: the window is for Studio only');
+  // measured: Red2 / Thickness2 do not take until the tool lists its new inputs (a red outline)
+  assert.ok(/"Enabled2", 1\); tool:GetInputList\(\)/.test(LUA) && /"Enabled4", 1\); tool:GetInputList\(\)/.test(LUA), 'black outline, chosen box colour');
+});
+
 console.log('\n' + passed + ' passed');
