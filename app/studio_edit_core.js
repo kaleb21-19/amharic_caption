@@ -4076,10 +4076,11 @@
     if (nm) came.push(t('ሙዚቃው (በMP4ው ድምፅ መጠን)', 'the music (at the MP4\'s level)'));
     const left = [];
     // 1.95.50: the titles go too (their words, place, size, font, colour); their movement stays
-    // (DaVinci: not yet - they stay in the MP4 there)
-    const nt = dv ? 0 : new Set((plan.titles || []).map((x) => x.id)).size;
+    const nt = new Set((plan.titles || []).map((x) => x.id)).size;
     if (nt) came.push(t(nt + (nt > 1 ? ' ርዕሶች' : ' ርዕስ') + ' (የሚታረም ጽሑፍ)', nt + ' title' + (nt > 1 ? 's' : '') + ' (as text you can edit)'));
     else if (st && st.txt && st.txt.length) left.push(t('ርዕሶች', 'titles'));
+    // DaVinci's Text titles take no box behind the words (FCPXML has none)
+    if (dv && (plan.titles || []).some((x) => x.bg)) left.push(t('ከርዕሶች ጀርባ ያለው ሳጥን', 'the box behind titles'));
     if (nt && (plan.titles || []).some((x) => x.moving)) left.push(t('የርዕሶቹ እንቅስቃሴና የቴምፕሌቶቹ ቅርጾች', 'the titles\' animation and the templates\' shapes'));
     const L = plan.left || [];
     if (L.indexOf('blur') >= 0) left.push(t('ከB-roll ጀርባ ያለው ብዥታ (እዚያ ያው ምስል ጥርት ብሎ ነው)', 'the blur behind B-roll (there it is the same picture, sharp)'));
