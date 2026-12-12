@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.52';
+const APP_VERSION = '1.95.53';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.53': {
+    banner: {
+      am: '⬛ ካሬ (1:1) እና 4:5 ቪዲዮዎች ወደ CapCut ሲላኩ ጽሑፎች አሁን ልክ እንደ MP4ው መጠን ይመጣሉ። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬛ Square (1:1) and 4:5 videos sent to CapCut now get captions at the MP4\u2019s size — and your license stays the same.',
+    },
+    items: [
+      { am: '⬛ በካሬ ቪዲዮ ጽሑፎች በCapCut ከMP4ው ግማሽ ያህል ትንሽ ይመጡ ነበር — አሁን እኩል ናቸው', en: '⬛ On square videos, captions came into CapCut at about half the MP4\u2019s size — now they match' },
+      { am: '📱 በ4:5 (Instagram) ጽሑፎች በCapCut በጣም ትልቅ እንዳይሆኑ ተስተካክሏል', en: '📱 On 4:5 (Instagram), captions no longer come into CapCut too big' },
+      { am: '🔤 በDaVinci በካሬና በ16:9 ርዕሶች ጥቁር ይመስሉ ነበር — አሁን ነጭ ፊደል በቀጭን ጥቁር ጠርዝ ናቸው', en: '🔤 In DaVinci, titles on square and 16:9 looked black — now they are white letters with a thin black edge' },
+      { am: '✅ ሙሉ የካሬ ሥራ በCapCut እና DaVinci ተፈትሿል፦ ርዕሶች፣ የስም መስመር፣ ሥዕሎችና B-roll በMP4ው ቦታ', en: '✅ A full square job was checked in CapCut and DaVinci: titles, name line, pictures and B-roll in the MP4\u2019s place' },
+    ],
+  },
   '1.95.52': {
     banner: {
       am: '📐 16:9 ቪዲዮ ወደ CapCut ሲላክ ርዕሶች አሁን ልክ እንደ MP4ው መጠን ይመጣሉ። ፈቃድዎ እንደቀድሞው ይቀጥላል።',

@@ -391,6 +391,14 @@ test('1.95.49 B-roll, photos and music go to CapCut: own tracks, the MP4\'s plac
   assert.ok(/ተደራቢ ምስሎች/.test(E.sendNote(plan, {}, true).came));
 });
 
+test('1.95.53 captions follow the frame shape: square as big as the MP4 (was 0.11 of the frame against 0.19), 4:5 not 40% too big', () => {
+  const at = (portrait, hw) => C.lookFor('highlight', {}, '', portrait, null, hw).fontSize;
+  assert.strictEqual(at(true, 1920 / 1080), C.lookFor('highlight', {}, '', true, null).fontSize, '9:16 unchanged');
+  assert.strictEqual(at(false, 1080 / 1920), C.lookFor('highlight', {}, '', false, null).fontSize, '16:9 unchanged');
+  assert.strictEqual(at(false, 1), 11.1, 'square: 6.2 x 16/9 (measured: 0.20 of the frame in CapCut, 0.19 in the MP4)');
+  assert.ok(Math.abs(at(true, 1350 / 1080) - 22.2 * 1.25 / (16 / 9)) < 0.11, '4:5: the 9:16 size x 1.25 / 1.78');
+});
+
 test('1.95.52 a 16:9 title is as wide in CapCut as in the MP4 (measured: 0.204 of the frame at 213, 0.218 at 228)', () => {
   assert.strictEqual(C.ccTitleSize(100, 1920, 1080), 11.9, 'wide frames use 228');
   assert.strictEqual(C.ccTitleSize(100, 1080, 1920), 20.1, 'tall frames keep 217');

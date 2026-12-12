@@ -232,6 +232,16 @@ test('1.95.51 titles go to DaVinci as editable Text titles: measured size, place
   const a = plan.titles.find((t) => t.id === 'a');
   const sz = Math.round(a.em / 1920 * 1210 * 10) / 10;
   assert.ok(x.includes('fontSize="' + sz + '" fontFace="Bold" fontColor="1 1 1 1" strokeColor="0 0 0 1" strokeWidth="' + Math.round(2 * a.ow / a.em * sz) + '"'), 'size of the frame height x 1210, an outline (measured)');
+  assert.ok(x.includes('strokeWidth="6"'), '9:16 keeps the outline it had (6)');
+  // 1.95.53: on a 1080-high frame the outline is capped at outline x em / 100
+  // (frame px): DaVinci draws it centred on the edge, and on 1:1 the 9:16
+  // number (11 there) covered the letters; 3 left them white (measured)
+  for (const fmt of ['1:1', '16:9']) {
+    const ps = E.capcutPlan(st.clips, media, fmt, [], E.trackedState(st)), b = ps.titles.find((t) => t.id === 'a');
+    const xs = V.editXml(ps, 't', 30).xml;
+    assert.ok(xs.includes('strokeWidth="' + Math.round(b.ow * b.em / 100) + '"') && Math.round(b.ow * b.em / 100) < Math.round(2 * b.ow * 1210 / 1080), fmt + ': the capped outline, thinner than the 9:16 rule gives');
+  }
+  assert.strictEqual(Math.round(5 * Math.min(2 * (67.6 / 1080 * 1210) / 67.6, 67.6 / 100)), 3, 'the measured 1:1 title (em 67.6 px): 3');
   assert.ok(/<title ref="e0" lane="1" offset="60\/30s" [^>]*name="Amharic title 1">[\s\S]*?position="0 0"/.test(x), 'at 2 s, in the middle');
   assert.ok(/position="-20\.[0-9]+ -14\.[0-9]+"/.test(x), 'the lower third at the left, low (% of the frame height)');
   assert.deepStrictEqual(V.dvFont('sansblack'), ['Noto Sans Ethiopic', 'Black']);

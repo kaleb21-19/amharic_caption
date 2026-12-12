@@ -128,18 +128,24 @@
     typewriter: [0.0599, 0.0556], pop: [0.0938, 0.0852], word: [0.1104, 0.0954], impact: [0.0911, 0.0824], neon: [0.0703, 0.0639],
     retro: [0.0781, 0.0704], habesha: [0.0781, 0.0704], cinema: [0.0521, 0.0444], clean: [0.0599, 0.05] };
   const CC_PER = [23 / 0.0755, 6.4 / 0.0676];
-  function ccSize(style, portrait, k) {
+  // 1.95.53: the MP4 sizes a caption by the frame's HEIGHT, CapCut by its
+  // WIDTH, so the size follows height / width (hw). CC_PER was measured at
+  // 9:16 and 16:9; a square sent the 16:9 number and came in at 0.11 of the
+  // frame against the MP4's 0.19, and 4:5 would have come in 40% too big.
+  // No hw: the old 9:16 / 16:9 numbers.
+  function ccSize(style, portrait, k, hw) {
     const f = (STYLE_SIZE[style] || [0.07, 0.064])[portrait ? 0 : 1];
-    return Math.round(f * CC_PER[portrait ? 0 : 1] * k * 10) / 10;
+    const shape = hw > 0 ? hw / (portrait ? 16 / 9 : 9 / 16) : 1;
+    return Math.round(f * CC_PER[portrait ? 0 : 1] * k * shape * 10) / 10;
   }
-  function lookFor(style, o, fontPath, portrait, bottom) {
+  function lookFor(style, o, fontPath, portrait, bottom, hw) {
     o = o || {};
     const k = typeof o.size === 'number' ? o.size : ({ s: 0.8, m: 1, l: 1.2, xl: 1.45 }[o.size] || 1);
     const lineH = (STYLE_SIZE[style] || [0.07, 0.064])[portrait ? 0 : 1] * 1.25 * k;     // one line, of the frame height (1.95.47: the style's own)
     const yb = typeof o.y === 'number' ? o.y : (typeof bottom === 'number' ? bottom : (portrait ? 0.76 : 0.9));
     const centre = Math.max(0.03, Math.min(0.97, yb - lineH / 2));
     return {
-      fontPath: fontPath || '', fontSize: ccSize(style, portrait, k),
+      fontPath: fontPath || '', fontSize: ccSize(style, portrait, k, hw),
       color: o.text || '#FFFFFF', highlight: o.color || STYLE_HL[style] || '#FFE500',
       stroke: o.box ? '' : '#000000', strokeWidth: 0.08, box: !!o.box, bold: true,
       popNumbers: o.emph !== 'off', y: Math.round((1 - 2 * centre) * 1000) / 1000, lines: Number(o.lines) === 2 ? 2 : 1,
