@@ -609,10 +609,11 @@
     const name = ed === 'capcut' ? 'CapCut' : 'DaVinci';
     edNote.appendChild(el('summary', '', (ed === 'capcut' ? '✂️ ' : '🎞️ ') + tx('በ' + name + ' ውስጥ የሚደርሰው ምንድን ነው?', 'What reaches ' + name + '?')));
     // 1.95.48: DaVinci gets the edit too (as CapCut since 1.95.47)
-    edNote.appendChild(el('div', '', '✓ ' + tx('ኤዲቱ (ቅርጹ፣ ቁርጦቹ፣ ፍጥነት፣ ፊትን መከተል፣ ማጉላት) እና ካፕሽኖቹ በስታይሉ — እያንዳንዱ ካፕሽን የሚታረም ጽሑፍ ነው።',
-      'Your edit (frame, cuts, speed, face-follow, zooms) and the captions in their style — every caption is a text you can edit.')));
-    edNote.appendChild(el('div', 'st-sub', tx('በMP4 ብቻ፦ የቃላት እንቅስቃሴ (Bounce፣ Karaoke…)፣ B-roll፣ ርዕሶች፣ ሙዚቃ።',
-      'In the MP4 only: the word movement (Bounce, Karaoke…), B-roll, titles, music.')));
+    edNote.appendChild(el('div', '', '✓ ' + tx('ኤዲቱ (ቅርጹ፣ ቁርጦቹ፣ ፍጥነት፣ ፊትን መከተል፣ ማጉላት)፣ B-roll' + (ed === 'capcut' ? '፣ ፎቶዎች' : '') + '፣ ሙዚቃው እና ካፕሽኖቹ በስታይሉ — እያንዳንዱ ካፕሽን የሚታረም ጽሑፍ ነው።',
+      'Your edit (frame, cuts, speed, face-follow, zooms), B-roll' + (ed === 'capcut' ? ', photos' : '') + ', the music and the captions in their style — every caption is a text you can edit.')));
+    // 1.95.49: B-roll and music go too; what is left is said once here
+    edNote.appendChild(el('div', 'st-sub', tx('በMP4 ብቻ፦ የቃላት እንቅስቃሴ (Bounce፣ Karaoke…)፣ ርዕሶች፣ የምስሎች እንቅስቃሴና ከጀርባቸው ያለው ብዥታ' + (ed === 'capcut' ? '' : '፣ ከላይ ያሉ ፎቶዎች') + '።',
+      'In the MP4 only: the word movement (Bounce, Karaoke…), titles, the pictures\' animation and the blur behind them' + (ed === 'capcut' ? '' : ', photos on top') + '.')));
     sendB.textContent = ed === 'capcut' ? '✂️ ' + tx('ወደ CapCut ላክ', 'Send to CapCut') : '🎞️ ' + tx('ወደ DaVinci ላክ', 'Send to DaVinci');
     sendB.title = ed === 'capcut' ? tx('ካፕሽኖቹ በስታይሉ፣ እንደሚታረሙ ጽሑፎች በCapCut ፕሮጀክት ውስጥ', 'The captions, styled, as editable texts in a CapCut project')
       : tx('ኤዲቱ እንደ DaVinci Timeline፣ ካፕሽኖቹ በስታይሉ እንደሚታረሙ Text+', 'Your edit as a DaVinci timeline, the captions styled as editable Text+');

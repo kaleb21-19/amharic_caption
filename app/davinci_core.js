@@ -126,26 +126,47 @@
     return { sx: r4(q[1] / (s.w * fit)), sy: r4(q[2] / (s.h * fit)),
       px: r4((q[3] + q[1] / 2 - W / 2) / H * 100), py: r4(-(q[4] + q[2] / 2 - H / 2) / (W * 9 / 16) * 100) };
   }
+  // 1.95.49: a picture on top, in px of the frame, as DaVinci gets it: the
+  // whole picture (a crop that only cuts what is off the frame is not
+  // needed); one cut to its box (top / bottom half, a corner) comes whole,
+  // fitted in that box - DaVinci 21 scales and moves a trimmed picture in
+  // ways that did not add up (measured) - .fit = true then
+  function dvBox(o, W, H) {
+    const c = o.crop || [0, 0, 1, 1];
+    const cut = c[0] > 1e-3 || c[1] > 1e-3 || c[2] < 1 - 1e-3 || c[3] < 1 - 1e-3;
+    const inFrame = o.x <= 0 && o.y <= 0 && o.x + o.sw >= W && o.y + o.sh >= H;
+    if (cut && !inFrame) {
+      const k = Math.min(o.sw / o.w, o.sh / o.h), w = o.w * k, h = o.h * k;
+      return { x: o.x + (o.sw - w) / 2, y: o.y + (o.sh - h) / 2, w, h, fit: true };
+    }
+    const fullW = o.sw / (c[2] - c[0]), fullH = o.sh / (c[3] - c[1]);
+    return { x: o.x + o.sw / 2 - fullW / 2, y: o.y + o.sh / 2 - fullH / 2, w: fullW, h: fullH, fit: false };
+  }
   // plan = AmhEdit.capcutPlan(...) -> { xml, sig: clip starts (frames), len (frames), clips }
   function editXml(plan, name, fps) {
     fps = fps || 30;
     const W = plan.W, H = plan.H, files = [], idx = {};
     (plan.segs || []).forEach((s) => { if (!(s.path in idx)) { idx[s.path] = files.length; files.push(s); } });
+    // 1.95.49: the pictures on top and the music - files of their own
+    // (photos stay in the MP4: DaVinci takes "photo1.png" for a numbered image sequence)
+    const ovs = (plan.ovs || []).filter((o) => !o.image);
+    ovs.forEach((o) => { if (!(o.path in idx)) { idx[o.path] = files.length; files.push({ path: o.path, w: o.w, h: o.h, dur: o.dur, audio: o.audio !== false }); } });
+    (plan.mus || []).forEach((o) => { if (!(o.path in idx)) { idx[o.path] = files.length; files.push({ path: o.path, dur: o.dur, audio: true, sound: true }); } });
     const res = ['    <format id="r0" name="FFVideoFormatRateUndefined" frameDuration="1/' + fps + 's" width="' + W + '" height="' + H + '"/>'];
     files.forEach((s, i) => {
       const nm = String(s.path).replace(/\\/g, '/').split('/').pop();
-      res.push('    <format id="f' + i + '" frameDuration="1/' + fps + 's" width="' + s.w + '" height="' + s.h + '"/>');
+      if (!s.sound) res.push('    <format id="f' + i + '" frameDuration="1/' + fps + 's" width="' + s.w + '" height="' + s.h + '"/>');
       res.push('    <asset id="a' + i + '" name="' + xmlEsc(nm) + '" start="0s" duration="' + rt(Math.max(1, fr(s.dur || 0, fps)), fps) +
-        '" hasVideo="1" hasAudio="' + (s.audio ? 1 : 0) + '" format="f' + i + '"' + (s.audio ? ' audioSources="1" audioChannels="2"' : '') + '>');
+        '" hasVideo="' + (s.sound ? 0 : 1) + '" hasAudio="' + (s.audio ? 1 : 0) + '"' + (s.sound ? '' : ' format="f' + i + '"') + (s.audio ? ' audioSources="1" audioChannels="2"' : '') + '>');
       res.push('      <media-rep kind="original-media" src="' + xmlEsc(fileUrl(s.path)) + '"/>');
       res.push('    </asset>');
     });
-    const spine = [], sig = [];
+    const spine = [], sig = [], hosts = [];          // hosts: [at, len, local start, index in spine]
     let t = 0;
     (plan.segs || []).forEach((s, n) => {
       let at = fr(s.at, fps);
       const len = Math.max(1, fr(s.len, fps));
-      if (at > t) spine.push('        <gap name="Gap" offset="' + rt(t, fps) + '" duration="' + rt(at - t, fps) + '"/>');
+      if (at > t) { hosts.push([t, at - t, 0, spine.length]); spine.push('        <gap name="Gap" offset="' + rt(t, fps) + '" duration="' + rt(at - t, fps) + '">\n        </gap>'); }
       if (at < t) at = t;
       const st = fr(s.in, fps), k = Number(s.speed) || 1;
       const p = ['        <asset-clip ref="a' + idx[s.path] + '" offset="' + rt(at, fps) + '" start="' + rt(st, fps) + '" duration="' + rt(len, fps) +
@@ -173,10 +194,51 @@
       const vol = Number(s.volume);
       if (s.audio && isFinite(vol) && Math.abs(vol - 1) > 0.01) p.push('          <adjust-volume amount="' + (vol > 0.0001 ? (20 * Math.log10(vol)).toFixed(1) : '-96') + 'dB"/>');
       p.push('        </asset-clip>');
+      hosts.push([at, len, st, spine.length]);
       spine.push(p.join('\n'));
       sig.push(at);
       t = at + len;
     });
+    // the pictures on top (lane 1 up) and the music (lane -1 down), each
+    // tied to the main-track piece it starts over, at that piece's own time
+    const kids = spine.map(() => []);
+    const host = (f) => hosts.find((h) => f >= h[0] && f < h[0] + h[1]) || hosts[hosts.length - 1];
+    const tie = (f, line) => { const h = host(f); if (!h) return null; kids[h[3]].push(line.replace('@OFF@', rt(h[2] + f - h[0], fps))); return h; };
+    ovs.forEach((o, n) => {
+      const at = fr(o.at, fps), len = Math.max(1, fr(o.len, fps));
+      const q = dvBox(o, W, H), a = dvPlace({ w: o.w, h: o.h }, [0, q.w, q.h, q.x, q.y], W, H);
+      const sound = o.audio !== false && o.volume > 0.0001;
+      const p = ['          <asset-clip ref="a' + idx[o.path] + '" lane="' + (1 + o.lane) + '" offset="@OFF@" start="' + rt(fr(o.in, fps), fps) + '" duration="' + rt(len, fps) +
+        '" name="' + xmlEsc('B-roll ' + (n + 1)) + '" format="f' + idx[o.path] + '"' + (sound ? '' : ' srcEnable="video"') + ' tcFormat="NDF">', '            <adjust-conform type="fit"/>'];
+      p.push('            <adjust-transform position="' + a.px + ' ' + a.py + '" scale="' + a.sx + ' ' + a.sy + '" anchor="0 0"/>');
+      if (o.alpha < 0.999) p.push('            <adjust-blend amount="' + r4(o.alpha) + '"/>');
+      // DaVinci 21 brings the sound in all the same (srcEnable is not kept): silent = -96 dB
+      if (o.audio !== false && (!sound || Math.abs(o.volume - 1) > 0.01)) p.push('            <adjust-volume amount="' + (sound ? (20 * Math.log10(o.volume)).toFixed(1) : '-96') + 'dB"/>');
+      p.push('          </asset-clip>');
+      tie(at, p.join('\n'));
+    });
+    const mLanes = [];
+    (plan.mus || []).forEach((o, n) => {
+      const at = fr(o.at, fps), len = Math.max(1, fr(o.len, fps));
+      let ln = 0;
+      while ((mLanes[ln] || []).some((q) => at < q[1] && at + len > q[0])) ln++;
+      (mLanes[ln] = mLanes[ln] || []).push([at, at + len]);
+      const db = o.gain > 0.0001 ? (20 * Math.log10(o.gain)).toFixed(1) : '-96';
+      const fade = (o.fadeIn > 0 || o.fadeOut > 0) ? ['              <param name="amount">',
+        o.fadeIn > 0 ? '                <fadeIn type="easeIn" duration="' + rt(Math.max(1, fr(o.fadeIn, fps)), fps) + '"/>' : '',
+        o.fadeOut > 0 ? '                <fadeOut type="easeOut" duration="' + rt(Math.max(1, fr(o.fadeOut, fps)), fps) + '"/>' : '',
+        '              </param>'].filter(Boolean) : [];
+      tie(at, ['          <asset-clip ref="a' + idx[o.path] + '" lane="' + (-1 - ln) + '" offset="@OFF@" start="' + rt(fr(o.in, fps), fps) + '" duration="' + rt(len, fps) +
+        '" name="' + xmlEsc('Music ' + (n + 1)) + '" tcFormat="NDF">',
+        fade.length ? '            <adjust-volume amount="' + db + 'dB">\n' + fade.join('\n') + '\n            </adjust-volume>' : '            <adjust-volume amount="' + db + 'dB"/>',
+        '          </asset-clip>'].join('\n'));
+    });
+    kids.forEach((k, i) => {
+      if (!k.length) return;
+      const s = spine[i], end = s.lastIndexOf('\n        </');
+      spine[i] = s.slice(0, end) + '\n' + k.join('\n') + s.slice(end);
+    });
+    for (let i = 0; i < spine.length; i++) spine[i] = spine[i].replace(/(<gap [^>]*)>\n        <\/gap>/, '$1/>');
     const xml = ['<?xml version="1.0" encoding="UTF-8"?>', '<!DOCTYPE fcpxml>', '<fcpxml version="1.9">', '  <resources>', res.join('\n'), '  </resources>',
       '  <library>', '    <event name="Amharic Captions">', '      <project name="' + xmlEsc(name) + '">',
       '        <sequence format="r0" duration="' + rt(t, fps) + '" tcStart="0s" tcFormat="NDF">', '          <spine>',
@@ -216,7 +278,7 @@
   }
 
   const SCRIPT_NAME = 'Amharic Captions.lua';
-  const api = { FONTS, STYLE_SIZE, DV_PER, luaStr, rgb, plain, lookFor, dataLua, editXml, editMark, dvPlace, fileUrl, withData, scriptsDir, resolveHome, SCRIPT_NAME };
+  const api = { FONTS, STYLE_SIZE, DV_PER, luaStr, rgb, plain, lookFor, dataLua, editXml, editMark, dvPlace, dvBox, fileUrl, withData, scriptsDir, resolveHome, SCRIPT_NAME };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AmhDaVinci = api;
 })(typeof window !== 'undefined' ? window : this);

@@ -500,7 +500,7 @@
     // uncut 16:9 video, with the captions of the parts that were cut out)
     const ed = window.__amhEditor, E = window.AmhEdit;
     const st = ed && ed.state ? ed.state() : null;
-    const plan = st && st.built && E && E.capcutPlan ? E.capcutPlan(st.clips, st.media, st.fmt, st.zm) : null;
+    const plan = st && st.built && E && E.capcutPlan ? E.capcutPlan(st.clips, st.media, st.fmt, st.zm, E.trackedState(st)) : null;
     const edit = !!(plan && plan.segs.length);
     const vids = edit ? plan.segs.map((s) => s.path).filter((p, i, a) => a.indexOf(p) === i) : [video];
     const items = vids.map((v) => ({ video: v, cues: withMemory(fileCues(v)) }));
@@ -539,13 +539,9 @@
         say('✓ ' + tx('«' + name + '» በCapCut ውስጥ ዝግጁ ነው — ' + st.fmt + '፣ ' + plan.segs.length + ' ክፍሎች፣ ' + built.placed + ' ካፕሽኖች።',
           '«' + name + '» is ready in CapCut — ' + st.fmt + ', ' + plan.segs.length + ' clips, ' + built.placed + ' captions.'), 'st-ok');
         if (moving) say('🎯 ' + tx('ፊትን መከተልና ማጉላት እንደ CapCut keyframe ገብተዋል (' + moving + ' ክፍሎች)።', 'Face-follow and zooms came in as CapCut keyframes (' + moving + ' clips).'));
-        // what stays in the MP4 only - said plainly, once
-        const left = [];
-        if (st.ovl && st.ovl.length) left.push(tx('B-roll', 'B-roll'));
-        if (st.txt && st.txt.length) left.push(tx('ርዕሶች', 'titles'));
-        if (st.mus && st.mus.length) left.push(tx('ሙዚቃ', 'music'));
-        if (plan.photos) left.push(tx('ፎቶዎች', 'photos'));
-        if (left.length) say('ℹ ' + tx('በMP4 ብቻ፦ ', 'In the MP4 only: ') + left.join(' · '));
+        const more = E.sendNote ? E.sendNote(plan, st, tx('am', 'en') === 'am') : null;
+        if (more && more.came) say('🖼 ' + more.came);
+        if (more && more.left) say('ℹ ' + more.left);
       } else say('✓ ' + tx('«' + name + '» በCapCut ውስጥ ዝግጁ ነው — ቪዲዮው እና ' + built.placed + ' ካፕሽኖች።', '«' + name + '» is ready in CapCut — the video and ' + built.placed + ' captions.'), 'st-ok');
       say(tx('CapCutን ይክፈቱ (ክፍት ከሆነ ወደ መነሻ ገጹ ይመለሱ) እና «' + name + '»ን ይክፈቱ።',
         'Open CapCut (already open? go back to its home screen) and open «' + name + '».'));
