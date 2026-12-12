@@ -6930,65 +6930,97 @@
       };
       const part = (o) => E.editGraph(st.clips, info, f, FPS, st.ovl || [], Object.assign({}, gopts, o));
       const goal = E.LOUD[snd2.loud];
-      if (goal && hasSound && kind !== 'alpha') {
-        // twice: what it has, then what is left after the peaks are held down
-        prepped = true;
+      const listens = !!(goal && hasSound && kind !== 'alpha');
+      // twice: what it has, then what is left after the peaks are held down.
+      // 1.95.45: a step of its own (c: its own stop) - a long edit's picture
+      // is made meanwhile, it does not depend on the level of the sound
+      const listen = async (c, say) => {
+        if (!listens) return;
         // 1.95.44: the two listens move the bar too (a 20-minute talk sat at 0%
         // for most of a minute, as if nothing was happening)
         const hear = (k) => new Promise((resolve) => {
           const a = passArgs(E.editGraph(st.clips, info, f, FPS, st.ovl || [], Object.assign({}, gopts, { only: 'a', many: true, ass: null, snd: Object.assign({}, snd2, { measure: true }) })));
           a[a.indexOf('error')] = 'info';
           const p = execFile(FFMPEG, ['-hide_banner', '-nostats'].concat(a, ['-progress', 'pipe:1', '-f', 'null', '-']), Object.assign({ timeout: 30 * 60 * 1000, maxBuffer: 64 * 1024 * 1024 }, cwd ? { cwd } : {}), (err, so, se) => {
-            ctl.kill = null;
+            c.kill = null;
             const q = String(se || '').match(/I:\s+(-?[0-9.]+) LUFS/g);
             const v = q ? parseFloat(q[q.length - 1].replace(/^[^-0-9]*/, '')) : NaN;
             resolve(!err && isFinite(v) && v > -60 ? v : null);
           });
-          ctl.kill = () => { ctl.stopped = true; try { p.kill(); } catch (e) {} };
+          c.kill = () => { c.stopped = true; try { p.kill(); } catch (e) {} };
           if (p.stdout && tot > 0) p.stdout.on('data', (d) => {
             const m = String(d).match(/out_time_us=(\d+)/g);
-            if (m) prepSay(k + 0.5 * Math.min(1, parseInt(m[m.length - 1].slice(12), 10) / 1e6 / tot));
+            if (m) say(k + 0.5 * Math.min(1, parseInt(m[m.length - 1].slice(12), 10) / 1e6 / tot));
           });
         });
         const i1 = await hear(0);
-        if (ctl.stopped) throw new Error('stopped');
-        prepSay(0.5);
+        if (c.stopped) throw new Error('stopped');
+        say(0.5);
         if (i1 != null) {
           snd2.gain = Math.max(-40, Math.min(30, goal - i1));
           const i2 = await hear(0.5);
-          if (ctl.stopped) throw new Error('stopped');
+          if (c.stopped) throw new Error('stopped');
           if (i2 != null) snd2.gain = Math.max(-40, Math.min(30, snd2.gain + Math.max(-3, Math.min(4, goal - i2))));
         }
+      };
+      const plan = audioOnly ? null : E.exportPlan(st.clips, st.ovl, FPS, st.media);
+      if (!plan) {
+        if (listens) prepped = true;
+        await listen(ctl, prepSay);
+        if (prepped && onProgress) { const say = onProgress; onProgress = (x) => say(x >= 1 ? 1 : prepTop + (1 - prepTop) * x); }
       }
-      if (prepped && onProgress) { const say = onProgress; onProgress = (x) => say(x >= 1 ? 1 : prepTop + (1 - prepTop) * x); }
       if (audioOnly) {
         await runFfmpeg(passArgs(part({ only: 'a' })).concat(E.encoderArgs(job.enc || 'libx264', job.q, Math.min(W, H), kind, FPS), ['-progress', 'pipe:1', '-nostats', out]), cwd, tot, onProgress, ctl);
         if (!fs.existsSync(out)) throw new Error('no file');
         if (onProgress) onProgress(1);
         return out;
       }
-      const plan = E.exportPlan(st.clips, st.ovl, FPS, st.media);
       if (plan) {
-        // a heavy edit: section by section, the sound beside it, joined without encoding again
+        // a heavy or long edit: in sections, the sound beside them, joined
+        // without encoding again
         folder();
         const frames = plan[plan.length - 1][1];
         const snd1 = path.join(cwd, 'sound.mov'), list = path.join(cwd, 'list.txt');
         made.push(snd1, list);
         const split = (enc) => { const x = E.encoderArgs(enc, job.q, Math.min(W, H), kind, FPS), i = x.indexOf('-c:a'); return { v: x.slice(0, i), a: x.slice(i) }; };
-        const actl = {};
-        const watch = setInterval(() => { if (ctl.stopped && actl.kill) actl.kill(); }, 200);
+        const base = prepped ? prepTop * 0.7 : 0;
+        // 1.95.45: one Stop for everything running at once
+        const actl = {}, mctl = {}, kids = [];
+        ctl.kill = () => { ctl.stopped = true; [actl, mctl].concat(kids).forEach((k) => { if (k.kill) k.kill(); }); };
         let aerr = null;
-        const sound = runFfmpeg(passArgs(part({ only: 'a', many: true })).concat(split('libx264').a, ['-vn', '-progress', 'pipe:1', '-nostats', snd1]), cwd, tot, null, actl).catch((e) => { aerr = e; });
+        const sound = (async () => {
+          await listen(mctl, () => {});
+          if (ctl.stopped) return;
+          await runFfmpeg(passArgs(part({ only: 'a', many: true })).concat(split('libx264').a, ['-vn', '-progress', 'pipe:1', '-nostats', snd1]), cwd, tot, null, actl);
+        })().catch((e) => { aerr = e; });
+        // 1.95.45: a few sections at the same time - one ffmpeg keeps only a
+        // part of the processor busy (a 22-minute talk: ~9 minutes)
+        const P = Math.max(1, Math.min(3, Math.floor(os.cpus().length / 4)));
         try {
           const all = async (enc) => {
-            for (let i = 0; i < plan.length; i++) {
-              if (ctl.stopped) throw new Error('stopped');
-              const w = plan[i], o2 = path.join(cwd, 'sec' + i + '.mov');
-              if (made.indexOf(o2) < 0) made.push(o2);
-              await runFfmpeg(passArgs(part({ only: 'v', win: w })).concat(split(enc).v, ['-an', '-progress', 'pipe:1', '-nostats', o2]), cwd, (w[1] - w[0]) / FPS,
-                (x) => { if (onProgress) onProgress(0.98 * (w[0] + (w[1] - w[0]) * x) / frames); }, ctl);
-              if (aerr) throw aerr;
-            }
+            const prog = plan.map(() => 0);
+            let next = 0, failed = null;
+            const say = () => { if (onProgress) onProgress(base + (1 - base) * 0.98 * plan.reduce((x, w, i) => x + (w[1] - w[0]) * prog[i], 0) / frames); };
+            const worker = async () => {
+              while (!failed && next < plan.length) {
+                if (ctl.stopped) throw new Error('stopped');
+                if (aerr) throw aerr;
+                const i = next++, w = plan[i], o2 = path.join(cwd, 'sec' + i + '.mov'), c = {};
+                if (made.indexOf(o2) < 0) made.push(o2);
+                kids.push(c);
+                try {
+                  await runFfmpeg(passArgs(part({ only: 'v', win: w })).concat(split(enc).v, ['-an', '-progress', 'pipe:1', '-nostats', o2]), cwd, (w[1] - w[0]) / FPS,
+                    (x) => { prog[i] = x; say(); }, c);
+                  prog[i] = 1; say();
+                } catch (e) {
+                  if (!failed) { failed = e; kids.forEach((k) => { if (k !== c && k.kill) k.kill(); }); }
+                } finally { kids.splice(kids.indexOf(c), 1); }
+              }
+            };
+            await Promise.all(Array.from({ length: Math.min(P, plan.length) }, worker));
+            if (ctl.stopped) throw new Error('stopped');
+            if (failed) throw failed;
+            if (aerr) throw aerr;
           };
           const enc = job.enc || 'libx264';
           try { await all(enc); } catch (e) {
@@ -7001,8 +7033,8 @@
           if (aerr) throw aerr;
         } finally {
           if (actl.kill) actl.kill();
+          if (mctl.kill) mctl.kill();
           await sound;
-          clearInterval(watch);
         }
         fs.writeFileSync(list, plan.map((w, i) => "file 'sec" + i + ".mov'").join(String.fromCharCode(10)), { encoding: 'utf8' });
         await runFfmpeg(['-v', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', 'list.txt', '-i', 'sound.mov', '-map', '0:v', '-map', '1:a', '-c', 'copy'].concat(kind === 'hevc' ? ['-tag:v', 'hvc1'] : [],
