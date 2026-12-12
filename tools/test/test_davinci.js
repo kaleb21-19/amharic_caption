@@ -171,7 +171,7 @@ test('1.95.48 the captions file carries the edit, the captions in the edit\'s se
   assert.ok(LUA.includes('if sigOk(has) then editTl = has end'), 'a timeline re-cut in DaVinci is captioned piece by piece');
   assert.ok(LUA.includes('v = { cues = E.cues or {} }'), 'the captions at the edit\'s seconds');
   const ui = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'studio_davinci.js'), 'utf8');
-  assert.ok(ui.includes('E.capcutPlan(st.clips, st.media, st.fmt, st.zm)') && ui.includes("'edit.fcpxml'"), 'the Studio writes the edit');
+  assert.ok(ui.includes('E.capcutPlan(st.clips, st.media, st.fmt, st.zm, E.trackedState(st))') && ui.includes("'edit.fcpxml'"), 'the Studio writes the edit');
   assert.ok(!ui.includes("'st-steps'"), 'no step list repeating the one line to follow');
 });
 
@@ -185,6 +185,35 @@ test('1.95.48 DaVinci captions as big as the MP4\'s: the style\'s own size', () 
   assert.ok(/if not studio then return end\s+pcall\(function\(\)\s+local ui = FU.UIManager/.test(LUA), 'no "Buy Now" advert in the free DaVinci: the window is for Studio only');
   // measured: Red2 / Thickness2 do not take until the tool lists its new inputs (a red outline)
   assert.ok(/"Enabled2", 1\); tool:GetInputList\(\)/.test(LUA) && /"Enabled4", 1\); tool:GetInputList\(\)/.test(LUA), 'black outline, chosen box colour');
+});
+test('1.95.49 B-roll and music go to DaVinci too: own tracks, measured places and levels', () => {
+  const E = require('../../app/studio_edit_core.js');
+  const media = { v: { path: 'C:/v.mp4', w: 1280, h: 720, video: true, audio: true, dur: 60 }, b: { path: 'C:/b.mp4', w: 1920, h: 1080, video: true, audio: true, dur: 8 },
+    p: { path: 'C:/p.png', w: 1600, h: 1200, image: true }, mu: { path: 'C:/m.m4a', dur: 60, audio: true } };
+  const st = { clips: [{ id: 'c', m: 'v', in: 0, out: 10 }, { id: 'd', m: 'v', in: 20, out: 40 }],
+    ovl: [{ id: 'o1', m: 'b', in: 0, out: 4, start: 8, layout: 'blur', row: 1 }, { id: 'o2', m: 'p', in: 0, out: 5, start: 0, scale: 0.2, x: 0.3, y: -0.3 },
+      { id: 'o3', m: 'b', in: 1, out: 3, start: 20, layout: 'top', row: 1 }],
+    mus: [{ id: 'm', m: 'mu', in: 0, out: 60, start: 2, volume: 0.47 }] };
+  const plan = E.capcutPlan(st.clips, media, '9:16', [], E.trackedState(st));
+  const x = V.editXml(plan, 'n', 30).xml;
+  assert.ok(!/p\.png/.test(x), 'photos stay in the MP4 (DaVinci took "photo1.png" for an image sequence: Media Offline)');
+  assert.strictEqual((x.match(/ lane="/g) || []).length, 4, '3 B-roll pictures + the music');
+  // tied to the piece it starts over, in that piece's own time: 20 s = clip 2 (from 10 s, file 20 s) -> 30 s
+  assert.ok(/<asset-clip ref="a1" lane="1" offset="900\/30s" start="30\/30s" duration="60\/30s" name="B-roll 3"/.test(x), 'the top one in clip 2');
+  assert.ok(/lane="1" offset="240\/30s"[^>]*srcEnable="video"/.test(x) && (x.match(/-96dB/g) || []).length === 3, 'silent B-roll: no sound (DaVinci keeps the sound, so -96 dB too)');
+  // measured: blur = a copy filling the frame (no crop needed) under the whole picture
+  assert.ok(x.includes('position="0 0" scale="3.1606 3.1605"') && x.includes('position="0 0" scale="1 1.0008"'));
+  // measured: a picture cut to its box came out wrong in DaVinci 21 -> whole, fitted in the box (top half: 1080 x 608, middle at 480 px)
+  const q = V.dvBox(plan.ovs.find((o) => o.at === 20), 1080, 1920);
+  assert.deepStrictEqual([q.fit, Math.round(q.w), Math.round(q.h), Math.round(q.y + q.h / 2)], [true, 1080, 608, 480]);
+  assert.ok(!x.includes('adjust-crop'));
+  assert.ok(/<asset id="a2" name="m.m4a" start="0s" duration="1800\/30s" hasVideo="0" hasAudio="1" audioSources/.test(x), 'the music: sound only');
+  assert.ok(/lane="-1" offset="60\/30s"[^>]*name="Music 1"/.test(x) && x.includes('<adjust-volume amount="-14.5dB">') && x.includes('<fadeIn type="easeIn" duration="30/30s"/>'), 'the MP4\'s level under the voice (measured: -14.5 dB in DaVinci)');
+  assert.ok(/<gap [^>]*\/>|<asset-clip/.test(x) && !/<gap [^>]*>\s*<\/gap>/.test(x), 'an empty gap stays one tag');
+  const n = E.sendNote(plan, {}, false, V.dvBox);
+  assert.ok(/2 pictures on top/.test(n.came) && /photos and logos on top/.test(n.left) && /split-screen/.test(n.left), n.came + ' | ' + n.left);
+  const ui = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'studio_davinci.js'), 'utf8');
+  assert.ok(ui.includes('E.trackedState(st)') && ui.includes('V.dvBox'), 'the Studio sends the pictures and music');
 });
 
 console.log('\n' + passed + ' passed');

@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.48';
+const APP_VERSION = '1.95.49';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.49': {
+    banner: {
+      am: '🖼 B-roll፣ ፎቶዎችና ሙዚቃ አሁን ወደ CapCut እና DaVinci ይሄዳሉ — በMP4ው ቦታ፣ መጠንና ድምፅ። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '🖼 B-roll, photos and music now go to CapCut and DaVinci too — in the MP4\u2019s place, size and level — and your license stays the same.',
+    },
+    items: [
+      { am: '🎬 B-roll በCapCut እና DaVinci በራሱ ትራክ ይገባል — ልክ እንደ MP4ው ቦታና መጠን', en: '🎬 B-roll comes into CapCut and DaVinci on a track of its own, where and as big as in the MP4' },
+      { am: '🖼 ፎቶዎችና ሎጎዎች ወደ CapCut ይሄዳሉ', en: '🖼 Photos and logos go to CapCut' },
+      { am: '🎵 ሙዚቃው በMP4ው ድምፅ መጠን፣ በመግቢያና መውጫው ቀስ ብሎ', en: '🎵 The music comes along at the MP4\u2019s level, with its fade in and out' },
+      { am: '🧹 ከላክ በኋላ በአንድ መስመር፦ ምን እንደገባና በMP4 ብቻ ምን እንደቀረ', en: '🧹 After sending, one line says what came along and what only the MP4 has' },
+    ],
+  },
   '1.95.48': {
     banner: {
       am: '🎞️ «ወደ DaVinci» አሁን ኤዲቱን ራሱን ይልካል፦ 9:16፣ ቁርጦቹ፣ ፍጥነት፣ ፊትን መከተልና ማጉላት። ፈቃድዎ እንደቀድሞው ይቀጥላል።',

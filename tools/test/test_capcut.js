@@ -353,5 +353,42 @@ test('1.95.47 CapCut captions as big as the MP4\'s (measured in CapCut 9.6)', ()
   assert.strictEqual(C.lookFor('bold', { size: 'l' }, '', true, null).fontSize, 27.6);
   assert.ok(C.lookFor('nosuch', {}, '', true, null).fontSize > 15);
 });
+test('1.95.49 B-roll, photos and music go to CapCut: own tracks, the MP4\'s place, size and level', () => {
+  const E = require('../../app/studio_edit_core.js');
+  const sk = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../../app/capcut_new.json'), 'utf8'));
+  assert.ok(sk.audioMaterial && sk.audioSegment && sk.audioTrack && sk.audioExtras.audio_fades && sk.photoFields.type === 'photo', 'CapCut 9.6\'s own music and photo fields');
+  const media = { v: { path: 'C:/v.mp4', w: 1280, h: 720, video: true, dur: 60 }, b: { path: 'C:/b.mp4', w: 1920, h: 1080, video: true, audio: true, dur: 8 },
+    p: { path: 'C:/p.png', w: 1600, h: 1200, image: true }, mu: { path: 'C:/m.m4a', dur: 60, audio: true } };
+  const st = { clips: [{ id: 'c', m: 'v', in: 0, out: 30 }], trk: { ov: [{}, {}, { hide: true }] },
+    ovl: [{ id: 'o1', m: 'b', in: 0, out: 4, start: 8, layout: 'blur', row: 1, volume: 0.5, ain: 'zoom' }, { id: 'o2', m: 'p', in: 0, out: 30, start: 0, scale: 0.2133, x: 0.3533, y: -0.355 },
+      { id: 'o3', m: 'b', in: 1, out: 3, start: 20, layout: 'top', row: 1 }, { id: 'hid', m: 'b', in: 0, out: 2, start: 2, row: 2 }],
+    mus: [{ id: 'm', m: 'mu', in: 0, out: 60, start: 0, volume: 0.47 }] };
+  const plan = E.capcutPlan(st.clips, media, '9:16', [], E.trackedState(st));
+  assert.strictEqual(plan.ovs.length, 4, 'a hidden track stays out; blur = the picture twice');
+  const ph = plan.ovs.find((o) => o.image);
+  assert.deepStrictEqual([ph.x, ph.y, ph.sw, ph.sh, ph.lane], [807, 192, 230, 172, 0], 'the photo where the MP4 has it');
+  const bl = plan.ovs.filter((o) => o.at === 8);
+  assert.deepStrictEqual(bl.map((o) => [o.y, o.sh, o.lane, o.volume]), [[0, 1920, 1, 0], [656, 608, 2, 0.5]], 'blur: a filled copy under the whole picture; its sound once');
+  assert.deepStrictEqual(bl[0].crop, [0.3418, 0, 0.6582, 1]);
+  assert.deepStrictEqual(plan.mus.map((o) => [o.gain, o.fadeIn, o.fadeOut, o.len]), [[0.188, 1, 2, 30]], 'the music at its level under the voice, cut at the end');
+  assert.deepStrictEqual(plan.left.sort(), ['anim', 'blur']);
+  const d = C.editDraft(sk, plan, { root: 'C:/drafts', name: 't', now: 1e15 }, () => 0.5).draft;
+  assert.deepStrictEqual(d.tracks.map((t) => [t.type, t.segments.length]), [['video', 1], ['video', 1], ['video', 2], ['video', 1], ['audio', 1]]);
+  const pseg = d.tracks[1].segments[0], pm = d.materials.videos.find((m) => m.path === 'C:/p.png');
+  assert.strictEqual(pm.type, 'photo');
+  assert.strictEqual(pm.duration, 10800000000, 'a photo as CapCut keeps one');
+  assert.ok(Math.abs(pseg.clip.scale.x - 0.213) < 0.002 && Math.abs(pseg.clip.transform.x - 0.7074) < 0.001 && Math.abs(pseg.clip.transform.y - 0.7104) < 0.001);
+  const cov = d.tracks[2].segments[0], cm = d.materials.videos.filter((m) => m.path === 'C:/b.mp4')[0];
+  assert.strictEqual(cm.crop.upper_left_x, 0.3418, 'the filled copy is cut to the frame');
+  assert.ok(Math.abs(cov.clip.scale.x - 1) < 0.002 && cov.volume === 0, 'CapCut 1 = the cut picture filling the tall frame (measured)');
+  const top = d.tracks[2].segments[1];
+  assert.ok(Math.abs(top.clip.transform.y - 0.5) < 0.001 && Math.abs(top.target_timerange.start - 20e6) < 1, 'the top half');
+  const a = d.tracks[4].segments[0], fade = d.materials.audio_fades[0];
+  assert.deepStrictEqual([a.volume, fade.fade_in_duration, fade.fade_out_duration, a.target_timerange.duration], [0.188, 1e6, 2e6, 30e6]);
+  assert.strictEqual(d.materials.audios[0].path, 'C:/m.m4a');
+  const note = E.sendNote(plan, { txt: [{}] }, false);
+  assert.ok(/3 pictures on top/.test(note.came) && /music/.test(note.came) && /titles/.test(note.left) && /blur/.test(note.left), note.came + ' | ' + note.left);
+  assert.ok(/ተደራቢ ምስሎች/.test(E.sendNote(plan, {}, true).came));
+});
 
 console.log('ALL PASS  (' + passed + ' tests)');

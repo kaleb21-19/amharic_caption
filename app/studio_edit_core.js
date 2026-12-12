@@ -3888,7 +3888,7 @@
   // picture sits in the frame - over time when the face is followed or a
   // zoom runs (CapCut keyframes). kf: [[clip second, sw, sh, x, y], ...] in
   // canvas pixels (the same numbers the preview and the MP4 use).
-  function capcutPlan(clips, media, fmt, zm) {
+  function capcutPlan(clips, media, fmt, zm, more) {
     const WH = FORMATS[fmt] || FORMATS['9:16'], W = WH[0], H = WH[1];
     const out = { W, H, segs: [], photos: 0, turned: 0 };
     layout(clips || []).forEach((c0) => {
@@ -3930,10 +3930,87 @@
         in: r3(c.in), out: r3(c.out), at: r3(c0.s), len: r3(len), speed: k,
         volume: c.volume != null ? Math.max(0, Number(c.volume) || 0) : 1, kf });
     });
+    if (more) Object.assign(out, sendExtras(more, media, W, H, total(clips || [])));
     return out;
   }
+  // 1.95.49: the pictures on top (B-roll, photos, logos) and the music, for
+  // Send to CapCut / DaVinci - each as a clip of its own there, where and as
+  // big as in the MP4. more = trackedState(st) (hidden / muted tracks out,
+  // bottom to top). ovs: { path, image, w, h, in, at, len, volume, alpha,
+  // lane (0 = just above the main track), x, y, sw, sh (px of the frame: the
+  // part shown), crop: [l, t, r, b] (0-1 of the picture) }. mus: { path, in,
+  // at, len, gain (the MP4's level under the voice), fadeIn, fadeOut }.
+  // left: what only the MP4 has (round corners, shadow, movement, blur).
+  function sendExtras(more, media, W, H, T) {
+    const ovs = [], mus = [], left = {};
+    const lanes = [];                                        // [lane] -> [[a, b], ...]
+    const laneFor = (a, b, min) => {
+      for (let i = min; ; i++) {
+        if (!(lanes[i] || []).some((q) => a < q[1] - 1e-3 && b > q[0] + 1e-3)) { (lanes[i] = lanes[i] || []).push([a, b]); return i; }
+      }
+    };
+    let floor = 0;
+    (more.ovl || []).forEach((o) => {
+      const m = media && media[o.m];
+      if (!m || !m.path || !(ovLen(o) > 0) || !(o.start < T)) return;
+      const a = r3(o.start), len = r3(Math.min(ovLen(o), T - o.start));
+      const box = ovBox(o, m, W, H), L = ovLook(o);
+      const mw = m.w || W, mh = m.h || H;
+      const one = (bx, fit) => {
+        if (fit === 'fill') return { x: bx.x, y: bx.y, sw: bx.w, sh: bx.h, crop: [0, 0, 1, 1] };
+        if (fit === 'contain') {
+          const k = Math.min(bx.w / mw, bx.h / mh), sw = Math.round(mw * k), sh = Math.round(mh * k);
+          return { x: Math.round(bx.x + (bx.w - sw) / 2), y: Math.round(bx.y + (bx.h - sh) / 2), sw, sh, crop: [0, 0, 1, 1] };
+        }
+        const k = Math.max(bx.w / mw, bx.h / mh), fw = Math.min(1, bx.w / (mw * k)), fh = Math.min(1, bx.h / (mh * k));
+        const r4 = (v) => Math.round(v * 1e4) / 1e4;
+        return { x: bx.x, y: bx.y, sw: bx.w, sh: bx.h, crop: [r4((1 - fw) / 2), r4((1 - fh) / 2), r4(1 - (1 - fw) / 2), r4(1 - (1 - fh) / 2)] };
+      };
+      const parts = box.fit === 'blur' ? [one({ x: 0, y: 0, w: W, h: H }, 'cover'), one({ x: 0, y: 0, w: W, h: H }, 'contain')] : [one(box, box.fit)];
+      if (box.fit === 'blur') left.blur = 1;
+      if (L.layout === 'pip' && (L.shape !== 'square' || L.border !== 'none' || L.shadow)) left.card = 1;
+      if ((L.ain && L.ain !== 'none') || (L.aout && L.aout !== 'none')) left.anim = 1;
+      if (moOf(o)) left.move = 1;
+      let lane = 0;
+      parts.forEach((p, i) => {
+        lane = laneFor(a, a + len, i ? lane + 1 : floor);
+        ovs.push(Object.assign({ m: o.m, path: m.path, image: !!m.image, audio: !m.image && m.audio !== false, w: mw, h: mh, dur: m.dur, in: r3(m.image ? 0 : o.in), at: a, len,
+          volume: m.image || i < parts.length - 1 ? 0 : Math.max(0, Number(o.volume) || 0), alpha: o.opacity == null ? 1 : Math.max(0, Math.min(1, Number(o.opacity))), lane }, p));
+      });
+      floor = 0;
+    });
+    (more.mus || []).forEach((o) => {
+      const m = media && media[o.m];
+      if (!m || !m.path || !(ovLen(o) > 0) || !(o.start < T)) return;
+      const len = r3(Math.min(ovLen(o), T - o.start));
+      mus.push({ m: o.m, path: m.path, dur: m.dur, in: r3(o.in), at: r3(o.start), len,
+        gain: Math.round(musV(o, 'volume') * (1 - duckBy(musV(o, 'duck'))) * 1e4) / 1e4,
+        fadeIn: Math.min(len / 2, Math.max(0, musV(o, 'fadeIn'))), fadeOut: Math.min(len / 2, Math.max(0, musV(o, 'fadeOut'))) });
+    });
+    return { ovs, mus, left: Object.keys(left) };
+  }
+  // what came along to CapCut / DaVinci and what only the MP4 has - one line each
+  function sendNote(plan, st, am, dv) {
+    const t = (a, e) => (am ? a : e);
+    const sent = (plan.ovs || []).filter((o) => !(dv && o.image));
+    const n = new Set(sent.map((o) => o.m + '@' + o.at)).size, nm = (plan.mus || []).length;
+    const came = [];
+    if (n) came.push(t(n + (n > 1 ? ' ተደራቢ ምስሎች' : ' ተደራቢ ምስል') + ' (B-roll፣ ፎቶ፣ ሎጎ)', n + ' picture' + (n > 1 ? 's' : '') + ' on top (B-roll, photos, logos)'));
+    if (nm) came.push(t('ሙዚቃው (በMP4ው ድምፅ መጠን)', 'the music (at the MP4\'s level)'));
+    const left = [];
+    if (st && st.txt && st.txt.length) left.push(t('ርዕሶች', 'titles'));
+    const L = plan.left || [];
+    if (L.indexOf('blur') >= 0) left.push(t('ከB-roll ጀርባ ያለው ብዥታ (እዚያ ያው ምስል ጥርት ብሎ ነው)', 'the blur behind B-roll (there it is the same picture, sharp)'));
+    if (L.indexOf('card') >= 0) left.push(t('ክብ ጠርዝና ጥላ', 'round corners and shadow'));
+    if (L.indexOf('anim') >= 0 || L.indexOf('move') >= 0) left.push(t('የምስሎቹ እንቅስቃሴ', 'the pictures\' animation'));
+    if (dv && (plan.ovs || []).some((o) => o.image)) left.push(t('ከላይ ያሉ ፎቶዎችና ሎጎዎች', 'photos and logos on top'));
+    if (dv && sent.some((o) => dv(o, plan.W, plan.H).fit)) left.push(t('ግማሽ ስክሪንና ጥግ ላይ ያሉ ምስሎች መቆረጥ (እዚያ ሙሉ ምስሉ በሳጥኑ ውስጥ ነው)', 'cutting split-screen and corner pictures to their box (there the whole picture sits in the box)'));
+    if (plan.photos) left.push(t('በዋናው ትራክ ያሉ ፎቶዎች', 'photos on the main track'));
+    return { came: came.length ? t(came.join(' እና ') + ' በራሳቸው ትራክ ገብተዋል።', came.join(' and ') + ' came in on tracks of their own.') : '',
+      left: left.length ? t('በMP4 ብቻ፦ ', 'In the MP4 only: ') + left.join(' · ') : '' };
+  }
 
-  const api = { capcutPlan, MIN, layout, total, locate, sourceToEdit, splitAt, removeClip, trimClip, rollCut, moveClip, dropIndex, cutRange, moveRange, rangeState, insertClips, keptSegs, mapTime, followClips,
+  const api = { capcutPlan, sendExtras, sendNote, MIN, layout, total, locate, sourceToEdit, splitAt, removeClip, trimClip, rollCut, moveClip, dropIndex, cutRange, moveRange, rangeState, insertClips, keptSegs, mapTime, followClips,
     sumX, inAny, matchColour, picClip, stretches, joinCams, CAM_PACE, camShots, camOff, applyCams, words, deriveCaptions, syncBack, FORMATS, videoShape, fmtForShape, trimRange, nextCut, stripTile, boxHits, capsOptsFor, canvasSize, placement, faceNear, faceOn, hideJumps, HIDE_BY, planZooms, fixColour, MANY, exportPlan, editGraph, ovLen, ovEnd, ovAt, ovMove, ovTrim,
     TFONTS, TPRESETS, assColor, textAnchor, textAss, setFontInfo, fontInfo, textSize, addFont, fontFacts,
     TITLE_ANIMS, TITLE_LOOKS, TITLE_BG, titleOf, titleLook, LOUD, MUS_DEFAULT, musicGain, CLEAN_BLOCK, cleanBlocks, speechRanges, duckSpans, duckAt, DUCK_RATE, duckRaw, musicLevel,

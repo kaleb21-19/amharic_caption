@@ -577,12 +577,71 @@
       return seg;
     });
     d.tracks = [Object.assign(clone(sk.videoTrack), { id: uuid(rand), segments: segs })];
+    // 1.95.49: B-roll, photos and logos on tracks of their own above the
+    // main one, where and as big as in the MP4 (plan.ovs); the music below
+    // (plan.mus) at the MP4's level, with its fades. CapCut's own fields:
+    // sk.photoFields / sk.audio* come from a project CapCut 9.6 saved itself.
+    const ovT = [];
+    (plan.ovs || []).forEach((o) => {
+      const vpath = String(o.path).replace(/\\/g, '/');
+      const c = o.crop || [0, 0, 1, 1], cw = c[2] - c[0], ch = c[3] - c[1];
+      const mat = Object.assign(clone(sk.videoMaterial), o.image ? clone(sk.photoFields || {}) : {}, { id: uuid(rand), path: vpath, material_name: vpath.split('/').pop(),
+        width: o.w, height: o.h, local_material_id: uuid(rand).toLowerCase(),
+        crop: { upper_left_x: c[0], upper_left_y: c[1], upper_right_x: c[2], upper_right_y: c[1], lower_left_x: c[0], lower_left_y: c[3], lower_right_x: c[2], lower_right_y: c[3] } });
+      if (!o.image) Object.assign(mat, { duration: Math.max(1, Math.round(Number(o.dur || o.in + o.len) * US)), has_audio: true });
+      d.materials.videos.push(mat);
+      imports.push(Object.assign({}, mat, { kind: o.image ? 'photo' : 'video', duration: o.image ? Math.round(o.len * US) : mat.duration }));
+      const refs = [];
+      Object.keys(sk.videoExtras).forEach((k) => {
+        const x = Object.assign(clone(sk.videoExtras[k]), { id: uuid(rand) });
+        d.materials[k].push(x);
+        refs.push(x.id);
+      });
+      // CapCut's scale 1 = the (cropped) picture fitted in the frame
+      const vw = o.w * cw, vh = o.h * ch, fit = Math.min(W / vw, H / vh);
+      const r4 = (v) => Math.round(v * 1e4) / 1e4;
+      const len = Math.max(1, Math.round(o.len * US));
+      const seg = Object.assign(clone(sk.videoSegment), { id: uuid(rand), material_id: mat.id, extra_material_refs: refs,
+        source_timerange: { start: Math.round(o.in * US), duration: len }, target_timerange: { start: Math.round(o.at * US), duration: len },
+        speed: 1, volume: o.volume, last_nonzero_volume: o.volume || 1, render_index: 1 + o.lane, track_render_index: 1 + o.lane });
+      seg.clip = Object.assign(clone(seg.clip), { alpha: o.alpha, scale: { x: r4(o.sw / (vw * fit)), y: r4(o.sh / (vh * fit)) },
+        transform: { x: r4((o.x + o.sw / 2 - W / 2) / (W / 2)), y: r4(-(o.y + o.sh / 2 - H / 2) / (H / 2)) } });
+      seg.uniform_scale = { on: Math.abs(o.sw / vw - o.sh / vh) < 1e-3 * Math.max(1, o.sw / vw), value: 1 };
+      seg.common_keyframes = [];
+      (ovT[o.lane] = ovT[o.lane] || []).push(seg);
+    });
+    for (let i = 0; i < ovT.length; i++) {
+      d.tracks.push(Object.assign(clone(sk.videoTrack), { id: uuid(rand), flag: 2, segments: (ovT[i] || []).sort((a, b) => a.target_timerange.start - b.target_timerange.start) }));
+    }
+    const aSegs = [];
+    if (sk.audioMaterial) (plan.mus || []).forEach((o) => {
+      const apath = String(o.path).replace(/\\/g, '/');
+      const mat = Object.assign(clone(sk.audioMaterial), { id: uuid(rand), path: apath, name: apath.split('/').pop(),
+        duration: Math.max(1, Math.round(Number(o.dur || o.in + o.len) * US)), music_id: uuid(rand).toLowerCase(), local_material_id: uuid(rand).toLowerCase() });
+      d.materials.audios = d.materials.audios || [];
+      d.materials.audios.push(mat);
+      imports.push({ kind: 'music', local_material_id: mat.local_material_id, path: apath, material_name: mat.name, duration: mat.duration, width: 0, height: 0 });
+      const refs = [];
+      Object.keys(sk.audioExtras).forEach((k) => {
+        const x = Object.assign(clone(sk.audioExtras[k]), { id: uuid(rand) });
+        if (k === 'audio_fades') Object.assign(x, { fade_in_duration: Math.round(o.fadeIn * US), fade_out_duration: Math.round(o.fadeOut * US) });
+        if (k === 'audio_fades' && !(o.fadeIn > 0 || o.fadeOut > 0)) return;
+        d.materials[k] = d.materials[k] || [];
+        d.materials[k].push(x);
+        refs.push(x.id);
+      });
+      const len = Math.max(1, Math.round(o.len * US));
+      aSegs.push(Object.assign(clone(sk.audioSegment), { id: uuid(rand), material_id: mat.id, extra_material_refs: refs,
+        source_timerange: { start: Math.round(o.in * US), duration: len }, target_timerange: { start: Math.round(o.at * US), duration: len },
+        volume: o.gain, last_nonzero_volume: o.gain || 1 }));
+    });
+    if (aSegs.length) d.tracks.push(Object.assign(clone(sk.audioTrack), { id: uuid(rand), segments: aSegs.sort((a, b) => a.target_timerange.start - b.target_timerange.start) }));
     const sec = Math.floor(now / 1e6);
     const meta = Object.assign(clone(sk.meta), { draft_id: did, draft_name: where.name, draft_fold_path: fold, draft_root_path: root,
       tm_draft_create: now, tm_draft_modified: now, tm_duration: total,
       draft_materials: [0, 1, 2, 3, 6, 7, 8].map((t) => ({ type: t, value: t ? [] : imports.map((m) => Object.assign(clone(sk.importItem), {
         id: m.local_material_id, file_Path: m.path, extra_info: m.material_name, duration: m.duration, width: m.width, height: m.height,
-        create_time: sec, import_time: sec, import_time_ms: now })) })) });
+        metetype: m.kind || 'video', create_time: sec, import_time: sec, import_time_ms: now })) })) });
     const t0 = { create_time: now, id: tid, is_marked_delete: false, name: 'Timeline 01', update_time: now };
     const files = (draft) => {
       const content = JSON.stringify(draft);

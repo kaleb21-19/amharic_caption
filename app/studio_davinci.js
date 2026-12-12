@@ -64,7 +64,7 @@
     // video in its own shape - the 9:16 frame, the cuts and the zooms lost)
     const ed = window.__amhEditor, E = window.AmhEdit;
     const st = ed && ed.state ? ed.state() : null;
-    const plan = st && st.built && E && E.capcutPlan ? E.capcutPlan(st.clips, st.media, st.fmt, st.zm) : null;
+    const plan = st && st.built && E && E.capcutPlan ? E.capcutPlan(st.clips, st.media, st.fmt, st.zm, E.trackedState(st)) : null;
     const its = items(videoPath);
     let edit = null, xml = '';
     if (plan && plan.segs.length) {
@@ -101,13 +101,9 @@
     if (edit) {
       say('✓ ' + tx('«' + edit.name + '» ለDaVinci ዝግጁ ነው — ' + st.fmt + '፣ ' + plan.segs.length + ' ክፍሎች፣ ' + data.cues + ' ካፕሽኖች።',
         '«' + edit.name + '» is ready for DaVinci — ' + st.fmt + ', ' + plan.segs.length + ' clips, ' + data.cues + ' captions.'), 'st-ok');
-      // what stays in the MP4 only - said plainly, once
-      const left = [];
-      if (st.ovl && st.ovl.length) left.push('B-roll');
-      if (st.txt && st.txt.length) left.push(tx('ርዕሶች', 'titles'));
-      if (st.mus && st.mus.length) left.push(tx('ሙዚቃ', 'music'));
-      if (plan.photos) left.push(tx('ፎቶዎች', 'photos'));
-      if (left.length) say('ℹ ' + tx('በMP4 ብቻ፦ ', 'In the MP4 only: ') + left.join(' · '));
+      const more = E.sendNote ? E.sendNote(plan, st, tx('am', 'en') === 'am', V.dvBox) : null;
+      if (more && more.came) say('🖼 ' + more.came);
+      if (more && more.left) say('ℹ ' + more.left);
     } else say('✓ ' + data.cues + ' ' + tx('ካፕሽኖች ለDaVinci ተዘጋጅተዋል።', 'captions are ready for DaVinci.'), 'st-ok');
     if (window.__amhMarkDone) window.__amhMarkDone('davinci');
     if (fresh) say(tx('DaVinci አሁን ክፍት ከሆነ አንድ ጊዜ ዘግተው ይክፈቱት — አዲሶቹን የአማርኛ ፎንቶች እንዲያይ።',
