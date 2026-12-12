@@ -525,11 +525,11 @@
     const r4 = (v) => Math.round(v * 1e4) / 1e4;
     return { scale: r4(q[1] / (s.w * fit)), x: r4((q[3] + q[1] / 2 - W / 2) / (W / 2)), y: r4(-(q[4] + q[2] / 2 - H / 2) / (H / 2)) };
   }
-  // 1.95.50: a title's size in CapCut: its em (px) of the frame WIDTH - the
-  // caption numbers above (23 on 1080x1920 = 0.0755 H; 6.4 on 1920x1080 =
-  // 0.0676 H) are 171.3 and 168.3 x em / W
+  // 1.95.50: a title's size in CapCut: its em (px) of the frame WIDTH -
+  // measured in CapCut 9.6 against the Studio's MP4 (a 9:16 title as wide as
+  // the MP4's at 217 x em / W; the caption numbers above, 171, drew it at 78%)
   function ccTitleSize(em, W, H) {
-    const k = H > W * 1.2 ? 171.3 : W > H * 1.2 ? 168.3 : 170;
+    const k = H > W * 1.2 ? 217 : W > H * 1.2 ? 213 : 215;
     return Math.round(em / W * k * 10) / 10;
   }
   const TITLES_NAME = 'Amharic titles';
@@ -553,11 +553,13 @@
       mat.border_color = look.stroke;
       mat.border_width = look.stroke ? look.strokeWidth : 0;
       mat.line_max_width = 1;
+      // CapCut draws an outline / a box only when its bit is on (8 / 16)
+      mat.check_flag = 7 | (look.stroke ? 8 : 0) | (ti.bg ? 16 : 0);
       if (ti.bg) { mat.background_style = 1; mat.background_color = ti.bg; mat.background_alpha = Math.round((ti.bga == null ? 1 : ti.bga) * 100) / 100; mat.background_round_radius = 0.2; }
       seg.material_id = mat.id;
       seg.extra_material_refs = [an.id];
       seg.target_timerange = { start: Math.round(ti.at * US), duration: Math.max(1, Math.round(ti.len * US)) };
-      seg.clip.transform = { x: Math.round((ti.cx - W / 2) / (W / 2) * 1e4) / 1e4, y: Math.round(-(ti.cy - H / 2) / (H / 2) * 1e4) / 1e4 };
+      seg.clip.transform = { x: Math.round((ti.cx - W / 2) / (W / 2) * 1e4) / 1e4, y: Math.round((H / 2 - ti.cy) / (H / 2) * 1e4) / 1e4 + 0 };
       seg.render_index = ++order;
       texts.push(mat); animations.push(an); segs.push(seg);
     });

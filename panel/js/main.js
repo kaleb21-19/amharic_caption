@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.49';
+const APP_VERSION = '1.95.50';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.50': {
+    banner: {
+      am: '🔤 ርዕሶች አሁን ወደ CapCut ይሄዳሉ — የሚታረም ጽሑፍ ሆነው፣ በMP4ው ቦታ፣ መጠንና ቀለም። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '🔤 Titles now go to CapCut as text you can edit — in the MP4\u2019s place, size and colour — and your license stays the same.',
+    },
+    items: [
+      { am: '🔤 ርዕሶች፣ የስም መስመሮችና ቴምፕሌቶች በCapCut የሚታረም ጽሑፍ ሆነው ይገባሉ', en: '🔤 Titles, name lines and templates come into CapCut as text you can edit' },
+      { am: '📐 ልክ እንደ MP4ው ቦታ፣ መጠን፣ ፊደልና ቀለም — በCapCut 9.6 ተለክቷል', en: '📐 The same place, size, font and colour as in the MP4 — measured in CapCut 9.6' },
+      { am: '🟨 ከጽሑፉ ጀርባ ያለው ሳጥን (Box፣ Pill) እና ጠርዙ አብረው ይሄዳሉ', en: '🟨 The box behind the words (Box, Pill) and the outline come along' },
+      { am: 'ℹ የርዕሶቹ እንቅስቃሴ በMP4 ብቻ ይቀራል፤ ለDaVinci ርዕሶች ገና በMP4 ብቻ ናቸው', en: 'ℹ The titles\u2019 animation stays in the MP4; for DaVinci, titles are still MP4-only' },
+    ],
+  },
   '1.95.49': {
     banner: {
       am: '🖼 B-roll፣ ፎቶዎችና ሙዚቃ አሁን ወደ CapCut እና DaVinci ይሄዳሉ — በMP4ው ቦታ፣ መጠንና ድምፅ። ፈቃድዎ እንደቀድሞው ይቀጥላል።',

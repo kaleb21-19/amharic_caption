@@ -4000,7 +4000,7 @@
     (txt || []).forEach((t) => {
       const at = Number(t.start) || 0, len = Math.min(ovLen(t), T - at);
       if (!(len > 0.05)) return;
-      const base = { at: r3(at), len: r3(len) };
+      const base = { id: t.id, at: r3(at), len: r3(len) };
       if (!t.tpl) {
         if (!String(t.text || '').trim()) return;
         const preset = TPRESETS[t.preset] ? t.preset : 'plain';
@@ -4023,6 +4023,8 @@
         return;
       }
       // a template: its own layers at rest; a "studio" title as whole lines
+      // (one with no words is not in the MP4 either)
+      if (!String(t.text || '').trim()) return;
       const L = tplLayers(t.tpl === 'studio' ? Object.assign({}, t, { anim: 'none' }) : t, W, H).layers;
       const txtL = L.filter((l) => l.kind === 'text' && String(l.text || '').trim() && !l.slit && (l.a == null || l.a > 0.5));
       // one entry per drawn unit (a glow / gradient band / outline copy of it = the same unit)
@@ -4074,10 +4076,11 @@
     if (nm) came.push(t('ሙዚቃው (በMP4ው ድምፅ መጠን)', 'the music (at the MP4\'s level)'));
     const left = [];
     // 1.95.50: the titles go too (their words, place, size, font, colour); their movement stays
-    const nt = new Set((plan.titles || []).map((x) => x.at + '|' + (x.tpl || ''))).size;
+    // (DaVinci: not yet - they stay in the MP4 there)
+    const nt = dv ? 0 : new Set((plan.titles || []).map((x) => x.id)).size;
     if (nt) came.push(t(nt + (nt > 1 ? ' ርዕሶች' : ' ርዕስ') + ' (የሚታረም ጽሑፍ)', nt + ' title' + (nt > 1 ? 's' : '') + ' (as text you can edit)'));
     else if (st && st.txt && st.txt.length) left.push(t('ርዕሶች', 'titles'));
-    if ((plan.titles || []).some((x) => x.moving)) left.push(t('የርዕሶቹ እንቅስቃሴና የቴምፕሌቶቹ ቅርጾች', 'the titles\' animation and the templates\' shapes'));
+    if (nt && (plan.titles || []).some((x) => x.moving)) left.push(t('የርዕሶቹ እንቅስቃሴና የቴምፕሌቶቹ ቅርጾች', 'the titles\' animation and the templates\' shapes'));
     const L = plan.left || [];
     if (L.indexOf('blur') >= 0) left.push(t('ከB-roll ጀርባ ያለው ብዥታ (እዚያ ያው ምስል ጥርት ብሎ ነው)', 'the blur behind B-roll (there it is the same picture, sharp)'));
     if (L.indexOf('card') >= 0) left.push(t('ክብ ጠርዝና ጥላ', 'round corners and shadow'));
