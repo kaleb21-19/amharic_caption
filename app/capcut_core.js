@@ -118,14 +118,28 @@
   // centre: +1 top, 0 middle, -1 bottom.
   const STYLE_HL = { karaoke: '#FFE500', fill: '#FFE500', highlight: '#FFE500', bold: '#39FF14', glide: '#8A5CFF',
     spotlight: '#FFE500', bounce: '#FFE500', word: '#FFE500', neon: '#00E5FF', retro: '#FFB000', habesha: '#FFD60A' };
+  // 1.95.47: each style's letter size in the Studio's MP4 (of the frame
+  // height: tall, wide - amh_styles.build) and what that is in CapCut's own
+  // size, measured in CapCut 9.6: size 23 on 1080x1920 and 6.4 on 1920x1080
+  // draw the Bold caption as wide as the MP4 does (it was 9 / 7: a 9:16
+  // caption came in at 40% of its size)
+  const STYLE_SIZE = { glide: [0.0729, 0.0657], spotlight: [0.0703, 0.062], bounce: [0.0729, 0.0657], karaoke: [0.0651, 0.0602],
+    fill: [0.0651, 0.0602], highlight: [0.0729, 0.0657], bold: [0.0755, 0.0676], podcast: [0.0521, 0.05], reveal: [0.0651, 0.0602],
+    typewriter: [0.0599, 0.0556], pop: [0.0938, 0.0852], word: [0.1104, 0.0954], impact: [0.0911, 0.0824], neon: [0.0703, 0.0639],
+    retro: [0.0781, 0.0704], habesha: [0.0781, 0.0704], cinema: [0.0521, 0.0444], clean: [0.0599, 0.05] };
+  const CC_PER = [23 / 0.0755, 6.4 / 0.0676];
+  function ccSize(style, portrait, k) {
+    const f = (STYLE_SIZE[style] || [0.07, 0.064])[portrait ? 0 : 1];
+    return Math.round(f * CC_PER[portrait ? 0 : 1] * k * 10) / 10;
+  }
   function lookFor(style, o, fontPath, portrait, bottom) {
     o = o || {};
     const k = typeof o.size === 'number' ? o.size : ({ s: 0.8, m: 1, l: 1.2, xl: 1.45 }[o.size] || 1);
-    const lineH = (portrait ? 0.045 : 0.07) * k;     // about one line, of the frame height
+    const lineH = (STYLE_SIZE[style] || [0.07, 0.064])[portrait ? 0 : 1] * 1.25 * k;     // one line, of the frame height (1.95.47: the style's own)
     const yb = typeof o.y === 'number' ? o.y : (typeof bottom === 'number' ? bottom : (portrait ? 0.76 : 0.9));
     const centre = Math.max(0.03, Math.min(0.97, yb - lineH / 2));
     return {
-      fontPath: fontPath || '', fontSize: Math.round((portrait ? 9 : 7) * k * 10) / 10,
+      fontPath: fontPath || '', fontSize: ccSize(style, portrait, k),
       color: o.text || '#FFFFFF', highlight: o.color || STYLE_HL[style] || '#FFE500',
       stroke: o.box ? '' : '#000000', strokeWidth: 0.08, box: !!o.box, bold: true,
       popNumbers: o.emph !== 'off', y: Math.round((1 - 2 * centre) * 1000) / 1000, lines: Number(o.lines) === 2 ? 2 : 1,
@@ -494,6 +508,101 @@
     };
     return { draft: d, files, id: did, fold };
   }
+  // ✂️ 1.95.47: the Studio's EDIT as a CapCut project - its frame (9:16 ...),
+  // every clip of the main track where it is, at its speed and loudness, the
+  // picture placed as in the Studio (keyframes where the face is followed or
+  // a zoom runs). plan = AmhEdit.capcutPlan(...). The captions go in after
+  // (buildTrackAll: a caption follows its file's second through the cuts).
+  // A CapCut clip at scale 1 shows the whole picture inside the frame; x / y
+  // move its centre in half-frames (y up).
+  function kfEntry(type, list, rand, t0, k) {
+    return { id: uuid(rand), keyframe_list: list.map((q) => ({ curveType: 'Line', graphID: '', id: uuid(rand),
+      left_control: { x: 0, y: 0 }, right_control: { x: 0, y: 0 }, string_value: '', time_offset: Math.round(((t0 || 0) + q[0] * (k || 1)) * US), values: [q[1]] })),
+    material_id: '', property_type: type };
+  }
+  function clipPlace(s, q, W, H) {
+    const fit = Math.min(W / s.w, H / s.h);
+    const r4 = (v) => Math.round(v * 1e4) / 1e4;
+    return { scale: r4(q[1] / (s.w * fit)), x: r4((q[3] + q[1] / 2 - W / 2) / (W / 2)), y: r4(-(q[4] + q[2] / 2 - H / 2) / (H / 2)) };
+  }
+  function editDraft(sk, plan, where, rand) {
+    const W = plan.W, H = plan.H;
+    const total = plan.segs.reduce((n, s) => Math.max(n, Math.round((s.at + s.len) * US)), 1);
+    const now = Math.round(where.now || Date.now() * 1000);
+    const tid = uuid(rand), did = uuid(rand), pid = uuid(rand);
+    const root = String(where.root).replace(/\\/g, '/');
+    const fold = root + '/' + where.name;
+    const d = clone(sk.content);
+    d.id = tid; d.duration = total;
+    d.canvas_config = { ratio: 'original', width: W, height: H, background: null };
+    Object.keys(sk.videoExtras).forEach((k) => { d.materials[k] = []; });
+    d.materials.videos = [];
+    const mats = {}, imports = [];
+    const segs = plan.segs.map((s) => {
+      const vpath = String(s.path).replace(/\\/g, '/');
+      let mat = mats[vpath];
+      if (!mat) {
+        const fus = Math.max(1, Math.round(Number(s.dur || s.out) * US));
+        mat = mats[vpath] = Object.assign(clone(sk.videoMaterial), { id: uuid(rand), path: vpath, material_name: vpath.split('/').pop(),
+          duration: fus, width: s.w, height: s.h, has_audio: !!s.audio, local_material_id: uuid(rand).toLowerCase() });
+        d.materials.videos.push(mat);
+        imports.push(mat);
+      }
+      const refs = [];
+      Object.keys(sk.videoExtras).forEach((k) => {
+        const x = Object.assign(clone(sk.videoExtras[k]), { id: uuid(rand) });
+        if (k === 'speeds') x.speed = s.speed;
+        d.materials[k].push(x);
+        refs.push(x.id);
+      });
+      const a = Math.round(s.at * US), len = Math.max(1, Math.round(s.len * US));
+      const p0 = clipPlace(s, s.kf[0], W, H);
+      const seg = Object.assign(clone(sk.videoSegment), { id: uuid(rand), material_id: mat.id, extra_material_refs: refs,
+        source_timerange: { start: Math.round(s.in * US), duration: Math.round((s.out - s.in) * US) },
+        target_timerange: { start: a, duration: len }, speed: s.speed, volume: s.volume, last_nonzero_volume: s.volume || 1 });
+      seg.clip = Object.assign(clone(seg.clip), { scale: { x: p0.scale, y: p0.scale }, transform: { x: p0.x, y: p0.y } });
+      seg.uniform_scale = { on: true, value: 1 };
+      if (s.kf.length > 1) {
+        const ps = s.kf.map((q) => [q[0], clipPlace(s, q, W, H)]);
+        const moves = (f) => ps.some((q) => Math.abs(f(q[1]) - f(ps[0][1])) > 1e-4);
+        const kfs = [];
+        if (moves((p) => p.x)) kfs.push(kfEntry('KFTypePositionX', ps.map((q) => [q[0], q[1].x]), rand, s.in, s.speed));
+        if (moves((p) => p.y)) kfs.push(kfEntry('KFTypePositionY', ps.map((q) => [q[0], q[1].y]), rand, s.in, s.speed));
+        if (moves((p) => p.scale)) {
+          kfs.push(kfEntry('KFTypeScaleX', ps.map((q) => [q[0], q[1].scale]), rand, s.in, s.speed));
+          kfs.push(kfEntry('KFTypeScaleY', ps.map((q) => [q[0], q[1].scale]), rand, s.in, s.speed));
+        }
+        seg.common_keyframes = kfs;
+      }
+      return seg;
+    });
+    d.tracks = [Object.assign(clone(sk.videoTrack), { id: uuid(rand), segments: segs })];
+    const sec = Math.floor(now / 1e6);
+    const meta = Object.assign(clone(sk.meta), { draft_id: did, draft_name: where.name, draft_fold_path: fold, draft_root_path: root,
+      tm_draft_create: now, tm_draft_modified: now, tm_duration: total,
+      draft_materials: [0, 1, 2, 3, 6, 7, 8].map((t) => ({ type: t, value: t ? [] : imports.map((m) => Object.assign(clone(sk.importItem), {
+        id: m.local_material_id, file_Path: m.path, extra_info: m.material_name, duration: m.duration, width: m.width, height: m.height,
+        create_time: sec, import_time: sec, import_time_ms: now })) })) });
+    const t0 = { create_time: now, id: tid, is_marked_delete: false, name: 'Timeline 01', update_time: now };
+    const files = (draft) => {
+      const content = JSON.stringify(draft);
+      const out = {
+        'draft_content.json': content,
+        'draft_meta_info.json': JSON.stringify(meta),
+        'draft_settings': '[General]\r\ndraft_create_time=' + sec + '\r\ndraft_last_edit_time=' + sec +
+          '\r\nreal_edit_seconds=0\r\nreal_edit_keys=0\r\ncloud_last_modify_platform=windows\r\n',
+        'draft_virtual_store.json': JSON.stringify({ draft_materials: [], draft_virtual_store: [
+          { type: 0, value: [{ creation_time: 0, display_name: '', filter_type: 0, id: '', import_time: 0, import_time_us: 0, material_color_tag: '', sort_sub_type: 0, sort_type: 0, subdraft_filter_type: 0 }] },
+          { type: 1, value: imports.map((m) => ({ child_id: m.local_material_id, parent_id: '' })) }, { type: 2, value: [] }] }),
+        'timeline_layout.json': JSON.stringify({ dockItems: [{ dockIndex: 0, ratio: 1, timelineIds: [tid], timelineNames: ['Timeline 01'] }], layoutOrientation: 1 }),
+        'Timelines/project.json': JSON.stringify({ config: { color_space: -1, hdr_vivid: false, mixed_track_mode_on: false, render_index_track_mode_on: false, use_float_render: false },
+          create_time: now, id: pid, main_timeline_id: tid, timelines: [t0], update_time: now, version: 0 }),
+      };
+      out['Timelines/' + tid + '/draft_content.json'] = content;
+      return out;
+    };
+    return { draft: d, files, id: did, fold };
+  }
   // a project name not used yet in the drafts folder: "<name>", "<name> (2)", ...
   function freeName(base, taken) {
     const clean = String(base || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Amharic Captions';
@@ -502,7 +611,7 @@
     for (let i = 2; ; i++) { const n = clean + ' (' + i + ')'; if (low.indexOf(n.toLowerCase()) < 0) return n; }
   }
 
-  const api = { CC_ANIMS, ccAnimEntry, twoLines, newDraft, freeName, TEMPLATE, NAME, uuid, rgb, placements, placeCue, styledText, contentOf, lookFor, buildTrack, buildTrackAll, videosOf, addTrack, chosenAnims, spreadAnims, fitAnims, sentMap, userEdits, keepEdits, wordPairs, textOf, expectedSent, removeOurs, ourTracks, summary, normPath };
+  const api = { editDraft, clipPlace, ccSize, STYLE_SIZE, CC_ANIMS, ccAnimEntry, twoLines, newDraft, freeName, TEMPLATE, NAME, uuid, rgb, placements, placeCue, styledText, contentOf, lookFor, buildTrack, buildTrackAll, videosOf, addTrack, chosenAnims, spreadAnims, fitAnims, sentMap, userEdits, keepEdits, wordPairs, textOf, expectedSent, removeOurs, ourTracks, summary, normPath };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AmhCapCut = api;
 })(typeof window !== 'undefined' ? window : this);
