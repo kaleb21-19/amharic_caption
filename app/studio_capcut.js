@@ -280,7 +280,7 @@
     const o = typeof styleOpts === 'function' ? styleOpts(style) : {};
     const cv = d.canvas_config || {};
     const portrait = (cv.height || 1920) > (cv.width || 1080);
-    const look = withAnim(C.lookFor(style, o, await fontPath(o.font || 'sans'), portrait, window.__amhSubs && window.__amhSubs.state().capY));
+    const look = withAnim(C.lookFor(style, o, await fontPath(o.font || 'sans'), portrait, window.__amhSubs && window.__amhSubs.state().capY, (cv.height || 1920) / (cv.width || 1080)));
     void file;
     let r;
     try { r = writeProject(p, d, [{ video, cues: fileCues(video) }], look); } catch (e) {
@@ -342,7 +342,7 @@
     const o = typeof styleOpts === 'function' ? styleOpts(style) : {};
     const cv = fresh.canvas_config || {};
     const portrait = (cv.height || 1920) > (cv.width || 1080);
-    const look = withAnim(C.lookFor(style, o, await fontPath(o.font || 'sans'), portrait));
+    const look = withAnim(C.lookFor(style, o, await fontPath(o.font || 'sans'), portrait, undefined, (cv.height || 1920) / (cv.width || 1080)));
     let r;
     try { r = writeProject(p, fresh, live, look); } catch (e) { say(tx('አልተሳካም፦ ', 'Failed: ') + (e && e.message ? e.message : e), 'st-warn'); return; }
     const built = r.built;
@@ -523,7 +523,7 @@
       const style = typeof STYLE !== 'undefined' ? STYLE : 'plain';
       const o = typeof styleOpts === 'function' ? styleOpts(style) : {};
       const cv = nd.draft.canvas_config;
-      const look = withAnim(C.lookFor(style, o, await fontPath(o.font || 'sans'), cv.height > cv.width, window.__amhSubs && window.__amhSubs.state().capY));
+      const look = withAnim(C.lookFor(style, o, await fontPath(o.font || 'sans'), cv.height > cv.width, window.__amhSubs && window.__amhSubs.state().capY, cv.height / cv.width));
       const built = C.buildTrackAll(nd.draft, items, look);
       const draft = C.addTrack(nd.draft, built);
       const dir = path.join(root, name);

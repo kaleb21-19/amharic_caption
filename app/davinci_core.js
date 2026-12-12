@@ -248,6 +248,13 @@
     // above the pictures. Measured in DaVinci 21: Size = the Studio's em of
     // the frame HEIGHT x 1210 (9:16 and 16:9 alike), position in % of the
     // frame height, an outline of w = 2 x outline/em x Size looks like the MP4's
+    // on 9:16. 1.95.53: DaVinci draws the outline in frame pixels, centred on
+    // the letter's edge, so on a 1080-high frame (1:1, 16:9; letters ~68 px
+    // against ~120 px on 9:16) that width covered the letters: a 1:1 title
+    // came in black at 11 and at 6, white with a thin edge at 3 (= what 9:16
+    // gets at 6). So the outline keeps the 9:16 number (2 x outline/em x Size =
+    // outline x 2420 / H) but never more than outline x em / 100 (em in frame
+    // px), the share that left the 1:1 letters white; 9:16 is unchanged
     const top = ovs.reduce((m, o) => Math.max(m, 1 + o.lane), 0);
     const tLanes = [];
     titles.forEach((ti, n) => {
@@ -257,7 +264,7 @@
       (tLanes[ln] = tLanes[ln] || []).push([at, at + len]);
       const f = dvFont(ti.font), size = Math.round(ti.em / H * 1210 * 10) / 10;
       const col = (hex) => rgb(hex).map((v) => r4(v)).join(' ') + ' 1';
-      const stroke = ti.ow > 0 ? ' strokeColor="' + col(ti.oc || '#000000') + '" strokeWidth="' + Math.max(1, Math.min(20, Math.round(2 * ti.ow / ti.em * size))) + '"' : '';
+      const stroke = ti.ow > 0 ? ' strokeColor="' + col(ti.oc || '#000000') + '" strokeWidth="' + Math.max(1, Math.min(20, Math.round(ti.ow * Math.min(2 * size / ti.em, ti.em / 100)))) + '"' : '';
       tie(at, ['          <title ref="e0" lane="' + (top + 1 + ln) + '" offset="@OFF@" start="0s" duration="' + rt(len, fps) + '" name="' + xmlEsc('Amharic title ' + (n + 1)) + '">',
         '            <text><text-style ref="ts' + n + '">' + xmlEsc(String(ti.text).trim()) + '</text-style></text>',
         '            <text-style-def id="ts' + n + '"><text-style font="' + xmlEsc(f[0]) + '" fontSize="' + size + '" fontFace="' + f[1] + '" fontColor="' + col(ti.color || '#FFFFFF') + '"' + stroke + ' alignment="center"/></text-style-def>',
