@@ -3882,7 +3882,58 @@
     return { graph: o.parts.join(';'), out: want, inputs: o.inputs.map((n) => ({ idx: n, ss: opts.only === 'v' ? ss[n] || 0 : 0 })), w: W, h: H, duration: want === 'a' ? total(clips) : (F1 - F0) / fps };
   }
 
-  const api = { MIN, layout, total, locate, sourceToEdit, splitAt, removeClip, trimClip, rollCut, moveClip, dropIndex, cutRange, moveRange, rangeState, insertClips, keptSegs, mapTime, followClips,
+  // ── ✂️ Send to CapCut (1.95.47): the edit itself, not the raw file ──────
+  // The main track's clips as CapCut would hold them: which second of which
+  // file, where on the timeline, at what speed and loudness, and where the
+  // picture sits in the frame - over time when the face is followed or a
+  // zoom runs (CapCut keyframes). kf: [[clip second, sw, sh, x, y], ...] in
+  // canvas pixels (the same numbers the preview and the MP4 use).
+  function capcutPlan(clips, media, fmt, zm) {
+    const WH = FORMATS[fmt] || FORMATS['9:16'], W = WH[0], H = WH[1];
+    const out = { W, H, segs: [], photos: 0, turned: 0 };
+    layout(clips || []).forEach((c0) => {
+      const c = picClip(c0, media), m = media && media[c.m];
+      if (!m || !m.path) return;
+      if (m.image || !m.video) { out.photos++; return; }
+      if (rotOf(c) || tiltOf(c) || c.flipH || c.flipV) out.turned++;
+      const k = sp(c), len = c0.e - c0.s;
+      const at = (t) => {                                   // t: seconds into the clip on the timeline
+        const p = rfPlace(m, c, W, H, c.in + t * k);
+        const r = zoomRect(zm, c0.s + t, W, H);
+        return [r3(t), r3(p.sw * r.z), r3(p.sh * r.z), r3((p.x - r.x) * r.z), r3((p.y - r.y) * r.z)];
+      };
+      const ts = [0, len];
+      if (rfOn(c) && c.rf.mode === 'face' && c.rfk) {
+        c.rfk.forEach((q, i) => {
+          const b = c.rfk[i + 1];
+          [0, 0.25, 0.5, 0.75].forEach((u) => {
+            const s = b ? q[0] + (b[0] - q[0]) * u : q[0];
+            const t = (s - c.in) / k;
+            if (t > 0 && t < len) ts.push(t);
+          });
+        });
+      }
+      (zm || []).forEach((o) => {
+        const q = zoomOf(o);
+        if (q.d <= 0 || q.s >= c0.e || q.s + q.d <= c0.s) return;
+        const pts = [0, q.din * 0.25, q.din * 0.5, q.din * 0.75, q.din, q.d - q.dout, q.d - q.dout * 0.75, q.d - q.dout * 0.5, q.d - q.dout * 0.25, q.d - 0.001];
+        pts.forEach((x) => { const t = q.s + x - c0.s; if (t > 0 && t < len) ts.push(t); });
+        if (q.s > c0.s) ts.push(q.s - c0.s - 0.001);
+      });
+      const uniq = ts.sort((a, b) => a - b).filter((t, i, a) => !i || t - a[i - 1] > 0.02);
+      let kf = uniq.map(at);
+      // the same all through: no keyframes, one place
+      const same = (a, b) => a.slice(1).every((v, i) => Math.abs(v - b[i + 1]) < 0.5);
+      if (kf.every((q) => same(q, kf[0]))) kf = [kf[0]];
+      else kf = kf.filter((q, i) => !i || i === kf.length - 1 || !(same(q, kf[i - 1]) && same(q, kf[i + 1])));
+      out.segs.push({ m: c.m, path: m.path, w: m.w, h: m.h, audio: m.audio !== false, dur: m.dur,
+        in: r3(c.in), out: r3(c.out), at: r3(c0.s), len: r3(len), speed: k,
+        volume: c.volume != null ? Math.max(0, Number(c.volume) || 0) : 1, kf });
+    });
+    return out;
+  }
+
+  const api = { capcutPlan, MIN, layout, total, locate, sourceToEdit, splitAt, removeClip, trimClip, rollCut, moveClip, dropIndex, cutRange, moveRange, rangeState, insertClips, keptSegs, mapTime, followClips,
     sumX, inAny, matchColour, picClip, stretches, joinCams, CAM_PACE, camShots, camOff, applyCams, words, deriveCaptions, syncBack, FORMATS, videoShape, fmtForShape, trimRange, nextCut, stripTile, boxHits, capsOptsFor, canvasSize, placement, faceNear, faceOn, hideJumps, HIDE_BY, planZooms, fixColour, MANY, exportPlan, editGraph, ovLen, ovEnd, ovAt, ovMove, ovTrim,
     TFONTS, TPRESETS, assColor, textAnchor, textAss, setFontInfo, fontInfo, textSize, addFont, fontFacts,
     TITLE_ANIMS, TITLE_LOOKS, TITLE_BG, titleOf, titleLook, LOUD, MUS_DEFAULT, musicGain, CLEAN_BLOCK, cleanBlocks, speechRanges, duckSpans, duckAt, DUCK_RATE, duckRaw, musicLevel,

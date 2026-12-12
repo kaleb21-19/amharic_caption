@@ -304,4 +304,54 @@ test('a new project name never takes an existing one', () => {
   assert.strictEqual(C.freeName('x', ['x', 'x (2)']), 'x (3)');
 });
 
+test('1.95.47 Send to CapCut takes the EDIT: frame, cuts, speed, face-follow and zoom keyframes, captions through the cuts', () => {
+  const E = require('../../app/studio_edit_core.js');
+  const sk = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../../app/capcut_new.json'), 'utf8'));
+  const vid = 'C:/v/talk.mp4';
+  const media = { a: { path: vid, w: 1280, h: 720, video: true, audio: true, dur: 900 } };
+  const clips = [{ id: '1', m: 'a', in: 30, out: 35, rf: { mode: 'face' }, rfk: [[30, 0.25, 0.5], [34, 0.75, 0.5]] },
+    { id: '2', m: 'a', in: 100, out: 105 }, { id: '3', m: 'a', in: 200, out: 210, speed: 2 }];
+  const zm = [{ start: 11, in: 0, out: 3, style: 'creep', amt: 1.5, fx: 0.5, fy: 0.4 }];
+  const plan = E.capcutPlan(clips, media, '9:16', zm);
+  const nd = C.editDraft(sk, plan, { root: 'C:/drafts', name: 't', now: 1e15 }, () => 0.5);
+  const d = nd.draft;
+  assert.deepStrictEqual([d.canvas_config.width, d.canvas_config.height], [1080, 1920], 'the 9:16 frame, not the file\'s 16:9');
+  assert.strictEqual(d.duration, 15e6);
+  const segs = d.tracks[0].segments;
+  assert.deepStrictEqual(segs.map((s) => [s.source_timerange.start / 1e6, s.target_timerange.start / 1e6, s.target_timerange.duration / 1e6, s.speed]),
+    [[30, 0, 5, 1], [100, 5, 5, 1], [200, 10, 5, 2]], 'every clip where the edit has it');
+  assert.strictEqual(d.materials.videos.length, 1, 'one file, one material');
+  assert.strictEqual(d.materials.speeds.length, 3);
+  assert.strictEqual(d.materials.speeds[2].speed, 2);
+  // fills the tall frame (CapCut scale 1 = the whole picture inside it)
+  assert.ok(Math.abs(segs[1].clip.scale.x - 1920 / 607.5) < 0.01 && segs[1].clip.transform.x === 0 && !segs[1].common_keyframes.length);
+  // face-follow: the picture glides from its left part to its right part
+  // (measured in CapCut 9.6: time_offset = the FILE's microsecond)
+  const px = segs[0].common_keyframes.find((k) => k.property_type === 'KFTypePositionX').keyframe_list;
+  assert.ok(px[0].values[0] > 1.5 && px[px.length - 1].values[0] < -1.5);
+  assert.strictEqual(px[0].time_offset, 30e6);
+  // the zoom on the 2x clip: in and back out, at the file's seconds
+  const sc = segs[2].common_keyframes.find((k) => k.property_type === 'KFTypeScaleX').keyframe_list;
+  const top = sc.reduce((a, b) => (b.values[0] > a.values[0] ? b : a));
+  assert.ok(top.values[0] > segs[2].clip.scale.x * 1.45 && sc[sc.length - 1].values[0] === sc[0].values[0]);
+  assert.ok(top.time_offset > 200e6 + 2e6 && top.time_offset < 210e6, 'file time, at 2x');
+  assert.ok(segs[2].common_keyframes.some((k) => k.property_type === 'KFTypePositionY'), 'towards the face (fy 0.4)');
+  // the captions follow the cuts: a caption of a cut-out part is left out
+  const look = C.lookFor('bold', {}, '', true, null);
+  const b = C.buildTrackAll(d, [{ video: vid, cues: [{ start: 31, end: 33, text: 'a' }, { start: 60, end: 62, text: 'gone' }, { start: 202, end: 206, text: 'c' }] }], look);
+  assert.strictEqual(b.placed, 2);
+  assert.deepStrictEqual(b.track.segments.map((s) => [s.target_timerange.start / 1e6, s.target_timerange.duration / 1e6]), [[1, 2], [11, 2]]);
+  // the files CapCut reads, all of them
+  const f = nd.files(C.addTrack(d, b));
+  ['draft_content.json', 'draft_meta_info.json', 'draft_settings', 'Timelines/project.json'].forEach((k) => assert.ok(f[k], k));
+  assert.strictEqual(JSON.parse(f['draft_meta_info.json']).draft_materials[0].value.length, 1);
+});
+test('1.95.47 CapCut captions as big as the MP4\'s (measured in CapCut 9.6)', () => {
+  assert.strictEqual(C.lookFor('bold', {}, '', true, null).fontSize, 23);
+  assert.strictEqual(C.lookFor('bold', {}, '', false, null).fontSize, 6.4);
+  assert.ok(C.lookFor('word', {}, '', true, null).fontSize > C.lookFor('cinema', {}, '', true, null).fontSize * 2, 'each style its own size');
+  assert.strictEqual(C.lookFor('bold', { size: 'l' }, '', true, null).fontSize, 27.6);
+  assert.ok(C.lookFor('nosuch', {}, '', true, null).fontSize > 15);
+});
+
 console.log('ALL PASS  (' + passed + ' tests)');

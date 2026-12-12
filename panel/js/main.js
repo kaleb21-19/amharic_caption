@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.46';
+const APP_VERSION = '1.95.47';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.47': {
+    banner: {
+      am: '✂️ «ወደ CapCut» አሁን ኤዲቱን ራሱን ይልካል፦ 9:16፣ ቁርጦቹ፣ ፊትን መከተልና ማጉላት። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '✂️ Send to CapCut now sends your edit itself: the 9:16 frame, the cuts, face-follow and zooms — and your license stays the same.',
+    },
+    items: [
+      { am: '✂️ ያቆረጧቸው ክፍሎች በCapCut ውስጥም ተቆርጠው ይመጣሉ (በፊት ሙሉው ቪዲዮ ነበር)', en: '✂️ The parts you cut stay cut in CapCut (it used to get the whole raw video)' },
+      { am: '🎯 ፊትን መከተልና ማጉላት እንደ CapCut keyframe — ማረም ይቻላል', en: '🎯 Face-follow and zooms come in as CapCut keyframes you can change' },
+      { am: '🔤 ካፕሽኖቹ በCapCut ውስጥ ልክ እንደ MP4ዎ መጠን (በፊት 9:16 ላይ ትንሽ ነበሩ)', en: '🔤 Captions in CapCut are as big as in your MP4 (on 9:16 they were too small)' },
+      { am: '⚡ ሁለተኛው መላክ በፍጥነት — ፎንቱ አንድ ጊዜ ብቻ ይፈተሻል', en: '⚡ Sending again is quicker — the font is checked only once' },
+    ],
+  },
   '1.95.46': {
     banner: {
       am: '🎯 ሰፊ ቪዲዮ ወደ TikTok ሲቀየር ጽሑፉ ከአፍ ላይ ተነሥቶ ከራስ በላይ ይቀመጣል። ፈቃድዎ እንደቀድሞው ይቀጥላል።',

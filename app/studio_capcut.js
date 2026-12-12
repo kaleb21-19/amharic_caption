@@ -246,7 +246,14 @@
     wookianos: ['wookianos.ttf'], goffer: ['goffer.ttf'], gsans: ['GoogleSans.ttf'] };
   // the font file CapCut should use: installed in Windows' font folder (so it
   // stays when the Studio updates); the Studio's own copy if that fails
-  async function fontPath(id) {
+  // (1.95.47: asked once - looking at the font folder took 13 s every time)
+  const fontMemo = {};
+  function fontPath(id) {
+    const k = String(id || 'sans');
+    if (!fontMemo[k]) fontMemo[k] = fontPath0(id).then((p) => { if (!p) delete fontMemo[k]; return p; });
+    return fontMemo[k];
+  }
+  async function fontPath0(id) {
     // 1.94.81: the editor's own font ("u:<file>", Documents / AmharicCaptions / Fonts)
     if (/^u:[^\\/]+$/.test(String(id || '')) && typeof USER_FONTS_DIR !== 'undefined') {
       const p = path.join(USER_FONTS_DIR, String(id).slice(2));
@@ -488,20 +495,34 @@
     const say = (t, cls) => { const d = el('div', cls || 'st-sub', t); out.appendChild(d); return d; };
     const root = draftsDir();
     if (!fs.existsSync(root)) { say(tx('CapCut በዚህ ኮምፒውተር ላይ አልተገኘም። ከጫኑት በኋላ አንድ ጊዜ ይክፈቱት።', 'CapCut was not found on this PC. After installing it, open it once.'), 'st-warn'); return; }
-    const cues = withMemory(fileCues(video));
-    if (!cues.length) { say(tx('የሚገባ ካፕሽን የለም።', 'There are no captions to put in.'), 'st-warn'); return; }
+    // ✂️ 1.95.47: the EDIT goes to CapCut - its frame, its cuts, the face
+    // followed, the zooms - not the raw file (a 9:16 edit came in as the
+    // uncut 16:9 video, with the captions of the parts that were cut out)
+    const ed = window.__amhEditor, E = window.AmhEdit;
+    const st = ed && ed.state ? ed.state() : null;
+    const plan = st && st.built && E && E.capcutPlan ? E.capcutPlan(st.clips, st.media, st.fmt, st.zm) : null;
+    const edit = !!(plan && plan.segs.length);
+    const vids = edit ? plan.segs.map((s) => s.path).filter((p, i, a) => a.indexOf(p) === i) : [video];
+    const items = vids.map((v) => ({ video: v, cues: withMemory(fileCues(v)) }));
+    if (!items.some((it) => it.cues.length)) { say(tx('የሚገባ ካፕሽን የለም።', 'There are no captions to put in.'), 'st-warn'); return; }
     const wait = say('⏳ ' + tx('የCapCut ፕሮጀክት እየተሰራ ነው…', 'Making the CapCut project…'));
     try {
-      const info = await probeVideo(video);
-      if (!info.dur) throw new Error(tx('ቪዲዮው ሊነበብ አልቻለም', 'the video could not be read'));
       const sk = await (await fetch('/__app/capcut_new.json')).json();
-      const name = C.freeName(path.basename(video).replace(/\.[^.]+$/, '') + ' · Amharic', fs.readdirSync(root));
-      const nd = C.newDraft(sk, Object.assign({ path: video }, info), { root, name });
+      const chosen = window.__amhAppChosen && window.__amhAppChosen();
+      const base = String((chosen && chosen.name) || path.basename(video)).replace(/\.[^.]+$/, '');
+      const name = C.freeName(base + ' · Amharic', fs.readdirSync(root));
+      let nd;
+      if (edit) nd = C.editDraft(sk, plan, { root, name });
+      else {
+        const info = await probeVideo(video);
+        if (!info.dur) throw new Error(tx('ቪዲዮው ሊነበብ አልቻለም', 'the video could not be read'));
+        nd = C.newDraft(sk, Object.assign({ path: video }, info), { root, name });
+      }
       const style = typeof STYLE !== 'undefined' ? STYLE : 'plain';
       const o = typeof styleOpts === 'function' ? styleOpts(style) : {};
       const cv = nd.draft.canvas_config;
       const look = withAnim(C.lookFor(style, o, await fontPath(o.font || 'sans'), cv.height > cv.width, window.__amhSubs && window.__amhSubs.state().capY));
-      const built = C.buildTrack(nd.draft, video, cues, look);
+      const built = C.buildTrackAll(nd.draft, items, look);
       const draft = C.addTrack(nd.draft, built);
       const dir = path.join(root, name);
       if (fs.existsSync(dir)) throw new Error(dir);
@@ -513,9 +534,21 @@
       });
       saveSent(dir, draft);
       wait.remove();
-      say('✓ ' + tx('«' + name + '» በCapCut ውስጥ ዝግጁ ነው — ቪዲዮው እና ' + built.placed + ' ካፕሽኖች።', '«' + name + '» is ready in CapCut — the video and ' + built.placed + ' captions.'), 'st-ok');
-      say(tx('CapCutን ይክፈቱ (ክፍት ከሆነ ወደ መነሻ ገጹ ይመለሱ) እና «' + name + '»ን ይክፈቱ። እያንዳንዱ ካፕሽን የሚታረም ጽሑፍ ነው።',
-        'Open CapCut (already open? go back to its home screen) and open «' + name + '». Every caption is a normal text you can edit.'));
+      if (edit) {
+        const moving = plan.segs.filter((s) => s.kf.length > 1).length;
+        say('✓ ' + tx('«' + name + '» በCapCut ውስጥ ዝግጁ ነው — ' + st.fmt + '፣ ' + plan.segs.length + ' ክፍሎች፣ ' + built.placed + ' ካፕሽኖች።',
+          '«' + name + '» is ready in CapCut — ' + st.fmt + ', ' + plan.segs.length + ' clips, ' + built.placed + ' captions.'), 'st-ok');
+        if (moving) say('🎯 ' + tx('ፊትን መከተልና ማጉላት እንደ CapCut keyframe ገብተዋል (' + moving + ' ክፍሎች)።', 'Face-follow and zooms came in as CapCut keyframes (' + moving + ' clips).'));
+        // what stays in the MP4 only - said plainly, once
+        const left = [];
+        if (st.ovl && st.ovl.length) left.push(tx('B-roll', 'B-roll'));
+        if (st.txt && st.txt.length) left.push(tx('ርዕሶች', 'titles'));
+        if (st.mus && st.mus.length) left.push(tx('ሙዚቃ', 'music'));
+        if (plan.photos) left.push(tx('ፎቶዎች', 'photos'));
+        if (left.length) say('ℹ ' + tx('በMP4 ብቻ፦ ', 'In the MP4 only: ') + left.join(' · '));
+      } else say('✓ ' + tx('«' + name + '» በCapCut ውስጥ ዝግጁ ነው — ቪዲዮው እና ' + built.placed + ' ካፕሽኖች።', '«' + name + '» is ready in CapCut — the video and ' + built.placed + ' captions.'), 'st-ok');
+      say(tx('CapCutን ይክፈቱ (ክፍት ከሆነ ወደ መነሻ ገጹ ይመለሱ) እና «' + name + '»ን ይክፈቱ።',
+        'Open CapCut (already open? go back to its home screen) and open «' + name + '».'));
       openBtn(out);
       if (window.__amhCapCut) setTimeout(() => homeCard(), 300);
     } catch (e) {
@@ -529,8 +562,8 @@
     const c = window.__amhAppChosen && window.__amhAppChosen();
     if (!c) return;
     const k = card('✏️', 'CapCut — ' + tx('የሚታረሙ ካፕሽኖች', 'editable captions'),
-      tx('አዲስ ፕሮጀክት ከቪዲዮውና ከካፕሽኖቹ ጋር — ወይም ወደ ራስዎ ፕሮጀክት።',
-        'A new project with the video and captions — or into your own.'));
+      tx('ኤዲቱና ካፕሽኖቹ እንደ CapCut ፕሮጀክት — ወይም ወደ ራስዎ ፕሮጀክት።',
+        'Your edit and the captions as a CapCut project — or into one of yours.'));
     const show = () => {
       k.out.textContent = '';
       const r = projectsFor(c.path);
