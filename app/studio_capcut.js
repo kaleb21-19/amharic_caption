@@ -512,6 +512,8 @@
       const base = String((chosen && chosen.name) || path.basename(video)).replace(/\.[^.]+$/, '');
       const name = C.freeName(base + ' · Amharic', fs.readdirSync(root));
       let nd;
+      // 1.95.50: each title's own font file (CapCut finds a font by its file)
+      if (edit) for (const ti of plan.titles || []) ti.fontPath = await fontPath(ti.font || 'sans');
       if (edit) nd = C.editDraft(sk, plan, { root, name });
       else {
         const info = await probeVideo(video);

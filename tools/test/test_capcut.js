@@ -391,4 +391,39 @@ test('1.95.49 B-roll, photos and music go to CapCut: own tracks, the MP4\'s plac
   assert.ok(/ተደራቢ ምስሎች/.test(E.sendNote(plan, {}, true).came));
 });
 
+test('1.95.50 titles go to CapCut as editable text: the MP4\'s words, place, size, box', () => {
+  const E = require('../../app/studio_edit_core.js');
+  const sk = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '../../app/capcut_new.json'), 'utf8'));
+  const media = { v: { path: 'C:/v.mp4', w: 1080, h: 1920, video: true, dur: 60 } };
+  const st = { clips: [{ id: 'c', m: 'v', in: 0, out: 30 }],
+    txt: [{ id: 'a', preset: 'title', start: 2, in: 0, out: 3, text: 'ሰላም ለሁላችሁ', font: 'sans' },
+      { id: 'b', preset: 'lower', start: 6, in: 0, out: 4, text: 'ካሌብ', sub: 'የቪዲዮ ፈጣሪ', font: 'sans' },
+      { id: 'c', tpl: 'studio', start: 12, in: 0, out: 3, text: 'ትልቅ ዜና', bg: 'pill', accent: '#FFD60A', color: '#111111', font: 'sansblack' },
+      { id: 'e', tpl: 'hook', start: 20, in: 0, out: 3 },
+      { id: 'late', preset: 'title', start: 29, in: 0, out: 5, text: 'መጨረሻ' }] };
+  const plan = E.capcutPlan(st.clips, media, '9:16', [], E.trackedState(st));
+  const T = plan.titles;
+  assert.ok(!T.some((x) => x.id === 'e'), 'a template with no words is not in the MP4, so not sent');
+  const a = T.find((x) => x.id === 'a');
+  assert.deepStrictEqual([a.text, a.at, a.len, a.cx, a.cy, a.ow], ['ሰላም ለሁላችሁ', 2, 3, 540, 960, 5], 'the title in the middle, its time, its outline');
+  assert.deepStrictEqual(T.filter((x) => x.id === 'b').map((x) => x.text), ['ካሌብ', 'የቪዲዮ ፈጣሪ'], 'a lower third = the name and the line under it');
+  const c = T.find((x) => x.id === 'c');
+  assert.strictEqual(c.bg, '#FFD60A', 'the pill\'s colour behind the words');
+  assert.strictEqual(T.find((x) => x.id === 'late').len, 1, 'cut at the end of the edit');
+  let n = 0;
+  const d = C.editDraft(sk, plan, { root: 'C:/drafts', name: 't', now: 1e15 }, () => ((++n * 7919) % 10007) / 10007).draft;
+  const tracks = d.tracks.filter((t) => t.name === C.TITLES_NAME);
+  assert.ok(tracks.length >= 2, 'lines at the same time on tracks of their own');
+  const segs = [].concat(...tracks.map((t) => t.segments));
+  assert.strictEqual(segs.length, T.length);
+  const mat = (s) => d.materials.texts.find((m) => m.id === s.material_id);
+  const sa = segs.find((s) => JSON.parse(mat(s).content).text === 'ሰላም ለሁላችሁ');
+  assert.deepStrictEqual([sa.target_timerange.start, sa.clip.transform.x, sa.clip.transform.y], [2e6, 0, 0]);
+  assert.strictEqual(mat(sa).font_size, C.ccTitleSize(a.em, 1080, 1920));
+  assert.ok(mat(sa).check_flag & 8, 'the outline is on');
+  const sc = segs.find((s) => JSON.parse(mat(s).content).text === 'ትልቅ ዜና');
+  assert.ok(mat(sc).check_flag & 16 && mat(sc).background_color === '#FFD60A', 'the box is on (CapCut 9.6 needs bit 16)');
+  assert.ok(/(\d+) titles? \(as text you can edit\)/.test(E.sendNote(plan, st, false).came), 'the note says the titles came');
+  assert.ok(/titles/.test(E.sendNote(plan, st, false, () => ({})).left), 'DaVinci: titles stay in the MP4 (said)');
+});
 console.log('ALL PASS  (' + passed + ' tests)');

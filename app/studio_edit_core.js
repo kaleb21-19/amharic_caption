@@ -3930,7 +3930,7 @@
         in: r3(c.in), out: r3(c.out), at: r3(c0.s), len: r3(len), speed: k,
         volume: c.volume != null ? Math.max(0, Number(c.volume) || 0) : 1, kf });
     });
-    if (more) Object.assign(out, sendExtras(more, media, W, H, total(clips || [])));
+    if (more) Object.assign(out, sendExtras(more, media, W, H, total(clips || [])), { titles: sendTitles(more.txt, W, H, total(clips || [])) });
     return out;
   }
   // 1.95.49: the pictures on top (B-roll, photos, logos) and the music, for
@@ -3989,6 +3989,83 @@
     });
     return { ovs, mus, left: Object.keys(left) };
   }
+  // 1.95.50: the titles, for Send to CapCut / DaVinci - each LINE an editable
+  // text where the MP4 draws it at rest (after its entrance): { text, at, len,
+  // cx, cy (px: its middle), em (px: the font's em, as the preview draws it),
+  // font (id), bold, color, ow (outline px), oc, bg / bga (a box behind it),
+  // moving (it has an entrance / a template's drawing: MP4 only) }. A
+  // template's lines come from its own layers (tplLayers, units joined back).
+  function sendTitles(txt, W, H, T) {
+    const out = [];
+    (txt || []).forEach((t) => {
+      const at = Number(t.start) || 0, len = Math.min(ovLen(t), T - at);
+      if (!(len > 0.05)) return;
+      const base = { id: t.id, at: r3(at), len: r3(len) };
+      if (!t.tpl) {
+        if (!String(t.text || '').trim()) return;
+        const preset = TPRESETS[t.preset] ? t.preset : 'plain';
+        const fs = textSize(t, H), em = fs * fontInfo(t.font).css, a = textAnchor(t, W, H);
+        const font = TFONTS[t.font] ? t.font : 'sans', bold = !TNOBOLD[font];
+        const one = (text, size, x, y, color, an) => {
+          const w = Math.max.apply(null, String(text).split('\n').map((s) => measureText(s, font, size, bold)));
+          const n = String(text).split('\n').length;
+          out.push(Object.assign({}, base, { text: String(text).trim(), em: r3(size), font, bold, color: thex(color, '#FFFFFF'),
+            cx: Math.round(an === 1 ? x + w / 2 : x), cy: Math.round(an === 1 ? y - n * size * 0.6 : y),
+            ow: preset === 'title' ? 5 : preset === 'plain' ? 3 : 0, oc: '#000000',
+            bg: preset === 'box' || preset === 'lower' ? '#10120E' : '', bga: 0.7, moving: (t.anim || P0(preset)) !== 'none' }));
+        };
+        const P0 = (p) => TPRESETS[p].anim;
+        if (preset === 'lower') {
+          const sub = String(t.sub || '').trim(), subFs = Math.round(fs * 0.62);
+          one(t.text, em, a.x, sub ? a.y - Math.round(subFs * 1.5) : a.y, t.color, 1);
+          if (sub) one(sub, subFs * fontInfo(t.font).css, a.x, a.y, t.subColor || '#C9D6CF', 1);
+        } else one(t.text, em, a.x, a.y, t.color, 5);
+        return;
+      }
+      // a template: its own layers at rest; a "studio" title as whole lines
+      // (one with no words is not in the MP4 either)
+      if (!String(t.text || '').trim()) return;
+      const L = tplLayers(t.tpl === 'studio' ? Object.assign({}, t, { anim: 'none' }) : t, W, H).layers;
+      const txtL = L.filter((l) => l.kind === 'text' && String(l.text || '').trim() && !l.slit && (l.a == null || l.a > 0.5));
+      // one entry per drawn unit (a glow / gradient band / outline copy of it = the same unit)
+      const units = {};
+      txtL.forEach((l) => {
+        const k = l.text + '@' + Math.round(l.x) + ',' + Math.round(l.y) + ',' + Math.round(l.S);
+        const u = units[k] || (units[k] = { text: l.text, x: l.x, y: l.y, S: l.S, font: l.font, bold: l.bold !== false, color: l.color, ob: 0, oc: '#000000', bands: [], on: l.on, off: l.off });
+        u.on = Math.min(u.on, l.on); u.off = Math.max(u.off, l.off);
+        if (l.clipY) u.bands.push(l.color); else if (!(l.bl > 0)) u.color = l.color;
+        if (l.ob > u.ob) { u.ob = l.ob; u.oc = l.oc; }
+      });
+      const list = Object.keys(units).map((k) => units[k]);
+      list.forEach((u) => { if (u.bands.length) u.color = u.bands[Math.floor(u.bands.length / 2)]; });
+      // units on one line (same height, size, font, colour) join back, left to right
+      const rows = [];
+      list.sort((p, q) => p.y - q.y || p.x - q.x).forEach((u) => {
+        const r = rows.find((q) => Math.abs(q.y - u.y) < u.S * 0.2 && Math.abs(q.S - u.S) < 1 && q.font === u.font && q.color === u.color);
+        if (r) r.u.push(u); else rows.push({ y: u.y, S: u.S, font: u.font, color: u.color, u: [u] });
+      });
+      const rects = L.filter((l) => l.kind === 'rect' && l.w > 0 && l.h > 0);
+      rows.forEach((r) => {
+        r.u.sort((p, q) => p.x - q.x);
+        let text = '', right = -Infinity, left = Infinity;
+        r.u.forEach((u) => {
+          const w = measureText(u.text, u.font, u.S, u.bold);
+          const l0 = u.x - w / 2;
+          if (text && l0 - right > u.S * 0.12) text += ' ';
+          text += u.text; left = Math.min(left, l0); right = Math.max(right, u.x + w / 2);
+        });
+        const cx = (left + right) / 2, f = r.u[0];
+        // a box drawn behind this line (box / pill / marker): its colour
+        const bx = rects.filter((q) => (q.a == null || q.a >= 0.3) && Math.abs(q.x - cx) <= q.w / 2 && Math.abs(q.y - r.y) <= q.h / 2 && q.h < r.S * 4 && q.w >= (right - left) * 0.8).pop();
+        const on = Math.min.apply(null, r.u.map((u) => u.on)), off = Math.min(len, Math.max.apply(null, r.u.map((u) => u.off)));
+        if (!(off - on > 0.05)) return;
+        out.push(Object.assign({}, base, { at: r3(at + on), len: r3(off - on), text, em: r3(r.S), font: TFONTS[f.font] ? f.font : 'sans', bold: f.bold, color: thex(r.color, '#FFFFFF'),
+          cx: Math.round(cx), cy: Math.round(r.y), ow: Math.round(Math.max.apply(null, r.u.map((u) => u.ob || 0))), oc: thex(f.oc, '#000000'),
+          bg: bx ? thex(bx.color, '') : '', bga: bx ? (bx.a == null ? 1 : bx.a) : 0, moving: true, tpl: t.tpl }));
+      });
+    });
+    return out;
+  }
   // what came along to CapCut / DaVinci and what only the MP4 has - one line each
   function sendNote(plan, st, am, dv) {
     const t = (a, e) => (am ? a : e);
@@ -3998,7 +4075,12 @@
     if (n) came.push(t(n + (n > 1 ? ' ተደራቢ ምስሎች' : ' ተደራቢ ምስል') + ' (B-roll፣ ፎቶ፣ ሎጎ)', n + ' picture' + (n > 1 ? 's' : '') + ' on top (B-roll, photos, logos)'));
     if (nm) came.push(t('ሙዚቃው (በMP4ው ድምፅ መጠን)', 'the music (at the MP4\'s level)'));
     const left = [];
-    if (st && st.txt && st.txt.length) left.push(t('ርዕሶች', 'titles'));
+    // 1.95.50: the titles go too (their words, place, size, font, colour); their movement stays
+    // (DaVinci: not yet - they stay in the MP4 there)
+    const nt = dv ? 0 : new Set((plan.titles || []).map((x) => x.id)).size;
+    if (nt) came.push(t(nt + (nt > 1 ? ' ርዕሶች' : ' ርዕስ') + ' (የሚታረም ጽሑፍ)', nt + ' title' + (nt > 1 ? 's' : '') + ' (as text you can edit)'));
+    else if (st && st.txt && st.txt.length) left.push(t('ርዕሶች', 'titles'));
+    if (nt && (plan.titles || []).some((x) => x.moving)) left.push(t('የርዕሶቹ እንቅስቃሴና የቴምፕሌቶቹ ቅርጾች', 'the titles\' animation and the templates\' shapes'));
     const L = plan.left || [];
     if (L.indexOf('blur') >= 0) left.push(t('ከB-roll ጀርባ ያለው ብዥታ (እዚያ ያው ምስል ጥርት ብሎ ነው)', 'the blur behind B-roll (there it is the same picture, sharp)'));
     if (L.indexOf('card') >= 0) left.push(t('ክብ ጠርዝና ጥላ', 'round corners and shadow'));
@@ -4006,11 +4088,11 @@
     if (dv && (plan.ovs || []).some((o) => o.image)) left.push(t('ከላይ ያሉ ፎቶዎችና ሎጎዎች', 'photos and logos on top'));
     if (dv && sent.some((o) => dv(o, plan.W, plan.H).fit)) left.push(t('ግማሽ ስክሪንና ጥግ ላይ ያሉ ምስሎች መቆረጥ (እዚያ ሙሉ ምስሉ በሳጥኑ ውስጥ ነው)', 'cutting split-screen and corner pictures to their box (there the whole picture sits in the box)'));
     if (plan.photos) left.push(t('በዋናው ትራክ ያሉ ፎቶዎች', 'photos on the main track'));
-    return { came: came.length ? t(came.join(' እና ') + ' በራሳቸው ትራክ ገብተዋል።', came.join(' and ') + ' came in on tracks of their own.') : '',
+    return { came: came.length ? t(came.join(' እና ') + ' በራሳቸው ትራክ ገብተዋል።', (came.length > 1 ? came.slice(0, -1).join(', ') + ' and ' + came[came.length - 1] : came[0]) + ' came in on tracks of their own.') : '',
       left: left.length ? t('በMP4 ብቻ፦ ', 'In the MP4 only: ') + left.join(' · ') : '' };
   }
 
-  const api = { capcutPlan, sendExtras, sendNote, MIN, layout, total, locate, sourceToEdit, splitAt, removeClip, trimClip, rollCut, moveClip, dropIndex, cutRange, moveRange, rangeState, insertClips, keptSegs, mapTime, followClips,
+  const api = { capcutPlan, sendExtras, sendTitles, sendNote, MIN, layout, total, locate, sourceToEdit, splitAt, removeClip, trimClip, rollCut, moveClip, dropIndex, cutRange, moveRange, rangeState, insertClips, keptSegs, mapTime, followClips,
     sumX, inAny, matchColour, picClip, stretches, joinCams, CAM_PACE, camShots, camOff, applyCams, words, deriveCaptions, syncBack, FORMATS, videoShape, fmtForShape, trimRange, nextCut, stripTile, boxHits, capsOptsFor, canvasSize, placement, faceNear, faceOn, hideJumps, HIDE_BY, planZooms, fixColour, MANY, exportPlan, editGraph, ovLen, ovEnd, ovAt, ovMove, ovTrim,
     TFONTS, TPRESETS, assColor, textAnchor, textAss, setFontInfo, fontInfo, textSize, addFont, fontFacts,
     TITLE_ANIMS, TITLE_LOOKS, TITLE_BG, titleOf, titleLook, LOUD, MUS_DEFAULT, musicGain, CLEAN_BLOCK, cleanBlocks, speechRanges, duckSpans, duckAt, DUCK_RATE, duckRaw, musicLevel,
