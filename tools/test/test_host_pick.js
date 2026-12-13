@@ -198,6 +198,24 @@ t('several selected: a sped-up clip and our own caption layer are left out (the 
   assert.strictEqual(r.others.length, 0, JSON.stringify(r.others));
   assert.strictEqual(r.skippedRetimed, 1);
 });
+// 1.95.65 checked live in Premiere 2026: clips have isSpeedReversed() (0/1),
+// no isReverse - a reversed clip at 100 % passed as normal.
+t('a reversed clip (Premiere 2026 isSpeedReversed) is refused, not captioned backwards', () => {
+  const c = clip('C:/cam/talk.mp4', 0, 10, true);
+  c.isSpeedReversed = () => 1;
+  const r = pick([[c]], [], 0);
+  assert.strictEqual(r.ok, false, JSON.stringify(r));
+  assert.match(String(r.error), /reverse/);
+  const fine = clip('C:/cam/talk.mp4', 0, 10, true);
+  fine.isSpeedReversed = () => 0;
+  assert.strictEqual(pick([[fine]], [], 0).ok, true, 'isSpeedReversed() 0 is a normal clip');
+});
+t('several selected: a reversed one is left out and counted', () => {
+  const rev = clipAt('C:/cam/b.mp4', 6, 2, 0, true); rev.isSpeedReversed = () => 1;
+  const r = pick([[clipAt('C:/cam/a.mp4', 0, 5, 0, true), rev]], [], 0);
+  assert.strictEqual(r.others.length, 0, JSON.stringify(r.others));
+  assert.strictEqual(r.skippedRetimed, 1);
+});
 t('nothing selected (playhead): no "others"', () => {
   const r = pick([[clip('C:/cam/talk.mp4', 0, 10), clip('C:/cam/b.mp4', 10, 10)]], [], 3);
   assert.strictEqual(r.others.length, 0);

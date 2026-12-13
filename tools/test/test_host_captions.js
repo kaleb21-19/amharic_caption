@@ -143,4 +143,61 @@ test('several stacked old tracks (from older versions) are all cleared in one go
   assert.deepStrictEqual(visible(pp.tracks), ['amh_review_33.srt']);
 });
 
+// 1.95.65 checked live in Premiere 2026: project items have no deleteSelf().
+// The fallback moves the ONE item into a fresh bin and deletes that bin.
+function premiere2026(withTracks) {
+  const pp = makePremiere();
+  if (!withTracks) delete pp.seq.captionTracks;   // 2026: scripts cannot see caption tracks
+  pp.seq.sequenceID = 'seq-guid-1';
+  let id = 0;
+  const imp = pp.app.project.importFiles;
+  pp.app.project.importFiles = (paths, s, bin) => {
+    const r = imp(paths, s, bin);
+    const it = bin._kids[bin._kids.length - 1];
+    delete it.deleteSelf;                    // shadow the class method
+    it.deleteSelf = undefined;
+    it.nodeId = 'n' + (++id);
+    it.moveBin = (to) => { const k = it.bin._kids; k.splice(k.indexOf(it), 1); to._kids.push(it); it.bin = to; };
+    return r;
+  };
+  Bin.prototype.deleteBin = function () { const k = pp.root._kids; const i = k.indexOf(this); if (i >= 0) k.splice(i, 1); };
+  return pp;
+}
+test('1.95.65 no deleteSelf (Premiere 2026): old items still leave the bin, no temp bin is left over', () => {
+  const pp = premiere2026(true);
+  const ctx = load(pp);
+  place(ctx, srt('amh_review_40', 'a'), 'clip');
+  place(ctx, srt('amh_review_41', 'b'), 'clip');
+  const bin = pp.root._kids.find((k) => k.name === 'Amharic Captions');
+  assert.deepStrictEqual(bin._kids.map((k) => k.name), ['amh_review_41.srt']);
+  assert.deepStrictEqual(pp.root._kids.filter((k) => k instanceof Bin).map((k) => k.name), ['Amharic Captions'], 'no "- old" bin left');
+});
+test('1.95.65 a temp bin that would hold anything else is never deleted', () => {
+  const pp = premiere2026(true);
+  const ctx = load(pp);
+  place(ctx, srt('amh_review_50', 'a'), 'clip');
+  const bin = pp.root._kids.find((k) => k.name === 'Amharic Captions');
+  const it = bin._kids[0];
+  let tried = 0;
+  it.moveBin = (to) => { tried++; to._kids.push({ name: 'someone_else.mp4', nodeId: 'x' }); };   // odd Premiere: wrong item lands there
+  let gone = 0;
+  Bin.prototype.deleteBin = function () { gone++; };
+  // nothing references the old item any more
+  pp.tracks.length = 0;
+  vm.runInContext('amhDeleteImportedItem(app.project.rootItem.children[1].children[0])', ctx);
+  assert.strictEqual(tried, 1, 'the move was attempted');
+  assert.strictEqual(gone, 0, 'the bin with a stranger in it stays');
+});
+test('1.95.65 caption tracks hidden (Premiere 2026): nothing is deleted, the sequence id comes back', () => {
+  const pp = premiere2026(false);
+  const ctx = load(pp);
+  place(ctx, srt('amh_review_60', 'a'), 'clip');
+  const r = place(ctx, srt('amh_review_61', 'b'), 'clip');
+  assert.ok(r.placed);
+  assert.strictEqual(r.sequenceID, 'seq-guid-1');
+  assert.strictEqual(r.diag.captionTracks, -1);
+  const bin = pp.root._kids.find((k) => k.name === 'Amharic Captions');
+  assert.deepStrictEqual(bin._kids.map((k) => k.name), ['amh_review_60.srt', 'amh_review_61.srt'], 'unknown use: kept (fail closed)');
+});
+
 console.log('\n' + passed + ' caption placement checks — all green ✅');

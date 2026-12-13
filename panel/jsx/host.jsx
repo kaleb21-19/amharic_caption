@@ -50,6 +50,20 @@ function amharic_ping() {
  * Resolve an on-disk source path for a ProjectItem. Premiere stores media
  * paths on mediaPoolProjectItems; fall back to the display name if needed.
  */
+// 1.95.65 checked live in Premiere 2026: a timeline clip has isSpeedReversed()
+// (returns 0/1), not isReverse - a reversed clip at 100% speed passed as
+// normal and got captions of the forward audio, mirrored in time.
+function amhClipReversed(clip) {
+    if (!clip) { return false; }
+    try { if (typeof clip.isSpeedReversed === "function" && clip.isSpeedReversed()) { return true; } } catch (e0) {}
+    try {
+        if (typeof clip.isReverse === "function") { if (clip.isReverse()) { return true; } }
+        else if (typeof clip.isReverse !== "undefined" && clip.isReverse) { return true; }
+    } catch (e1) {}
+    try { if (clip.projectItem && typeof clip.projectItem.isReverse === "function" && clip.projectItem.isReverse()) { return true; } } catch (e2) {}
+    return false;
+}
+
 function amhMediaPath(item) {
     if (!item) { return null; }
     try {
@@ -461,11 +475,7 @@ function amharic_getSelectedClip() {
         var sourceDuration = hasSourceRange ? (outPt - sourceIn) : timelineDuration;
         if (sourceIn === null) { sourceIn = 0; }
         if (!hasSourceRange) { outPt = sourceIn + sourceDuration; }
-        var reverse = false;
-        try {
-            if (typeof picked.isReverse === "function") { reverse = !!picked.isReverse(); }
-            else if (typeof picked.isReverse !== "undefined") { reverse = !!picked.isReverse; }
-        } catch (e) {}
+        var reverse = amhClipReversed(picked);
         if (reverse || Math.abs(sourceDuration - timelineDuration) > 0.05) {
             return amhErr("This clip has speed, retime, or reverse playback that is not supported yet.");
         }
@@ -527,8 +537,7 @@ function amharic_getSelectedClip() {
                             if (oS === null || oE === null || !(oE > oS)) { continue; }
                             if (oI === null) { oI = 0; }
                             if (oO === null) { oO = oI + (oE - oS); }
-                            var oRev = false;
-                            try { oRev = (typeof o.isReverse === "function") ? !!o.isReverse() : !!o.isReverse; } catch (e) {}
+                            var oRev = amhClipReversed(o);
                             if (oRev || Math.abs((oO - oI) - (oE - oS)) > 0.05) { skippedRetimed++; continue; }
                             var kk = keyOf(oPath, oS, oI);
                             if (seenKeys[kk]) { continue; }
@@ -690,16 +699,7 @@ function amhCollectClips(seq, shift, lo, hi, depth, toSec) {
                             var sourceDuration = hasSourceRange ? (sOut - sIn) : timelineDuration;
                             if (sIn === null) { sIn = 0; }
 
-                            var reverse = false;
-                            try {
-                                if (typeof clip.isReverse === "function") { reverse = !!clip.isReverse(); }
-                                else if (typeof clip.isReverse !== "undefined") { reverse = !!clip.isReverse; }
-                            } catch (e) {}
-                            try {
-                                if (!reverse && typeof clip.projectItem.isReverse === "function") {
-                                    reverse = !!clip.projectItem.isReverse();
-                                }
-                            } catch (e) {}
+                            var reverse = amhClipReversed(clip);
 
                             var oStart = tlStart + sh, oEnd = tlEnd + sh;
                             var segStart = Math.max(oStart, a);
@@ -1456,6 +1456,9 @@ function amh_importCaptions(argsJSON) {
             landedStart: landedStart,
             landedEnd: landedEnd,
             note: result.note || "",
+            // 1.95.65: the panel remembers which sequences it captioned, to warn
+            // about the earlier track when Premiere hides caption tracks.
+            sequenceID: (function () { try { return String(seq.sequenceID || ""); } catch (e) { return ""; } })(),
             diag: {
                 captionItemName: (function () {
                     try { return String(captionItem.name || ""); } catch (e) { return ""; }
@@ -1665,10 +1668,29 @@ function amhRemoveCaptionItems(bin, baseName, keepName) {
 
 // Delete an exact item created by this extension. Never use
 // deleteMatchingFootage(): that API can remove unrelated project/media items.
-// If Premiere refuses deleteSelf, leave the item in the bin for manual review.
+// If Premiere refuses, leave the item in the bin for manual review.
+// 1.95.65 checked live in Premiere 2026: project items have no deleteSelf, so
+// every old caption import stayed in the bin. Fallback: move just this item
+// into a fresh empty bin and delete that bin - only when the bin holds exactly
+// this one item, so nothing else can ever go with it.
 function amhDeleteImportedItem(item) {
     if (!item || !amhIsCaptionItem(item) || amhCaptionItemIsReferenced(item)) return false;
-    try { item.deleteSelf(); return true; } catch (e) { return false; }
+    if (typeof item.deleteSelf === "function") {
+        try { item.deleteSelf(); return true; } catch (e) {}
+    }
+    var tmp = null;
+    try { tmp = app.project.rootItem.createBin(AMH_CAPTION_BIN + " - old"); } catch (e1) { return false; }
+    if (!tmp) { return false; }
+    var moved = false;
+    try { item.moveBin(tmp); moved = true; } catch (e2) {}
+    var only = false;
+    try { only = tmp.children.numItems === 1 && tmp.children[0].nodeId === item.nodeId; } catch (e3) { only = false; }
+    if (moved && only) {
+        try { tmp.deleteBin(); return true; } catch (e4) { return false; }
+    }
+    // never delete a bin holding anything but our item; an empty one goes
+    try { if (tmp.children.numItems === 0) { tmp.deleteBin(); } } catch (e5) {}
+    return false;
 }
 
 // Non-destructive: remove a caption track only when every clip is known to be
