@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.60';
+const APP_VERSION = '1.95.61';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -523,6 +523,19 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.61': {
+    panel: true,
+    banner: {
+      am: '✓ «በታይምላይኑ ላይ አስቀምጥ» አሁን ሁልጊዜ ከታች ይታያል — ስታይሎችን ሲከፍቱም አይደበቅም። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '✓ “Place on timeline” now always stays at the bottom — opening the styles no longer hides it — and your license stays the same.',
+    },
+    items: [
+      { am: '✓ በአጭር ፓነል ላይ ስታይሎቹን ሲከፍቱ የማስቀመጫ ቁልፉ ከታች ተደብቆ ነበር — አሁን ተሰክቶ ይቆያል', en: '✓ In a short panel, opening the styles pushed the Place button out of sight — it is now pinned' },
+      { am: '📋 በአጭር ፓነል የካፕሽኖቹ ዝርዝር ለስታይሎቹ ቦታ ይለቃል', en: '📋 In a short panel the caption list makes room for the styles' },
+      { am: '🎨 በPremiere ተፈትኗል፦ ማድመቂያ፣ ሁለት መስመር እና ሌሎች ስታይሎች አንድ ካፕሽን አንድ ክሊፕ ሆነው ይቀመጣሉ', en: '🎨 Checked in Premiere: Highlight, two lines and other styles place one clip per caption' },
+      { am: '🧪 ለዚህ አዲስ ሙከራ ተጨምሯል', en: '🧪 A new test covers this' },
+    ],
+  },
   '1.95.60': {
     panel: true,
     banner: {
