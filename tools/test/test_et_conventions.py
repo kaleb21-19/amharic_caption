@@ -178,5 +178,13 @@ check(not C.keep_together("በመስከረም", "17"), "off: no keep-together")
 del os.environ["AMH_ET"]
 importlib.reload(C)
 
+# 1.95.62 two-word connectives stay on one screen
+check(C.keep_together("ነገር", "ግን") and C.keep_together("ከዚያ", "በኋላ") and C.keep_together("ነገር", "ግን፣"), "connectives kept together")
+check(not C.keep_together("ነገር", "ጣፋጭ") and not C.keep_together("ግን", "ነገር"), "other pairs still break")
+_lw = [(t, k * 0.3, k * 0.3 + 0.25) for k, t in enumerate("ምግብ አገረለት፣ ነገር ግን ጣፋጭ ወደ ነበር።".split())]
+import ethio_srt as _es
+_cs = [c[0] for c in _es.group_n_cues(_lw, 3)]
+check(not any(c.endswith("ነገር") for c in _cs), "3 words: no caption ends on ነገር before ግን (%s)" % ascii(_cs))
+
 print("\nALL PASS" if not FAILS else "\nFAILURES: %d" % len(FAILS))
 sys.exit(1 if FAILS else 0)

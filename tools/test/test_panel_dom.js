@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.61');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.62');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -1486,8 +1486,10 @@ await t('4n3j. 1.94.5 the Studio shows 8 good styles first; + More styles shows 
     q.els('styleMore').fire('click');
     assert.ok(qc.classList.contains('st-grid') && !qc.classList.contains('st-few'), 'See all styles: the grid');
     assert.match(q.els('styleMore').textContent, /Show as one row/);
+    assert.ok(q.els('review').classList.contains('st-grid-open'), '1.95.62 the review knows the grid is open (it scrolls on its own)');
     q.els('styleMore').fire('click');
     assert.ok(!qc.classList.contains('st-grid'), 'back to the row');
+    assert.ok(!q.els('review').classList.contains('st-grid-open'), 'and the list gets its room back');
     // 1.94.93: on the Customize page a pick from the grid folds it back
     q.els('review').classList.add('customizing');
     q.els('styleMore').fire('click');

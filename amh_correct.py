@@ -164,6 +164,11 @@ _TIME_OF_DAY = {"ከጠዋቱ", "ከማለዳው", "ከረፋዱ", "ከቀኑ", 
 _AFTER_NUMBER = {"ብር", "ሳንቲም", "ዶላር", "ሰዓት", "ደቂቃ", "ሰከንድ", "ቀን", "ሳምንት", "ወር",
                  "ዓመት", "አመት", "ዓ.ም.", "ዓ.ም", "በመቶ", "ኪሎ", "ግራም", "ሜትር", "ኪሜ", "ኪሎሜትር", "ሊትር"}
 _AFTER_HOUR = {"ተኩል", "ከሩብ"}
+# 1.95.62 two-word connectives read as one ("but", "after that", ...): a live
+# Premiere job showed "ምግብ አገረለት፣ ነገር | ግን ጣፋጭ" - "ነገር" alone at the end
+_FIXED_PAIRS = {("ነገር", "ግን"), ("ከዚያ", "በኋላ"), ("ከዚያም", "በኋላ"), ("ከዚህ", "በኋላ"),
+                ("ከዚህ", "በፊት"), ("ከዚያ", "በፊት"), ("በዚህ", "ምክንያት"), ("በሌላ", "በኩል"),
+                ("በሌላ", "አነጋገር"), ("ቢሆንም", "ግን")}
 _ERA_FIRST = {"ዓመተ", "አመተ"}
 _ERA_SECOND = {"ምሕረት", "ምህረት", "ምሕርት", "ምህርት"}
 _ERA_GLUED = {a + b for a in _ERA_FIRST for b in _ERA_SECOND} | {"ዓም", "ዓ.ም", "ዓ.ም."}
@@ -198,6 +203,8 @@ def keep_together(a, b):
         return True                      # 1 2018 · 3 ሰዓት · 500 ብር
     if a == "ሰዓት" and b_core in _AFTER_HOUR:
         return True                      # ሰዓት ተኩል
+    if (a, b_core) in _FIXED_PAIRS:
+        return True                      # ነገር ግን · ከዚያ በኋላ
     return False
 
 

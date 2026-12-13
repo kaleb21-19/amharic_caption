@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.61';
+const APP_VERSION = '1.95.62';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -523,6 +523,19 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.62': {
+    panel: true,
+    banner: {
+      am: '▦ «ሁሉንም ስታይሎች ይመልከቱ» በአጭር ፓነልም በቀላሉ ይሰራል፤ «ነገር ግን» አይለያይም። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '▦ “See all styles” is easy to use in a short panel too, and “ነገር ግን” stays together — and your license stays the same.',
+    },
+    items: [
+      { am: '▦ ሁሉም ስታይሎች ሲከፈቱ የራሳቸው መሸብለያ አላቸው፤ የመረጡት ስታይል ስሙ ሳይደበቅ ይታያል', en: '▦ With all styles open, the grid scrolls on its own and your picked style shows with its name' },
+      { am: '📋 ስታይሎችን ሲመርጡ የካፕሽኖቹ ዝርዝር ቦታ ይለቃል፤ ሲዘጉ ይመለሳል', en: '📋 While you choose a style the caption list makes room, and comes back when you close it' },
+      { am: '🔗 «ነገር ግን»፣ «ከዚያ በኋላ»፣ «ከዚህ በፊት»፣ «በሌላ በኩል» በሁለት ካፕሽኖች አይከፈሉም', en: '🔗 “ነገር ግን”, “ከዚያ በኋላ”, “ከዚህ በፊት”, “በሌላ በኩል” are no longer split across two captions' },
+      { am: '🧪 ለዚህ አዲስ ሙከራዎች ተጨምረዋል', en: '🧪 New tests cover this' },
+    ],
+  },
   '1.95.61': {
     panel: true,
     banner: {
@@ -9181,6 +9194,16 @@ function syncStyleMore(chips) {
   });
   chips.classList.toggle('st-few', studio && !STYLE_MORE);
   chips.classList.toggle('st-grid', !studio && STYLE_MORE);
+  // 1.95.62 live Premiere (short floating panel): the 55-style grid grew the
+  // whole review, so the picked style sat behind the pinned Place bar. The
+  // grid now scrolls on its own and the caption list gives it room; the
+  // picked style is brought into view.
+  const rv = $('review');
+  if (rv && rv.classList) rv.classList.toggle('st-grid-open', !studio && STYLE_MORE);
+  if (!studio && STYLE_MORE) {
+    const act = chips.querySelector ? chips.querySelector('.style-chip.active') : null;
+    if (act && typeof act.scrollIntoView === 'function') { try { act.scrollIntoView({ block: 'nearest' }); } catch (e) {} }
+  }
   if (!more) return;
   if (studio) {
     more.style.display = extra ? '' : 'none';

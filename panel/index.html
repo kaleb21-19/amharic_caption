@@ -1511,6 +1511,9 @@
   html:not(.amh-studio) .style-chips.st-grid { flex-wrap: wrap; overflow-x: visible; }
   html:not(.amh-studio) .style-chips.st-grid .style-chip { width: calc((100% - 2 * var(--space-3)) / 3); }
   html:not(.amh-studio) .style-chips.st-grid .style-group { flex: 0 0 100%; margin: var(--space-3) 0 0; padding: 0; border-left: 0; }
+  /* 1.95.62 the grid scrolls on its own; the caption list gives it room */
+  html:not(.amh-studio) #review.st-grid-open:not(.customizing) .style-chips.st-grid { max-height: 42vh; overflow-y: auto; overscroll-behavior: contain; }
+  html:not(.amh-studio) #review.st-grid-open:not(.customizing) #reviewList { flex: 0 1 96px; min-height: 56px; }
   html:not(.amh-studio) #reviewList .review-row { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "play time acts" "text text text"; }
   html:not(.amh-studio) #reviewList .review-row > .row-play { grid-area: play; }
   html:not(.amh-studio) #reviewList .review-row .row-play { flex: none; width: 24px; height: 24px; padding: 0; display: inline-flex; align-items: center; justify-content: center;
@@ -1942,7 +1945,7 @@
   </div>
   <div class="sel-cap-bar" id="selCapBar" style="display:none;"></div>
   <div class="panel-footer">
-    <span>v<span id="panelVersion">1.95.61</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
+    <span>v<span id="panelVersion">1.95.62</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
     <span class="foot-links">
       <a href="#" id="recentLink" title="Reopen captions you placed" data-i18n="recent.link" data-i18n-title="recent.linkTitle">🕘 Recent</a>
       <a href="#" id="feedbackLink" title="Send us an idea, a problem or a question" data-i18n="fb.link" data-i18n-title="fb.linkTitle">💡 Ideas</a>
