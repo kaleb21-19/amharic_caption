@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.54';
+const APP_VERSION = '1.95.55';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -483,6 +483,9 @@ function errorStep(raw) {
   if (t.includes('script timed out')) return 'err_host_timeout';
   if (t.includes('no result from') || t.includes('script error in') || t.includes('did not answer')) return 'err_host_empty';
   if (t.includes('audio too short')) return 'err_too_short';
+  // 1.95.55 no sequence open (a new project, the first thing a new editor
+  // does): was 'err_other' - a red "failed" and "Send problem report"
+  if (t.includes('no active sequence') || t.includes('no active composition')) return 'err_no_sequence';
   if (t.includes('no speech')) return 'err_no_speech';
   if (t.includes('audio-bearing')) return 'err_no_clips';
   if (t.includes('caption layer made by amharic captions')) return 'err_no_clip';
@@ -520,6 +523,19 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.55': {
+    panel: true,
+    banner: {
+      am: '🎬 Premiere፦ ፓነሉ አሁን Sequenceዎን ይከተላል፤ ያልተከፈተ Sequence ስህተት ሳይሆን ቀጣዩን እርምጃ ይነግርዎታል። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '🎬 Premiere: the panel now follows your sequence, and a sequence not yet open tells you the next step instead of an error — your license stays the same.',
+    },
+    items: [
+      { am: '🎞 አዲስ ፕሮጀክት ላይ Sequence ሳይከፈት ሲጫኑ «አልተሳካም» አይልም — ቪዲዮዎን ወደ ታይምላይኑ እንዲጎትቱ ይነግርዎታል', en: '🎞 In a new project with no sequence open, you no longer get "failed" — it tells you to drag your video onto the timeline' },
+      { am: '📐 የቪዲዮ ቅርፅ (ወደጎን / ቁመታዊ) ከተከፈተው Sequence ጋር ራሱ ይስተካከላል፤ በእጅ የመረጡት ይቆያል', en: '📐 Video shape (horizontal / vertical) now follows the open sequence by itself; a shape you pick by hand stays' },
+      { am: '🔍 ራስ-ሰር ዙም አሁን በስሙ ይታያል — ቀድሞ ፍለጋ የሚመስል ምልክት ብቻ ነበር', en: '🔍 Auto zoom now shows its name — before it was only an icon that looked like search' },
+      { am: '🕘 የቅርብ ጊዜ ዝርዝር በSequenceዎ ስም ይታያል፣ «sequence» ብቻ አይደለም', en: '🕘 Recent now lists each job by your sequence’s name, not just "sequence"' },
+    ],
+  },
   '1.95.54': {
     panel: true,
     banner: {
@@ -4898,6 +4914,32 @@ let GROUP_SIZE = 3;
 const FORMAT_CHARS = { h: 42, v: 22 };
 let FORMAT = 'h';
 let MAX_CHARS = FORMAT_CHARS.h;
+// 1.95.55 the shape follows the open sequence / comp: it was a sticky choice,
+// so yesterday's TikTok gave today's YouTube video 22-letter captions (seen in
+// a Premiere job: a 16:9 sequence, "Vertical · TikTok" still lit). A shape the
+// editor picks by hand stays for frames of that shape.
+let FMT_PICKED = '';                 // '<frame kind>:<shape>' the editor chose by hand
+function frameKind(w, h) { return w > h * 1.2 ? 'wide' : (h > w * 1.2 ? 'tall' : 'square'); }
+function setFormat(f, save) {
+  FORMAT = f === 'v' ? 'v' : 'h';
+  MAX_CHARS = FORMAT_CHARS[FORMAT];
+  document.querySelectorAll('#fmtSeg button').forEach((b) => b.classList.toggle('active', b.dataset.fmt === FORMAT));
+  if (save) saveSettings({ format: FORMAT, chars: MAX_CHARS });
+}
+async function followShape() {
+  if (IS_APP_MODE()) return null;
+  try {
+    const fr = await evalScript('amharic_getFrame()');
+    if (!fr || !fr.ok || !(fr.width > 0 && fr.height > 0)) return null;
+    const kind = frameKind(fr.width, fr.height);
+    FMT_FRAME = kind;
+    const want = kind === 'wide' ? 'h' : 'v';
+    if (FMT_PICKED === kind + ':' + FORMAT) return FORMAT;   // the editor's own pick for this kind of frame
+    if (want !== FORMAT) { setFormat(want, true); log('Video shape follows the sequence: ' + (want === 'v' ? 'Vertical' : 'Horizontal') + ' (' + fr.width + '×' + fr.height + ').'); }
+    return FORMAT;
+  } catch (e) { return null; }
+}
+let FMT_FRAME = '';                  // the kind of frame last seen
 let cancelRequested = false;
 let lastSrtPath = null;
 let lastCues = [];
@@ -6304,6 +6346,9 @@ async function openReview(outSrt, label, startSeconds, opts) {
   REVIEW = {
     outSrt, label: label || 'captions', startSeconds: startSeconds || 0,
     projectKey: projectKey(opts.projectId || label || 'captions'),
+    // 1.95.55 the sequence's own name for 🕘 Recent (every whole-edit job was
+    // listed as "sequence" - five alike after a week)
+    title: (opts && typeof opts.projectId === 'string' && opts.projectId.trim()) ? opts.projectId.trim().slice(0, 80) : '',
   };
   // Transcript cleanup pass: normalize spacing/punctuation in every cue as it
   // enters the review so the user edits (and we write) tidy Amharic.
@@ -8230,7 +8275,8 @@ function syncReviewSteps() {
     ['stepText', doubts > 0, '⚠ ' + doubts + ' ' + L('words to check'), 'warn'],
     ['revSilence', tools, '🔇 ' + L('Clean silence'), ''],
     ['revCleanup', tools && !instantCutOn(), '✂ ' + L('Edit with text') + (marked ? ' · ' + marked : '') + (CLEAN && CLEAN.done ? ' ✓' : ''), marked ? 'warn' : (CLEAN && CLEAN.done ? 'done' : '')],
-    ['revZoom', tools, '🔍', ZOOM && ZOOM.done ? 'done rzoom' : 'rzoom'],
+    // 1.95.55 a bare 🔍 read as "search": Auto zoom was never found
+    ['revZoom', tools, '🔍 ' + L('Auto zoom'), ZOOM && ZOOM.done ? 'done' : ''],
     ['revFollow', tools, '👁 ' + L('Follow Premiere'), followOn() ? 'done' : ''],
     ['stepStyle', false, '', ''],
     ['stepPlace', false, '', ''],
@@ -8450,7 +8496,18 @@ async function refreshSourceLine(force) {
   if ($('runBtn') && $('runBtn').disabled && $('progWrap') && $('progWrap').style.display !== 'none') return null;   // a run is going
   SRC_PEEK_BUSY = true;
   SRC_PEEK_AT = now;
-  const show = (ok, text) => { el.className = 'src-line ' + (ok ? 'ok' : 'warn'); el.textContent = text; el.style.display = ''; };
+  followShape();
+  const show = (ok, text) => {
+    el.className = 'src-line ' + (ok ? 'ok' : 'warn'); el.textContent = text; el.style.display = '';
+    // 1.95.55 the editor fixed what stopped the run (opened a sequence, picked
+    // a clip): the red "check the message" and its fix buttons go away
+    if (ok && runFailed && !LAST_FAIL && !runInProgress) {
+      runFailed = false;
+      hideRunFix();
+      setProgress(0, '');
+      setStatus('ready', 'ready');
+    }
+  };
   try {
     if (SOURCE === 'clip') {
       const c = await getSelectedClip();
@@ -8467,6 +8524,9 @@ async function refreshSourceLine(force) {
         const a = Math.min.apply(null, clips.map((x) => x.timelineStart));
         const b = Math.max.apply(null, clips.map((x) => x.timelineStart + x.duration));
         show(true, '▶ ' + (info.sequence ? info.sequence + ' · ' : '') + clips.length + ' ' + L(clips.length === 1 ? 'clip' : 'clips') + ' · ' + fmtDur(b - a));
+      } else if (info && !info.ok && /no active sequence/i.test(String(info.error || ''))) {
+        // 1.95.55 a new project: not "no clips in this sequence" - there is none
+        show(false, '⚠ ' + L('No sequence is open — drag your video onto the timeline.'));
       } else {
         show(false, '⚠ ' + L(SOURCE === 'work' ? 'Nothing with speech inside the Work Area — move the Work Area bar over your video.' : 'No clips with speech in this sequence.'));
       }
@@ -11026,7 +11086,7 @@ function saveHistory(srtPath) {
   try {
     if (!srtPath || !REVIEW) return;
     const rec = {
-      v: 1, at: Date.now(), srt: srtPath, label: REVIEW.label || 'captions',
+      v: 1, at: Date.now(), srt: srtPath, label: REVIEW.label || 'captions', title: REVIEW.title || '',
       startSeconds: Number(REVIEW.startSeconds) || 0, host: HOST_NAME,
       style: STYLE_OK ? STYLE : 'plain', opts: (STYLE_OK && STYLE !== 'plain') ? styleOpts(STYLE) : null,
       media: PREVIEW_MEDIA.slice(0, 50),
@@ -11081,7 +11141,7 @@ async function reopenHistory(rec) {
   try { fs.writeFileSync(tmp, displaySrtTextFromCues(lastCues), { encoding: 'utf8', mode: 0o600 }); } catch (e) {}
   log('Reopened "' + rec.label + '" (' + lastCues.length + ' captions). Edit, then press Place — it replaces the old ones.');
   try {
-    await openReview(tmp, rec.label, rec.startSeconds, { projectId: rec.label });
+    await openReview(tmp, rec.label, rec.startSeconds, { projectId: rec.title || rec.label });
   } catch (e) {
     log('Reopen failed: ' + (e && e.message ? e.message : e));
     toast(L('This project could not be opened') + ': ' + (e && e.message ? e.message : e), 'error');   // 1.94.51
@@ -11118,7 +11178,7 @@ function renderRecent() {
     open.className = 'recent-open';
     const name = document.createElement('span');
     name.className = 'recent-name';
-    name.textContent = rec.label;
+    name.textContent = rec.title || rec.label;
     const meta = document.createElement('span');
     meta.className = 'recent-meta';
     meta.textContent = fmtWhen(rec.at) + ' · ' + styleLabel(rec.style || 'plain') + ' · ' + rec.cues.length;
@@ -11990,6 +12050,7 @@ async function run() {
   runInProgress = true;
   setBusy(true);
   try {
+    await followShape();
     if (SOURCE === 'clip') { await runSelectedClip(); return; }
     await runWorkArea();
   } catch (e) {
@@ -12055,6 +12116,10 @@ function humanError(raw) {
   }
   if (t.includes('free caption needs internet')) return 'Connect to the internet for the free trial (a license works offline).';
   if (t.includes('license required')) return 'This computer has no active license. Activate your license key (or connect to the internet for the free trial).';
+  if (kind === 'err_no_sequence') {
+    return IS_AE ? 'No composition is open. Open your comp and click its timeline, then press Generate Captions.'
+      : 'No sequence is open. Drag your video onto the timeline (or open your sequence), then press Generate Captions.';
+  }
   if (t.includes('audio too short')) return 'That clip is too short to transcribe.';
   if (t.includes('no speech')) return 'No speech found in that audio.';
   if (t.includes('audio-bearing')) return NO_CLIPS_HELP || 'No transcribable clips in that range.';
@@ -12143,7 +12208,7 @@ function showRunFix(step) {
   if (!/license|trial/.test(String(step || ''))) add('↻ ' + L('Try again'), 'fix_retry', () => { run(); });
   box.style.display = box.children.length ? '' : 'none';
 }
-const USER_FIXABLE = ['err_no_clip', 'err_no_clips', 'err_too_short', 'err_no_audio', 'err_no_speech', 'err_no_media', 'err_clock', 'err_license'];
+const USER_FIXABLE = ['err_no_sequence', 'err_no_clip', 'err_no_clips', 'err_too_short', 'err_no_audio', 'err_no_speech', 'err_no_media', 'err_clock', 'err_license'];
 function failRun(raw) {
   runFailed = true;
   const step = errorStep(raw);
@@ -13099,6 +13164,7 @@ function setup() {
       FORMAT = b.dataset.fmt === 'v' ? 'v' : 'h';
       MAX_CHARS = FORMAT_CHARS[FORMAT];
       saveSettings({ format: FORMAT, chars: MAX_CHARS });
+      if (FMT_FRAME) FMT_PICKED = FMT_FRAME + ':' + FORMAT;     // 1.95.55 by hand: stays for this kind of frame
     });
   });
 

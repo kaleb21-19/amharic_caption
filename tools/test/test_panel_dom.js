@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.54');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.55');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -3568,7 +3568,7 @@ await t('4o. panel polish (1.16.25): what will be captioned, the review step bar
     assert.ok(!/[①②③④⑤]/u.test(txt('stepText') + txt('revCleanup')), txt('stepText'));
     const doubts = p.evalVm('reviewDoubtCount()');
     if (doubts) assert.ok(/⚠ \d/.test(txt('stepText')) && /warn/.test(p.els('stepText').className), 'doubtful words left: orange, with the count');
-    assert.ok(/^✂ \S/.test(txt('revCleanup')) && txt('revZoom') === '🔍', txt('revCleanup') + ' / ' + txt('revZoom'));
+    assert.ok(/^✂ \S/.test(txt('revCleanup')) && txt('revZoom') === '🔍 Auto zoom', txt('revCleanup') + ' / ' + txt('revZoom'));   // 1.95.55 words, not a bare 🔍 (read as search)
     assert.strictEqual(p.els('stepStyle').style.display, 'none', 'Style is at the bottom only');
     assert.strictEqual(p.els('stepPlace').style.display, 'none', 'Place is at the bottom only');
     p.evalVm('CLEAN = { done: { sequence: "x" }, items: [] }; ZOOM = { done: { zoomed: 1 }, items: [] }; syncReviewSteps();');
@@ -4912,6 +4912,60 @@ await t('14f. 1.94.34 the extension folder is found whether CEP says js/ or the 
       assert.ok(/amharic_getSelectedClip\.amhAE = true/.test(p.evalVm('aeLoadScript()')), 'the AE code is read from the right folder');
     } finally { p.close(); }
   }
+});
+
+await t('14n. no sequence open: a calm next step, not a red failure (1.95.55)', async () => {
+  // Premiere job: a new project, the video imported, no sequence yet -> "Transcription
+  // failed", "Try again" and "Send problem report" for a thing the editor fixes in one drag.
+  const p = loadPanel({ csiRaw: (jsx) => /getSequenceInfo|getSelectedClip|getFrame/.test(jsx)
+    ? JSON.stringify({ ok: false, error: 'No active sequence. Open one first.' }) : '{"ok":true}' });
+  try {
+    await flush(5);
+    assert.strictEqual(p.evalVm('errorStep("No active sequence. Open one first.")'), 'err_no_sequence');
+    assert.strictEqual(p.evalVm('errorStep("No active composition. Open your comp and click its timeline, then try again.")'), 'err_no_sequence');
+    assert.ok(p.evalVm('USER_FIXABLE.indexOf("err_no_sequence") >= 0'), 'the editor fixes it');
+    assert.match(p.evalVm('humanError("No active sequence. Open one first.")'), /^No sequence is open\. Drag your video onto the timeline/);
+    await p.evalVm('runWorkArea().catch((e) => failRun(e.message))');
+    await flush(5);
+    assert.strictEqual(p.els('reportBox').style.display, 'none', 'no problem report for a missing sequence');
+    p.evalVm('AMH_LANG = "am"');
+    assert.match(p.evalVm('T(humanError("No active sequence. Open one first."))'), /ቪዲዮዎን ወደ ታይምላይኑ ይጎትቱ/, 'Amharic');
+    assert.match(p.evalVm('T("No sequence is open — drag your video onto the timeline.")'), /Sequence አልተከፈተም/);
+  } finally { p.close(); }
+});
+
+await t('14o. Video shape follows the open sequence; a hand pick stays for that frame (1.95.55)', async () => {
+  // Premiere job: a 16:9 sequence, "Vertical · TikTok" still lit from an earlier job
+  let frame = { ok: true, width: 1920, height: 1080, fps: 30 };
+  const p = loadPanel({ csiRaw: (jsx) => /getFrame/.test(jsx) ? JSON.stringify(frame) : '{"ok":true}' });
+  try {
+    await flush(5);
+    p.evalVm('setFormat("v", false)');
+    await p.evalVm('followShape()');
+    assert.strictEqual(p.evalVm('FORMAT'), 'h', 'a wide sequence -> Horizontal');
+    assert.strictEqual(p.evalVm('MAX_CHARS'), 42);
+    assert.ok(p.els('fmtH').classList.contains('active') && !p.els('fmtV').classList.contains('active'), 'the button shows it');
+    frame = { ok: true, width: 1080, height: 1920, fps: 30 };
+    await p.evalVm('followShape()');
+    assert.strictEqual(p.evalVm('FORMAT'), 'v', 'a tall sequence -> Vertical');
+    assert.strictEqual(p.evalVm('MAX_CHARS'), 22);
+    frame = { ok: true, width: 1080, height: 1080, fps: 30 };
+    await p.evalVm('followShape()');
+    assert.strictEqual(p.evalVm('FORMAT'), 'v', 'square -> short lines');
+    // the editor picks Horizontal for a square video: it stays for square frames
+    p.els('fmtH').click();
+    await p.evalVm('followShape()');
+    assert.strictEqual(p.evalVm('FORMAT'), 'h', 'a hand pick is kept');
+    frame = { ok: true, width: 1920, height: 1080, fps: 30 };
+    await p.evalVm('followShape()');
+    assert.strictEqual(p.evalVm('FORMAT'), 'h');
+    frame = { ok: true, width: 1080, height: 1920, fps: 30 };
+    await p.evalVm('followShape()');
+    assert.strictEqual(p.evalVm('FORMAT'), 'v', 'a different frame shape follows again');
+    frame = { ok: false, error: 'No active sequence. Open one first.' };
+    await p.evalVm('followShape()');
+    assert.strictEqual(p.evalVm('FORMAT'), 'v', 'no sequence: unchanged');
+  } finally { p.close(); }
 });
 
 await t('14d. Work Area finds nothing: the message says why and what to do (1.10.15)', async () => {

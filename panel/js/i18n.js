@@ -400,6 +400,11 @@ const AM_TEXT = {
     'እነዚህ ክሊፖች የሚዲያ ፋይል የላቸውም (ርዕስ፣ ግራፊክስ፣ Adjustment Layer)። ንግግሩ ያለበትን ቪዲዮ ወይም ድምፅ ታይምላይኑ ላይ ያድርጉ፣ ከዚያ እንደገና ይሞክሩ።',
   'There are no clips on this timeline. Open the sequence with your video, then try again.':
     'በዚህ ታይምላይን ላይ ምንም ክሊፕ የለም። ቪዲዮዎ ያለበትን Sequence ይክፈቱ፣ ከዚያ እንደገና ይሞክሩ።',
+  'No sequence is open. Drag your video onto the timeline (or open your sequence), then press Generate Captions.':
+    'Sequence አልተከፈተም። ቪዲዮዎን ወደ ታይምላይኑ ይጎትቱ (ወይም Sequenceዎን ይክፈቱ)፣ ከዚያ «ካፕሽን ፍጠር»ን ይጫኑ።',
+  'No composition is open. Open your comp and click its timeline, then press Generate Captions.':
+    'ኮምፖዚሽን አልተከፈተም። ኮምፖዚሽንዎን ከፍተው ታይምላይኑን ይንኩ፣ ከዚያ «ካፕሽን ፍጠር»ን ይጫኑ።',
+  'No sequence is open — drag your video onto the timeline.': 'Sequence አልተከፈተም — ቪዲዮዎን ወደ ታይምላይኑ ይጎትቱ።',
   'There are no video or audio layers in this composition.': 'በዚህ ኮምፖዚሽን ውስጥ ምንም ቪዲዮ ወይም ድምፅ የለም።',
   'Select a clip on the timeline (or put the playhead on it), then try again.':
     'በታይምላይኑ ላይ ክሊፕ ይምረጡ (ወይም ጠቋሚውን በላዩ ላይ ያድርጉ)፣ ከዚያ እንደገና ይሞክሩ።',
