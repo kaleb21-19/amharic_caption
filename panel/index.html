@@ -626,7 +626,8 @@
   .review-row .text-box .hl-back mark.cut { background: var(--color-danger-mark); box-shadow: none;
     text-decoration: line-through; text-decoration-color: var(--color-danger); text-decoration-thickness: 2px; }
   /* 🧠 memory: the remembered fixes, each one forgettable */
-  .memory-panel { position: absolute; right: 14px; top: 46px; z-index: var(--z-sticky); width: 300px; max-width: calc(100% - 28px);
+  /* 1.95.57 a popup sits above the sticky "words to check" card (it covered Memory) */
+  .memory-panel { position: absolute; right: 14px; top: 46px; z-index: var(--z-menu); width: 300px; max-width: calc(100% - 28px);
     padding: var(--space-4) var(--space-4); border: 1px solid var(--border); border-radius: var(--radius);
     background: var(--bg-card); font-size: var(--font-size-xs); max-height: 50vh; overflow-y: auto;
     box-shadow: var(--elevation-menu); }
@@ -1200,6 +1201,10 @@
   .toast .toast-x { flex: 0 0 auto; width: var(--target-min); height: var(--target-min); padding: 0; border: 0; border-radius: var(--radius-sm);
     background: transparent; color: var(--color-text-secondary); font-size: var(--font-size-sm); cursor: pointer; }
   .toast .toast-x:hover { background: var(--color-bg-hover); color: var(--color-text-primary); }
+  /* 1.95.57 one action in a message ("Change folder") */
+  .toast .toast-act { flex: 0 0 auto; min-height: var(--target-min); padding: 0 var(--space-3); border: 1px solid var(--color-border-control); border-radius: var(--radius-sm);
+    background: transparent; color: var(--color-text-primary); font-size: var(--font-size-sm); cursor: pointer; white-space: nowrap; }
+  .toast .toast-act:hover { background: var(--color-bg-hover); }
   /* a slide only: if animations are paused (a hidden panel) the toast is still seen */
   @keyframes amh-toast-in { from { transform: translateY(6px); } to { transform: none; } }
   /* the caption being cut: busy until Premiere answers */
@@ -1927,7 +1932,7 @@
   </div>
   <div class="sel-cap-bar" id="selCapBar" style="display:none;"></div>
   <div class="panel-footer">
-    <span>v<span id="panelVersion">1.95.56</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
+    <span>v<span id="panelVersion">1.95.57</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
     <span class="foot-links">
       <a href="#" id="recentLink" title="Reopen captions you placed" data-i18n="recent.link" data-i18n-title="recent.linkTitle">🕘 Recent</a>
       <a href="#" id="feedbackLink" title="Send us an idea, a problem or a question" data-i18n="fb.link" data-i18n-title="fb.linkTitle">💡 Ideas</a>
@@ -1997,7 +2002,7 @@
       <button type="button" class="rstep" id="revZoom" title="Zoom in on the video at ★ words, numbers and money" data-i18n-title="zoom.title"></button>
       <button type="button" class="rstep" id="stepStyle" title="Choose how the captions look" data-i18n-title="step.styleTitle"></button>
       <button type="button" class="rstep" id="stepPlace" title="Put the captions on the timeline" data-i18n-title="step.placeTitle"></button>
-      <button type="button" class="rstep rfiles" id="reviewExport" title="Save SRT, VTT and TXT to a folder you choose" data-i18n="rev.export" data-i18n-title="rev.exportTitle">⬇ Files</button>
+      <button type="button" class="rstep rfiles" id="reviewExport" title="Save SRT, VTT and TXT in one click (the folder opens)" data-i18n="rev.export" data-i18n-title="rev.exportTitle">⬇ Files</button>
     </div>
     <div class="star-tip" id="starTip" style="display:none;"><span id="starTipText"></span><button type="button" id="starTipClose" class="star-tip-x" aria-label="Close">✕</button></div>
     <div class="textcut-note" id="textCutNote" style="display:none;" role="status" aria-live="polite"></div>
