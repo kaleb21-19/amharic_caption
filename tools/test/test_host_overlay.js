@@ -257,6 +257,18 @@ test('the selected caption clip is found (ours only)', () => {
   pp = makePremiere([[[0, 60]], [[10.25, 11.4, nm]]], { selection: (vt) => [vt[0].list[0]] });
   assert.strictEqual(pp.call('amh_selectedStyled()').none, true);
 });
+test('1.95.64 the playhead jump uses setPlayerPosition (Premiere 2026 has no setCurrentTime)', () => {
+  const pp = makePremiere([[[0, 60]]]);
+  const seq = pp.ctx.app.project.activeSequence;
+  let got = null;
+  seq.setPlayerPosition = (t) => { got = t; };
+  const r = pp.call('amharic_seekPlayhead(' + J(12.5) + ')');
+  assert.ok(r.ok, JSON.stringify(r));
+  assert.strictEqual(got, String(12.5 * 254016000000), 'ticks, as a string');
+  delete seq.setPlayerPosition;
+  const bad = pp.call('amharic_seekPlayhead(' + J(3) + ')');
+  assert.ok(!bad.ok && /setPlayerPosition/.test(bad.error), 'a Premiere without it says what was tried: ' + bad.error);
+});
 test('1.95.64 in points: the selected caption and every clip of a job (captions moved in Premiere are followed)', () => {
   const a = 'amhstyle_talk__bold_1.mov', b = 'amhstyle_talk__bold_2.mov';
   const pp = makePremiere([[[0, 60]], [[8, 10, a], [13, 14, b], [20, 21, 'title.mov']], [[30, 31, 'amhstyle_other__bold_1.mov']]], { selection: (vt) => [vt[1].list[1]] });

@@ -1276,7 +1276,13 @@ function amharic_seekPlayhead(secondsJSON) {
         var ticks = amhSecondsToTicks(sec);
         var attempts = [];
         var done = false;
-        try { seq.setCurrentTime(ticks, true); done = true; } catch (e) { attempts.push("setCurrentTime(ticks, true) -> " + e.message); }
+        // 1.95.64 checked live in Premiere 2026: a sequence has setPlayerPosition
+        // (ticks as a string), NOT setCurrentTime - every click-to-jump (review
+        // caption, waveform, silence list, hear a word) did nothing before.
+        try { seq.setPlayerPosition(String(ticks)); done = true; } catch (e) { attempts.push("setPlayerPosition -> " + e.message); }
+        if (!done) {
+            try { seq.setCurrentTime(ticks, true); done = true; } catch (e) { attempts.push("setCurrentTime(ticks, true) -> " + e.message); }
+        }
         if (!done) {
             try { seq.setCurrentTime(ticks); done = true; } catch (e) { attempts.push("setCurrentTime(ticks) -> " + e.message); }
         }
