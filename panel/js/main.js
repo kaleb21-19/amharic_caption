@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.62';
+const APP_VERSION = '1.95.63';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -523,6 +523,19 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.63': {
+    panel: true,
+    banner: {
+      am: '✎ በታይምላይኑ ላይ ካፕሽን ሲመርጡ ጽሑፉ፣ መጠኑ፣ ቦታውና ቀለሙ እዚሁ ፓነል ውስጥ ይከፈታሉ። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '✎ Select a caption on the timeline and its text, size, place and colours open right here in the panel — and your license stays the same.',
+    },
+    items: [
+      { am: '✎ ፕሪሚየር ስታይል ያላቸውን ካፕሽኖች እንደ ቪዲዮ ብቻ ያሳያል፤ አሁን ፓነሉ የካፕሽኑ «Properties» ሆኗል', en: '✎ Premiere shows styled captions only as video — now the panel is the caption\u2019s Properties' },
+      { am: '🔠 A− / A+፣ ↑ / ↓ እና ቀለሞች፤ ሲቀይሩት በታይምላይኑ ላይ ራሱ ይታያል፣ «Place» መጫን አያስፈልግም', en: '🔠 A− / A+, ↑ / ↓ and colours — each change shows on the timeline by itself, no Place button' },
+      { am: '🎯 «ይህ ካፕሽን» አንዱን ብቻ፣ «ሁሉም ካፕሽኖች» በሙሉ ይቀይራል፤ ↺ ወደ ሌሎቹ ስታይል ይመልሳል', en: '🎯 “This caption” changes one, “All captions” changes every one; ↺ brings one back to the others\u2019 look' },
+      { am: '💾 ለአንድ ካፕሽን የቀየሩት ስታይል ሁሉንም እንደገና ሲያስቀምጡም ይቆያል', en: '💾 A look you gave one caption stays when you place all captions again' },
+    ],
+  },
   '1.95.62': {
     panel: true,
     banner: {
@@ -9339,6 +9352,13 @@ async function placeSpans(file, spans, base, prep, show, done, total) {
   }
   return done;
 }
+// 1.95.63 a caption changed on its own in the card keeps that change when the
+// whole review is placed again (drawn once more in its own look, on its clip)
+async function keepOwnLooks(cues, base0) {
+  if (!STYLED_LAST || !(cues || []).some((c) => c && c.look && Object.keys(c.look).length)) return 0;
+  try { return await redrawOwnLooks({ placed: STYLED_LAST, style: STYLED_LAST.style, opts: STYLED_LAST.opts, startSeconds: base0, cues }); }
+  catch (e) { log('Could not keep a caption’s own look (' + ((e && e.message) || e) + ').'); return 0; }
+}
 async function placeStyled(cues, label, startSeconds) {
   const fr = await evalScript('amharic_getFrame()');
   if (!fr || !fr.ok) throw new Error((fr && fr.error) || 'could not read the sequence frame size');
@@ -9375,6 +9395,7 @@ async function placeStyled(cues, label, startSeconds) {
           file = r.out; done++;
         }
         STYLED_LAST = { mode: 'cut', prefix, style: STYLE, opts, start: base0, frame: { width: fr.width, height: fr.height }, cues: sc, track };
+        await keepOwnLooks(cues, base0);
         log('✓ Updated only the changed captions (' + plan.windows.length + (plan.windows.length === 1 ? ' place' : ' places') + ').');
         return { file: file || '', track, addedTrack: false, replaced: done, updated: plan.windows.length };
       } catch (e) {
@@ -9391,6 +9412,7 @@ async function placeStyled(cues, label, startSeconds) {
       if (!prep || !prep.ok) throw new Error((prep && prep.error) || 'prepare');
       await placeSpans(r.out, r.spans, base, prep, show, 0, r.spans.length);
       STYLED_LAST = { mode: 'cut', prefix, style: STYLE, opts, start: base0, frame: { width: fr.width, height: fr.height }, cues: sc, track: prep.track };
+      await keepOwnLooks(cues, base0);
       return { file: r.out, track: prep.track, addedTrack: prep.addedTrack, replaced: prep.replaced || 0, clips: r.spans.length };
     } catch (e) {
       if (!e.range) throw e;
@@ -9433,6 +9455,9 @@ async function checkSelectedCaption() {
     const t = (Number(r.start) + Number(r.end)) / 2 - (Number(rec.startSeconds) || 0);
     const dist = (c) => (t < Number(c.start) ? Number(c.start) - t : (t > Number(c.end) ? t - Number(c.end) : 0));
     const cue = rec.cues.reduce((best, c) => (dist(c) < dist(best) ? c : best), rec.cues[0]);
+    // 1.95.63 a caption that is its own clip: its card (text, size, place, colours)
+    if (rec.placed && rec.placed.mode === 'cut') { inspShow(rec, rec.cues.indexOf(cue), t); return; }
+    inspReset();
     bar.textContent = '';
     // 1.93 🎨 the look of the captions, seen on the timeline while it changes
     const look = document.createElement('button');
@@ -9530,22 +9555,10 @@ async function quickFixApply(rec, i, value) {
   const t0 = Date.now();
   note('⏳ ' + L('Fixing it on the timeline…'));
   try {
-    const fr = await evalScript('amharic_getFrame()');
-    if (!fr || !fr.ok) throw new Error((fr && fr.error) || 'could not read the sequence frame size');
-    const base = Number(rec.startSeconds) || 0;
-    const style = pl.style || rec.style;
-    const opts = pl.opts || rec.opts || styleOpts(style);
     const c2 = { start: Number(cue.start), end: Number(cue.end), text };
     // the engine's word times stay when the words are the same in number
     if (Array.isArray(cue.wt) && cue.wt.length === text.split(' ').length) c2.wt = cue.wt;
-    const out = path.join(ensureCaptionsDir(), pl.prefix + style + '_' + Date.now() + '.mov');
-    const r = await renderStyledFast({ cues: styleCues([c2]), style, opts, width: fr.width, height: fr.height, fps: fr.fps, out, mode: 'overlay', tag: !LICENSED });
-    if (!Array.isArray(r.spans) || !r.spans.length) throw new Error('nothing to place');
-    const from = base + c2.start - 0.05, to = base + c2.end + 0.6;
-    const prep = await hostCall('amh_overlayPrepare', { path: r.out, rangeStart: Math.min(from, base + (r.t0 || 0)),
-      rangeEnd: Math.max(to, base + (r.t0 || 0) + (r.duration || 0)), replacePrefix: pl.prefix, preferTrack: pl.track });
-    if (!prep || !prep.ok) throw new Error((prep && prep.error) || HOST_NAME + ' did not take the caption');
-    await placeSpans(r.out, r.spans, base + (r.t0 || 0), prep, null, 0, 0);
+    await redrawOneCaption(rec, c2, cueLookOpts(rec, cue));
     // learned like a fix in the review: one word changed for one word
     const a = was.split(' '), b = text.split(' ');
     if (a.length === b.length) {
@@ -9559,11 +9572,11 @@ async function quickFixApply(rec, i, value) {
     // the record keeps the new text (reopening it shows the fix)
     cue.text = text;
     if (!c2.wt) delete cue.wt;
-    try { if (rec.file && String(rec.file).endsWith(HISTORY_EXT)) { const keep = Object.assign({}, rec); delete keep.file; fs.writeFileSync(rec.file, JSON.stringify(keep), { encoding: 'utf8', mode: 0o600 }); } } catch (e) {}
+    saveRecord(rec);
     QFIX.lastMs = Date.now() - t0;
     log('✎ Fixed on the timeline: “' + was + '” → “' + text + '” (' + (QFIX.lastMs / 1000).toFixed(1) + ' s).');
     note('✓ ' + L('Fixed on the timeline') + ' (' + (QFIX.lastMs / 1000).toFixed(1) + ' s)');
-    setTimeout(() => { quickFixClose(); }, 1800);
+    if (!INSP.rec) setTimeout(() => { quickFixClose(); }, 1800);     // the card stays open
     setTimeout(() => { cleanOldCaptionFiles(); }, 2500);
     return true;
   } catch (e) {
@@ -9571,12 +9584,328 @@ async function quickFixApply(rec, i, value) {
     return false;
   } finally { QFIX.busy = false; }
 }
+// ── 1.95.63 The selected caption's own card ────────────────────────────────
+// Owner, live in Premiere: "the caption looks like a video - Properties only
+// shows Transform, the customer cannot change the text or anything". Premiere
+// gives a panel no way to make styled Amharic text that Premiere itself can
+// edit (no caption-style or text API; MOGRT was tried twice and rolled back),
+// so the panel IS the caption's Properties: select a caption on the timeline
+// and its text, size, place and colours open here. Every change is drawn on
+// the timeline by itself (that caption, or every caption with "All captions")
+// - no Place button, no review to open. A caption's own changes are kept in
+// the record (cue.look) and survive a later Place of the whole review.
+const INSP = { key: '', rec: null, i: -1, t: 0, scope: 'one', timer: 0, busy: false, again: false, closed: '', pend: null, lastMs: 0, els: null };
+const INSP_TEXT = ['', '#FFFFFF', '#000000', '#FFC857', '#FF5A5F', '#4C9BFF'];
+const INSP_HL = ['', '#FFC857', '#3DDC97', '#FF5A5F', '#4C9BFF', '#FF6FA8'];
+const INSP_WAIT_MS = 600;
+function saveRecord(rec) {
+  try { if (rec && rec.file && String(rec.file).endsWith(HISTORY_EXT)) { const keep = Object.assign({}, rec); delete keep.file; fs.writeFileSync(rec.file, JSON.stringify(keep), { encoding: 'utf8', mode: 0o600 }); } } catch (e) {}
+}
+function recStyle(rec) { return (rec && rec.placed && rec.placed.style) || (rec && rec.style) || STYLE; }
+function recBaseOpts(rec) { const pl = (rec && rec.placed) || {}; return pl.opts || rec.opts || styleOpts(recStyle(rec)); }
+// the look one caption is drawn in: the job's look + that caption's own changes
+function cueLookOpts(rec, cue) {
+  const base = recBaseOpts(rec);
+  if (!cue || !cue.look || !Object.keys(cue.look).length) return base;
+  return styleOpts(recStyle(rec), Object.assign({}, base, cue.look));
+}
+// where the caption's bottom edge sits now (0-1 of the frame from the top)
+function inspY(rec, o) {
+  if (typeof o.y === 'number') return o.y;
+  const f = (rec && rec.placed && rec.placed.frame) || {};
+  const tall = Number(f.height) > Number(f.width);
+  return { bottom: tall ? 0.76 : 0.9, middle: 0.54, top: 0.16, safe: tall ? 0.7 : 0.84 }[o.pos] || 0.85;
+}
+// Draw ONE caption (c2 = {start, end, text, wt?}) in `opts` and swap its clip.
+async function redrawOneCaption(rec, c2, opts) {
+  const pl = rec.placed;
+  const fr = await evalScript('amharic_getFrame()');
+  if (!fr || !fr.ok) throw new Error((fr && fr.error) || 'could not read the sequence frame size');
+  const base = Number(rec.startSeconds) || 0;
+  const style = recStyle(rec);
+  const out = path.join(ensureCaptionsDir(), pl.prefix + style + '_' + Date.now() + '.mov');
+  const r = await renderStyledFast({ cues: styleCues([c2]), style, opts, width: fr.width, height: fr.height, fps: fr.fps, out, mode: 'overlay', tag: !LICENSED });
+  if (!Array.isArray(r.spans) || !r.spans.length) throw new Error('nothing to place');
+  const from = base + Number(c2.start) - 0.05, to = base + Number(c2.end) + 0.6;
+  const prep = await hostCall('amh_overlayPrepare', { path: r.out, rangeStart: Math.min(from, base + (r.t0 || 0)),
+    rangeEnd: Math.max(to, base + (r.t0 || 0) + (r.duration || 0)), replacePrefix: pl.prefix, preferTrack: pl.track });
+  if (!prep || !prep.ok) throw new Error((prep && prep.error) || HOST_NAME + ' did not take the caption');
+  await placeSpans(r.out, r.spans, base + (r.t0 || 0), prep, null, 0, 0);
+  return r;
+}
+// Draw EVERY caption of a record again in `opts` (one render, one swap).
+async function redrawAllCaptions(rec, opts, show) {
+  const pl = rec.placed;
+  const fr = await evalScript('amharic_getFrame()');
+  if (!fr || !fr.ok) throw new Error((fr && fr.error) || 'could not read the sequence frame size');
+  const base0 = Number(rec.startSeconds) || 0;
+  const style = recStyle(rec);
+  const out = path.join(ensureCaptionsDir(), pl.prefix + style + '_' + Date.now() + '.mov');
+  const r = await renderStyled({ cues: styleCues(rec.cues), style, opts, width: fr.width, height: fr.height, fps: fr.fps, out, mode: 'overlay', tag: !LICENSED },
+    (x) => { if (show) show(x * 0.5); });
+  if (!Array.isArray(r.spans) || !r.spans.length) throw new Error('nothing to place');
+  const base = base0 + (r.t0 || 0);
+  const first = base0 + Number(rec.cues[0].start) - 0.05, last = base0 + Number(rec.cues[rec.cues.length - 1].end) + 0.6;
+  const prep = await hostCall('amh_overlayPrepare', { path: r.out, rangeStart: Math.min(first, base), rangeEnd: Math.max(last, base + (r.duration || 0)),
+    replacePrefix: pl.prefix, preferTrack: pl.track });
+  if (!prep || !prep.ok) throw new Error((prep && prep.error) || HOST_NAME + ' did not take the captions');
+  await placeSpans(r.out, r.spans, base, prep, show ? (x) => show(x) : null, 0, r.spans.length);
+  pl.track = prep.track;
+  return r;
+}
+// captions with their own look, drawn again after the whole job was placed
+async function redrawOwnLooks(rec) {
+  let n = 0;
+  for (const c of rec.cues) {
+    if (!c || !c.look || !Object.keys(c.look).length || !String(c.text || '').trim()) continue;
+    const c2 = { start: Number(c.start), end: Number(c.end), text: String(c.text) };
+    if (Array.isArray(c.wt) && c.wt.length) c2.wt = c.wt;
+    await redrawOneCaption(rec, c2, cueLookOpts(rec, c));
+    n++;
+  }
+  return n;
+}
+function inspReset() {
+  clearTimeout(INSP.timer);
+  const bar = $('selCapBar');
+  if (bar && bar.classList) bar.classList.remove('insp');
+  Object.assign(INSP, { key: '', rec: null, i: -1, timer: 0, pend: null, els: null });
+}
+function inspClose() {
+  INSP.closed = INSP.key;                // hidden until another caption is selected
+  const bar = $('selCapBar');
+  inspReset();
+  QFIX.rec = null; QFIX.i = -1; QFIX.note = null; QFIX.btn = null;
+  if (bar) { bar.style.display = 'none'; bar.textContent = ''; }
+}
+function inspNote(m, bad) {
+  const n = INSP.els && INSP.els.note;
+  if (!n) return;
+  n.textContent = m;
+  n.className = 'sel-cap-note' + (bad ? ' bad' : '');
+}
+// the look the card shows: that caption's (This caption) or the job's (All)
+function inspCurrent() {
+  const rec = INSP.rec;
+  const cue = rec && rec.cues[INSP.i];
+  if (!cue) return null;
+  if (INSP.scope === 'all') return styleOpts(recStyle(rec), Object.assign({}, recBaseOpts(rec), INSP.pend || {}));
+  return cueLookOpts(rec, cue);
+}
+function inspShow(rec, i, t) {
+  const bar = $('selCapBar');
+  const cue = rec && rec.cues && rec.cues[i];
+  if (!bar || !cue) return;
+  const key = String(rec.file || rec.placed.prefix) + '#' + i;
+  if (INSP.closed && INSP.closed === key) return;         // ✕ on this caption
+  INSP.closed = '';
+  if (INSP.key === key && bar.style.display !== 'none') return;   // already open: keep what is typed
+  if (INSP.busy) return;                                   // drawing: the card stays on its caption
+  const a = typeof document !== 'undefined' ? document.activeElement : null;
+  if (INSP.els && a === INSP.els.input && INSP.els.input.value !== String(INSP.els.input.dataset.was || '')) return;   // typing
+  clearTimeout(INSP.timer);
+  Object.assign(INSP, { key, rec, i, t, timer: 0, pend: null, again: false, scope: 'one' });   // a new caption: changes start on it alone
+  QFIX.rec = rec; QFIX.i = i; QFIX.t = t;
+  bar.textContent = '';
+  bar.className = 'sel-cap-bar insp';
+  if (bar.classList) { bar.classList.remove('editing'); bar.classList.add('insp'); }
+  const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+  const btn = (cls, text, title, fn) => {
+    const b = mk('button', cls, text);
+    b.type = 'button';
+    if (title) { b.title = title; b.setAttribute('aria-label', title); }
+    b.addEventListener('click', fn);
+    return b;
+  };
+  const els = {};
+  // head: which caption, ✕
+  const head = mk('div', 'insp-head');
+  head.appendChild(mk('span', 'insp-title', '✎ ' + L('Selected caption') + ' · ' + (i + 1) + '/' + rec.cues.length));
+  head.appendChild(btn('insp-x', '✕', L('Close'), inspClose));
+  bar.appendChild(head);
+  // the text (Enter = on the timeline)
+  const trow = mk('div', 'insp-text');
+  const inp = mk('input', 'sel-cap-input');
+  inp.type = 'text';
+  inp.id = 'selCapInput';
+  inp.value = String(cue.text || '');
+  inp.dataset.was = inp.value;
+  inp.setAttribute('data-amh-type', '');
+  inp.setAttribute('aria-label', L('Caption text'));
+  const go = btn('btn btn-primary sel-cap-btn', '✓', L('Fix on the timeline') + ' (Enter)', () => inspText());
+  go.id = 'selCapGo';
+  inp.addEventListener('keydown', (e) => {
+    if (e && e.key === 'Enter') { if (e.preventDefault) e.preventDefault(); inspText(); }
+    else if (e && e.key === 'Escape') { if (e.preventDefault) e.preventDefault(); inp.value = inp.dataset.was; }
+  });
+  trow.appendChild(inp); trow.appendChild(go);
+  bar.appendChild(trow);
+  els.input = inp;
+  // size and place
+  const r1 = mk('div', 'insp-row');
+  r1.appendChild(mk('span', 'sc-label', L('Size')));
+  els.size = mk('span', 'insp-val', '');
+  r1.appendChild(btn('sc-opt insp-step', 'A−', L('Smaller'), () => inspStep('size', -1)));
+  r1.appendChild(els.size);
+  r1.appendChild(btn('sc-opt insp-step', 'A+', L('Bigger'), () => inspStep('size', 1)));
+  r1.appendChild(mk('span', 'sc-label insp-gap', L('Position')));
+  r1.appendChild(btn('sc-opt insp-step', '↑', L('Move up'), () => inspStep('y', -1)));
+  r1.appendChild(btn('sc-opt insp-step', '↓', L('Move down'), () => inspStep('y', 1)));
+  bar.appendChild(r1);
+  // colours
+  const swRow = (label, list, key) => {
+    const row = mk('div', 'insp-row');
+    row.appendChild(mk('span', 'sc-label', L(label)));
+    const box = mk('span', 'sc-swatches');
+    list.forEach((c) => {
+      const title = c ? c : L('Style colour');
+      const b = btn('sc-sw' + (c ? '' : ' auto'), '', title, () => inspSet(key, c));
+      b.dataset.value = c;
+      if (c) b.style.background = c;
+      b.style.setProperty('--sw-ink', inkFor(c));
+      box.appendChild(b);
+    });
+    row.appendChild(box);
+    bar.appendChild(row);
+    return box;
+  };
+  els.text = swRow('Text colour', INSP_TEXT, 'text');
+  els.color = swRow('Highlight colour', INSP_HL, 'color');
+  // for this caption or every caption; back; every look
+  const r4 = mk('div', 'insp-row insp-foot');
+  const seg = mk('span', 'sc-seg');
+  els.one = btn('sc-opt', L('This caption'), L('Changes only this caption'), () => inspScope('one'));
+  els.all = btn('sc-opt', L('All captions'), L('Changes every caption of this video'), () => inspScope('all'));
+  seg.appendChild(els.one); seg.appendChild(els.all);
+  r4.appendChild(seg);
+  els.reset = btn('sc-opt insp-reset', '↺', L('Back to the look of all captions'), inspResetLook);
+  r4.appendChild(els.reset);
+  r4.appendChild(btn('sc-opt insp-more', '🎨 ' + L('More looks'), L('Every look and setting, seen on this caption'), () => { inspReset(); styleSelectedCaption(rec, t); }));
+  bar.appendChild(r4);
+  els.note = mk('div', 'sel-cap-note', L('Changes show on the timeline by themselves.'));
+  els.note.id = 'selCapNote';
+  bar.appendChild(els.note);
+  INSP.els = els;
+  QFIX.note = els.note;
+  QFIX.btn = { click() { try { inp.focus(); } catch (e) {} } };   // E = into the text
+  bar.style.display = '';
+  inspRefresh();
+}
+function inspRefresh() {
+  const els = INSP.els;
+  const o = inspCurrent();
+  if (!els || !o) return;
+  els.size.textContent = Math.round(sizeNum(o.size) * 100) + '%';
+  const mark = (box, v) => (box.children || []).forEach((b) => {
+    const on = String(b.dataset.value || '') === String(v || '');
+    b.className = 'sc-sw' + (b.dataset.value ? '' : ' auto') + (on ? ' active' : '');
+  });
+  mark(els.text, o.text);
+  mark(els.color, o.color);
+  els.one.className = 'sc-opt' + (INSP.scope === 'one' ? ' active' : '');
+  els.all.className = 'sc-opt' + (INSP.scope === 'all' ? ' active' : '');
+  els.one.setAttribute('aria-pressed', INSP.scope === 'one' ? 'true' : 'false');
+  els.all.setAttribute('aria-pressed', INSP.scope === 'all' ? 'true' : 'false');
+  const cue = INSP.rec.cues[INSP.i];
+  els.reset.style.display = INSP.scope === 'one' && cue && cue.look && Object.keys(cue.look).length ? '' : 'none';
+}
+function inspScope(scope) {
+  if (INSP.scope === scope) return;
+  if (INSP.pend) { clearTimeout(INSP.timer); inspApply(); }     // what was asked for All is drawn first
+  INSP.scope = scope;
+  inspRefresh();
+}
+function inspSet(key, value) {
+  const rec = INSP.rec;
+  const cue = rec && rec.cues[INSP.i];
+  if (!cue) return;
+  if (INSP.scope === 'all') INSP.pend = Object.assign({}, INSP.pend || {}, { [key]: value });
+  else cue.look = Object.assign({}, cue.look || {}, { [key]: value });
+  inspRefresh();
+  inspSchedule();
+}
+function inspStep(what, dir) {
+  const o = inspCurrent();
+  if (!o) return;
+  if (what === 'size') {
+    const n = Math.max(0.6, Math.min(1.8, Math.round((sizeNum(o.size) + dir * 0.1) * 20) / 20));
+    inspSet('size', n);
+  } else {
+    const y = Math.max(0.1, Math.min(0.97, Math.round((inspY(INSP.rec, o) + dir * 0.04) * 1000) / 1000));
+    inspSet('y', y);
+  }
+}
+function inspResetLook() {
+  const cue = INSP.rec && INSP.rec.cues[INSP.i];
+  if (!cue || !cue.look) return;
+  delete cue.look;
+  inspRefresh();
+  inspSchedule();
+}
+function inspSchedule() {
+  clearTimeout(INSP.timer);
+  inspNote('⏳ ' + L('Updating on the timeline…'));
+  const h = setTimeout(() => { INSP.timer = 0; inspApply(); }, INSP_WAIT_MS);
+  INSP.timer = h;
+}
+async function inspApply() {
+  if (INSP.busy) { INSP.again = true; return false; }
+  const rec = INSP.rec;
+  if (!rec) return false;
+  INSP.busy = true;
+  const t0 = Date.now();
+  try {
+    do {
+      INSP.again = false;
+      if (INSP.pend) {
+        const pend = INSP.pend;
+        INSP.pend = null;
+        const style = recStyle(rec);
+        const opts = styleOpts(style, Object.assign({}, recBaseOpts(rec), pend));
+        // "All captions" wins over a caption's own change of the same thing
+        rec.cues.forEach((c) => { if (c.look) { Object.keys(pend).forEach((k) => { delete c.look[k]; }); if (!Object.keys(c.look).length) delete c.look; } });
+        const n = rec.cues.length;
+        await redrawAllCaptions(rec, opts, (x) => inspNote('⏳ ' + L('Updating all captions…') + ' ' + Math.round(Math.max(0, Math.min(1, x)) * 100) + '%'));
+        rec.placed.opts = opts;
+        rec.opts = opts;
+        await redrawOwnLooks(rec);
+        // the next Place (and the next video) start from this look
+        try { const all = loadSettings().styleOpts || {}; all[style] = opts; saveSettings({ styleOpts: all }); } catch (e) {}
+        log('🎨 Changed every caption on the timeline (' + n + ').');
+      } else {
+        const cue = rec.cues[INSP.i];
+        if (!cue) break;
+        const c2 = { start: Number(cue.start), end: Number(cue.end), text: String(cue.text || '') };
+        if (Array.isArray(cue.wt) && cue.wt.length) c2.wt = cue.wt;
+        await redrawOneCaption(rec, c2, cueLookOpts(rec, cue));
+      }
+      saveRecord(rec);
+    } while (INSP.again && INSP.rec === rec);
+    INSP.lastMs = Date.now() - t0;
+    inspNote('✓ ' + L('On the timeline') + ' (' + (INSP.lastMs / 1000).toFixed(1) + ' s)');
+    inspRefresh();
+    setTimeout(() => { cleanOldCaptionFiles(); }, 2500);
+    return true;
+  } catch (e) {
+    inspNote(L('Could not change it on the timeline') + ': ' + L((e && e.message) || String(e)), true);
+    return false;
+  } finally { INSP.busy = false; }
+}
+async function inspText() {
+  const els = INSP.els;
+  if (!els || !INSP.rec || INSP.busy) return false;
+  QFIX.note = els.note;
+  const ok = await quickFixApply(INSP.rec, INSP.i, els.input.value);
+  if (ok) els.input.dataset.was = String(INSP.rec.cues[INSP.i].text || '');
+  return ok;
+}
 // E (or Enter) in the panel with a styled caption selected: the quick fix
 if (typeof document !== 'undefined' && document.addEventListener) {
   document.addEventListener('keydown', (e) => {
     if (!e || !QFIX.rec || QFIX.busy) return;
     const bar = $('selCapBar');
     if (!bar || bar.style.display === 'none' || (bar.classList && bar.classList.contains('editing'))) return;
+    if (INSP.busy) return;
     const a = document.activeElement;
     if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName || '')) return;
     if (e.key !== 'e' && e.key !== 'E' && e.key !== 'Enter') return;
@@ -11298,7 +11627,8 @@ function saveHistory(srtPath) {
       startSeconds: Number(REVIEW.startSeconds) || 0, host: HOST_NAME,
       style: STYLE_OK ? STYLE : 'plain', opts: (STYLE_OK && STYLE !== 'plain') ? styleOpts(STYLE) : null,
       media: PREVIEW_MEDIA.slice(0, 50),
-      cues: (lastCues || []).map((c) => Object.assign({ start: c.start, end: c.end, text: c.text }, Array.isArray(c.wt) && c.wt.length ? { wt: c.wt } : {})),
+      cues: (lastCues || []).map((c) => Object.assign({ start: c.start, end: c.end, text: c.text }, Array.isArray(c.wt) && c.wt.length ? { wt: c.wt } : {},
+        c.look && Object.keys(c.look).length ? { look: c.look } : {})),
       placed: (STYLED_LAST && STYLE_OK && STYLE === STYLED_LAST.style) ? STYLED_LAST : null,
     };
     fs.writeFileSync(srtPath + HISTORY_EXT, JSON.stringify(rec), { encoding: 'utf8', mode: 0o600 });
@@ -11330,7 +11660,8 @@ async function reopenHistory(rec) {
   }
   if (reviewOpen) closeReview();
   hideRecent();
-  lastCues = rec.cues.map((c) => ({ start: Number(c.start) || 0, end: Number(c.end) || 0, text: String(c.text || '') }));
+  lastCues = rec.cues.map((c) => Object.assign({ start: Number(c.start) || 0, end: Number(c.end) || 0, text: String(c.text || '') },
+    c.look && typeof c.look === 'object' && Object.keys(c.look).length ? { look: c.look } : {}));
   setPreviewMedia(rec.media || []);
   STYLED_PREV = rec.placed || null;
   if (rec.style) rec.style = lookId(rec.style);

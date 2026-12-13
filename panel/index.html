@@ -905,6 +905,23 @@
   border-radius: var(--radius-sm); background: var(--color-bg-sunken); color: var(--color-text-primary); font-size: var(--font-size-md); }
 .sel-cap-bar .sel-cap-note { flex: 0 0 100%; font-size: var(--font-size-xs); color: var(--color-text-secondary); }
 .sel-cap-bar .sel-cap-note.bad { color: var(--color-danger); }
+/* 1.95.63 the selected caption's card: pinned to the bottom of the panel */
+.sel-cap-bar.insp { position: sticky; bottom: 0; z-index: var(--z-sticky); flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: var(--space-3);
+  background: var(--bg-panel); box-shadow: var(--elevation-raised); max-height: 70vh; overflow-y: auto; }
+.sel-cap-bar.insp .insp-head { display: flex; align-items: center; gap: var(--space-3); font-size: var(--font-size-xs); color: var(--color-text-secondary); }
+.sel-cap-bar.insp .insp-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sel-cap-bar.insp .insp-x { flex: 0 0 auto; width: 22px; height: 22px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--color-text-secondary); cursor: pointer; }
+.sel-cap-bar.insp .insp-x:hover { background: var(--bg-hover); color: var(--text-primary); }
+.sel-cap-bar.insp .insp-text { display: flex; gap: var(--space-3); }
+.sel-cap-bar.insp .insp-text .sel-cap-input { flex: 1 1 auto; }
+.sel-cap-bar.insp .insp-text .sel-cap-btn { flex: 0 0 auto; width: auto; padding: 0 var(--space-6); }
+.sel-cap-bar.insp .insp-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
+.sel-cap-bar.insp .insp-row .sc-label { flex: 0 0 76px; }
+.sel-cap-bar.insp .insp-row .sc-label.insp-gap { flex: 0 0 auto; margin-left: var(--space-4); }
+.sel-cap-bar.insp .insp-step { min-width: 28px; border: 1px solid var(--color-border-control); border-radius: var(--radius-md); }
+.sel-cap-bar.insp .insp-val { min-width: 38px; text-align: center; font-size: var(--font-size-xs); font-variant-numeric: tabular-nums; }
+.sel-cap-bar.insp .insp-foot .insp-reset, .sel-cap-bar.insp .insp-foot .insp-more { border: 1px solid var(--color-border-control); border-radius: var(--radius-md); }
+.sel-cap-bar.insp .insp-foot .insp-more { margin-left: auto; }
 /* Install the Amharic fonts on this PC (1.28.0) */
 .sc-install { margin-top: var(--space-3); padding: var(--space-2) var(--space-4); border: 1px dashed var(--color-border-control); border-radius: var(--radius-md); background: none; color: var(--color-accent);
   font-size: var(--font-size-xs); cursor: pointer; }
@@ -1945,7 +1962,7 @@
   </div>
   <div class="sel-cap-bar" id="selCapBar" style="display:none;"></div>
   <div class="panel-footer">
-    <span>v<span id="panelVersion">1.95.62</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
+    <span>v<span id="panelVersion">1.95.63</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
     <span class="foot-links">
       <a href="#" id="recentLink" title="Reopen captions you placed" data-i18n="recent.link" data-i18n-title="recent.linkTitle">🕘 Recent</a>
       <a href="#" id="feedbackLink" title="Send us an idea, a problem or a question" data-i18n="fb.link" data-i18n-title="fb.linkTitle">💡 Ideas</a>

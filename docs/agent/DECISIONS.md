@@ -4,6 +4,7 @@ Add a line (with the date) when the owner decides something. Keep < 60 lines.
 
 ## Product
 - 2026-11-21 (owner, after testing 1.94.19–1.94.21): ROLL BACK all MOGRT work — restore the panel exactly as it was before 1.94.19 (old caption styles + Templates group + Customize), remove the bundled .mogrt files and the editable-MOGRT strip. Do not re-add templates, MOGRT chips or automatic panel→template text-setting without a new explicit owner decision.
+- 2026-12-13 (owner): Premiere cannot let customers edit our styled captions, so the PANEL is their editor: select a caption on the timeline -> its text, size, place and colours in the panel, drawn on the timeline by themselves (This caption / All captions). No MOGRT.
 - No model training / fine-tuning. Improve with decoding, rules, word lists (measured).
 - Nothing may slow transcription. Time every engine change.
 - Afaan Oromo is NOT released (tested 2026-10, friend: not accurate). Branch feature/oromo is parked.
