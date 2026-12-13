@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.57');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.58');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -3701,6 +3701,7 @@ await t('5. review: cache-hit transcribe -> edit -> export (speaker tags) -> nud
 
       // add cue -> 3
       p.els('reviewAdd').fire('click');
+      await flush(5);                    // 1.95.58 it asks Premiere where the playhead is first
       assert.strictEqual(p.els('reviewList').children.length, 3);
       assert.strictEqual(p.els('reviewCount').textContent, '3 captions');
 
@@ -4965,6 +4966,28 @@ await t('14p. ⬇ Files: one click, no folder picker behind Premiere; Change fol
     assert.strictEqual(p.evalVm('exportDir()'), other, 'remembered');
     p.evalVm('AMH_LANG = "am"');
     assert.match(p.evalVm('T("Change folder")'), /ፎልደር ይቀይሩ/);
+  } finally { p.close(); }
+});
+
+await t('14q. + Add caption goes where the playhead is, not after the last caption (1.95.58)', async () => {
+  const p = loadPanel({});
+  try {
+    await flush(5);
+    const set = () => p.evalVm('schedulePreview = () => {}; reviewOpen = true; REVIEW_LIVE = false; REVIEW = { label: "t" }; reviewCues = [' +
+      '{ start: 1, end: 2, text: "a", _id: 1 }, { start: 2, end: 3, text: "b", _id: 2 }, { start: 8, end: 9, text: "c", _id: 3 }]; renderReview = () => {};');
+    const view = () => JSON.parse(p.evalVm('JSON.stringify(reviewCues.map((c) => [c.start, c.end, c.text]))'));
+    set();
+    assert.strictEqual(p.evalVm('addReviewCueAt(4.5)'), 2, 'in the gap: between b and c');
+    assert.deepStrictEqual(view()[2], [4.5, 6.5, '']);
+    set();
+    p.evalVm('addReviewCueAt(7)');
+    assert.deepStrictEqual(view()[2], [7, 8, ''], 'stops where the next caption starts');
+    set();
+    assert.strictEqual(p.evalVm('addReviewCueAt(1.5)'), 1, 'inside a caption: right after it');
+    set();
+    assert.strictEqual(p.evalVm('addReviewCueAt(30)'), 3, 'after the end: at the end, as before');
+    set();
+    assert.strictEqual(p.evalVm('addReviewCueAt(NaN)'), 3, 'no playhead: at the end');
   } finally { p.close(); }
 });
 

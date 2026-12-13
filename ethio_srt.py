@@ -1016,7 +1016,16 @@ def make_cues(mode, group_size, spans, frame_dur, text, glyphs, max_chars=42, wa
         cues = group_n_cues(words, group_size, max_chars=max_chars)
     else:
         cues = group_cues(words, frame_dur, None, glyphs, max_chars=max_chars)
-    return enforce_min_duration(_attach_doubts(cues, words, units))
+    return enforce_min_duration(_attach_doubts(cues, words, units), tail_room=cue_tail(mode))
+
+
+def cue_tail(mode):
+    """1.95.58 the gap left before the next caption. One word at a time
+    (karaoke): none - each word stays until the next one replaces it. With
+    the 0.15 s gap a word said 0.16 s before the next one was on screen for
+    0.01 s and every word blinked (live Premiere job: "ግን" 10 ms, 28 blanks
+    in 19 s). Phrases keep a short gap between them."""
+    return 0.0 if mode == "words" else 0.15
 
 
 def enforce_min_duration(cues, min_dur=1.0, max_dur=5.0, tail_room=0.15):
