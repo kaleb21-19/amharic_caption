@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.53');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.54');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -5292,6 +5292,9 @@ await t('16d. what\'s new: once per version, never on a first install, ✕/Try i
     // the newest news this version has (not a fixed text: each release may add news)
     const newest = JSON.parse(p.evalVm('JSON.stringify(WHATS_NEW[newsVersion()].items.map((x) => x.en))'));
     newest.forEach((x) => has(items.join(' | '), x));
+    // 1.95.54 in Premiere only the panel's own news (a Premiere job opened on four CapCut lines)
+    assert.strictEqual(p.evalVm('!!WHATS_NEW[newsVersion()].panel'), true, 'Premiere shows a panel: true release');
+    assert.strictEqual(p.evalVm("wnItems('1.95.53').length"), 0, 'a Studio-only release is not shown in Premiere');
     // ✕ hides it and remembers this version.
     p.els('wnClose').click();
     assert.strictEqual(p.els('whatsNew').style.display, 'none');

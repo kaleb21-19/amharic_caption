@@ -116,6 +116,16 @@ if es is not None:
                 check(not K(x[0].split()[-1], y[0].split()[0]), "group_n_cues(%d) breaks %r | %r" % (n, x[0], y[0]))
         check(" ".join(c[0] for c in cues) == " ".join(toks), "group_n_cues(%d) keeps every word in order" % n)
         check(max(len(c[0].split()) for c in cues) <= (n + 3 if n > 1 else 1), "group_n_cues(%d) at most 3 words longer (1 stays 1)" % n)
+    # 1.95.54 a caption ends where its sentence ends, and the sentence's last
+    # word is not left alone on the next screen (seen in a Premiere job)
+    st = "ነገር ግን ጣፋጭ ተወድ ነበር። በአራተኛውም ቀን ይህንኑ አደረገ፣ መንገዱ ግን አልጋ በአልጋ አልነበረም።".split()
+    sw = [(t, i * 0.5, i * 0.5 + 0.4) for i, t in enumerate(st)]
+    for n in (2, 3, 4):
+        cs = [c[0] for c in es.group_n_cues(sw, n)]
+        check(all("።" not in c[:-1] for c in cs), "group_n_cues(%d): no caption runs over a ። %r" % (n, cs))
+        check(all(len(c.split()) > 1 for c in cs), "group_n_cues(%d): no one-word orphan %r" % (n, cs))
+    check([c[0] for c in es.group_n_cues(sw, 4)][0] == "ነገር ግን ጣፋጭ ተወድ ነበር።", "4 words: the sentence's last word joins it")
+    check(not es._ends_sentence("ዓ.ም.") and es._ends_sentence("ነበር።") and es._ends_sentence("ok."), "ዓ.ም. is not a sentence end")
     for mc in (12, 20, 30):
         cues = es.group_cues(words, max_chars=mc)
         for x, y in zip(cues, cues[1:]):

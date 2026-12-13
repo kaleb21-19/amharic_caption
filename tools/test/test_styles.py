@@ -651,5 +651,24 @@ for ln_ in (1, 2):
     xs = [int(l.split("pos(")[1].split(",")[0]) for l in bx.splitlines() if l.startswith("Dialogue") and ",B,," in l]
     check(xs and min(xs) > 0, "a caption box stays inside the frame (%d line)" % ln_)
 
+# 1.95.54 black text (one of the panel's four colours) kept a black edge: the
+# words not yet spoken were a smudge on a dark video (a Premiere job, glide).
+# Dark letters get a light, solid edge; the editor's own outline colour wins.
+def _edges(s):
+    return [l.split(",") for l in s.splitlines() if l.startswith("Style: S,")]
+for st in ("glide", "highlight", "bold"):
+    blk = A.build(W, st, 720, 1280, opts={"text": "#000000"})
+    f = _edges(blk)
+    check(f and f[0][3] == "&H00000000" and f[0][5].endswith("FFFFFF") and float(f[0][16]) > 0,
+          "%s, black text: a light edge %r" % (st, f and f[0][3:7]))
+    check("\\3a&H70&" not in blk and "\\3a&H38&" not in blk, "%s: the light edge is solid, not see-through" % st)
+    own = _edges(A.build(W, st, 720, 1280, opts={"text": "#000000", "outline_col": "#FF0000"}))
+    check(own and own[0][5] == "&H000000FF", "%s: the editor's own outline colour stays" % st)
+    wht = _edges(A.build(W, st, 720, 1280, opts={"text": "#FFFFFF"}))
+    check(wht and not wht[0][5].endswith("FFFFFF"), "%s: white text keeps its dark edge" % st)
+tb = A.build(W, "creator", 720, 1280, opts={"text": "#000000"})
+check("\\3c&H00FFFFFF&" in tb or any(l.split(",")[5].endswith("FFFFFF") for l in tb.splitlines() if l.startswith("Style: ")),
+      "a template with black text: a light edge")
+
 print("\nALL PASS" if not fails else "\nFAILURES: %d" % fails)
 sys.exit(1 if fails else 0)

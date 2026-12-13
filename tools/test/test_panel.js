@@ -443,10 +443,12 @@ t('clean up: pauses come from THIS recording (noisy room fine, no contrast = not
     for (let i = 0; i < 500; i++) db.push(i >= 100 && i < 200 ? quiet : loud + (i % 3));
     return { t0: 10, step: 0.02, db };
   };
-  assert.deepStrictEqual(core.findSilences(env(-70, -20)), [{ start: 12.15, end: 13.85 }]);
+  assert.deepStrictEqual(core.findSilences(env(-70, -20)), [{ start: 12.15, end: 13.85, len: 2 }]);
   assert.strictEqual(core.findSilences(env(-45, -20)).length, 1, 'a noisy room still has its pauses');
   assert.strictEqual(core.findSilences(env(-24, -20)).length, 0, 'no clear voice/quiet difference: cut nothing');
   assert.strictEqual(core.findSilences(env(-70, -20), { minLen: 2.5 }).length, 0, 'shorter than asked');
+  // 1.95.54 the row says the whole pause and what is cut ("Pause 2.0 s · cuts 1.7 s")
+  assert.strictEqual(+core.findSilences(env(-70, -20))[0].len.toFixed(2), 2, 'the whole pause, breath included');
 });
 
 t('1.95.31 clean up: a dead-silent ending, a click or a photo does not hide the pauses', () => {

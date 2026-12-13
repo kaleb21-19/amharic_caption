@@ -314,6 +314,7 @@ const AM_TEXT = {
   'Every track is cut, music too.': 'ሁሉም ትራክ ይቆረጣል፣ ሙዚቃውም።',
   'Pauses: your footage could not be read here — repeats and sounds only.': 'ዝምታዎች፦ ቪዲዮዎ እዚህ ሊነበብ አልቻለም — የተደገሙና ድምፆች ብቻ።',
   'Pause': 'ዝምታ',
+  'Pause {p} s · cuts {c} s': 'ዝምታ {p} ሰከንድ · {c} ሰከንድ ይቆረጣል',
   'Repeated take': 'የተደገመ',
   'Sound': 'ድምፅ',
   'Filler word?': 'ሙሌት ቃል?',
