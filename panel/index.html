@@ -906,7 +906,7 @@
 .sel-cap-bar .sel-cap-note { flex: 0 0 100%; font-size: var(--font-size-xs); color: var(--color-text-secondary); }
 .sel-cap-bar .sel-cap-note.bad { color: var(--color-danger); }
 /* 1.95.63 the selected caption's card: pinned to the bottom of the panel */
-.sel-cap-bar.insp { position: sticky; bottom: 0; z-index: var(--z-sticky); flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: var(--space-3);
+.sel-cap-bar.insp { position: sticky; bottom: 0; z-index: var(--z-sticky); flex-shrink: 0; flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: var(--space-3);
   background: var(--bg-panel); box-shadow: var(--elevation-raised); max-height: 70vh; overflow-y: auto; }
 .sel-cap-bar.insp .insp-head { display: flex; align-items: center; gap: var(--space-3); font-size: var(--font-size-xs); color: var(--color-text-secondary); }
 .sel-cap-bar.insp .insp-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -916,8 +916,9 @@
 .sel-cap-bar.insp .insp-text .sel-cap-input { flex: 1 1 auto; }
 .sel-cap-bar.insp .insp-text .sel-cap-btn { flex: 0 0 auto; width: auto; padding: 0 var(--space-6); }
 .sel-cap-bar.insp .insp-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
-.sel-cap-bar.insp .insp-row .sc-label { flex: 0 0 76px; }
-.sel-cap-bar.insp .insp-row .sc-label.insp-gap { flex: 0 0 auto; margin-left: var(--space-4); }
+.sel-cap-bar.insp > * { flex-shrink: 0; }   /* 1.95.63 live: rows were squeezed, the last one hidden */
+.sel-cap-bar.insp .sel-cap-note { flex: 0 0 auto; }   /* the bar's 100% basis made the note as tall as the card */
+.sel-cap-bar.insp .insp-row .sc-label { flex: 0 0 auto; min-width: 76px; white-space: nowrap; }   /* Amharic labels on one line */
 .sel-cap-bar.insp .insp-step { min-width: 28px; border: 1px solid var(--color-border-control); border-radius: var(--radius-md); }
 .sel-cap-bar.insp .insp-val { min-width: 38px; text-align: center; font-size: var(--font-size-xs); font-variant-numeric: tabular-nums; }
 .sel-cap-bar.insp .insp-foot .insp-reset, .sel-cap-bar.insp .insp-foot .insp-more { border: 1px solid var(--color-border-control); border-radius: var(--radius-md); }

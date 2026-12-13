@@ -1197,6 +1197,38 @@ function amh_selectedStyled() {
     });
 }
 
+// 1.95.63 a caption drawn again is a NEW clip, so Premiere drops the
+// selection and the panel's card closed after every change. Select the new
+// clip of that caption again: on its track, our prefix, inside its time.
+// args: { prefix, track (1-based), rangeStart, rangeEnd }
+function amh_selectStyledAt(argsJSON) {
+    return amhGuard(function () {
+        var args = JSON.parse(argsJSON);
+        var seq = app.project.activeSequence;
+        if (!seq) { return amhOk({ selected: false }); }
+        var pre = String(args.prefix || "");
+        if (pre.indexOf("amhstyle_") !== 0) { return amhOk({ selected: false }); }
+        var tr = seq.videoTracks[Number(args.track) - 1];
+        if (!tr) { return amhOk({ selected: false }); }
+        var a = Number(args.rangeStart), b = Number(args.rangeEnd);
+        var hit = null;
+        for (var c = 0; c < tr.clips.numItems; c++) {
+            var cl = tr.clips[c];
+            var nm = "";
+            try { nm = String(cl.projectItem.name || ""); } catch (e) {}
+            if (nm.indexOf(pre) !== 0) { continue; }
+            var s = Number(cl.start.seconds), e = Number(cl.end.seconds);
+            if (s < b && e > a) { hit = cl; break; }
+        }
+        if (!hit) { return amhOk({ selected: false }); }
+        var sel = [];
+        try { sel = seq.getSelection() || []; } catch (e2) { sel = []; }
+        for (var i = 0; i < sel.length; i++) { try { sel[i].setSelected(false, false); } catch (e3) {} }
+        try { hit.setSelected(true, true); } catch (e4) { return amhOk({ selected: false }); }
+        return amhOk({ selected: true, start: Number(hit.start.seconds), end: Number(hit.end.seconds) });
+    });
+}
+
 /**
  * Move the playhead of the active sequence to a given time (seconds).
  * Used by the review step so a click on a caption jumps the timeline there.

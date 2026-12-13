@@ -2067,13 +2067,14 @@ await t('4v. 1.95.63 the selected caption\u2019s card: text (Enter redraws ONLY 
   fs.writeFileSync(recFile, JSON.stringify({ v: 1, at: Date.now(), srt: path.join(dir, 'qfix_talk.srt'), label: 'talk', startSeconds: 10,
     cues: [{ start: 1, end: 2, text: 'ሰላም ውድ', wt: [[1, 1.4], [1.5, 2]] }, { start: 3, end: 4, text: 'ናችሁ' }],
     placed: { mode: 'cut', prefix: 'amhstyle_qfixtalk__', track: 3, style: 'bold', opts: { size: 1.2 }, frame: { width: 1080, height: 1920 } } }));
-  const H = { prep: [], spans: 0, sel: { ok: true, name: 'amhstyle_qfixtalk__bold_1.mov', start: 11, end: 12 } };
+  const H = { prep: [], spans: 0, selAt: [], sel: { ok: true, name: 'amhstyle_qfixtalk__bold_1.mov', start: 11, end: 12 } };
   const p = loadPanel({ realPanel: true, csiRaw: (jsx) => {
     const arg = () => JSON.parse(JSON.parse(jsx.slice(jsx.indexOf('(') + 1, jsx.lastIndexOf(')'))));
     if (/^amh_selectedStyled/.test(jsx)) return JSON.stringify(H.sel);
     if (/^amharic_getFrame/.test(jsx)) return JSON.stringify({ ok: true, width: 1080, height: 1920, fps: 30 });
     if (/^amh_overlayPrepare/.test(jsx)) { H.prep.push(arg()); return JSON.stringify({ ok: true, itemName: 'x.mov', track: 3, addedTrack: false, replaced: 1 }); }
     if (/^amh_overlaySpans/.test(jsx)) { H.spans++; return JSON.stringify({ ok: true, placed: 1 }); }
+    if (/^amh_selectStyledAt/.test(jsx)) { H.selAt.push(arg()); return JSON.stringify({ ok: true, selected: true }); }
     if (/^amh_unusedStyledItems/.test(jsx)) return JSON.stringify({ ok: true, complete: true, items: [], projectPath: '' });
     return JSON.stringify({ ok: true });
   } });
@@ -2114,9 +2115,12 @@ await t('4v. 1.95.63 the selected caption\u2019s card: text (Enter redraws ONLY 
     assert.deepStrictEqual(j[0].cues[0][3], [[1, 1.4], [1.5, 2]], 'the engine word times stay (same number of words)');
     assert.ok(j[0].style === 'bold' && j[0].opts.size === 1.2, 'in the look it was placed with');
     const pr = H.prep[0];
-    assert.ok(pr.replacePrefix === 'amhstyle_qfixtalk__' && pr.rangeStart <= 11 && pr.rangeEnd >= 12 && pr.rangeEnd < 13.5 && pr.preferTrack === 3,
+    assert.ok(pr.replacePrefix === 'amhstyle_qfixtalk__' && pr.rangeStart <= 11 && pr.rangeEnd >= 12 && pr.rangeEnd <= 12.01 && pr.rangeStart >= 10.99 && pr.preferTrack === 3,   // 1.95.63 live: no padding into the next caption's clip (it pushed the redraw onto a new track)
       'its clip only is replaced, on its own track: ' + JSON.stringify(pr));
     assert.strictEqual(H.spans, 1, 'placed');
+    // 1.95.63 live: the new clip is selected again, or Premiere has nothing selected and the card closed 2 s later
+    assert.strictEqual(H.selAt.length, 1, 'the new clip is selected again');
+    assert.ok(H.selAt[0].prefix === 'amhstyle_qfixtalk__' && H.selAt[0].track === 3 && H.selAt[0].rangeStart === pr.rangeStart && H.selAt[0].rangeEnd === pr.rangeEnd, JSON.stringify(H.selAt[0]));
     assert.strictEqual(rec().cues[0].text, 'ሰላም ውዴ', 'the record keeps the fix');
     assert.strictEqual(p.evalVm("(loadFixStore().fixes['ውድ'] || {}).to"), 'ውዴ', 'the word is learned');
     has(byId('selCapNote').textContent, 'Fixed on the timeline');
@@ -2163,6 +2167,8 @@ await t('4v. 1.95.63 the selected caption\u2019s card: text (Enter redraws ONLY 
     assert.ok(!rec().cues[0].look, '"All" wins over the caption\u2019s own size');
     assert.strictEqual(p.evalVm('styleOpts("bold").size'), 1.1, 'the next Place uses it too');
     has(p.els('logBox').textContent, 'Changed every caption');
+    const sa = H.selAt[H.selAt.length - 1];
+    assert.ok(sa.rangeStart === 11 && sa.rangeEnd === 12 && sa.track === 3, 'after All, the card\u2019s own caption is selected again: ' + JSON.stringify(sa));
 
     // ✕ hides it until another caption is selected
     byCls('insp-x').fire('click');
@@ -2174,6 +2180,15 @@ await t('4v. 1.95.63 the selected caption\u2019s card: text (Enter redraws ONLY 
     assert.strictEqual(bar().style.display, '', 'another caption: its card');
     assert.strictEqual(byId('selCapInput').value, 'ናችሁ');
     has(byCls('insp-title').textContent, '2/2');
+    // 1.95.63 live: EN / አማ while it is open builds it again in that language, the text kept
+    byId('selCapInput').value = 'ናችሁ ዛሬ';
+    p.evalVm("i18nSetLang('am')");
+    has(byCls('insp-title').textContent, 'የተመረጠው ካፕሽን');
+    has(byCls('insp-title').textContent, '2/2');
+    assert.strictEqual(byId('selCapInput').value, 'ናችሁ ዛሬ', 'what was typed stays');
+    p.evalVm("i18nSetLang('en')");
+    has(byCls('insp-title').textContent, 'Selected caption');
+    byId('selCapInput').value = 'ናችሁ';
     // Esc puts the text back without drawing
     const n0 = jobs().length;
     byId('selCapInput').value = 'xx'; byId('selCapInput').fire('keydown', { key: 'Escape', preventDefault() {} });
@@ -2185,10 +2200,11 @@ await t('4v. 1.95.63 the selected caption\u2019s card: text (Enter redraws ONLY 
     assert.strictEqual(rec().cues[1].look.size, 1.5);
     const r2 = JSON.parse(p.evalVm('JSON.stringify(readHistory().find((h) => h.label === "talk"))'));
     p.evalVm('STYLED_LAST = ' + JSON.stringify(Object.assign({}, r2.placed, { opts: { size: 1.1 } })) + ';');
-    const m0 = jobs().length;
+    const m0 = jobs().length, s0 = H.selAt.length;
     const kept = await p.evalVm('keepOwnLooks(' + JSON.stringify(r2.cues) + ', 10)');
     assert.strictEqual(kept, 1, 'the caption with its own look is drawn again');
     assert.deepStrictEqual([jobs()[m0].cues[0][0], jobs()[m0].opts.size], ['ናችሁ', 1.5]);
+    assert.strictEqual(H.selAt.length, s0, 'drawn in the background: the selection is left alone');
     // the record round trip keeps it (reopen -> lastCues)
     await p.evalVm('reopenHistory(readHistory().find((h) => h.label === "talk"))');
     assert.strictEqual(p.evalVm('lastCues[1].look && lastCues[1].look.size'), 1.5, 'reopening keeps the look');

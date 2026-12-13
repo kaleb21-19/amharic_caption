@@ -7,6 +7,21 @@
  */
 'use strict';
 
+// 1.95.63 live bug: el.children is an HTMLCollection in a real panel, not an Array,
+// so panel code that calls children.forEach() broke there while these tests passed.
+// Panel code (run by vm, so its frames read "evalmachine") gets the real thing: these
+// Array methods are missing. Test code keeps them, to read what the panel built.
+class Kids extends Array { static get [Symbol.species]() { return Array; } }   // map/filter/slice give plain arrays
+for (const m of ['forEach', 'map', 'filter', 'find', 'some', 'every', 'reduce', 'includes', 'findIndex', 'flatMap', 'join']) {
+  const real = Array.prototype[m];
+  Object.defineProperty(Kids.prototype, m, { configurable: true, writable: true, value: function (...args) {
+    const caller = String(new Error().stack || '').split('\n')[2] || '';
+    if (caller.includes('evalmachine')) throw new TypeError('children.' + m + ' is not a function (a real HTMLCollection has no ' + m + '; use Array.from)');
+    return real.apply(this, args);
+  } });
+}
+const kids = (a) => Kids.from(a || []);
+
 class ClassList {
   constructor(el) { this.el = el; this._ = new Set(); }
   add(...cs) { cs.forEach((c) => this._.add(c)); }          // several at once, like a browser
@@ -41,7 +56,7 @@ class El {
     this.text = '';
     this.scrollTop = 0;
     this.scrollHeight = 0;
-    this.children = [];
+    this.children = kids();
     this.parentNode = null;
     this.listeners = {};
     this._cmp = null; // component/opaque tag for tests (e.g. 'textarea')
@@ -50,7 +65,7 @@ class El {
   get textContent() { return this._text === undefined ? '' : this._text; }
   set textContent(v) {
     this._text = String(v == null ? '' : v);
-    this.children = []; // setting textContent clears child nodes
+    this.children = kids(); // setting textContent clears child nodes
   }
   setAttribute(k, v) { this._attrs = this._attrs || {}; this._attrs[k] = String(v); }
   getAttribute(k) {
@@ -138,7 +153,7 @@ class El {
             ok = (c.className || '').split(/\s+/).includes(tok.slice(1));
           } else if (tok === 'span:first-child') {
             ok = c.tagName === 'SPAN' && c.parentNode &&
-                 c.parentNode.children.find((x) => x.tagName === 'SPAN') === c;
+                 Array.from(c.parentNode.children).find((x) => x.tagName === 'SPAN') === c;
           } else {
             ok = c.tagName === tok.toUpperCase();
           }
@@ -315,7 +330,7 @@ function makeDocument(tagFor) {
   holder.doc = doc;
   doc.activeElement = doc.body;
   // root the known elements under <body> so '#id button' style queries resolve
-  doc.body.children = KNOWN.map((id) => ids[id]);
+  doc.body.children = kids(KNOWN.map((id) => ids[id]));
   doc.documentElement.appendChild(doc.body);
   return doc;
 }

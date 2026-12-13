@@ -257,6 +257,23 @@ test('the selected caption clip is found (ours only)', () => {
   pp = makePremiere([[[0, 60]], [[10.25, 11.4, nm]]], { selection: (vt) => [vt[0].list[0]] });
   assert.strictEqual(pp.call('amh_selectedStyled()').none, true);
 });
+test('1.95.63 a caption drawn again is selected again (its card stays open)', () => {
+  const old = 'amhstyle_talk__bold_1.mov', nu = 'amhstyle_talk__bold_2.mov';
+  const sel = [];
+  const pp = makePremiere([[[0, 60]], [[8, 10, old], [10.25, 11.4, nu], [11.5, 13, old]], [[10.5, 11, 'title.mov']]], { selection: () => sel.slice() });
+  const mark = (c) => { c.setSelected = (on) => { const i = sel.indexOf(c); if (on && i < 0) sel.push(c); if (!on && i >= 0) sel.splice(i, 1); }; return c; };
+  pp.vt.forEach((t) => t.list.forEach(mark));
+  sel.push(pp.vt[0].list[0]);                       // the video was selected
+  const r = pp.call('amh_selectStyledAt(' + J({ prefix: 'amhstyle_talk__', track: 2, rangeStart: 10.25, rangeEnd: 11.4 }) + ')');
+  assert.ok(r.ok && r.selected && r.start === 10.25, JSON.stringify(r));
+  assert.deepStrictEqual(sel.map((c) => c.projectItem.name), [nu], 'only that caption clip is selected (not its neighbours, the title or the video)');
+  assert.strictEqual(pp.call('amh_selectedStyled()').name, nu, 'the card finds it');
+  // not ours / no clip there / no track: nothing happens
+  assert.strictEqual(pp.call('amh_selectStyledAt(' + J({ prefix: 'title', track: 3, rangeStart: 10, rangeEnd: 12 }) + ')').selected, false);
+  assert.strictEqual(pp.call('amh_selectStyledAt(' + J({ prefix: 'amhstyle_talk__', track: 2, rangeStart: 30, rangeEnd: 31 }) + ')').selected, false);
+  assert.strictEqual(pp.call('amh_selectStyledAt(' + J({ prefix: 'amhstyle_talk__', track: 9, rangeStart: 10, rangeEnd: 11 }) + ')').selected, false);
+  assert.deepStrictEqual(sel.map((c) => c.projectItem.name), [nu]);
+});
 
 // -- 1.94.39 the live caption on the Program monitor
 test('live caption: its file goes to its own bin; it is placed from there', () => {
