@@ -534,6 +534,7 @@ const WHATS_NEW = {
       { am: '📍 የቀየሩት ካፕሽን አሁን ባለበት ቦታ ይሣላል፤ ወደ ድሮው ቦታ አይመለስም', en: '📍 A caption you change is drawn where it is now, never back at its old place' },
       { am: '🗑 በፕሪሚየር ያጠፉት ካፕሽን «ሁሉም ካፕሽኖች» ሲጫኑ ተመልሶ አይመጣም', en: '🗑 A caption you deleted in Premiere does not come back with “All captions”' },
       { am: '🎯 ያንቀሳቀሱት ካፕሽን ቃላቱ ከድምፁ ጋር አብረው ይሄዳሉ', en: '🎯 A moved caption keeps its words in time with the voice' },
+      { am: '⏩ በግምገማው ላይ ካፕሽን ወይም ሞገዱን ሲነኩ የፕሪሚየር ማጫወቻ እዚያ ይሄዳል', en: '⏩ Clicking a caption or the waveform in the review moves Premiere’s playhead there again' },
     ],
   },
   '1.95.63': {
