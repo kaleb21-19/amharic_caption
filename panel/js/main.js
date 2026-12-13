@@ -9617,7 +9617,7 @@ function inspY(rec, o) {
   return { bottom: tall ? 0.76 : 0.9, middle: 0.54, top: 0.16, safe: tall ? 0.7 : 0.84 }[o.pos] || 0.85;
 }
 // Draw ONE caption (c2 = {start, end, text, wt?}) in `opts` and swap its clip.
-async function redrawOneCaption(rec, c2, opts) {
+async function redrawOneCaption(rec, c2, opts, noSelect) {
   const pl = rec.placed;
   const fr = await evalScript('amharic_getFrame()');
   if (!fr || !fr.ok) throw new Error((fr && fr.error) || 'could not read the sequence frame size');
@@ -9626,11 +9626,17 @@ async function redrawOneCaption(rec, c2, opts) {
   const out = path.join(ensureCaptionsDir(), pl.prefix + style + '_' + Date.now() + '.mov');
   const r = await renderStyledFast({ cues: styleCues([c2]), style, opts, width: fr.width, height: fr.height, fps: fr.fps, out, mode: 'overlay', tag: !LICENSED });
   if (!Array.isArray(r.spans) || !r.spans.length) throw new Error('nothing to place');
-  const from = base + Number(c2.start) - 0.05, to = base + Number(c2.end) + 0.6;
-  const prep = await hostCall('amh_overlayPrepare', { path: r.out, rangeStart: Math.min(from, base + (r.t0 || 0)),
-    rangeEnd: Math.max(to, base + (r.t0 || 0) + (r.duration || 0)), replacePrefix: pl.prefix, preferTrack: pl.track });
+  // 1.95.63 live: only the time this caption really covers (its old clip or the
+  // new one). A padded range reached the NEXT caption's clip, so its own track
+  // looked busy and Premiere got a new track for one caption.
+  const at = base + (r.t0 || 0);
+  const lo = Math.min(...r.spans.map((x) => Number(x[0]))), hi = Math.max(...r.spans.map((x) => Number(x[1])));
+  const from = Math.min(base + Number(c2.start), at + lo), to = Math.max(base + Number(c2.end), at + hi);
+  const prep = await hostCall('amh_overlayPrepare', { path: r.out, rangeStart: from, rangeEnd: to, replacePrefix: pl.prefix, preferTrack: pl.track });
   if (!prep || !prep.ok) throw new Error((prep && prep.error) || HOST_NAME + ' did not take the caption');
   await placeSpans(r.out, r.spans, base + (r.t0 || 0), prep, null, 0, 0);
+  // 1.95.63 live: the new clip is selected again, so the card stays on it
+  if (!noSelect) try { await hostCall('amh_selectStyledAt', { prefix: pl.prefix, track: prep.track, rangeStart: from, rangeEnd: to }); } catch (e) {}
   return r;
 }
 // Draw EVERY caption of a record again in `opts` (one render, one swap).
@@ -9660,11 +9666,23 @@ async function redrawOwnLooks(rec) {
     if (!c || !c.look || !Object.keys(c.look).length || !String(c.text || '').trim()) continue;
     const c2 = { start: Number(c.start), end: Number(c.end), text: String(c.text) };
     if (Array.isArray(c.wt) && c.wt.length) c2.wt = c.wt;
-    await redrawOneCaption(rec, c2, cueLookOpts(rec, c));
+    await redrawOneCaption(rec, c2, cueLookOpts(rec, c), true);   // other captions: the selection stays where it is
     n++;
   }
   return n;
 }
+// 1.95.63 live: EN / አማ while the card is open builds it again in that
+// language (same caption, same scope, what is typed stays)
+if (typeof i18nOnChange === 'function') i18nOnChange(() => {
+  const bar = $('selCapBar');
+  if (!INSP.rec || INSP.busy || !bar || bar.style.display === 'none') return;
+  const { rec, i, t, scope } = INSP;
+  const typed = INSP.els && INSP.els.input ? INSP.els.input.value : null;
+  INSP.key = '';
+  inspShow(rec, i, t);
+  if (INSP.els && typed !== null) INSP.els.input.value = typed;
+  if (scope === 'all') { INSP.scope = 'all'; inspRefresh(); }
+});
 function inspReset() {
   clearTimeout(INSP.timer);
   const bar = $('selCapBar');
@@ -9748,10 +9766,13 @@ function inspShow(rec, i, t) {
   r1.appendChild(btn('sc-opt insp-step', 'A−', L('Smaller'), () => inspStep('size', -1)));
   r1.appendChild(els.size);
   r1.appendChild(btn('sc-opt insp-step', 'A+', L('Bigger'), () => inspStep('size', 1)));
-  r1.appendChild(mk('span', 'sc-label insp-gap', L('Position')));
-  r1.appendChild(btn('sc-opt insp-step', '↑', L('Move up'), () => inspStep('y', -1)));
-  r1.appendChild(btn('sc-opt insp-step', '↓', L('Move down'), () => inspStep('y', 1)));
   bar.appendChild(r1);
+  // 1.95.63 live: its own row (in English, Size and Position on one row pushed ↓ onto a line of its own)
+  const r2 = mk('div', 'insp-row');
+  r2.appendChild(mk('span', 'sc-label', L('Position')));
+  r2.appendChild(btn('sc-opt insp-step', '↑', L('Move up'), () => inspStep('y', -1)));
+  r2.appendChild(btn('sc-opt insp-step', '↓', L('Move down'), () => inspStep('y', 1)));
+  bar.appendChild(r2);
   // colours
   const swRow = (label, list, key) => {
     const row = mk('div', 'insp-row');
@@ -9796,7 +9817,7 @@ function inspRefresh() {
   const o = inspCurrent();
   if (!els || !o) return;
   els.size.textContent = Math.round(sizeNum(o.size) * 100) + '%';
-  const mark = (box, v) => (box.children || []).forEach((b) => {
+  const mark = (box, v) => Array.from(box.children || []).forEach((b) => {   // a real HTMLCollection has no forEach
     const on = String(b.dataset.value || '') === String(v || '');
     b.className = 'sc-sw' + (b.dataset.value ? '' : ' auto') + (on ? ' active' : '');
   });
@@ -9869,6 +9890,9 @@ async function inspApply() {
         rec.placed.opts = opts;
         rec.opts = opts;
         await redrawOwnLooks(rec);
+        // 1.95.63 live: every clip is new; the card's caption is selected again so the card stays
+        const cc = rec.cues[INSP.i], b0 = Number(rec.startSeconds) || 0;
+        if (cc) try { await hostCall('amh_selectStyledAt', { prefix: rec.placed.prefix, track: rec.placed.track, rangeStart: b0 + Number(cc.start), rangeEnd: b0 + Number(cc.end) }); } catch (e) {}
         // the next Place (and the next video) start from this look
         try { const all = loadSettings().styleOpts || {}; all[style] = opts; saveSettings({ styleOpts: all }); } catch (e) {}
         log('🎨 Changed every caption on the timeline (' + n + ').');
