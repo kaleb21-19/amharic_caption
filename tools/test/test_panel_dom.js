@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.63');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.64');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -2208,6 +2208,95 @@ await t('4v. 1.95.63 the selected caption\u2019s card: text (Enter redraws ONLY 
     // the record round trip keeps it (reopen -> lastCues)
     await p.evalVm('reopenHistory(readHistory().find((h) => h.label === "talk"))');
     assert.strictEqual(p.evalVm('lastCues[1].look && lastCues[1].look.size'), 1.5, 'reopening keeps the look');
+  } finally { p.close(); try { fs.unlinkSync(recFile); } catch (e) {} }
+});
+
+await t('4v2. 1.95.64 captions moved in Premiere (ripple, nudge, delete): the card finds the right one, draws it where it is now, All keeps deleted ones deleted', async () => {
+  const dir = process.env.AMH_CAPTIONS_DIR;
+  const recFile = path.join(dir, 'moved_talk.srt.amh.json');
+  fs.writeFileSync(recFile, JSON.stringify({ v: 1, at: Date.now() + 5000, srt: path.join(dir, 'moved_talk.srt'), label: 'mv', startSeconds: 10,
+    cues: [{ start: 1, end: 2, text: 'ሰላም ውድ', wt: [[1, 1.4], [1.5, 2]] }, { start: 3, end: 4, text: 'ናችሁ' }, { start: 5, end: 6, text: 'እንዴት ናችሁ' }],
+    placed: { mode: 'cut', prefix: 'amhstyle_mv__', track: 2, style: 'bold', opts: { size: 1 }, frame: { width: 1920, height: 1080 } } }));
+  const F1 = 'amhstyle_mv__bold_1.mov';
+  // the editor cut 2 s out before the 2nd caption: the 3rd caption's clip is now at 13 s (placed at 15 s)
+  const H = { prep: [], selAt: [], clips: [], sel: { ok: true, name: F1, start: 13, end: 14, inPoint: 4.5 } };
+  const p = loadPanel({ realPanel: true, csiRaw: (jsx) => {
+    const arg = () => JSON.parse(JSON.parse(jsx.slice(jsx.indexOf('(') + 1, jsx.lastIndexOf(')'))));
+    if (/^amh_selectedStyled/.test(jsx)) return JSON.stringify(H.sel);
+    if (/^amharic_getFrame/.test(jsx)) return JSON.stringify({ ok: true, width: 1920, height: 1080, fps: 25 });
+    if (/^amh_overlayPrepare/.test(jsx)) { H.prep.push(arg()); return JSON.stringify({ ok: true, itemName: 'x.mov', track: 2, addedTrack: false, replaced: 1 }); }
+    if (/^amh_overlaySpans/.test(jsx)) return JSON.stringify({ ok: true, placed: 1 });
+    if (/^amh_selectStyledAt/.test(jsx)) { H.selAt.push(arg()); return JSON.stringify({ ok: true, selected: true }); }
+    if (/^amh_styledClips/.test(jsx)) return JSON.stringify({ ok: true, clips: H.clips });
+    if (/^amh_unusedStyledItems/.test(jsx)) return JSON.stringify({ ok: true, complete: true, items: [], projectPath: '' });
+    return JSON.stringify({ ok: true });
+  } });
+  const bar = () => p.els('selCapBar');
+  const find = (pred) => bar()._all().find(pred) || null;
+  const byId = (id) => find((n) => n.id === id);
+  const byText = (t) => find((n) => n.tagName === 'BUTTON' && String(n.textContent).indexOf(t) >= 0);
+  const byCls = (c) => find((n) => String(n.className).split(/\s+/).includes(c));
+  const jobs = () => JSON.parse(p.evalVm('JSON.stringify(__jobs)'));
+  const rec = () => JSON.parse(fs.readFileSync(recFile, 'utf8'));
+  const settle = async () => { await new Promise((r) => setTimeout(r, 700)); for (let k = 0; k < 60 && p.evalVm('INSP.busy || !!INSP.timer || QFIX.busy'); k++) await flush(5); await flush(5); };
+  try {
+    await flush(5);
+    p.evalVm(`LICENSED = true; reviewOpen = false; globalThis.__jobs = []; globalThis.__all = [];
+      renderStyledFast = async (job) => { __jobs.push(job); return { out: job.out, t0: 0, duration: 9, spans: job.cues.map((c) => [c[1], c[2]]) }; };
+      renderStyled = async (job) => { __all.push(job); return { out: job.out, t0: 0, duration: 9, spans: job.cues.map((c) => [c[1], c[2]]) }; };
+      noteFileBase('C:/caps/${F1}', 10.5);`);
+    // the place it was placed is remembered per file
+    assert.strictEqual(p.evalVm(`fileBases()['${F1}']`), 10.5);
+    assert.strictEqual(p.evalVm(`clipShift(${JSON.stringify(H.sel)})`), -2, 'moved 2 s to the left');
+    assert.strictEqual(p.evalVm(`clipShift({ name: 'unknown.mov', start: 13, inPoint: 1 })`), 0, 'a file placed before 1.95.64: not known, not moved');
+    assert.strictEqual(p.evalVm(`clipShift({ name: '${F1}', start: 13, inPoint: null })`), 0, 'no in point (older host): not moved');
+    await p.evalVm('checkSelectedCaption()');
+    assert.strictEqual(bar().style.display, '');
+    has(byCls('insp-title').textContent, '3/3');
+    assert.strictEqual(byId('selCapInput').value, 'እንዴት ናችሁ', 'the moved caption itself, not the one whose old time is there now (ናችሁ)');
+    // a text fix: drawn where the caption is now, and the record follows the timeline
+    const i1 = byId('selCapInput'); i1.value = 'እንዴት ናችሁ ዛሬ'; i1.fire('keydown', { key: 'Enter', preventDefault() {} });
+    await settle();
+    let j = jobs();
+    assert.strictEqual(j.length, 1);
+    assert.deepStrictEqual([j[0].cues[0][0], j[0].cues[0][1], j[0].cues[0][2]], ['እንዴት ናችሁ ዛሬ', 3, 4], 'at 3-4 (10 + 3 = 13 s, where the clip is), not 5-6');
+    const pr = H.prep[0];
+    assert.ok(pr.rangeStart >= 12.9 && pr.rangeEnd <= 14.1, 'replaces the clip where it is now, never the old place (15 s): ' + JSON.stringify(pr));
+    assert.deepStrictEqual([rec().cues[2].start, rec().cues[2].end, rec().cues[2].text], [3, 4, 'እንዴት ናችሁ ዛሬ'], 'the record follows the timeline');
+    assert.strictEqual(p.evalVm('INSP.shift'), 0);
+    // its new clip (placed at 10 s) is not moved: a size change stays at 3-4
+    const F2 = path.basename(j[0].out);
+    assert.strictEqual(p.evalVm(`fileBases()['${F2}']`), 10);
+    H.sel = { ok: true, name: F2, start: 13, end: 14, inPoint: 3 };
+    await p.evalVm('checkSelectedCaption()');
+    byText('A+').fire('click');
+    await settle();
+    j = jobs();
+    assert.deepStrictEqual([j[1].cues[0][1], j[1].cues[0][2]], [3, 4]);
+    assert.strictEqual(p.evalVm('INSP.i'), 2, 'its new clip is still that caption (its new time is the old time of none other)');
+    assert.strictEqual(rec().cues[2].look.size, 1.1);
+    const F3 = path.basename(j[1].out);
+    assert.strictEqual(rec().cues[2].f, F3, 'drawn again: it keeps its newest file');
+    // the editor nudged the 1st caption 0.5 s later and deleted the 2nd caption's clip; then All captions
+    H.clips = [{ name: F1, track: 2, start: 11.5, end: 12.5, inPoint: 0.5 }, { name: F3, track: 2, start: 13, end: 14, inPoint: 3 }];
+    byText('All captions').fire('click');
+    byText('A−').fire('click');
+    await settle();
+    const all = JSON.parse(p.evalVm('JSON.stringify(__all)'));
+    assert.strictEqual(all.length, 1);
+    assert.deepStrictEqual(all[0].cues.map((c) => [c[0], c[1], c[2]]), [['ሰላም ውድ', 1.5, 2.5], ['እንዴት ናችሁ ዛሬ', 3, 4]],
+      'the nudged caption where it is now; the deleted one stays deleted');
+    assert.deepStrictEqual(all[0].cues[0][3], [[1.5, 1.9], [2, 2.5]], 'its word times move with it');
+    const r2 = rec();
+    assert.deepStrictEqual([r2.cues[0].start, r2.cues[0].end], [1.5, 2.5], 'the record follows');
+    assert.strictEqual(r2.cues.length, 3, 'nothing is removed from the job itself');
+    assert.ok(r2.cues[1].off && !r2.cues[0].f && !r2.cues[2].f, 'the deleted caption is marked; all others share one file again');
+    has(p.els('logBox').textContent, 'moved in');
+    has(p.els('logBox').textContent, 'stay deleted');
+    // a clip that cannot be read (placed by an older version): nothing is called deleted, nothing moves
+    H.clips = [{ name: 'amhstyle_mv__bold_0.mov', track: 2, start: 11, end: 12, inPoint: 1 }];
+    const s = await p.evalVm('syncFromTimeline(INSP.rec).then((x) => JSON.stringify({ moved: x.moved, gone: x.gone.size }))');
+    assert.deepStrictEqual(JSON.parse(s), { moved: 0, gone: 1 }, 'only the caption already known as deleted (unreadable clips never make more)');
   } finally { p.close(); try { fs.unlinkSync(recFile); } catch (e) {} }
 });
 

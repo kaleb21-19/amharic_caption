@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.63';
+const APP_VERSION = '1.95.64';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -523,6 +523,19 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.64': {
+    panel: true,
+    banner: {
+      am: '↔ ካፕሽኖቹን ካስቀመጡ በኋላ ቪዲዮውን ቢቆርጡ ወይም ካፕሽን ቢያንቀሳቅሱ ፓነሉ ትክክለኛውን ካፕሽን ያገኛል። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '↔ Cut your video or move a caption after placing them — the panel still finds the right caption, and your license stays the same.',
+    },
+    items: [
+      { am: '✂ ቪዲዮውን ቆርጠው ካፕሽኖቹ ቢንሸራተቱም የሚመርጡት ካፕሽን በትክክል ይከፈታል', en: '✂ After a cut slides your captions along, the caption you select is the one that opens' },
+      { am: '📍 የቀየሩት ካፕሽን አሁን ባለበት ቦታ ይሣላል፤ ወደ ድሮው ቦታ አይመለስም', en: '📍 A caption you change is drawn where it is now, never back at its old place' },
+      { am: '🗑 በፕሪሚየር ያጠፉት ካፕሽን «ሁሉም ካፕሽኖች» ሲጫኑ ተመልሶ አይመጣም', en: '🗑 A caption you deleted in Premiere does not come back with “All captions”' },
+      { am: '🎯 ያንቀሳቀሱት ካፕሽን ቃላቱ ከድምፁ ጋር አብረው ይሄዳሉ', en: '🎯 A moved caption keeps its words in time with the voice' },
+    ],
+  },
   '1.95.63': {
     panel: true,
     banner: {
@@ -9339,6 +9352,7 @@ let STYLED_PREV = null;          // the placement a reopened review came from
 let STYLED_LAST = null;          // the placement just made (saved in Recent)
 const hostCall = (fn, obj, ms) => evalScript(fn + '(' + escJson(escJson(obj)) + ')', ms || 60000);
 async function placeSpans(file, spans, base, prep, show, done, total) {
+  noteFileBase(file, base);
   const CH = 40;
   for (let i = 0; i < spans.length; i += CH) {
     const res = await hostCall('amh_overlaySpans', { itemName: prep.itemName, track: prep.track, base, spans: spans.slice(i, i + CH), check: i === 0, live: !!prep.live });
@@ -9430,6 +9444,83 @@ async function placeStyled(cues, label, startSeconds) {
 // Premiere timeline opens that caption in the review (via Recent).
 let SELCAP_AT = 0;
 let SELCAP_BUSY = false;
+// ── 1.95.64 captions moved in Premiere ─────────────────────────────────────
+// Editors trim, ripple-delete and nudge AFTER captions are placed. The card
+// found a caption by its old time: a moved caption opened the wrong card, and
+// a change drew it back at the old time over another caption. Every caption
+// clip is cut from a file placed at a known timeline time (`base`), so
+// clip.start - clip.inPoint - base = how far Premiere moved that clip.
+const FILE_BASE_KEY = 'amh.styledBase';
+function fileBases() { try { return JSON.parse(localStorage.getItem(FILE_BASE_KEY) || '{}') || {}; } catch (e) { return {}; } }
+function noteFileBase(file, base) {
+  try {
+    const k = path.basename(String(file || ''));
+    if (!k || !isFinite(Number(base))) return;
+    const m = fileBases();
+    delete m[k]; m[k] = Number(base);
+    const ks = Object.keys(m);
+    for (let i = 0; i < ks.length - 400; i++) delete m[ks[i]];      // the newest 400 files
+    localStorage.setItem(FILE_BASE_KEY, JSON.stringify(m));
+  } catch (e) {}
+}
+// seconds a placed clip was moved since it was placed (0 = not moved or not known)
+function clipShift(c, bases) {
+  const b = (bases || fileBases())[String((c && c.name) || '')];
+  const ip = c ? c.inPoint : null;
+  if (b === undefined || ip === null || ip === undefined || !isFinite(Number(ip)) || !isFinite(Number(c.start))) return 0;
+  const d = Number(c.start) - Number(ip) - Number(b);
+  return Math.abs(d) < 0.02 ? 0 : Math.round(d * 1000) / 1000;
+}
+const shiftT = (x, d) => Math.round((Number(x) + d) * 1000) / 1000;
+// a cue at its place on the timeline now (times and word times moved by d)
+function cueMoved(cue, d) {
+  const c2 = { start: shiftT(cue.start, d), end: shiftT(cue.end, d), text: String(cue.text || '') };
+  if (Array.isArray(cue.wt) && cue.wt.length) c2.wt = cue.wt.map((w) => (Array.isArray(w) ? [shiftT(w[0], d), shiftT(w[1], d)].concat(w.slice(2)) : w));
+  return c2;
+}
+function moveCue(cue, d) {
+  if (!d) return;
+  const c2 = cueMoved(cue, d);
+  cue.start = c2.start; cue.end = c2.end;
+  if (c2.wt) cue.wt = c2.wt;
+}
+// The caption a clip belongs to. A caption drawn again where it was moved
+// keeps the name of its file (cue.f): its times are that file's, so it is
+// matched by file first (its new time may be another caption's old time).
+// Captions deleted in Premiere (cue.off) are never matched.
+function cueForClip(rec, name, t, exact) {
+  const cs = rec.cues;
+  const own = cs.some((c) => c && c.f === name);
+  const ok = (c) => c && !c.off && (own ? c.f === name : !c.f);
+  const dist = (c) => (t < Number(c.start) ? Number(c.start) - t : (t > Number(c.end) ? t - Number(c.end) : 0));
+  let best = -1;
+  cs.forEach((c, i) => { if (ok(c) && (best < 0 || dist(c) < dist(cs[best]))) best = i; });
+  if (best >= 0 && exact && dist(cs[best]) > 0.1) return -1;
+  return best;
+}
+// "All captions": every caption takes its place on the timeline now; a caption
+// whose clips were all deleted in Premiere is left out (it stays deleted).
+async function syncFromTimeline(rec) {
+  const none = { moved: 0, gone: new Set() };
+  let r = null;
+  try { r = await hostCall('amh_styledClips', { prefix: rec.placed.prefix }); } catch (e) { r = null; }
+  if (!r || !r.ok || !Array.isArray(r.clips)) return none;
+  const base0 = Number(rec.startSeconds) || 0, bases = fileBases();
+  const shift = new Map();
+  let unknown = 0;
+  for (const c of r.clips) {
+    if (bases[c.name] === undefined || c.inPoint === null || c.inPoint === undefined) { unknown++; continue; }
+    const d = clipShift(c, bases);
+    const i = cueForClip(rec, c.name, (Number(c.start) + Number(c.end)) / 2 - d - base0, true);
+    if (i >= 0 && !shift.has(i)) shift.set(i, d);
+  }
+  let moved = 0;
+  shift.forEach((d, i) => { if (d) { moveCue(rec.cues[i], d); moved++; } });
+  // only when every clip could be read: a caption with no clip left was deleted
+  const gone = (unknown || !shift.size) ? new Set() : new Set(rec.cues.map((_, i) => i).filter((i) => !shift.has(i) && String(rec.cues[i].text || '').trim()));
+  rec.cues.forEach((c, i) => { if (c && c.off) gone.add(i); });
+  return { moved, gone };
+}
 function findStyledRecent(sel) {
   const mid = (Number(sel.start) + Number(sel.end)) / 2;
   return readHistory().find((h) => {
@@ -9450,13 +9541,16 @@ async function checkSelectedCaption() {
   SELCAP_BUSY = true;
   try {
     const r = await evalScript('amh_selectedStyled()', 5000);
-    const rec = r && r.ok && !r.none ? findStyledRecent(r) : null;
+    // 1.95.64 a clip moved in Premiere is found by where it was placed
+    const d = r && r.ok && !r.none ? clipShift(r) : 0;
+    const r0 = r && r.ok && !r.none ? Object.assign({}, r, { start: Number(r.start) - d, end: Number(r.end) - d }) : r;
+    const rec = r0 && r0.ok && !r0.none ? findStyledRecent(r0) : null;
     if (!rec) { bar.style.display = 'none'; return; }
-    const t = (Number(r.start) + Number(r.end)) / 2 - (Number(rec.startSeconds) || 0);
-    const dist = (c) => (t < Number(c.start) ? Number(c.start) - t : (t > Number(c.end) ? t - Number(c.end) : 0));
-    const cue = rec.cues.reduce((best, c) => (dist(c) < dist(best) ? c : best), rec.cues[0]);
+    const t = (Number(r0.start) + Number(r0.end)) / 2 - (Number(rec.startSeconds) || 0);
+    const ci = cueForClip(rec, String(r.name || ''), t, false);
+    const cue = rec.cues[ci >= 0 ? ci : 0];
     // 1.95.63 a caption that is its own clip: its card (text, size, place, colours)
-    if (rec.placed && rec.placed.mode === 'cut') { inspShow(rec, rec.cues.indexOf(cue), t); return; }
+    if (rec.placed && rec.placed.mode === 'cut') { inspShow(rec, rec.cues.indexOf(cue), t, d); return; }
     inspReset();
     bar.textContent = '';
     // 1.93 🎨 the look of the captions, seen on the timeline while it changes
@@ -9555,10 +9649,13 @@ async function quickFixApply(rec, i, value) {
   const t0 = Date.now();
   note('⏳ ' + L('Fixing it on the timeline…'));
   try {
-    const c2 = { start: Number(cue.start), end: Number(cue.end), text };
+    const d = (INSP.rec === rec && INSP.i === i && INSP.shift) || 0;     // 1.95.64 a caption moved in Premiere
+    const c2 = cueMoved({ start: cue.start, end: cue.end, text, wt: cue.wt }, d);
     // the engine's word times stay when the words are the same in number
-    if (Array.isArray(cue.wt) && cue.wt.length === text.split(' ').length) c2.wt = cue.wt;
-    await redrawOneCaption(rec, c2, cueLookOpts(rec, cue));
+    if (!(Array.isArray(cue.wt) && cue.wt.length === text.split(' ').length)) delete c2.wt;
+    const r1 = await redrawOneCaption(rec, c2, cueLookOpts(rec, cue));
+    if (d || cue.f) cue.f = path.basename(String(r1.out || ''));
+    if (d) { cue.start = c2.start; cue.end = c2.end; if (c2.wt) cue.wt = c2.wt; INSP.shift = 0; }
     // learned like a fix in the review: one word changed for one word
     const a = was.split(' '), b = text.split(' ');
     if (a.length === b.length) {
@@ -9594,7 +9691,7 @@ async function quickFixApply(rec, i, value) {
 // the timeline by itself (that caption, or every caption with "All captions")
 // - no Place button, no review to open. A caption's own changes are kept in
 // the record (cue.look) and survive a later Place of the whole review.
-const INSP = { key: '', rec: null, i: -1, t: 0, scope: 'one', timer: 0, busy: false, again: false, closed: '', pend: null, lastMs: 0, els: null };
+const INSP = { key: '', rec: null, i: -1, t: 0, shift: 0, scope: 'one', timer: 0, busy: false, again: false, closed: '', pend: null, lastMs: 0, els: null };
 const INSP_TEXT = ['', '#FFFFFF', '#000000', '#FFC857', '#FF5A5F', '#4C9BFF'];
 const INSP_HL = ['', '#FFC857', '#3DDC97', '#FF5A5F', '#4C9BFF', '#FF6FA8'];
 const INSP_WAIT_MS = 600;
@@ -9640,18 +9737,20 @@ async function redrawOneCaption(rec, c2, opts, noSelect) {
   return r;
 }
 // Draw EVERY caption of a record again in `opts` (one render, one swap).
-async function redrawAllCaptions(rec, opts, show) {
+async function redrawAllCaptions(rec, opts, show, skip) {
   const pl = rec.placed;
   const fr = await evalScript('amharic_getFrame()');
   if (!fr || !fr.ok) throw new Error((fr && fr.error) || 'could not read the sequence frame size');
   const base0 = Number(rec.startSeconds) || 0;
   const style = recStyle(rec);
   const out = path.join(ensureCaptionsDir(), pl.prefix + style + '_' + Date.now() + '.mov');
-  const r = await renderStyled({ cues: styleCues(rec.cues), style, opts, width: fr.width, height: fr.height, fps: fr.fps, out, mode: 'overlay', tag: !LICENSED },
+  const list = rec.cues.filter((c, i) => !(skip && skip.has(i)));
+  if (!list.length) throw new Error('nothing to place');
+  const r = await renderStyled({ cues: styleCues(list), style, opts, width: fr.width, height: fr.height, fps: fr.fps, out, mode: 'overlay', tag: !LICENSED },
     (x) => { if (show) show(x * 0.5); });
   if (!Array.isArray(r.spans) || !r.spans.length) throw new Error('nothing to place');
   const base = base0 + (r.t0 || 0);
-  const first = base0 + Number(rec.cues[0].start) - 0.05, last = base0 + Number(rec.cues[rec.cues.length - 1].end) + 0.6;
+  const first = base0 + Math.min(...list.map((c) => Number(c.start))) - 0.05, last = base0 + Math.max(...list.map((c) => Number(c.end))) + 0.6;
   const prep = await hostCall('amh_overlayPrepare', { path: r.out, rangeStart: Math.min(first, base), rangeEnd: Math.max(last, base + (r.duration || 0)),
     replacePrefix: pl.prefix, preferTrack: pl.track });
   if (!prep || !prep.ok) throw new Error((prep && prep.error) || HOST_NAME + ' did not take the captions');
@@ -9660,9 +9759,10 @@ async function redrawAllCaptions(rec, opts, show) {
   return r;
 }
 // captions with their own look, drawn again after the whole job was placed
-async function redrawOwnLooks(rec) {
+async function redrawOwnLooks(rec, skip) {
   let n = 0;
-  for (const c of rec.cues) {
+  for (const [k, c] of rec.cues.entries()) {
+    if (skip && skip.has(k)) continue;
     if (!c || !c.look || !Object.keys(c.look).length || !String(c.text || '').trim()) continue;
     const c2 = { start: Number(c.start), end: Number(c.end), text: String(c.text) };
     if (Array.isArray(c.wt) && c.wt.length) c2.wt = c.wt;
@@ -9710,19 +9810,19 @@ function inspCurrent() {
   if (INSP.scope === 'all') return styleOpts(recStyle(rec), Object.assign({}, recBaseOpts(rec), INSP.pend || {}));
   return cueLookOpts(rec, cue);
 }
-function inspShow(rec, i, t) {
+function inspShow(rec, i, t, shift) {
   const bar = $('selCapBar');
   const cue = rec && rec.cues && rec.cues[i];
   if (!bar || !cue) return;
   const key = String(rec.file || rec.placed.prefix) + '#' + i;
   if (INSP.closed && INSP.closed === key) return;         // ✕ on this caption
   INSP.closed = '';
-  if (INSP.key === key && bar.style.display !== 'none') return;   // already open: keep what is typed
+  if (INSP.key === key && bar.style.display !== 'none') { if (!INSP.busy && !QFIX.busy) INSP.shift = Number(shift) || 0; return; }   // already open: keep what is typed
   if (INSP.busy) return;                                   // drawing: the card stays on its caption
   const a = typeof document !== 'undefined' ? document.activeElement : null;
   if (INSP.els && a === INSP.els.input && INSP.els.input.value !== String(INSP.els.input.dataset.was || '')) return;   // typing
   clearTimeout(INSP.timer);
-  Object.assign(INSP, { key, rec, i, t, timer: 0, pend: null, again: false, scope: 'one' });   // a new caption: changes start on it alone
+  Object.assign(INSP, { key, rec, i, t, shift: Number(shift) || 0, timer: 0, pend: null, again: false, scope: 'one' });   // a new caption: changes start on it alone
   QFIX.rec = rec; QFIX.i = i; QFIX.t = t;
   bar.textContent = '';
   bar.className = 'sel-cap-bar insp';
@@ -9885,11 +9985,17 @@ async function inspApply() {
         const opts = styleOpts(style, Object.assign({}, recBaseOpts(rec), pend));
         // "All captions" wins over a caption's own change of the same thing
         rec.cues.forEach((c) => { if (c.look) { Object.keys(pend).forEach((k) => { delete c.look[k]; }); if (!Object.keys(c.look).length) delete c.look; } });
-        const n = rec.cues.length;
-        await redrawAllCaptions(rec, opts, (x) => inspNote('⏳ ' + L('Updating all captions…') + ' ' + Math.round(Math.max(0, Math.min(1, x)) * 100) + '%'));
+        // 1.95.64 every caption where it is on the timeline now; deleted ones stay deleted
+        const sync = await syncFromTimeline(rec);
+        INSP.shift = 0;
+        const n = rec.cues.length - sync.gone.size;
+        await redrawAllCaptions(rec, opts, (x) => inspNote('⏳ ' + L('Updating all captions…') + ' ' + Math.round(Math.max(0, Math.min(1, x)) * 100) + '%'), sync.gone);
         rec.placed.opts = opts;
         rec.opts = opts;
-        await redrawOwnLooks(rec);
+        rec.cues.forEach((c, i) => { delete c.f; if (sync.gone.has(i)) c.off = true; });   // one file (one time) for all again
+        await redrawOwnLooks(rec, sync.gone);
+        if (sync.moved) log('↔ ' + sync.moved + ' caption(s) were moved in ' + HOST_NAME + ' — drawn where they are now.');
+        if (sync.gone.size) log('🗑 ' + sync.gone.size + ' caption(s) deleted in ' + HOST_NAME + ' stay deleted.');
         // 1.95.63 live: every clip is new; the card's caption is selected again so the card stays
         const cc = rec.cues[INSP.i], b0 = Number(rec.startSeconds) || 0;
         if (cc) try { await hostCall('amh_selectStyledAt', { prefix: rec.placed.prefix, track: rec.placed.track, rangeStart: b0 + Number(cc.start), rangeEnd: b0 + Number(cc.end) }); } catch (e) {}
@@ -9899,9 +10005,10 @@ async function inspApply() {
       } else {
         const cue = rec.cues[INSP.i];
         if (!cue) break;
-        const c2 = { start: Number(cue.start), end: Number(cue.end), text: String(cue.text || '') };
-        if (Array.isArray(cue.wt) && cue.wt.length) c2.wt = cue.wt;
-        await redrawOneCaption(rec, c2, cueLookOpts(rec, cue));
+        const d = INSP.shift || 0;                 // 1.95.64 where it is on the timeline now
+        const r1 = await redrawOneCaption(rec, cueMoved(cue, d), cueLookOpts(rec, cue));
+        if (d || cue.f) cue.f = path.basename(String(r1.out || ''));
+        if (d) { moveCue(cue, d); INSP.shift = 0; }
       }
       saveRecord(rec);
     } while (INSP.again && INSP.rec === rec);

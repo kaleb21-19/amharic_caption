@@ -1190,10 +1190,41 @@ function amh_selectedStyled() {
             var nm = "";
             try { nm = String(sel[i].projectItem.name || ""); } catch (e) {}
             if (nm.indexOf("amhstyle_") === 0) {
-                return amhOk({ name: nm, start: Number(sel[i].start.seconds), end: Number(sel[i].end.seconds) });
+                var inp = NaN;
+                try { inp = Number(sel[i].inPoint.seconds); } catch (e2) { inp = NaN; }
+                // 1.95.64 inPoint: start - inPoint is where the clip's file begins on
+                // the timeline now; the panel compares it with where it was placed
+                return amhOk({ name: nm, start: Number(sel[i].start.seconds), end: Number(sel[i].end.seconds), inPoint: isFinite(inp) ? inp : null });
             }
         }
         return amhOk({ none: true });
+    });
+}
+
+// 1.95.64 every clip of one caption job (name, place, in point), on every
+// video track, so the panel can follow captions moved or rippled in Premiere.
+// args: { prefix }
+function amh_styledClips(argsJSON) {
+    return amhGuard(function () {
+        var args = JSON.parse(argsJSON);
+        var seq = app.project.activeSequence;
+        if (!seq) { return amhErr("No active sequence. Open one first."); }
+        var pre = String(args.prefix || "");
+        if (!(pre.length > 9 && pre.indexOf("amhstyle_") === 0)) { return amhOk({ clips: [] }); }
+        var out = [];
+        var vts = seq.videoTracks;
+        for (var t = 0; t < vts.numTracks; t++) {
+            for (var c = 0; c < vts[t].clips.numItems; c++) {
+                var cl = vts[t].clips[c];
+                var nm = "";
+                try { nm = String(cl.projectItem.name || ""); } catch (e) {}
+                if (nm.indexOf(pre) !== 0) { continue; }
+                var inp = NaN;
+                try { inp = Number(cl.inPoint.seconds); } catch (e2) { inp = NaN; }
+                out.push({ name: nm, track: t + 1, start: Number(cl.start.seconds), end: Number(cl.end.seconds), inPoint: isFinite(inp) ? inp : null });
+            }
+        }
+        return amhOk({ clips: out });
     });
 }
 
