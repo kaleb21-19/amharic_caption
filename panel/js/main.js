@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.58';
+const APP_VERSION = '1.95.59';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -523,6 +523,19 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.59': {
+    panel: true,
+    banner: {
+      am: '✎ በታይምላይኑ ላይ ካፕሽን ሲመርጡ «ጽሑፉን አስተካክል» ወዲያው ይታያል — ፓነሉን መንካት አያስፈልግም። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '✎ Select a caption on the timeline and “Fix text” appears at once — no click in the panel needed — and your license stays the same.',
+    },
+    items: [
+      { am: '✎ የተመረጠ ካፕሽን ቀድሞ ፓነሉን ሲጫኑ ብቻ ይታይ ነበር — አሁን በራሱ ይታያል', en: '✎ A selected caption only showed after a click in the panel — now it shows by itself' },
+      { am: '✓ በPremiere ተፈትኗል፦ ስታይል ያላቸው ካፕሽኖች አንድ ካፕሽን አንድ ክሊፕ ሆነው ይቀመጣሉ፣ አንዱን ማስተካከል ያንን ብቻ ይቀይራል', en: '✓ Checked in Premiere: styled captions are placed one clip per caption, and fixing one changes only that one' },
+      { am: '💡 በሃሳብ መላኪያው የቴሌግራም ሳጥን ጽሑፍ ከእንግዲህ አይቆረጥም', en: '💡 The Telegram box hint in Ideas is no longer cut off' },
+      { am: '🧪 ለዚህ አዲስ ሙከራ ተጨምሯል', en: '🧪 A new test covers this' },
+    ],
+  },
   '1.95.58': {
     panel: true,
     banner: {
@@ -10024,6 +10037,35 @@ function selCapSoon() {
 }
 document.addEventListener('mousemove', selCapSoon, { passive: true });
 window.addEventListener('focus', selCapSoon);
+// 1.95.59 live Premiere: a caption selected on the timeline showed "✎ Fix
+// text" only after a CLICK in the panel - a floating panel gets no mouse
+// moves until it has focus, so the editor saw nothing happen. While styled
+// captions are on the timeline the panel now looks every 2 s (one small call;
+// not while hidden, busy, in the review or while Premiere is answering).
+const SELCAP_POLL = { timer: 0, on: false };
+function selCapPollStart() {
+  if (IS_AE || SELCAP_POLL.on) return;
+  SELCAP_POLL.on = true;
+  selCapPollNext();
+}
+function selCapPollNext() {
+  const h = setTimeout(selCapPollTick, 2000);
+  if (h && typeof h.unref === 'function') h.unref();
+  SELCAP_POLL.timer = h;
+}
+function selCapPollTick() {
+  SELCAP_POLL.timer = 0;
+  const hidden = typeof document !== 'undefined' && document.hidden;
+  if (!hidden && !reviewOpen && !runInProgress && EVAL_INFLIGHT === 0 && !QFIX.busy && Date.now() - SELCAP_AT >= 1500) {
+    SELCAP_AT = Date.now();
+    checkSelectedCaption();
+  }
+  selCapPollNext();
+}
+function selCapPollMaybe() {
+  try { if (!IS_AE && readHistory().some((h) => h && h.placed && (h.placed.mode === 'cut' || h.placed.mode === 'layer'))) selCapPollStart(); } catch (e) {}
+}
+if (typeof setTimeout === 'function') { const h0 = setTimeout(selCapPollMaybe, 3000); if (h0 && typeof h0.unref === 'function') h0.unref(); }
 
 // ── Install the Amharic fonts on this computer (1.28.0) ──────────────────────
 // runtime/amh_styles.py install-fonts: this user's font folder (no admin),
@@ -11149,6 +11191,7 @@ async function placeReview() {
         }
         if (!LICENSED) log('Free version: a small "Amharic Captions Pro" tag is in the corner — a license removes it.');
         setSuccess('✓ Styled captions on timeline');
+        selCapPollStart();                                       // 1.95.59 ✎ shows when a caption is selected
         track('placed');
         saveHistory(dest);
         closeReview(true);
