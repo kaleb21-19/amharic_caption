@@ -721,7 +721,8 @@ def _phrases(words, size, o=None):
         # break would split a date / time / amount (መስከረም | 17, 500 | ብር).
         # Not for one word at a time: those styles draw exactly one word.
         full = len(cur) >= size and not (size >= 2 and len(cur) < size + 3 and _keep_together(cur[-1][0], w[0]))
-        if cur and (full or w[1] - cur[-1][2] > GAP_HOLD):
+        # 1.95.60 a sentence's end ends the group too (no "ለት። ነገር" on one screen)
+        if cur and (full or w[1] - cur[-1][2] > GAP_HOLD or (size >= 2 and _SENT_END.search(cur[-1][0]))):
             out.append(cur)
             cur = []
         cur.append(w)
@@ -2764,12 +2765,21 @@ def _tag_line(width, height, start, end):
 def plan(cues):
     """(t0, duration, words shifted to t0): the overlay covers only the
     captions (from a moment before the first to a moment after the last)."""
+    global _CUE_ENDS, _CUE_SIG
     words = words_from_cues(cues)
     if not words:
         return 0.0, 0.0, []
     t0 = max(0.0, words[0][1] - 0.25)
     dur = words[-1][2] - t0 + 0.6
-    return t0, dur, [(w[0], w[1] - t0, w[2] - t0) for w in words]
+    moved = [(w[0], w[1] - t0, w[2] - t0) for w in words]
+    # 1.95.60 the captions' ends move with the words. They stayed at the old
+    # times, so build() never recognised them (signature mismatch) and every
+    # overlay render (t0 > 0: nearly all) grouped words N at a time, across
+    # captions and past a sentence's end (live 9:16 karaoke: "አገር ለት። ነገር").
+    if _CUE_SIG is not None and _CUE_SIG == _words_sig(words):
+        _CUE_ENDS = frozenset(round(m[2], 3) for w, m in zip(words, moved) if round(w[2], 3) in _CUE_ENDS)
+        _CUE_SIG = _words_sig(moved)
+    return t0, dur, moved
 
 
 def _overlay_codec(job):
