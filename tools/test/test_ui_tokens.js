@@ -223,4 +223,12 @@ t('the numbers the U1 plan promised', () => {
   assert.ok(sizes.length <= 7 && radii.length <= 7 && elev.length <= 4 && z.length <= 8);
 });
 
+t('Place on timeline stays in reach on a short panel (1.95.61)', () => {
+  const foot = /#review > \.review-foot \{([^}]*)\}/.exec(css);
+  assert.ok(foot && /position:\s*sticky/.test(foot[1]) && /bottom:/.test(foot[1]) && /background:/.test(foot[1]), 'the Discard / Place bar is pinned to the bottom of the review');
+  const a = css.indexOf('html:not(.amh-studio) #reviewList { min-height: 190px; }');
+  const b = css.indexOf('@media (max-height: 680px) { html:not(.amh-studio) #reviewList { min-height: 96px; } }');
+  assert.ok(a >= 0 && b > a, 'the short-panel list size comes after (and so wins over) the 190 px one');
+});
+
 console.log('ALL PASS  (' + passed + ' tests)');

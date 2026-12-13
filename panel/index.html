@@ -864,6 +864,14 @@
   .review-foot { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: var(--space-4); margin-top: var(--space-4); align-items: stretch; }
   .review-foot .btn { flex: 1 1 30%; min-width: 0; white-space: normal; }
   .review-foot #reviewPlace { flex: 2 1 60%; }
+  /* 1.95.61 live Premiere (a short floating panel): opening the styles pushed
+     Place on timeline below the bottom, and Premiere panels do not scroll with
+     the wheel. The bar stays pinned to the bottom of the review. */
+  #review > .review-foot {
+    position: sticky; bottom: calc(-1 * var(--space-5)); z-index: var(--z-sticky);
+    background: var(--bg-panel); padding: var(--space-3) 0 var(--space-5);
+    margin-bottom: calc(-1 * var(--space-5));
+  }
   .review-steps .rfiles { margin-left: auto; }
   .review-add { flex: 0 0 auto; display: block; width: 100%; margin-top: var(--space-2); padding: var(--space-2) 0; border: 1px dashed var(--border);
     border-radius: var(--radius-sm); background: transparent; color: var(--text-secondary); font-size: var(--font-size-xs); font-family: inherit; cursor: pointer; }
@@ -1215,6 +1223,8 @@
   html:not(.amh-studio) .style-strip { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; }
   html:not(.amh-studio) .style-strip > * { flex: 0 0 auto; }
   html:not(.amh-studio) .style-strip > .style-custom { flex: 0 1 auto; min-height: 120px; overflow-y: auto; }
+  /* 1.95.61 a short panel: the list gives room to the styles and Place */
+  @media (max-height: 680px) { html:not(.amh-studio) #reviewList { min-height: 96px; } }
   @media (max-height: 520px) { html:not(.amh-studio) #reviewList { min-height: 56px; } }
 
   /* ═══ 1.94.52 motion (panel UI plan U6) ═══════════════════════════════════
@@ -1932,7 +1942,7 @@
   </div>
   <div class="sel-cap-bar" id="selCapBar" style="display:none;"></div>
   <div class="panel-footer">
-    <span>v<span id="panelVersion">1.95.60</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
+    <span>v<span id="panelVersion">1.95.61</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
     <span class="foot-links">
       <a href="#" id="recentLink" title="Reopen captions you placed" data-i18n="recent.link" data-i18n-title="recent.linkTitle">🕘 Recent</a>
       <a href="#" id="feedbackLink" title="Send us an idea, a problem or a question" data-i18n="fb.link" data-i18n-title="fb.linkTitle">💡 Ideas</a>
