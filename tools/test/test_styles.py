@@ -670,5 +670,27 @@ tb = A.build(W, "creator", 720, 1280, opts={"text": "#000000"})
 check("\\3c&H00FFFFFF&" in tb or any(l.split(",")[5].endswith("FFFFFF") for l in tb.splitlines() if l.startswith("Style: ")),
       "a template with black text: a light edge")
 
+# 1.95.60 the real render path (plan() moves the times to the overlay's start):
+# phrases still follow the captions and stop at a sentence's end
+def _screens(cues, style="bold"):
+    t0, dur, ws = A.plan(cues)
+    out = []
+    for l in A.build(ws, style, 1080, 1920).splitlines():
+        if l.startswith("Dialogue"):
+            txt = re.sub(r"\{[^}]*\}", "", l.split(",", 9)[9]).strip()
+            if txt and txt not in out:
+                out.append(txt)
+    return t0, out
+kar = [["ምግብ", 5.278, 5.518], ["አገር", 5.518, 5.998], ["ለት።", 5.998, 6.998], ["ነገር", 7.078, 7.397],
+       ["ግን", 7.397, 7.557], ["ጣፋጭ", 7.557, 7.957]]
+t0, scr = _screens(kar)
+check(t0 > 0, "the overlay starts later than 0 (the path that was broken)")
+check(not any("ለት። ነገር" in x for x in scr), "one word a caption: no screen runs past a sentence end %s" % ascii(scr))
+cap = [["እንነጋገራለን", 2.0, 2.9], ["በ2018 ዓ.ም ጀመርን", 3.0, 4.6]]
+t0, scr = _screens(cap)
+check(not any("እንነጋገራለን በ2018" in x for x in scr), "a phrase does not join two captions after the time shift %s" % ascii(scr))
+check(A._phrases([("አ", 0, 0.2), ("ለት።", 0.2, 0.4), ("ነገር", 0.45, 0.6)], 3) == [[("አ", 0, 0.2), ("ለት።", 0.2, 0.4)], [("ነገር", 0.45, 0.6)]],
+      "no caption ends known: a sentence's end still ends the group")
+
 print("\nALL PASS" if not fails else "\nFAILURES: %d" % fails)
 sys.exit(1 if fails else 0)

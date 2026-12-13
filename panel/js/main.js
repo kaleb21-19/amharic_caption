@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.59';
+const APP_VERSION = '1.95.60';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -523,6 +523,19 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.60': {
+    panel: true,
+    banner: {
+      am: '🎨 ስታይል ያላቸው ካፕሽኖች ዓረፍተ ነገር ሲያልቅ (።) አዲስ ማያ ይጀምራሉ — የሚቀጥለው ዓረፍተ ነገር ቃል አይቀላቀልም። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '🎨 Styled captions start a new screen when a sentence ends (።) — no word from the next sentence joins in — and your license stays the same.',
+    },
+    items: [
+      { am: '🎨 «አገር ለት። ነገር» በአንድ ማያ ላይ ይታይ ነበር — አሁን «አገር ለት።» ከዚያ «ነገር ግን ጣፋጭ»', en: '🎨 “አገር ለት። ነገር” showed on one screen — now “አገር ለት።”, then “ነገር ግን ጣፋጭ”' },
+      { am: '✂ የራስዎ ካፕሽኖች አብረው ይቆያሉ፤ የሁለት ካፕሽኖች ቃላት በአንድ ማያ አይቀላቀሉም (በPremiere ስታይል ሲደረግ)', en: '✂ Your own captions stay together; words from two captions no longer share one screen (styled in Premiere)' },
+      { am: '📱 ቁመታዊ ቪዲዮ በራሱ «TikTok» ቅርጽ ይመረጣል — በPremiere ተፈትኗል', en: '📱 A vertical sequence picks the TikTok shape by itself — checked in Premiere' },
+      { am: '🎤 ካራኦኬ በPremiere ተፈትኗል፦ በጣም አጭሩ ቃል አሁን 0.16 ሰከንድ ይቆያል (ቀድሞ 0.01)', en: '🎤 Karaoke checked in Premiere: the shortest word now stays 0.16 s (was 0.01)' },
+    ],
+  },
   '1.95.59': {
     panel: true,
     banner: {
