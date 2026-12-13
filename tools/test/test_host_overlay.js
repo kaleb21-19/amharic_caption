@@ -40,7 +40,8 @@ function makeTrack(clips) {
 // 'frames' = seconds, snapped to whole frames of 25 fps like a real Premiere)
 function makeItem(name, range) {
   const TPS = 254016000000;
-  const snap = (x) => (range === 'frames' && x != null ? Math.round(x * 25) / 25 : x);
+  // 'floor' = Premiere 2026 as seen live: DOWN to the frame (asked 1.289 s, read 1.267 s at 30 fps)
+  const snap = (x) => (x == null ? x : range === 'frames' ? Math.round(x * 25) / 25 : range === 'floor' ? Math.floor(x * 25 + 1e-9) / 25 : x);
   const conv0 = (v) => (range === 'ticks' ? (typeof v === 'string' || v > 1e6 ? Number(v) / TPS : null) : (typeof v === 'number' && v < 1e6 ? v : null));
   const conv = (v) => snap(conv0(v));
   return {
@@ -198,7 +199,7 @@ for (const range of ['seconds', 'ticks']) {
     assert.strictEqual(r.placed, 3);
     assert.strictEqual(prep.track, 2);
     const got = pp.vt[1].list.map((c) => [c.start.seconds, Math.round(c.end.seconds * 100) / 100]);
-    assert.deepStrictEqual(got, [[10.25, 11.4], [11.4, 12.6], [14, 15.5]]);
+    assert.deepStrictEqual(got, [[10.24, 11.4], [11.4, 12.6], [14, 15.52]]);   // 1.95.56 on the 25 fps frame grid
     const item = pp.ctx.app.project.rootItem.children[0].children[0];
     assert.strictEqual(item._in, null, 'the in / out points are cleared afterwards');
   });
@@ -210,7 +211,7 @@ test('Premiere ignores in / out points: nothing is left on the timeline, the pan
   assert.strictEqual(r.range, true);
   assert.strictEqual(pp.vt[1].list.length, 0);
   // 1.94.55: the reason says what was asked and what Premiere read back
-  assert.match(r.error, /caption 1 of 3: way 0: asked 0\.25-1\.4 s, Premiere read 0-5; way 1: .*; frame 0\.04 s/, r.error);
+  assert.match(r.error, /caption 1 of 3: way 0: asked 0\.24-1\.4 s, Premiere read 0-5; way 1: .*; frame 0\.04 s/, r.error);
 });
 test('1.94.55 Premiere snaps in / out points to frames: captions between frames are still one clip each (was: one layer)', () => {
   // 25 fps: a start of 0.26 s reads back as 0.24 or 0.28 - 0.02 s away; the old check allowed < 0.02
@@ -218,6 +219,17 @@ test('1.94.55 Premiere snaps in / out points to frames: captions between frames 
   const { prep, r } = placeCut(pp, [[0.26, 1.42], [1.42, 2.58], [4.02, 5.5]]);
   assert.ok(prep.ok && r.ok, JSON.stringify([prep, r]));
   assert.strictEqual(r.placed, 3);
+});
+test('1.95.56 Premiere rounds in / out points DOWN to a frame: still one clip per caption, timed to the frame', () => {
+  // live: every styled job became one layer, so the one-caption fix never worked
+  const pp = makePremiere([[[0, 60]], []], { range: 'floor' });
+  const spans = [[0.259, 1.419], [1.419, 2.579], [4.03, 5.5], [5.5, 5.6]];
+  const { prep, r } = placeCut(pp, spans);
+  assert.ok(prep.ok && r.ok, JSON.stringify([prep, r]));
+  assert.strictEqual(r.placed, 4);
+  const got = pp.vt[1].list.map((c) => [Math.round(c.start.seconds * 1000) / 1000, Math.round(c.end.seconds * 1000) / 1000]);
+  // on the 25 fps grid, back to back, nothing cut short by a frame
+  assert.deepStrictEqual(got.slice(-4), [[10.24, 11.4], [11.4, 12.56], [14.04, 15.52], [15.52, 15.6]], JSON.stringify(got));
 });
 test('an edit: only our clips in that range are replaced, on the same track; the rest stays', () => {
   const nm = 'amhstyle_talk__bold_1.mov';

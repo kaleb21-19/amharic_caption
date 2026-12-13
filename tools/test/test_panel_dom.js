@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.55');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.56');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -3551,10 +3551,34 @@ await t('4o. panel polish (1.16.25): what will be captioned, the review step bar
     clipReply = { ok: false, error: 'No clip found' };
     await p.evalVm('refreshSourceLine(true)');
     assert.ok(/warn/.test(p.els('srcLine').className) && /⚠/.test(p.els('srcLine').textContent), 'nothing to use: says what to do');
-    p.evalVm('SOURCE = "work"');
+    p.evalVm('SOURCE = "whole"');
     await p.evalVm('refreshSourceLine(true)');
     assert.ok(/Episode 3 · 2 .* · 2:40/.test(p.els('srcLine').textContent), p.els('srcLine').textContent);
+    // 1.95.56 Work Area shows the part that gets captions (it read exactly like Whole Edit)
+    p.evalVm('SOURCE = "work"');
+    seqReply = Object.assign({}, seqReply, { inPoint: 30, outPoint: 140 });
+    await p.evalVm('refreshSourceLine(true)');
+    assert.ok(/^▶ Work Area 0:30–2:20 · 2 clips$/.test(p.els('srcLine').textContent), p.els('srcLine').textContent);
     assert.strictEqual(await p.evalVm('refreshSourceLine(false)'), null, 'not asked again within 1.5 s');
+    // 1.95.56 a source picked while the last look was still out: the newer one wins
+    p.evalVm('SOURCE = "whole"');
+    const first = p.evalVm('refreshSourceLine(true)');
+    p.evalVm('SOURCE = "clip"');
+    clipReply = { ok: true, name: 'interview.mp4', duration: 754, via: 'selected' };
+    assert.strictEqual(await p.evalVm('refreshSourceLine(true)'), null, 'busy: queued');
+    await first;
+    await flush(5);
+    assert.ok(/interview\.mp4 · 12:34/.test(p.els('srcLine').textContent), 'Selected Clip shows the clip, not the sequence: ' + p.els('srcLine').textContent);
+    // 1.95.56 an empty timeline: looked at again by itself, never a timeline with clips
+    p.evalVm('SOURCE = "whole"');
+    seqReply = { ok: false, error: 'No active sequence. Open one first.' };
+    await p.evalVm('refreshSourceLine(true)');
+    assert.ok(p.evalVm('SRC_RETRY !== null'), 'no sequence: it looks again soon');
+    seqReply = { ok: true, sequence: 'Episode 3', clips: [{ timelineStart: 10, duration: 100 }] };
+    await p.evalVm('refreshSourceLine(true)');
+    assert.ok(p.evalVm('SRC_RETRY === null'), 'clips on the timeline: no polling');
+    assert.ok(/Episode 3 · 1 /.test(p.els('srcLine').textContent), p.els('srcLine').textContent);
+    p.evalVm('srcRetry(false)');
     // ── the review step bar
     p.evalVm('SOURCE = "clip"; LICENSED = true; renderPreview = async () => {}; lastCues = [' +
       '{ start: 0, end: 2, text: "ሰላም ናችሁ" }, { start: 2, end: 4, text: "ዛሬ ስለ ቡና", doubt: [[3, 5]] }, { start: 4, end: 6, text: "ጥሩ ነው" }];');
