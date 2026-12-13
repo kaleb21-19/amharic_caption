@@ -257,6 +257,19 @@ test('the selected caption clip is found (ours only)', () => {
   pp = makePremiere([[[0, 60]], [[10.25, 11.4, nm]]], { selection: (vt) => [vt[0].list[0]] });
   assert.strictEqual(pp.call('amh_selectedStyled()').none, true);
 });
+test('1.95.64 in points: the selected caption and every clip of a job (captions moved in Premiere are followed)', () => {
+  const a = 'amhstyle_talk__bold_1.mov', b = 'amhstyle_talk__bold_2.mov';
+  const pp = makePremiere([[[0, 60]], [[8, 10, a], [13, 14, b], [20, 21, 'title.mov']], [[30, 31, 'amhstyle_other__bold_1.mov']]], { selection: (vt) => [vt[1].list[1]] });
+  pp.vt[1].list[0].inPoint = T(1.5); pp.vt[1].list[1].inPoint = T(3);
+  const r = pp.call('amh_selectedStyled()');
+  assert.deepStrictEqual([r.name, r.start, r.inPoint], [b, 13, 3]);
+  const l = pp.call('amh_styledClips(' + J({ prefix: 'amhstyle_talk__' }) + ')');
+  assert.deepStrictEqual(l.clips.map((c) => [c.name, c.track, c.start, c.end, c.inPoint]), [[a, 2, 8, 10, 1.5], [b, 2, 13, 14, 3]], 'only that job, every track, with in points');
+  assert.deepStrictEqual(pp.call('amh_styledClips(' + J({ prefix: 'title' }) + ')').clips, [], 'never other clips');
+  // a Premiere without in points: null, not a guess
+  delete pp.vt[1].list[1].inPoint;
+  assert.strictEqual(pp.call('amh_selectedStyled()').inPoint, null);
+});
 test('1.95.63 a caption drawn again is selected again (its card stays open)', () => {
   const old = 'amhstyle_talk__bold_1.mov', nu = 'amhstyle_talk__bold_2.mov';
   const sel = [];
