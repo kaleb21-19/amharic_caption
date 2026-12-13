@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.56');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.57');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -539,7 +539,9 @@ await t('3.9 review: doubtful words from the engine are marked; fixing one clear
     assert.deepStrictEqual(marks(), ['ወንድሜ'], 'the unsure word itself is marked orange, in place');
     assert.strictEqual(textBox.children[1].children.map((c) => c.textContent).join(''), 'ሰላም ወንድሜ\u200b', 'the copy behind the box is the same text');
     assert.ok(!rows[0].querySelector('.doubt-line'), 'no "check:" label line any more');
-    has(p.els('reviewCount').textContent, '1 to check', 'header count');
+    // 1.95.57 the orange "⚠ 1 word to check" button says it; the header does not say it twice
+    assert.strictEqual(p.els('reviewCount').textContent, '2 captions', 'header: no second count');
+    assert.strictEqual(p.els('stepText').textContent, '⚠ 1 word to check');
     const ta = textBox.children[0];
     // Clicking inside the orange word selects the whole word (type to replace it).
     ta.selectionStart = ta.selectionEnd = 6;
@@ -3672,7 +3674,8 @@ await t('5. review: cache-hit transcribe -> edit -> export (speaker tags) -> nud
       ta0.value = EDITED;
       ta0.fire('input');
 
-      // export to chosen folder
+      // export to the chosen folder (1.95.57: chosen once, remembered; the click itself asks nothing)
+      p.evalVm('saveSettings({ exportDir: ' + JSON.stringify(exportDir) + ' })');
       p.els('reviewExport').fire('click');
       await flush(20);
 
@@ -4938,6 +4941,33 @@ await t('14f. 1.94.34 the extension folder is found whether CEP says js/ or the 
   }
 });
 
+await t('14p. ⬇ Files: one click, no folder picker behind Premiere; Change folder remembered (1.95.57)', async () => {
+  let asked = 0;
+  const other = fs.mkdtempSync(path.join(os.tmpdir(), 'amhexp-'));
+  const p = loadPanel({ folderDialog: () => { asked++; return { err: 0, data: [other] }; } });
+  try {
+    await flush(5);
+    p.evalVm('schedulePreview = () => {}; reviewOpen = true; REVIEW_LIVE = false; REVIEW = { label: "sequence", title: "Mehari interview" };' +
+      'reviewCues = [{ start: 0, end: 1, text: "ሰላም" }, { start: 1, end: 2, text: "ዛሬ" }];');
+    p.evalVm("while ($('toasts').children.length) $('toasts').removeChild($('toasts').children[0]);");
+    p.evalVm('exportReviewFiles()');
+    assert.strictEqual(asked, 0, 'no folder picker on the click');
+    const dir = p.evalVm('exportDir()');
+    assert.ok(/Exports$/.test(dir), dir);
+    for (const ext of ['srt', 'vtt', 'txt']) assert.ok(fs.existsSync(path.join(dir, 'Mehari interview.' + ext)), 'named after the sequence: ' + ext);
+    const tst = p.els('toasts').children[0];
+    assert.match(tst.children[0].textContent, /^Saved SRT, VTT and TXT \(2 captions\)/);
+    const act = tst.children.find((c) => c.className === 'toast-act');
+    assert.ok(act && act.textContent === 'Change folder', 'Change folder in the message');
+    act.fire('click');
+    assert.strictEqual(asked, 1, 'the picker only on Change folder');
+    assert.ok(fs.existsSync(path.join(other, 'Mehari interview.srt')), 'written to the new folder');
+    assert.strictEqual(p.evalVm('exportDir()'), other, 'remembered');
+    p.evalVm('AMH_LANG = "am"');
+    assert.match(p.evalVm('T("Change folder")'), /ፎልደር ይቀይሩ/);
+  } finally { p.close(); }
+});
+
 await t('14n. no sequence open: a calm next step, not a red failure (1.95.55)', async () => {
   // Premiere job: a new project, the video imported, no sequence yet -> "Transcription
   // failed", "Try again" and "Send problem report" for a thing the editor fixes in one drag.
@@ -4952,6 +4982,11 @@ await t('14n. no sequence open: a calm next step, not a red failure (1.95.55)', 
     await p.evalVm('runWorkArea().catch((e) => failRun(e.message))');
     await flush(5);
     assert.strictEqual(p.els('reportBox').style.display, 'none', 'no problem report for a missing sequence');
+    // 1.95.57 Selected Clip said "select the clip on the timeline" - there was no timeline
+    p.evalVm('SOURCE = "clip"');
+    await p.evalVm('refreshSourceLine(true)');
+    assert.strictEqual(p.els('srcLine').textContent, '⚠ No sequence is open — drag your video onto the timeline.');
+    p.evalVm('srcRetry(false)');
     p.evalVm('AMH_LANG = "am"');
     assert.match(p.evalVm('T(humanError("No active sequence. Open one first."))'), /ቪዲዮዎን ወደ ታይምላይኑ ይጎትቱ/, 'Amharic');
     assert.match(p.evalVm('T("No sequence is open — drag your video onto the timeline.")'), /Sequence አልተከፈተም/);

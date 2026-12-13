@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.56';
+const APP_VERSION = '1.95.57';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -523,6 +523,19 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.57': {
+    panel: true,
+    banner: {
+      am: '⬇ «ፋይሎች» አሁን በአንድ ጠቅታ SRT፣ VTT እና TXT ያስቀምጣል፣ ፎልደሩንም ይከፍታል። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⬇ Files now saves SRT, VTT and TXT in one click and opens the folder — and your license stays the same.',
+    },
+    items: [
+      { am: '⬇ «ፋይሎች»፦ የፎልደር መምረጫው ከPremiere ጀርባ ተደብቆ ፓነሉ የቆመ ይመስል ነበር — አሁን በአንድ ጠቅታ ይቀመጣል፤ «ፎልደር ይቀይሩ» ሌላ ቦታ ይመርጣል', en: '⬇ Files: the folder picker hid behind Premiere and the panel looked stuck — now it saves in one click; "Change folder" picks another place' },
+      { am: '🧠 «ማስታወሻ» እና «ደንበኛ» አሁን ከ«ቃላት ይመልከቱ» ካርድ በላይ ይታያሉ (ቀድሞ ተሸፍነው ነበር)', en: '🧠 Memory and Client now open above the words-to-check card (it covered them)' },
+      { am: '⚠ የሚታዩ ቃላት ቁጥር አንድ ቦታ ብቻ ይታያል፣ «1 ቃል» በትክክል ይጻፋል', en: '⚠ The words-to-check number shows in one place only, and "1 word" reads right' },
+      { am: '🎞 «የተመረጠ ክሊፕ» Sequence ሳይከፈት «ቪዲዮዎን ወደ ታይምላይኑ ይጎትቱ» ይላል', en: '🎞 Selected Clip with no sequence open now says to drag your video onto the timeline' },
+    ],
+  },
   '1.95.56': {
     panel: true,
     banner: {
@@ -4720,7 +4733,7 @@ function clearLog() { logEl.textContent = ''; }
 // collapsed support log ("Nothing to export yet", "No speech detected", a time
 // typed wrongly...). info / success / warn go away by themselves (4 s, warn
 // 6 s); an error stays until closed. At most three at a time.
-function toast(text, kind) {
+function toast(text, kind, action) {
   kind = kind || 'info';
   const box = document.getElementById('toasts');
   if (!box || !text) return null;
@@ -4738,6 +4751,15 @@ function toast(text, kind) {
   const close = () => { if (t.parentNode) t.parentNode.removeChild(t); };
   x.addEventListener('click', close);
   t.appendChild(s);
+  // 1.95.57 one optional action (e.g. "Change folder")
+  if (action && action.label && typeof action.run === 'function') {
+    const a = document.createElement('button');
+    a.type = 'button';
+    a.className = 'toast-act';
+    a.textContent = action.label;
+    a.addEventListener('click', () => { close(); action.run(); });
+    t.appendChild(a);
+  }
   t.appendChild(x);
   box.appendChild(t);
   while (box.children.length > 3) box.removeChild(box.children[0]);
@@ -6867,8 +6889,16 @@ function renderReview(force) {
     };
     mergeBtn.addEventListener('mouseenter', () => { if (!mergeBtn.disabled) joinPreview(true); });
     mergeBtn.addEventListener('mouseleave', () => joinPreview(false));
-    del.addEventListener('mouseenter', () => row.classList.add('del-preview'));
-    del.addEventListener('mouseleave', () => row.classList.remove('del-preview'));
+    // 1.95.57 the strike-through preview stuck when the row slid under a still
+    // pointer (the ✕ of the word check closed above it): the caption looked
+    // deleted. Any move off 🗑 now clears it, wherever the pointer went.
+    const delOff = (e) => {
+      if (e && e.target && del.contains && del.contains(e.target)) return;
+      row.classList.remove('del-preview');
+      document.removeEventListener('mousemove', delOff, true);
+    };
+    del.addEventListener('mouseenter', () => { row.classList.add('del-preview'); document.addEventListener('mousemove', delOff, true); });
+    del.addEventListener('mouseleave', () => delOff(null));
 
     const textBox = document.createElement('div');
     textBox.className = 'text-box';
@@ -8285,7 +8315,7 @@ function syncReviewSteps() {
   const steps = [
     // 1.94.94 (owner: "anything that confuses or has no function goes"):
     // "Text ✓" did nothing useful - it shows only when words wait for a check
-    ['stepText', doubts > 0, '⚠ ' + doubts + ' ' + L('words to check'), 'warn'],
+    ['stepText', doubts > 0, '⚠ ' + doubts + ' ' + L(doubts === 1 ? 'word to check' : 'words to check'), 'warn'],
     ['revSilence', tools, '🔇 ' + L('Clean silence'), ''],
     ['revCleanup', tools && !instantCutOn(), '✂ ' + L('Edit with text') + (marked ? ' · ' + marked : '') + (CLEAN && CLEAN.done ? ' ✓' : ''), marked ? 'warn' : (CLEAN && CLEAN.done ? 'done' : '')],
     // 1.95.55 a bare 🔍 read as "search": Auto zoom was never found
@@ -8546,6 +8576,11 @@ async function refreshSourceLine(force) {
       if (c && c.ok && c.name) {
         const at = /playhead/.test(String(c.via || '')) ? ' · ' + L('the clip under the playhead') : '';
         show(true, '▶ ' + c.name + ' · ' + fmtDur(c.duration) + at);
+      } else if (c && !c.ok && /no active (sequence|composition)/i.test(String(c.error || ''))) {
+        // 1.95.57 Selected Clip in a new project said "select the clip on the
+        // timeline" - there was no timeline yet
+        show(false, '⚠ ' + L(IS_AE ? 'No composition is open. Open your comp and click its timeline, then press Generate Captions.' : 'No sequence is open — drag your video onto the timeline.'));
+        srcRetry(true);
       } else {
         show(false, '⚠ ' + L(IS_AE ? 'Select the layer with the speech in the composition.' : 'Select the clip with the speech on the timeline.'));
       }
@@ -8563,9 +8598,9 @@ async function refreshSourceLine(force) {
         } else {
           show(true, '▶ ' + (info.sequence ? info.sequence + ' · ' : '') + clips.length + ' ' + L(clips.length === 1 ? 'clip' : 'clips') + ' · ' + fmtDur(b - a));
         }
-      } else if (info && !info.ok && /no active sequence/i.test(String(info.error || ''))) {
+      } else if (info && !info.ok && /no active (sequence|composition)/i.test(String(info.error || ''))) {
         // 1.95.55 a new project: not "no clips in this sequence" - there is none
-        show(false, '⚠ ' + L('No sequence is open — drag your video onto the timeline.'));
+        show(false, '⚠ ' + L(IS_AE ? 'No composition is open. Open your comp and click its timeline, then press Generate Captions.' : 'No sequence is open — drag your video onto the timeline.'));
         srcRetry(true);
       } else {
         // an empty timeline: look again soon (Work Area with clips outside it is not empty)
@@ -8696,8 +8731,11 @@ function fitReviewBox() {}
 function fitReviewBoxes() {}
 function updateReviewCount() {
   const toCheck = reviewCues.filter((c) => cueDoubts(c).length).length;
+  // 1.95.57 "⚠ 6 to check" (captions) next to "⚠ 7 words to check" (words):
+  // two numbers for one thing. The orange button says it when it shows.
+  const said = reviewDoubtCount() > 0;                    // = when the orange button shows
   $('reviewCount').textContent = L(reviewCues.length + ' caption' + (reviewCues.length === 1 ? '' : 's')) +
-    (toCheck ? ' · ⚠ ' + L(toCheck + ' to check') : '');
+    (toCheck && !said ? ' · ⚠ ' + L(toCheck + ' to check') : '');
 }
 
 function writeReviewSrt(outDir) {
@@ -11265,26 +11303,48 @@ function discardReview() {
   closeReview();
 }
 
-// Export the (edited) captions as a set of files into a user-chosen folder.
-// Writes <name>.srt + <name>.vtt + <name>.txt together (overwriting).
-function exportReviewFiles() {
+// Export the (edited) captions: <name>.srt + .vtt + .txt together (overwriting).
+// 1.95.57 one click (Premiere job): the folder picker opened BEHIND Premiere
+// and the panel looked stuck. Now the files go straight to the export folder
+// (Documents/AmharicCaptions/Exports, or the one the editor chose once) and
+// that folder opens with the file selected; "Change folder" in the message
+// picks another one (remembered).
+function exportDir() {
+  let d = '';
+  try { d = String(loadSettings().exportDir || ''); } catch (e) {}
+  try { if (d && fs.existsSync(d) && fs.statSync(d).isDirectory()) return d; } catch (e) {}
+  const def = path.join(USER_CAPTIONS_DIR, 'Exports');
+  try { fs.mkdirSync(def, { recursive: true }); } catch (e) {}
+  return def;
+}
+function revealFile(file) {
+  if (typeof process === 'undefined' || (process.env && process.env.AMH_CAPTIONS_DIR) || IS_APP_MODE()) return false;   // tests / the Studio: no Explorer window
+  try {
+    if (process.platform === 'win32') execFile('explorer.exe', ['/select,', file], () => {});
+    else if (process.platform === 'darwin') execFile('open', ['-R', file], () => {});
+    else return false;
+    return true;
+  } catch (e) { return false; }
+}
+function pickExportDir() {
+  try {
+    if (window.cep && window.cep.fs && window.cep.fs.showOpenDialog) {
+      const r = window.cep.fs.showOpenDialog(false, true, L('Choose a folder for your caption files'), exportDir());
+      if (r && r.err === 0 && r.data && r.data.length) {
+        saveSettings({ exportDir: r.data[0] });
+        return r.data[0];
+      }
+    }
+  } catch (e) {}
+  return null;
+}
+function exportReviewFiles(toDir) {
   if (!reviewOpen || REVIEW_LIVE) return;
   const cues = (reviewCues && reviewCues.length ? reviewCues : lastCues)
     .filter((c) => (c.text || '').trim().length > 0);
   if (!cues.length) { notify('Nothing to export yet.', 'warn'); return; }
-  const label = (REVIEW && REVIEW.label) || 'captions';
-
-  let dir = null;
-  try {
-    if (window.cep && window.cep.fs && window.cep.fs.showOpenDialog) {
-      const r = window.cep.fs.showOpenDialog(false, true,
-        'Choose a folder for the SRT / VTT / TXT export', '');
-      if (!r || r.err !== 0 || !r.data || !r.data.length) { log('Export cancelled.'); return; }
-      dir = r.data[0];
-    }
-  } catch (e) { dir = null; }
-  if (!dir) dir = ensureCaptionsDir();
-
+  const label = (REVIEW && (REVIEW.title || REVIEW.label)) || 'captions';
+  const dir = (typeof toDir === 'string' && toDir) || exportDir();
   const base = safeFileName(label);
   const srt = path.join(dir, base + '.srt');
   const vtt = path.join(dir, base + '.vtt');
@@ -11295,12 +11355,15 @@ function exportReviewFiles() {
     fs.writeFileSync(txt, txtTextFromCues(cues), { encoding: 'utf8', mode: 0o600 });
   } catch (e) {
     log('Export failed: ' + (e && e.message ? e.message : String(e)));
-    toast(L('The files could not be written to that folder — try another folder.'), 'error');
+    toast(L('The files could not be written to that folder — try another folder.'), 'error',
+      { label: L('Change folder'), run: () => { const d = pickExportDir(); if (d) exportReviewFiles(d); } });
     return;
   }
   log('Exported ' + cues.length + ' captions to ' + dir +
     '  (' + base + '.srt / ' + base + '.vtt / ' + base + '.txt)');
-  toast(L('Exported ' + cues.length + ' captions (SRT, VTT, TXT)'), 'success');
+  revealFile(srt);
+  toast(L('Saved SRT, VTT and TXT ({n} captions) — the folder is open.').replace('{n}', cues.length), 'success',
+    { label: L('Change folder'), run: () => { const d = pickExportDir(); if (d) exportReviewFiles(d); } });
 }
 
 // Sanitize a clip/label name into a safe cross-platform file stem.
@@ -11327,7 +11390,7 @@ function initReview() {
   $('reviewPlace').addEventListener('click', placeReview);
   $('reviewDiscard').addEventListener('click', discardReview);
   const expBtn = $('reviewExport');
-  if (expBtn) expBtn.addEventListener('click', exportReviewFiles);
+  if (expBtn) expBtn.addEventListener('click', () => exportReviewFiles());
   $('reviewAdd').addEventListener('click', () => {
     const j = addReviewCue(-1);
     focusReviewCue(j, 0);
