@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.58');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.59');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -3142,8 +3142,17 @@ await t('4i2. styled captions you can edit (1.27.0): one clip per caption, an ed
     hist = JSON.parse(p.evalVm('JSON.stringify(readHistory())'));
     assert.strictEqual(hist[0].placed.cues[17][0], 'ተቀይሯል', 'the next edit starts from this one');
 
-    // a caption selected in Premiere: the bar opens it
+    // 1.95.59 the panel looks by itself (a floating panel got no mouse moves until clicked)
+    assert.strictEqual(p.evalVm('SELCAP_POLL.on'), true, 'watching for a selected caption after Place');
     host.selected = { name: 'amhstyle_' + p.evalVm('safeFileName("interview.mp4")') + '__bold_2.mov', start: 12 + 30 + 2.2, end: 12 + 30 + 3.2 };
+    p.els('selCapBar').style.display = 'none';
+    p.evalVm('SELCAP_AT = 0; clearTimeout(SELCAP_POLL.timer); selCapPollTick()');
+    await flush(20);
+    assert.strictEqual(p.els('selCapBar').style.display, '', 'the bar shows with no click in the panel');
+    const before = calls(/amh_selectedStyled\(/).length;
+    p.evalVm('reviewOpen = true; SELCAP_AT = 0; clearTimeout(SELCAP_POLL.timer); selCapPollTick(); reviewOpen = false; clearTimeout(SELCAP_POLL.timer)');
+    assert.strictEqual(calls(/amh_selectedStyled\(/).length, before, 'no asking while the review is open');
+    // a caption selected in Premiere: the bar opens it
     await p.evalVm('checkSelectedCaption()');
     assert.strictEqual(p.els('selCapBar').style.display, '', 'the bar shows');
     has(p.els('selCapBar').children[2].textContent, 'ተቀይሯል');
