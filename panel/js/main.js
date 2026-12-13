@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.55';
+const APP_VERSION = '1.95.56';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -523,6 +523,19 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.56': {
+    panel: true,
+    banner: {
+      am: '✎ በPremiere ስታይል ያለው እያንዳንዱ ካፕሽን የራሱ ክሊፕ ሆኖ ይቀመጣል — አንዱን መርጠው ጽሑፉን ብቻ ያስተካክሉ። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '✎ In Premiere, each styled caption is its own clip again — select one and fix just its text — and your license stays the same.',
+    },
+    items: [
+      { am: '✂️ ስታይል ያላቸው ካፕሽኖች በPremiere 2026 እንደ አንድ ረጅም ንብርብር ይቀመጡ ነበር — አሁን እያንዳንዱ ካፕሽን የራሱ ክሊፕ ነው', en: '✂️ Styled captions landed as one long layer in Premiere 2026 — now every caption is its own clip again' },
+      { am: '✎ ካፕሽን በታይምላይኑ ላይ ሲመርጡ «ጽሑፍ አስተካክል» እና የካፕሽኑ ቃላት ይታያሉ (ቀድሞ በጠባብ ፓነል ተደብቀው ነበር)', en: '✎ Select a caption on the timeline and you now see "Fix text" and its words (a narrow panel hid them)' },
+      { am: '🎞 የምንጭ መስመሩ ወዲያው ይታደሳል፦ Sequence ሲፈጥሩ ወይም ምንጭ ሲቀይሩ የድሮ መልእክት አይቀርም', en: '🎞 The source line now updates by itself: no old message after you make a sequence or switch source' },
+      { am: '📍 ዎርክ ኤሪያ ካፕሽን የሚሰራበትን ክፍል በጊዜ ያሳያል (ለምሳሌ 0:30–2:20)', en: '📍 Work Area now shows the part that gets captions (for example 0:30–2:20)' },
+    ],
+  },
   '1.95.55': {
     panel: true,
     banner: {
@@ -8488,16 +8501,35 @@ function initReviewSteps() {
 // something in the timeline), when the source changes, and after a run.
 let SRC_PEEK_BUSY = false;
 let SRC_PEEK_AT = 0;
+// 1.95.56 Premiere tells a panel nothing when a sequence is made or a clip
+// dropped: "No sequence is open" stayed until the mouse came back to the
+// panel. While the line says the timeline is empty (cheap to ask) it looks
+// again by itself; a timeline with clips is never polled.
+let SRC_RETRY = null;
+const SRC_RETRY_MS = 2500;
+// 1.95.56 a source picked while the last look was still out: the old answer
+// (Whole Edit's "zz_talk · 1 clip") was shown under Selected Clip. A forced
+// look that finds one running now waits for it and runs after.
+let SRC_PEEK_AGAIN = false;
+function srcRetry(on) {
+  if (SRC_RETRY) { clearTimeout(SRC_RETRY); SRC_RETRY = null; }
+  if (!on) return;
+  SRC_RETRY = setTimeout(() => { SRC_RETRY = null; refreshSourceLine(true); }, SRC_RETRY_MS);
+}
 async function refreshSourceLine(force) {
   const el = $('srcLine');
   if (!el || IS_APP_MODE()) return null;
   const now = Date.now();
+  if (SRC_PEEK_BUSY && force) { SRC_PEEK_AGAIN = true; return null; }
   if (SRC_PEEK_BUSY || reviewOpen || (!force && now - SRC_PEEK_AT < 1500)) return null;
+  srcRetry(false);
+  const src = SOURCE;
   if ($('runBtn') && $('runBtn').disabled && $('progWrap') && $('progWrap').style.display !== 'none') return null;   // a run is going
   SRC_PEEK_BUSY = true;
   SRC_PEEK_AT = now;
   followShape();
   const show = (ok, text) => {
+    if (SOURCE !== src) { SRC_PEEK_AGAIN = true; return; }   // asked for another source meanwhile
     el.className = 'src-line ' + (ok ? 'ok' : 'warn'); el.textContent = text; el.style.display = '';
     // 1.95.55 the editor fixed what stopped the run (opened a sequence, picked
     // a clip): the red "check the message" and its fix buttons go away
@@ -8523,11 +8555,21 @@ async function refreshSourceLine(force) {
       if (info && info.ok && clips.length) {
         const a = Math.min.apply(null, clips.map((x) => x.timelineStart));
         const b = Math.max.apply(null, clips.map((x) => x.timelineStart + x.duration));
-        show(true, '▶ ' + (info.sequence ? info.sequence + ' · ' : '') + clips.length + ' ' + L(clips.length === 1 ? 'clip' : 'clips') + ' · ' + fmtDur(b - a));
+        if (SOURCE === 'work') {
+          // 1.95.56 the part that gets captions (it read exactly like Whole Edit)
+          const lo = Math.max(a, Number(info.inPoint) || 0);
+          const hi = Math.min(b, Number(info.outPoint) > lo ? Number(info.outPoint) : b);
+          show(true, '▶ ' + L('Work Area') + ' ' + fmtDur(lo) + '–' + fmtDur(hi) + ' · ' + clips.length + ' ' + L(clips.length === 1 ? 'clip' : 'clips'));
+        } else {
+          show(true, '▶ ' + (info.sequence ? info.sequence + ' · ' : '') + clips.length + ' ' + L(clips.length === 1 ? 'clip' : 'clips') + ' · ' + fmtDur(b - a));
+        }
       } else if (info && !info.ok && /no active sequence/i.test(String(info.error || ''))) {
         // 1.95.55 a new project: not "no clips in this sequence" - there is none
         show(false, '⚠ ' + L('No sequence is open — drag your video onto the timeline.'));
+        srcRetry(true);
       } else {
+        // an empty timeline: look again soon (Work Area with clips outside it is not empty)
+        if (info && info.ok && !((info.clips || []).length) && !info.outside) srcRetry(true);
         show(false, '⚠ ' + L(SOURCE === 'work' ? 'Nothing with speech inside the Work Area — move the Work Area bar over your video.' : 'No clips with speech in this sequence.'));
       }
     }
@@ -8536,6 +8578,7 @@ async function refreshSourceLine(force) {
   } finally {
     SRC_PEEK_BUSY = false;
   }
+  if (SRC_PEEK_AGAIN) { SRC_PEEK_AGAIN = false; return refreshSourceLine(true); }
   return el.textContent;
 }
 function initSourceLine() {
@@ -9259,12 +9302,12 @@ async function checkSelectedCaption() {
     // 1.93 🎨 the look of the captions, seen on the timeline while it changes
     const look = document.createElement('button');
     look.type = 'button';
-    look.className = 'btn btn-primary sel-cap-btn';
+    look.className = 'btn btn-neutral sel-cap-btn';     // 1.95.56 ✎ Fix text is the main move
     look.textContent = '🎨 ' + L('Style on the timeline');
     look.addEventListener('click', () => styleSelectedCaption(rec, t));
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'btn btn-neutral sel-cap-btn';
+    b.className = 'btn btn-primary sel-cap-btn';
     b.id = 'selCapFix';
     b.textContent = '✎ ' + L('Fix text') + ' (E)';
     b.title = L('Edit the selected caption');

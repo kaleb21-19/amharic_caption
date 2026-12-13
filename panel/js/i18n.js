@@ -331,6 +331,7 @@ const AM_TEXT = {
   'the clip under the playhead': 'ማጫወቻው ያለበት ክሊፕ',
   'Select the clip with the speech on the timeline.': 'ንግግሩ ያለበትን ክሊፕ በታይምላይኑ ላይ ይምረጡ።',
   'Select the layer with the speech in the composition.': 'ንግግሩ ያለበትን ሌየር በኮምፖዚሽኑ ውስጥ ይምረጡ።',
+  'Work Area': 'ዎርክ ኤሪያ',
   'clip': 'ክሊፕ',
   'clips': 'ክሊፖች',
   'Nothing with speech inside the Work Area — move the Work Area bar over your video.': 'በWork Area ውስጥ ንግግር ያለው ነገር የለም — የWork Area አሞሌውን በቪዲዮዎ ላይ ያንቀሳቅሱ።',

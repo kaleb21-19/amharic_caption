@@ -927,10 +927,17 @@ function amhR3(x) { return Math.round(Number(x) * 1000) / 1000; }
 function amhSetRange(item, a, b, frame) {
     var f = Number(frame) > 0 ? Number(frame) : 0;
     var tolIn = Math.max(0.02, 0.55 * f), tolOut = Math.max(0.06, 0.55 * f + 0.02);
+    // 1.95.56 Premiere 2026 ROUNDS DOWN to a frame (live: asked 1.289 s, read
+    // 1.267 s at 30 fps - 0.022 s, just past the 0.020 s tolerance, so every
+    // styled job became one layer and the one-caption fix never worked).
+    // a / b come here on the frame grid; asked a hair past the frame line, a
+    // Premiere that rounds down and one that rounds to nearest both land on it.
+    var nudge = f > 0 ? f * 0.02 : 0;
+    var aa = a + nudge, bb = b + nudge;
     var ways = [
-        function () { item.setInPoint(a, 4); item.setOutPoint(b, 4); },
-        function () { item.setInPoint(amhSecondsToTicks(a), 4); item.setOutPoint(amhSecondsToTicks(b), 4); },
-        function () { item.setInPoint(amhSecondsToTicks(a), 4); item.setOutPoint(b, 4); }
+        function () { item.setInPoint(aa, 4); item.setOutPoint(bb, 4); },
+        function () { item.setInPoint(amhSecondsToTicks(aa), 4); item.setOutPoint(amhSecondsToTicks(bb), 4); },
+        function () { item.setInPoint(amhSecondsToTicks(aa), 4); item.setOutPoint(bb, 4); }
     ];
     var order = AMH_RANGE_WAY >= 0 ? [AMH_RANGE_WAY] : [0, 1, 2];
     var diag = [];
@@ -993,18 +1000,20 @@ function amh_overlaySpans(argsJSON) {
         try {
             for (var i = 0; i < spans.length; i++) {
                 var a = Number(spans[i][0]), b = Number(spans[i][1]);
+                if (frame > 0) { a = Math.round(a / frame) * frame; b = Math.round(b / frame) * frame; }   // 1.95.56 on the frame grid
                 if (!(b > a)) { continue; }
                 if (!amhSetRange(item, a, b, frame)) {
                     return JSON.stringify({ ok: false, range: true, placed: placed,
                         error: "Premiere did not take the caption in / out points (caption " + (i + 1) + " of " + spans.length + ": " + AMH_RANGE_DIAG + ")." });
                 }
-                track.overwriteClip(item, base + a);
+                var at = frame > 0 ? Math.round((base + a) / frame) * frame : base + a;   // 1.95.56 the timeline frame too
+                track.overwriteClip(item, at);
                 if (placed === 0 && args.check) {
                     // the clip just placed must be this phrase only
                     var got = null;
                     for (var c = 0; c < track.clips.numItems; c++) {
                         var cl = track.clips[c];
-                        if (Math.abs(Number(cl.start.seconds) - (base + a)) < 0.05) { got = cl; }
+                        if (Math.abs(Number(cl.start.seconds) - at) < 0.05) { got = cl; }
                     }
                     var len = got ? Number(got.end.seconds) - Number(got.start.seconds) : -1;
                     if (!got || Math.abs(len - (b - a)) > 0.1) {
