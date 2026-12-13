@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.62');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.63');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -2061,54 +2061,137 @@ await t('4u. 1.94.74 old caption files: deleted only when no sequence uses them 
   } finally { p.close(); try { fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(other, { recursive: true, force: true }); } catch (e) {} }
 });
 
-await t('4v. 1.94.75 ✎ fix a placed caption in one move: E opens its text in the bar, Enter redraws ONLY that clip, learns the word, keeps the record', async () => {
+await t('4v. 1.95.63 the selected caption\u2019s card: text (Enter redraws ONLY that clip, learns the word), size / place / colours by themselves, This caption or All captions', async () => {
   const dir = process.env.AMH_CAPTIONS_DIR;
   const recFile = path.join(dir, 'qfix_talk.srt.amh.json');
   fs.writeFileSync(recFile, JSON.stringify({ v: 1, at: Date.now(), srt: path.join(dir, 'qfix_talk.srt'), label: 'talk', startSeconds: 10,
     cues: [{ start: 1, end: 2, text: 'ሰላም ውድ', wt: [[1, 1.4], [1.5, 2]] }, { start: 3, end: 4, text: 'ናችሁ' }],
-    placed: { mode: 'cut', prefix: 'amhstyle_qfixtalk__', track: 3, style: 'bold', opts: { size: 1.2 } } }));
-  const H = { prep: null, spans: 0 };
+    placed: { mode: 'cut', prefix: 'amhstyle_qfixtalk__', track: 3, style: 'bold', opts: { size: 1.2 }, frame: { width: 1080, height: 1920 } } }));
+  const H = { prep: [], spans: 0, sel: { ok: true, name: 'amhstyle_qfixtalk__bold_1.mov', start: 11, end: 12 } };
   const p = loadPanel({ realPanel: true, csiRaw: (jsx) => {
     const arg = () => JSON.parse(JSON.parse(jsx.slice(jsx.indexOf('(') + 1, jsx.lastIndexOf(')'))));
-    if (/^amh_selectedStyled/.test(jsx)) return JSON.stringify({ ok: true, name: 'amhstyle_qfixtalk__bold_1.mov', start: 11, end: 12 });
+    if (/^amh_selectedStyled/.test(jsx)) return JSON.stringify(H.sel);
     if (/^amharic_getFrame/.test(jsx)) return JSON.stringify({ ok: true, width: 1080, height: 1920, fps: 30 });
-    if (/^amh_overlayPrepare/.test(jsx)) { H.prep = arg(); return JSON.stringify({ ok: true, itemName: 'x.mov', track: 3, addedTrack: false, replaced: 1 }); }
+    if (/^amh_overlayPrepare/.test(jsx)) { H.prep.push(arg()); return JSON.stringify({ ok: true, itemName: 'x.mov', track: 3, addedTrack: false, replaced: 1 }); }
     if (/^amh_overlaySpans/.test(jsx)) { H.spans++; return JSON.stringify({ ok: true, placed: 1 }); }
     if (/^amh_unusedStyledItems/.test(jsx)) return JSON.stringify({ ok: true, complete: true, items: [], projectPath: '' });
     return JSON.stringify({ ok: true });
   } });
+  const bar = () => p.els('selCapBar');
+  const find = (pred) => bar()._all().find(pred) || null;
+  const byId = (id) => find((n) => n.id === id);
+  const byText = (t) => find((n) => n.tagName === 'BUTTON' && String(n.textContent).indexOf(t) >= 0);
+  const byCls = (c) => find((n) => String(n.className).split(/\s+/).includes(c));
+  const jobs = () => JSON.parse(p.evalVm('JSON.stringify(__jobs)'));
+  const rec = () => JSON.parse(fs.readFileSync(recFile, 'utf8'));
+  const settle = async (n) => { await new Promise((r) => setTimeout(r, 700)); for (let k = 0; k < 60 && p.evalVm('INSP.busy || !!INSP.timer'); k++) await flush(5); await flush(5); };
   try {
     await flush(5);
-    p.evalVm(`LICENSED = true; reviewOpen = false; globalThis.__jobs = []; renderStyledFast = async (job) => { __jobs.push(job);
-      return { out: job.out, t0: 0.75, duration: 1.85, spans: [[0.25, 1.25]] }; };`);
+    p.evalVm(`LICENSED = true; reviewOpen = false; globalThis.__jobs = []; globalThis.__all = [];
+      renderStyledFast = async (job) => { __jobs.push(job); return { out: job.out, t0: 0.75, duration: 1.85, spans: [[0.25, 1.25]] }; };
+      renderStyled = async (job) => { __all.push(job); return { out: job.out, t0: 0.5, duration: 4, spans: [[0.5, 1.5], [2.5, 3.5]] }; };`);
     await p.evalVm('checkSelectedCaption()');
-    assert.strictEqual(p.els('selCapBar').style.display, '', 'the bar shows for the selected styled caption');
-    const kid = (id) => { const b = p.els('selCapBar'); for (const c of (b.children || [])) if (c.id === id) return c; return null; };
-    const fix = kid('selCapFix').textContent;
-    assert.ok(/E\)/.test(fix), 'the button says the key: ' + fix);
-    kid('selCapFix').click();
-    const inp = kid('selCapInput').value;
-    assert.strictEqual(inp, 'ሰላም ውድ', 'the caption text, ready to fix (no review opened)');
+    assert.strictEqual(bar().style.display, '', 'the card shows for the selected styled caption');
+    assert.ok(String(bar().className).indexOf('insp') >= 0, 'as the caption card');
+    has(byCls('insp-title').textContent, '1/2');
+    assert.strictEqual(byId('selCapInput').value, 'ሰላም ውድ', 'its text, ready to change (no review opened)');
     assert.strictEqual(p.evalVm('reviewOpen'), false, 'the review did not open');
-    const i1 = kid('selCapInput'); i1.value = 'ሰላም ውዴ'; i1.fire('keydown', { key: 'Enter', preventDefault() {} });
+    has(byCls('insp-val').textContent, '120%');
+    // asked again while it is open (the 2 s look): nothing is rebuilt, what is typed stays
+    byId('selCapInput').value = 'ሰላም ው';
+    await p.evalVm('checkSelectedCaption()');
+    assert.strictEqual(byId('selCapInput').value, 'ሰላም ው', 'typing is kept');
+    // E (outside a box) goes into the text
+    p.evalVm('document.activeElement = document.body');
+    p.evalVm("document._listeners.keydown.forEach((f) => f({ key: 'e', preventDefault() {} }))");
+    assert.strictEqual(p.evalVm('document.activeElement && document.activeElement.id'), 'selCapInput', 'E = into the text');
+    // Enter: ONLY that caption, new text, its look, learned, kept
+    const i1 = byId('selCapInput'); i1.value = 'ሰላም ውዴ'; i1.fire('keydown', { key: 'Enter', preventDefault() {} });
     for (let k = 0; k < 50 && !p.evalVm('QFIX.lastMs'); k++) await flush(5);
-    const jobs = JSON.parse(p.evalVm('JSON.stringify(__jobs)'));
-    assert.strictEqual(jobs.length, 1, 'one render');
-    assert.deepStrictEqual(jobs[0].cues.map((c) => c[0]), ['ሰላም ውዴ'], 'ONLY that caption, with the new text');
-    assert.deepStrictEqual(jobs[0].cues[0][3], [[1, 1.4], [1.5, 2]], 'the engine word times stay (same number of words)');
-    assert.ok(jobs[0].style === 'bold' && jobs[0].opts.size === 1.2, 'in the look it was placed with');
-    assert.ok(H.prep && H.prep.replacePrefix === 'amhstyle_qfixtalk__' && H.prep.rangeStart <= 11 && H.prep.rangeEnd >= 12 && H.prep.rangeEnd < 13.5 && H.prep.preferTrack === 3,
-      'its clip only is replaced, on its own track: ' + JSON.stringify(H.prep));
+    let j = jobs();
+    assert.strictEqual(j.length, 1, 'one render');
+    assert.deepStrictEqual(j[0].cues.map((c) => c[0]), ['ሰላም ውዴ'], 'ONLY that caption, with the new text');
+    assert.deepStrictEqual(j[0].cues[0][3], [[1, 1.4], [1.5, 2]], 'the engine word times stay (same number of words)');
+    assert.ok(j[0].style === 'bold' && j[0].opts.size === 1.2, 'in the look it was placed with');
+    const pr = H.prep[0];
+    assert.ok(pr.replacePrefix === 'amhstyle_qfixtalk__' && pr.rangeStart <= 11 && pr.rangeEnd >= 12 && pr.rangeEnd < 13.5 && pr.preferTrack === 3,
+      'its clip only is replaced, on its own track: ' + JSON.stringify(pr));
     assert.strictEqual(H.spans, 1, 'placed');
-    const rec = JSON.parse(fs.readFileSync(recFile, 'utf8'));
-    assert.strictEqual(rec.cues[0].text, 'ሰላም ውዴ', 'the record keeps the fix');
+    assert.strictEqual(rec().cues[0].text, 'ሰላም ውዴ', 'the record keeps the fix');
     assert.strictEqual(p.evalVm("(loadFixStore().fixes['ውድ'] || {}).to"), 'ውዴ', 'the word is learned');
-    assert.match(kid('selCapNote').textContent, /Fixed on the timeline/);
-    // Esc closes without drawing
-    p.evalVm("quickFixOpen(readHistory().find((h) => h.label === 'talk'), 1);");
-    kid('selCapInput').fire('keydown', { key: 'Escape', preventDefault() {} });
-    assert.strictEqual(p.els('selCapBar').style.display, 'none', 'Esc closes');
-    assert.strictEqual(JSON.parse(p.evalVm('JSON.stringify(__jobs)')).length, 1, 'nothing drawn');
+    has(byId('selCapNote').textContent, 'Fixed on the timeline');
+    await new Promise((r) => setTimeout(r, 1900));
+    assert.strictEqual(bar().style.display, '', 'the card stays open after a fix');
+
+    // A+ twice and ↑: drawn ONCE, only this caption, bigger and higher; kept as its own look
+    byText('A+').fire('click'); byText('A+').fire('click'); byText('↑').fire('click');
+    has(byCls('insp-val').textContent, '140%');
+    await settle();
+    j = jobs();
+    assert.strictEqual(j.length, 2, 'three quick changes are drawn once');
+    assert.deepStrictEqual(j[1].cues.map((c) => c[0]), ['ሰላም ውዴ'], 'only this caption');
+    assert.strictEqual(j[1].opts.size, 1.4, 'bigger');
+    assert.strictEqual(j[1].opts.y, 0.72, 'higher (tall frame, from the bottom place 0.76)');
+    assert.deepStrictEqual(rec().cues[0].look, { size: 1.4, y: 0.72 }, 'kept in the record');
+    assert.ok(!rec().cues[1].look, 'the other caption is untouched');
+    has(byId('selCapNote').textContent, 'On the timeline');
+    // a text colour for this caption
+    find((n) => n.dataset && n.dataset.value === '#FFC857' && n.parentNode && n.parentNode === byCls('sc-swatches')).fire('click');
+    await settle();
+    assert.strictEqual(jobs()[2].opts.text, '#FFC857');
+    assert.ok(String(find((n) => n.dataset && n.dataset.value === '#FFC857').className).indexOf('active') >= 0, 'the chosen colour is marked');
+    // ↺ back to the look of all captions
+    assert.notStrictEqual(byCls('insp-reset').style.display, 'none', '↺ shows for a caption with its own look');
+    byCls('insp-reset').fire('click');
+    await settle();
+    assert.strictEqual(jobs()[3].opts.size, 1.2, 'back to the job look');
+    assert.ok(!rec().cues[0].look, 'its own look is gone');
+
+    // All captions: one render of EVERY caption, the job look and the next Place change
+    byText('A+').fire('click');                                // own look again (1.3)
+    await settle();
+    byText('All captions').fire('click');
+    byText('A−').fire('click');                                // all: 1.2 -> 1.1
+    await settle();
+    const all = JSON.parse(p.evalVm('JSON.stringify(__all)'));
+    assert.strictEqual(all.length, 1, 'one render for every caption');
+    assert.deepStrictEqual(all[0].cues.map((c) => c[0]), ['ሰላም ውዴ', 'ናችሁ'], 'every caption');
+    assert.strictEqual(all[0].opts.size, 1.1);
+    const pa = H.prep[H.prep.length - 1];
+    assert.ok(pa.rangeStart <= 11 && pa.rangeEnd >= 14 && pa.preferTrack === 3, 'the whole job, on its track: ' + JSON.stringify(pa));
+    assert.strictEqual(rec().placed.opts.size, 1.1, 'the record keeps the new look');
+    assert.ok(!rec().cues[0].look, '"All" wins over the caption\u2019s own size');
+    assert.strictEqual(p.evalVm('styleOpts("bold").size'), 1.1, 'the next Place uses it too');
+    has(p.els('logBox').textContent, 'Changed every caption');
+
+    // ✕ hides it until another caption is selected
+    byCls('insp-x').fire('click');
+    assert.strictEqual(bar().style.display, 'none');
+    await p.evalVm('checkSelectedCaption()');
+    assert.strictEqual(bar().style.display, 'none', 'the same caption: stays closed');
+    H.sel = { ok: true, name: 'amhstyle_qfixtalk__bold_2.mov', start: 13, end: 14 };
+    await p.evalVm('checkSelectedCaption()');
+    assert.strictEqual(bar().style.display, '', 'another caption: its card');
+    assert.strictEqual(byId('selCapInput').value, 'ናችሁ');
+    has(byCls('insp-title').textContent, '2/2');
+    // Esc puts the text back without drawing
+    const n0 = jobs().length;
+    byId('selCapInput').value = 'xx'; byId('selCapInput').fire('keydown', { key: 'Escape', preventDefault() {} });
+    assert.strictEqual(byId('selCapInput').value, 'ናችሁ', 'Esc = the text it had');
+    assert.strictEqual(jobs().length, n0, 'nothing drawn');
+    // a whole-review Place later keeps a caption's own look
+    p.evalVm('inspSet("size", 1.5)');
+    await settle();
+    assert.strictEqual(rec().cues[1].look.size, 1.5);
+    const r2 = JSON.parse(p.evalVm('JSON.stringify(readHistory().find((h) => h.label === "talk"))'));
+    p.evalVm('STYLED_LAST = ' + JSON.stringify(Object.assign({}, r2.placed, { opts: { size: 1.1 } })) + ';');
+    const m0 = jobs().length;
+    const kept = await p.evalVm('keepOwnLooks(' + JSON.stringify(r2.cues) + ', 10)');
+    assert.strictEqual(kept, 1, 'the caption with its own look is drawn again');
+    assert.deepStrictEqual([jobs()[m0].cues[0][0], jobs()[m0].opts.size], ['ናችሁ', 1.5]);
+    // the record round trip keeps it (reopen -> lastCues)
+    await p.evalVm('reopenHistory(readHistory().find((h) => h.label === "talk"))');
+    assert.strictEqual(p.evalVm('lastCues[1].look && lastCues[1].look.size'), 1.5, 'reopening keeps the look');
   } finally { p.close(); try { fs.unlinkSync(recFile); } catch (e) {} }
 });
 
@@ -3157,14 +3240,15 @@ await t('4i2. styled captions you can edit (1.27.0): one clip per caption, an ed
     // a caption selected in Premiere: the bar opens it
     await p.evalVm('checkSelectedCaption()');
     assert.strictEqual(p.els('selCapBar').style.display, '', 'the bar shows');
-    has(p.els('selCapBar').children[2].textContent, 'ተቀይሯል');
-    has(p.els('selCapBar').children[0].textContent, 'Style on the timeline');
-    has(p.els('selCapBar').children[1].textContent, 'Fix text');      // 1.94.75: the quick fix (E)
+    const cardEl = (pred) => p.els('selCapBar')._all().find(pred) || null;
+    assert.strictEqual(cardEl((n) => n.id === 'selCapInput').value, 'ተቀይሯል', '1.95.63 the caption card, with its text');
+    const more = cardEl((n) => n.tagName === 'BUTTON' && String(n.textContent).indexOf('More looks') >= 0);
+    assert.ok(more, '🎨 More looks');
 
     // 1.93 🎨 style on the timeline: the look controls open on that caption, the
     // playhead goes there, a change redraws ONLY that caption in its place
     evalLog.length = 0;
-    p.els('selCapBar').children[0].fire('click');
+    more.fire('click');
     await flush(10);
     assert.strictEqual(p.evalVm('reviewOpen'), true);
     assert.strictEqual(p.evalVm('TL.on && STYLE_CUSTOM_OPEN'), true, 'the look controls are open');
