@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.64';
+const APP_VERSION = '1.95.65';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -523,6 +523,19 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.65': {
+    panel: true,
+    banner: {
+      am: '🛠 በፕሪሚየር 2026 ላይ በቀጥታ ተፈትሸው የተገኙ ሦስት ችግሮች ተስተካክለዋል። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '🛠 Three problems found by testing live in Premiere 2026 are fixed, and your license stays the same.',
+    },
+    items: [
+      { am: '⏪ ወደ ኋላ የሚጫወት (reverse) ክሊፕ ከአሁን በኋላ የተገለበጠ ካፕሽን አያገኝም፤ ፓነሉ በግልጽ ይነግርዎታል', en: '⏪ A clip played in reverse no longer gets captions in the wrong order — the panel tells you instead' },
+      { am: '🎬 ካፕሽኖችን በአንድ ሲክዌንስ ውስጥ ደግመው ሲያስቀምጡ፣ ሁለት ጊዜ እንዳይታዩ የቀድሞውን Subtitle ትራክ እንዴት እንደሚያጠፉ ይነገርዎታል', en: '🎬 Placing captions again in the same sequence tells you how to delete the earlier Subtitle track, so nothing shows twice' },
+      { am: '🧹 ያገለገሉ የካፕሽን ፋይሎች ከፕሮጀክቱ ቢን በደህና ይወገዳሉ', en: '🧹 Caption files that are no longer used leave the project bin safely' },
+      { am: '🔒 በታይምላይኑ ላይ ያለ ነገር ፓነሉ ማረጋገጥ ካልቻለ ፈጽሞ አይጠፋም', en: '🔒 Nothing is ever deleted when the panel can’t confirm it is unused' },
+    ],
+  },
   '1.95.64': {
     panel: true,
     banner: {
@@ -6087,6 +6100,29 @@ async function transcribeBatchOneShot(items, outSrt, onProgress) {
 // Placement & import
 // --------------------------------------------------------------------------
 
+// 1.95.65 checked live in Premiere 2026: scripts cannot see caption tracks
+// (seq.captionTracks is gone), so placing captions again in the same sequence
+// adds a second Subtitle track and the old one can't be removed for the user.
+// Say so, once per placement, only for a sequence this panel captioned before.
+const CAPTIONED_SEQ_KEY = 'amh.captionedSeqs';
+function noteCaptionedSequence(imp) {
+  const id = imp && imp.sequenceID ? String(imp.sequenceID) : '';
+  if (!id) return false;
+  const hidden = !(imp.diag && Number(imp.diag.captionTracks) >= 0);
+  let seen = {};
+  try { seen = JSON.parse(localStorage.getItem(CAPTIONED_SEQ_KEY) || '{}') || {}; } catch (e) { seen = {}; }
+  const before = !!seen[id];
+  seen[id] = Date.now();
+  const ids = Object.keys(seen).sort((a, b) => seen[b] - seen[a]).slice(0, 200);
+  const keep = {}; ids.forEach((k) => { keep[k] = seen[k]; });
+  try { localStorage.setItem(CAPTIONED_SEQ_KEY, JSON.stringify(keep)); } catch (e) {}
+  if (before && hidden) {
+    notify('If an earlier Subtitle track from this panel is still on the timeline, delete it so the captions don\u2019t show twice: right-click its name at the left of the timeline \u2192 Delete Track. Premiere doesn\u2019t let add-ons remove it.', 'warn');
+    return true;
+  }
+  return false;
+}
+
 async function finishImport(outSrt, label, startSeconds) {
   log(IS_AE ? 'Adding the caption text layer to your composition…' : 'Placing captions on your timeline…');
   const imp = await importCaptions(outSrt, startSeconds || 0, label);
@@ -6100,6 +6136,7 @@ async function finishImport(outSrt, label, startSeconds) {
           '  (requested ' + imp.requestedStart.toFixed(2) + 's)');
     }
     if (imp.note) log('Placement method: ' + imp.note);
+    if (!IS_AE) noteCaptionedSequence(imp);
     if (IS_AE) {
       log('Captions are one text layer at the top of the comp. Restyle it in the');
       log('  Character panel; Ctrl+Z (Cmd+Z) removes it in one step.');

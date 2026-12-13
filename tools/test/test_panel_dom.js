@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.64');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.65');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -2211,6 +2211,32 @@ await t('4v. 1.95.63 the selected caption\u2019s card: text (Enter redraws ONLY 
   } finally { p.close(); try { fs.unlinkSync(recFile); } catch (e) {} }
 });
 
+await t('4v3. 1.95.65 placing captions again where Premiere hides caption tracks: one clear warning, only the second time, only for that sequence', async () => {
+  const p = loadPanel({});
+  try {
+    await flush(5);
+    const toasts = () => p.els('toasts').children.map((x) => x.children[0].textContent);
+    const hidden = (id) => JSON.stringify({ ok: true, placed: true, sequenceID: id, diag: { captionTracks: -1 } });
+    assert.strictEqual(p.evalVm('noteCaptionedSequence(' + hidden('seq-A') + ')'), false, 'first time: no warning');
+    assert.deepStrictEqual(toasts(), []);
+    assert.strictEqual(p.evalVm('noteCaptionedSequence(' + hidden('seq-B') + ')'), false, 'another sequence: no warning');
+    assert.strictEqual(p.evalVm('noteCaptionedSequence(' + hidden('seq-A') + ')'), true, 'same sequence again: warned');
+    assert.strictEqual(toasts().length, 1);
+    assert.ok(/Delete Track/.test(toasts()[0]) && /twice/.test(toasts()[0]), toasts()[0]);
+    assert.ok(/Delete Track/.test(p.evalVm('logEl.textContent')), 'the support log keeps it');
+    // a Premiere that shows caption tracks replaces the old track itself: no warning
+    const visible = JSON.stringify({ ok: true, placed: true, sequenceID: 'seq-A', diag: { captionTracks: 2 } });
+    assert.strictEqual(p.evalVm('noteCaptionedSequence(' + visible + ')'), false);
+    // no id (older host): nothing stored, no warning
+    assert.strictEqual(p.evalVm('noteCaptionedSequence({ ok: true, diag: { captionTracks: -1 } })'), false);
+    // Amharic
+    p.evalVm("while ($('toasts').children.length) $('toasts').removeChild($('toasts').children[0]); i18nSetLang('am'); noteCaptionedSequence(" + hidden('seq-B') + ');');
+    assert.ok(/Delete Track/.test(toasts()[0]) && /ሁለት ጊዜ/.test(toasts()[0]), 'Amharic text: ' + toasts()[0]);
+    // the list stays small
+    p.evalVm("for (let i = 0; i < 260; i++) noteCaptionedSequence({ sequenceID: 's' + i, diag: { captionTracks: -1 } });");
+    assert.strictEqual(Object.keys(JSON.parse(p.evalVm("localStorage.getItem('amh.captionedSeqs')"))).length, 200);
+  } finally { p.close(); }
+});
 await t('4v2. 1.95.64 captions moved in Premiere (ripple, nudge, delete): the card finds the right one, draws it where it is now, All keeps deleted ones deleted', async () => {
   const dir = process.env.AMH_CAPTIONS_DIR;
   const recFile = path.join(dir, 'moved_talk.srt.amh.json');

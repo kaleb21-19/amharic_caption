@@ -101,6 +101,14 @@ test('a sped-up nest is reported, not placed at the wrong time', () => {
   assert.match(r.unsupported[0].reason, /speed/);
 });
 
+test('1.95.65 a reversed clip (Premiere 2026 isSpeedReversed) is reported, not placed backwards', () => {
+  const a = media('a.mp4', 'C:/v/a.mp4');
+  const seq = sequence('Main', [clip(a, 0, 20, 0, { isSpeedReversed: () => 1 })], [clip(a, 0, 20, 0, { isSpeedReversed: () => 0 })]);
+  const r = load(seq, [seq])(true);
+  assert.deepStrictEqual(r.unsupported, [{ name: 'a.mp4', reason: 'reverse playback' }]);
+  assert.deepStrictEqual(rows(r), [['C:/v/a.mp4', 0, 0, 20]], 'the forward audio clip is still read');
+});
+
 test('work area bar away from the clips: says where the clips are', () => {
   const a = media('a.mp4', 'C:/v/a.mp4');
   const seq = sequence('Main', [clip(a, 60, 300)], [clip(a, 60, 300)]);
