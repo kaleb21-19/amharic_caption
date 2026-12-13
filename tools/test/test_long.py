@@ -166,6 +166,17 @@ got = E.enforce_min_duration(
 check("tail_room gap preserved when it fits", abs(got[0][2] - 0.65) < 1e-9)
 check("no overlap in the tail_room case", _no_overlaps(got))
 
+# 1.95.58 one word at a time: no blank between words (live job: 'ግን' 10 ms, a 0.15 s blank after every word)
+check("karaoke leaves no gap", E.cue_tail("words") == 0.0)
+check("phrases keep their gap", E.cue_tail("grouped") == 0.15 and E.cue_tail("auto") == 0.15)
+kw = [("\u12a0\u120d\u130b\u1263\u1275", 1.44, 1.85), ("3", 2.00, 2.20), ("\u120d\u1306\u127d", 2.20, 2.33),
+      ("\u1290\u1260\u1229\u1275\u1362", 2.48, 2.9), ("\u1290\u12cd", 4.68, 4.77)]
+got = E.enforce_min_duration(kw, min_dur=1.0, max_dur=5.0, tail_room=E.cue_tail("words"))
+check("karaoke: each word stays until the next one", all(abs(got[i][2] - got[i + 1][1]) < 1e-9 for i in range(3)))
+check("karaoke: no word shorter than the time to the next word", min(c[2] - c[1] for c in got[:4]) >= 0.13 - 1e-9)
+check("karaoke: before a long pause the word gets its full second", abs(got[3][2] - 3.48) < 1e-9)
+check("karaoke: no overlaps", _no_overlaps(got))
+
 # max_dur trim still applies
 got = E.enforce_min_duration([("a", 0.0, 90.0)], min_dur=1.0, max_dur=5.0)
 check("max_dur still trims a long cue", abs(got[0][2] - 5.0) < 1e-9)

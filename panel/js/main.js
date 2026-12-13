@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.57';
+const APP_VERSION = '1.95.58';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -523,6 +523,19 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.58': {
+    panel: true,
+    banner: {
+      am: '🎤 ካራኦኬ (አንድ ቃል)፦ እያንዳንዱ ቃል ቀጣዩ እስኪመጣ ይቆያል — ብልጭ ብሎ አይጠፋም። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '🎤 Karaoke (one word): each word stays until the next one — no more blinking — and your license stays the same.',
+    },
+    items: [
+      { am: '🎤 አንድ ቃል በአንድ ጊዜ ሲሆን ቃላት ለአፍታ (እስከ 0.01 ሰከንድ) ብቻ ታይተው በመካከላቸው ባዶ ይሆን ነበር — አሁን ያለማቋረጥ ይከተላሉ', en: '🎤 One word at a time: words showed for a blink (as little as 0.01 s) with a blank after each — now they follow each other smoothly' },
+      { am: '➕ «ካፕሽን ጨምር» አዲሱን ካፕሽን ጠቋሚው ባለበት ቦታ ያስገባል (ቀድሞ ከቪዲዮው መጨረሻ በኋላ ነበር)', en: '➕ Add caption puts the new caption where the playhead is (it went after the end of the video)' },
+      { am: '👁 «Premiereን ተከተል» እና ቁመታዊ ቪዲዮ ተፈትነዋል — በትክክል ይሰራሉ', en: '👁 Follow Premiere and vertical video were checked — they work' },
+      { am: '💡 የሃሳብ መላኪያው እና እገዛ ተፈትነዋል', en: '💡 Ideas and Help were checked' },
+    ],
+  },
   '1.95.57': {
     panel: true,
     banner: {
@@ -8713,6 +8726,28 @@ function addReviewCue(i) {
   return at;
 }
 
+// 1.95.58 + Add caption where the editor is (the playhead), not after the
+// last caption (live job: added at 19.5-21.5 s, past a 19.6 s video, while
+// the playhead was at 15 s). Inside a caption: right after it. In a gap: the
+// gap, from the playhead, up to 2 s.
+function addReviewCueAt(t) {
+  t = Number(t);
+  if (!isFinite(t) || t < 0 || !reviewCues.length) return addReviewCue(-1);
+  const inside = reviewCues.findIndex((c) => t >= c.start && t < c.end);
+  if (inside >= 0) return addReviewCue(inside);
+  let i = -1;
+  for (let k = 0; k < reviewCues.length; k++) if (reviewCues[k].end <= t) i = k;
+  const next = reviewCues[i + 1] || null;
+  if (!next) return addReviewCue(-1);                       // after the last caption: as before
+  pushReviewUndo('add');
+  const start = Math.max(t, i >= 0 ? reviewCues[i].end : 0);
+  const end = Math.max(start + 0.3, Math.min(start + 2, next.start));
+  if (end > next.start) return addReviewCue(i >= 0 ? i : -1);   // no room: right after the previous one
+  reviewCues.splice(i + 1, 0, { start, end, text: '', _id: 'n' + (REVIEW_NEXT_ID++) });
+  renderReview();
+  return i + 1;
+}
+
 // The doubtful words still present in a cue's (possibly edited) text.
 function cueDoubts(cue) {
   const t = String((cue && cue.text) || '');
@@ -11391,8 +11426,12 @@ function initReview() {
   $('reviewDiscard').addEventListener('click', discardReview);
   const expBtn = $('reviewExport');
   if (expBtn) expBtn.addEventListener('click', () => exportReviewFiles());
-  $('reviewAdd').addEventListener('click', () => {
-    const j = addReviewCue(-1);
+  $('reviewAdd').addEventListener('click', async () => {
+    let t = NaN;
+    if (cleanupAvailable() && !REVIEW_LIVE) {
+      try { const r = await evalScript('amh_playerPos()', 1500); if (r && r.ok && r.t !== null) t = Number(r.t); } catch (e) {}
+    }
+    const j = isFinite(t) ? addReviewCueAt(t) : addReviewCue(-1);
     focusReviewCue(j, 0);
   });
   const undoEdit = $('revUndo');
