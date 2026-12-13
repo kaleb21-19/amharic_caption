@@ -1297,13 +1297,18 @@ def build(words, style, width, height, font=FONT, opts=None):
     if o["color"] and style != "habesha":
         for c in (YELLOW, LIME, CYAN, VIOLET, SPOT):
             script = script.replace(c, o["color"])
+    light = bool(o["text"]) and _dark(o["text"]) and not o.get("outline_col")
     if o["text"]:
         script = script.replace(WHITE, o["text"])
+        if light:
+            script = _light_edge(script, o["text"])
     # 1.95.33: the soft finish of the newer looks here too (the old one was a
     # solid black smoke around the letters)
     fin = style not in ("neon", "retro", "clean") and o.get("outline") is None and o.get("shadow") is None
     script = _fit_lines(_latin_partners(_apply_layout(script, style, width, height, o)), width, height)
-    if style != "retro":                          # (retro's solid poster shadow stays sharp)
+    if light:                                     # 1.95.54 a crisp light edge (a soft one was lost)
+        script = _solid_edge(script)
+    elif style != "retro":                        # (retro's solid poster shadow stays sharp)
         script = _soften(script, fin, style not in ("cinema", "podcast", "spotlight"))
     return script.replace("[Events]\n", "; amh-bottom: %.4f\n[Events]\n" % caption_bottom(script, style, width, height, o), 1)
 
@@ -1325,8 +1330,11 @@ def _build_template(words, style, width, height, font=FONT, opts=None):
     # stands on ONE line unless the editor picks two lines
     if int(look.get("rows") or 1) >= 2 and o["lines"] != 2:
         look = dict(look, rows=1, words=min(3, int(look.get("words") or 3)))
+    light = bool(o.get("text")) and _dark(o["text"]) and not o.get("outline_col")
     if o.get("text"):
         look = dict(look, grad_a="", grad_b="")
+    if light:                                     # 1.95.54 (see _light_edge)
+        look = dict(look, outline="#FFFFFF", outline_w=max(float(look.get("outline_w") or 0), 0.08) if o.get("outline") is None else look["outline_w"])
     if o.get("color"):
         look = dict(look, acc_b="")
     ws = _mark_emphasis([(_clean(w[0]), float(w[1]), float(w[2])) for w in words if _clean(w[0])], o["emph"])
@@ -1341,7 +1349,8 @@ def _build_template(words, style, width, height, font=FONT, opts=None):
         lines = _letters(lines, anim)
     script = _header(width, height, st) + "\n".join(_smooth_fades(lines)) + "\n"
     fin = o.get("outline") is None and o.get("shadow") is None
-    script = _soften(_fit_lines(_latin_partners(_apply_layout(script, style, width, height, o)), width, height), fin,
+    script = _fit_lines(_latin_partners(_apply_layout(script, style, width, height, o)), width, height)
+    script = _solid_edge(script) if light else _soften(script, fin,
                      style in ("minimal", "documentary", "editorial", "story", "royal", "sweep", "comic"))
     script = _vgrad(script, width, look)
     return script.replace("[Events]\n", "; amh-bottom: %.4f\n[Events]\n" % caption_bottom(script, style, width, height, o), 1)
@@ -1422,6 +1431,38 @@ def _dark(col):
         return False
     bb, gg, rr = int(m.group(2), 16), int(m.group(3), 16), int(m.group(4), 16)
     return 0.2126 * rr + 0.7152 * gg + 0.0722 * bb < 90
+
+
+def _light_edge(script, text):
+    """1.95.54 a dark text colour (black is one of the panel's four) kept the
+    look's dark edge: every word not yet spoken was a black smudge on a dark
+    video (seen in Premiere: glide, highlight, bold). Letters in a dark colour
+    get a light edge instead - readable on any picture (a light shadow drew
+    a ghost copy of every word: the shadow stays). The editor's own outline
+    colour still wins (the caller checks)."""
+    out = []
+    for ln in script.split("\n"):
+        if ln.startswith("Style: "):
+            f = ln[7:].split(",")
+            if len(f) > 17 and f[15].strip() == "1" and f[3].strip().upper() == text.upper():
+                if _dark(f[5]):
+                    f[5] = f[5][:4] + "FFFFFF"
+                    f[16] = "%.1f" % max(float(f[16] or 0), float(f[2]) * 0.08)
+                ln = "Style: " + ",".join(f)
+        out.append(ln)
+    return "\n".join(out)
+
+
+def _solid_edge(script):
+    """1.95.54 the light edge of dark letters drawn solid: a see-through
+    (\\3a&H70&) or blurred white edge on a bright or busy picture was lost.
+    A hidden edge (&HFF&, the word on its pill) stays hidden."""
+    out = []
+    for ln in script.split("\n"):
+        if ln.startswith("Dialogue: ") and "\\p1" not in ln:
+            ln = re.sub(r"\\3a&H([0-9A-Fa-f]{2})&", lambda m: m.group(0) if int(m.group(1), 16) >= 0xC0 else "\\3a&H00&", ln)
+        out.append(ln)
+    return "\n".join(out)
 
 
 _FIN = re.compile(r"\\alpha&H([0-9A-Fa-f]{2})&")

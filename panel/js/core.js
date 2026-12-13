@@ -600,7 +600,8 @@ function findSilences(env, opts) {
       const s = env.t0 + runStart * env.step;
       const e = env.t0 + i * env.step;
       const pa = runStart === 0 ? 0 : pad, pb = i === db.length ? 0 : pad;
-      if (e - s >= minLen && e - s - pa - pb >= 0.2) out.push({ start: s + pa, end: e - pb });
+      // len: the whole pause (the row says "Pause 0.6 s · cuts 0.3 s", 1.95.54)
+      if (e - s >= minLen && e - s - pa - pb >= 0.2) out.push({ start: s + pa, end: e - pb, len: e - s });
       runStart = -1;
     }
   }

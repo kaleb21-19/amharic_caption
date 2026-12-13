@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.53';
+const APP_VERSION = '1.95.54';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -520,6 +520,19 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.54': {
+    panel: true,
+    banner: {
+      am: '🎬 በPremiere ሙሉ ሥራ ተፈትሿል፦ ጥቁር ጽሑፍ አሁን ይነበባል፣ ካፕሽኖች በዓረፍተ ነገር መጨረሻ ይቆማሉ። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '🎬 A full Premiere job was checked: black text now reads, and captions end where the sentence ends — and your license stays the same.',
+    },
+    items: [
+      { am: '🔤 ጥቁር የጽሑፍ ቀለም ሲመርጡ ያልተነገሩት ቃላት በጨለማ ቪዲዮ ላይ ይጠፉ ነበር — አሁን ነጭ ጠርዝ አላቸው', en: '🔤 With black text, the words not yet spoken disappeared on a dark video — now they get a white edge' },
+      { am: '✂️ አንድ ካፕሽን ከአንድ ዓረፍተ ነገር ወደ ሌላው አይሻገርም፤ የዓረፍተ ነገሩ የመጨረሻ ቃል ብቻውን አይቀርም', en: '✂️ A caption no longer runs from one sentence into the next, and a sentence\u2019s last word is not left alone' },
+      { am: '🔇 ዝምታን ማጽዳት፦ እያንዳንዱ መስመር የዝምታውን ሙሉ ርዝመትና የሚቆረጠውን ይናገራል', en: '🔇 Clean silence: each row says the whole pause and how much is cut' },
+      { am: '🧹 በPremiere ውስጥ «አዲስ የመጣ» የሚያሳየው ለPremiere ያሉትን ብቻ ነው', en: '🧹 In Premiere, What\u2019s new shows only what changed for Premiere' },
+    ],
+  },
   '1.95.53': {
     banner: {
       am: '⬛ ካሬ (1:1) እና 4:5 ቪዲዮዎች ወደ CapCut ሲላኩ ጽሑፎች አሁን ልክ እንደ MP4ው መጠን ይመጣሉ። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
@@ -2086,8 +2099,17 @@ function readJson(key) { try { return JSON.parse(localStorage.getItem(key) || 'n
 // empty, and then the banner says the version only.
 function newestWhatsNewBanner() {
   let best = null;
-  Object.keys(WHATS_NEW).forEach((v) => { if (!best || versionNewer(v, best)) best = v; });
+  Object.keys(WHATS_NEW).forEach((v) => { if (wnItems(v).length && (!best || versionNewer(v, best))) best = v; });
   return best ? WHATS_NEW[best].banner : null;
+}
+// 1.95.54 news about the Studio's own work (CapCut, DaVinci, exports, B-roll)
+// is not news inside Premiere / After Effects: a Premiere job opened on four
+// CapCut lines. There the card shows only releases marked panel: true (what
+// changed in this panel); the Studio app shows every release.
+function wnItems(v) {
+  const e = WHATS_NEW[v];
+  if (!e || !Array.isArray(e.items)) return [];
+  return IS_APP_MODE() || e.panel ? e.items : [];
 }
 function wnText(pair) {          // the panel language (Amharic by default)
   return (typeof i18nGetLang === 'function' && i18nGetLang() === 'am') ? pair.am : pair.en;
@@ -2432,7 +2454,7 @@ function renderWhatsNew() {
   const list = document.getElementById('wnList');
   if (list) {
     list.textContent = '';
-    entry.items.forEach((item) => {
+    wnItems(nv).forEach((item) => {
       const li = document.createElement('li');
       li.textContent = wnText(item);
       list.appendChild(li);
@@ -2444,7 +2466,7 @@ function renderWhatsNew() {
 function newsVersion() {
   let best = '';
   Object.keys(WHATS_NEW).forEach((v) => {
-    if (!versionNewer(v, APP_VERSION) && (!best || versionNewer(v, best))) best = v;
+    if (!versionNewer(v, APP_VERSION) && wnItems(v).length && (!best || versionNewer(v, best))) best = v;
   });
   return best;
 }
@@ -7817,7 +7839,7 @@ async function analyzeCleanup(ff) {
 function cleanupFindAll() {
   const items = [];
   CLEAN.envs.forEach((env) => findSilences(env, { minLen: cleanupPause() }).forEach((s) =>
-    items.push({ kind: 'pause', start: s.start, end: s.end, on: true })));
+    items.push({ kind: 'pause', start: s.start, end: s.end, len: s.len, on: true })));
   // 1.94.28: music or noise as loud as the voice - say so, never "already tight"
   CLEAN.flat = CLEAN.envs.length > 0 && CLEAN.envs.every((env) => silenceLevels(env).flat);
   findTextCuts(reviewCues).forEach((c) => {
@@ -7912,7 +7934,12 @@ function renderCleanupPanel() {
       hearEdit(it.start - 1.5, it.end + 1.5, [{ start: it.start, end: it.end }]); });
     row.appendChild(hear);
     row.appendChild(el('span', 'clean-t', fmtReviewTs(it.start)));
-    const what = names[it.kind] + (it.text ? ' «' + it.text + '»' : '') + ' · ' + (it.end - it.start).toFixed(1) + ' s';
+    // 1.95.54 a pause says its own length and what goes: "Pause · 0.3 s" under
+    // "Pauses longer than 0.5 s" read like a mistake (0.15 s of breath stays
+    // on each side) - seen in a Premiere job
+    const what = it.kind === 'pause' && it.len
+      ? L('Pause {p} s · cuts {c} s').replace('{p}', it.len.toFixed(1)).replace('{c}', (it.end - it.start).toFixed(1))
+      : names[it.kind] + (it.text ? ' «' + it.text + '»' : '') + ' · ' + (it.end - it.start).toFixed(1) + ' s';
     const txt = el('span', 'clean-what', what);
     txt.title = L('Listen: moves the playhead here');
     txt.addEventListener('click', (e) => { if (e && e.preventDefault) e.preventDefault(); seekPlayhead(Math.max(0, it.start - 1)); });

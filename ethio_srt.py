@@ -739,6 +739,17 @@ def group_word_cues(words, max_chars=200):
     return cues
 
 
+def _ends_sentence(t):
+    """1.95.54 a word that ends a sentence (። ? ! … or a full stop - not an
+    abbreviation's last dot: ዓ.ም. goes on with its sentence)."""
+    t = (t or "").strip()
+    if not t:
+        return False
+    if t[-1] in "።?!…":
+        return True
+    return t[-1] == "." and "." not in t[:-1] and len(t) > 1
+
+
 def group_n_cues(words, n, max_chars=200):
     max_chars = int(max_chars)
     cues = []
@@ -766,8 +777,17 @@ def group_n_cues(words, n, max_chars=200):
         buf_end = w_e
         buf.append(txt)
         buf_chars += len(txt)
-        hold = n >= 2 and len(buf) < n + 3 and _keep_together(txt, _next_text(words, idx))
-        if (len(buf) >= n and not hold) or buf_chars >= max_chars:
+        nxt = _next_text(words, idx)
+        hold = n >= 2 and len(buf) < n + 3 and _keep_together(txt, nxt)
+        # 1.95.54 a sentence's last word is not left alone on the next screen
+        # ("ነበር።" for half a second): it joins this caption when it fits
+        if n >= 2 and len(buf) == n and _ends_sentence(nxt) and not _ends_sentence(txt) \
+                and buf_chars + len(nxt) <= max_chars:
+            hold = True
+        # 1.95.54 a caption ends where the sentence ends: "ነበር። በአራተኛውም ቀን
+        # ይህንኑ" put the end of one sentence and the start of the next on one
+        # screen (seen in a Premiere job; group_cues already did this)
+        if (len(buf) >= n and not hold) or buf_chars >= max_chars or (n >= 2 and _ends_sentence(txt)):
             flush()
     flush()
     return cues
