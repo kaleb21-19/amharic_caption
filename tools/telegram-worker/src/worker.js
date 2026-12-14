@@ -2997,20 +2997,21 @@ async function markGroupLeft(uid) {
 }
 
 const JOIN_PROMPT_KB = [
-  [{ text: '👥 ግሩን ይግቡ · Join the group', url: SUPPORT_INVITE }],
-  [{ text: '✅ ተግባርላለሁ · I have joined', callback_data: 'grp-check' }],
+  [{ text: '👥 ግሩፑን ይቀላቀሉ · Join the group', url: SUPPORT_INVITE }],
+  [{ text: '✅ ተቀላቅያለሁ · I have joined', callback_data: 'grp-check' }],
 ];
 
+// 2026-12-14: the group is about Amharic captions only (no jobs)
 const JOIN_PROMPT_TEXT =
-  '👥 <b>ግሩን ይግቡ — የማስተካከሪያ ስራዎች እዚህ ይገኛሉ</b>\n' +
-  '<i>Join the group to get every editing job as it is posted.</i>\n\n' +
-  'ስራዎቹ ነፃ ናቸው። ሁሉም የሚያዩት በግሩኑ የ<b>ስራዎች</b> ርዕስ ውስጥ ብቻ ነው።\n' +
-  '<i>Free, and only there.</i>';
+  '👥 <b>የአማርኛ ካፕሽን ግሩፓችንን ይቀላቀሉ</b>\n' +
+  '<i>Join our Amharic captions group.</i>\n\n' +
+  'ጥያቄ ሲኖርዎት በፍጥነት እንመልሳለን፤ አዳዲስ ዝማኔዎችና አጫጭር ትምህርቶችም እዚያ ይለጠፋሉ።\n' +
+  '<i>Ask anything and we answer fast. New versions and short tutorials are posted there.</i>';
 
 const JOINED_TEXT =
-  '✅ <b>እንኳን ወደ ግሩኑ ተመጡ!</b>\n' +
-  '<i>You are in — the editing jobs are in the Jobs topic.</i>\n\n' +
-  'እንኳን ወደ ግሩኑ ተመጡ! የማስተካከሪያ ስራዎች በ<b>ስራዎች</b> ርዕስ ውስጥ ናቸው።';
+  '✅ <b>እንኳን ወደ ግሩፑ በደህና መጡ!</b>\n' +
+  '<i>You are in. Ask your questions in the Discussion topic.</i>\n\n' +
+  'ጥያቄዎን በ<b>Discussion</b> ርዕስ ይጻፉ።';
 
 // Ask a buyer, once, to join the group — but only if we can positively confirm
 // they are not already in it. Returns true when a prompt was sent.
@@ -3033,7 +3034,7 @@ function groupWelcomeNew(names, chatId) {
     '<i>Welcome to the Amharic Captions Pro group!</i>\n\n' +
     `💬 ጥያቄ፣ ችግር ወይም ሀሳብ → ${t('discussion', 'Discussion')}\n` +
     '<i>Questions, problems or ideas → Discussion (the only topic where members write).</i>\n' +
-    `🪟 ${t('windows', 'Window guide')} · 🍎 ${t('mac', 'Macos guide')} · 💳 ${t('payment', 'Payment')}\n` +
+    `🪟 ${t('windows', 'Windows guide')} · 🍎 ${t('mac', 'Mac guide')} · 💳 ${t('payment', 'Payment')}\n` +
     (GROUP_TOPICS.jobs ? `💼 የኤዲቲንግ ስራዎች → ${t('jobs', 'Editing Jobs')}\n` : '') +
     (Object.keys(GROUP_TOPICS).length ? '<i>Tap a name to open that topic.</i>\n\n' : '\n') +
     '⚠️ ክፍያ በ @AmharicCaptionsBot ብቻ — Key ወይም Machine ID በግሩፑ አይለጥፉ።\n' +
@@ -4506,13 +4507,16 @@ async function adminSection(chatId, messageId, name) {
     kb = [[{ text: '📣 Broadcast', callback_data: 'admin:broadcast' }, { text: '🤝 Partners', callback_data: 'admin:partners' }],
           [{ text: `🎁 Referrals · ${refOn ? '🟢 ON' : '⚪ OFF'}`, callback_data: 'admin:ref' }], home];
   } else {
-    const jobsOn = await jobsEnabled();
+    // 2026-12-14: the group is about Amharic captions only - the jobs feed
+    // shows here only while a jobs topic is configured (it is not)
+    const jobsCfg = !!(SUPPORT_GROUP && GROUP_TOPICS.jobs && JOB_CHANNELS.length);
+    const jobsOn = jobsCfg && await jobsEnabled();
     text = '⚙️ <b>Settings</b>\n\n' +
-      `• <b>Jobs feed</b> — editing jobs posted in the group · ${jobsOn ? '🟢 ON' : '⚪ OFF'}\n` +
+      (jobsCfg ? `• <b>Jobs feed</b> — editing jobs posted in the group · ${jobsOn ? '🟢 ON' : '⚪ OFF'}\n` : '') +
       `• <b>Security</b> — ${ADMIN_PIN ? 'PIN on' : '⚠️ no PIN set'}\n` +
       '• <b>Commands</b> — everything you can type';
-    kb = [[{ text: `💼 Jobs feed · ${jobsOn ? '🟢 ON' : '⚪ OFF'}`, callback_data: 'admin:jobs-toggle' }],
-          [{ text: '📖 Commands', callback_data: 'admin:help' }], home];
+    kb = (jobsCfg ? [[{ text: `💼 Jobs feed · ${jobsOn ? '🟢 ON' : '⚪ OFF'}`, callback_data: 'admin:jobs-toggle' }]] : [])
+      .concat([[{ text: '📖 Commands', callback_data: 'admin:help' }], home]);
   }
   if (messageId) await editText(chatId, messageId, text, kb);
   else await sendText(chatId, text, kb);
