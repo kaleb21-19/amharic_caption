@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.66');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.67');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -2211,6 +2211,55 @@ await t('4v. 1.95.63 the selected caption\u2019s card: text (Enter redraws ONLY 
   } finally { p.close(); try { fs.unlinkSync(recFile); } catch (e) {} }
 });
 
+await t('4v5. 1.95.67 a caption clip trimmed or lengthened in Premiere is drawn with its new start / end (card and All), moved + trimmed both count, unknown files change nothing', async () => {
+  const H = { clips: [] };
+  const p = loadPanel({ csiRaw: (jsx) => {
+    if (/^amh_styledClips/.test(jsx)) return JSON.stringify({ ok: true, clips: H.clips });
+    return JSON.stringify({ ok: true });
+  } });
+  try {
+    await flush(5);
+    p.evalVm(`localStorage.setItem('amh.styledBase', JSON.stringify({ 'amhstyle_t__bold_F.mov': 11 }));
+      noteFileSpans('C:/x/amhstyle_t__bold_F.mov', [[0, 1.2], [2, 2.6], [2.6, 3.5], [5, 6]]);`);
+    const mk = () => JSON.stringify({ startSeconds: 10, placed: { prefix: 'amhstyle_t__', track: 2 }, cues: [
+      { start: 1, end: 2.2, text: 'a b', wt: [[1, 1.5], [1.6, 2.2]] },
+      { start: 3, end: 4.5, text: 'c' },
+      { start: 6, end: 7, text: 'd' }] });
+    const F = 'amhstyle_t__bold_F.mov';
+    const one = async (i) => JSON.parse(await p.evalVm('(async () => { const rec = ' + mk() + '; const e = await cueOnTimeline(rec, ' + i + '); const c = cueNow(rec.cues[' + i + '], e, 0); return JSON.stringify([c.start, c.end]); })()'));
+    // caption 0: end trimmed 2.2 -> 1.7; caption 1 (two clips): head trimmed
+    // 3 -> 3.3 and moved +1 s; caption 2: lengthened 7 -> 7.5
+    H.clips = [
+      { name: F, track: 2, start: 11, end: 11.7, inPoint: 0 },
+      { name: F, track: 2, start: 14.3, end: 14.6, inPoint: 2.3 },
+      { name: F, track: 2, start: 14.6, end: 15.5, inPoint: 2.6 },
+      { name: F, track: 2, start: 16, end: 17.5, inPoint: 5 }];
+    const r = JSON.parse(await p.evalVm('(async () => { const rec = ' + mk() + '; const s = await syncFromTimeline(rec); return JSON.stringify({ moved: s.moved, trimmed: s.trimmed, gone: [...s.gone], cues: rec.cues.map((c) => [c.start, c.end, c.wt || null]) }); })()'));
+    assert.deepStrictEqual(r.cues[0].slice(0, 2), [1, 1.7], 'ends where the clip was cut');
+    assert.deepStrictEqual(r.cues[0][2], [[1, 1.5], [1.6, 1.7]], 'word times stay inside');
+    assert.deepStrictEqual(r.cues[1].slice(0, 2), [4.3, 5.5], 'starts later by the trim, then moved by 1 s');
+    assert.deepStrictEqual(r.cues[2].slice(0, 2), [6, 7.5], 'lengthened');
+    assert.strictEqual(r.trimmed, 3);
+    assert.strictEqual(r.moved, 1);
+    assert.deepStrictEqual(r.gone, []);
+    assert.deepStrictEqual(await one(0), [1, 1.7], 'the card: its own edges');
+    // less than 0.2 s left: the caption keeps its times
+    H.clips = [{ name: F, track: 2, start: 11, end: 11.1, inPoint: 0 }];
+    assert.deepStrictEqual(await one(0), [1, 2.2]);
+    // a frame off its drawn edges is frame rounding, not a trim
+    H.clips = [{ name: F, track: 2, start: 11.033, end: 12.167, inPoint: 0.033 }];
+    assert.deepStrictEqual(await one(0), [1, 2.2]);
+    // a file placed before 1.95.67 (edges not known): nothing changes
+    p.evalVm("localStorage.setItem('amh.styledSpans', '{}')");
+    H.clips = [{ name: F, track: 2, start: 11, end: 11.7, inPoint: 0 }];
+    assert.deepStrictEqual(await one(0), [1, 2.2]);
+    // the newest 400 files are remembered
+    p.evalVm("for (let i = 0; i < 405; i++) noteFileSpans('C:/x/f' + i + '.mov', [[0, 1]]);");
+    const keys = Object.keys(JSON.parse(p.evalVm("localStorage.getItem('amh.styledSpans')")));
+    assert.strictEqual(keys.length, 400);
+    assert.ok(keys.includes('f404.mov') && !keys.includes('f0.mov'));
+  } finally { p.close(); }
+});
 await t('4v4. 1.95.66 a caption drawn again keeps the editor\u2019s Effect Controls: the log says so, keyframes left behind get one clear notice', async () => {
   const H = { reply: [] };
   const p = loadPanel({ csiRaw: (jsx) => {

@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.66';
+const APP_VERSION = '1.95.67';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -523,6 +523,19 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.67': {
+    panel: true,
+    banner: {
+      am: '✂ በፕሪሚየር የካፕሽኑን ጠርዝ ጎትተው ካሳጠሩት ወይም ካረዘሙት፣ ከካርዱ ሲቀይሩት በአዲሱ ጊዜው ይሣላል። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '✂ A caption you trimmed or lengthened in Premiere keeps its new start and end when you change it from the card, and your license stays the same.',
+    },
+    items: [
+      { am: '✂ ያሳጠሩት ካፕሽን ተመልሶ አይረዝምም፤ በቆረጡበት ቦታ ያልቃል', en: '✂ A trimmed caption no longer grows back — it ends where you cut it' },
+      { am: '↔ ያረዘሙት ካፕሽን በስክሪኑ ላይ ረዘም ብሎ ይቆያል', en: '↔ A caption you lengthened stays on screen longer' },
+      { am: '🎨 «ሁሉም ካፕሽኖች» ሲጫኑም እያንዳንዱ ካፕሽን አዲሱን ጊዜውን ይይዛል', en: '🎨 “All captions” keeps every caption’s new timing too' },
+      { am: '🎯 የቃላቱ ጊዜ በአዲሱ ርዝመት ውስጥ ይቆያል', en: '🎯 Word timings stay inside the new length' },
+    ],
+  },
   '1.95.66': {
     panel: true,
     banner: {
@@ -9404,6 +9417,7 @@ let STYLED_LAST = null;          // the placement just made (saved in Recent)
 const hostCall = (fn, obj, ms) => evalScript(fn + '(' + escJson(escJson(obj)) + ')', ms || 60000);
 async function placeSpans(file, spans, base, prep, show, done, total) {
   noteFileBase(file, base);
+  noteFileSpans(file, spans);
   const CH = 40;
   let kept = 0, keyed = 0;   // 1.95.66 Effect Controls changes carried to the new clips
   for (let i = 0; i < spans.length; i += CH) {
@@ -9519,6 +9533,84 @@ function noteFileBase(file, base) {
     localStorage.setItem(FILE_BASE_KEY, JSON.stringify(m));
   } catch (e) {}
 }
+// 1.95.67 where each caption clip's edges were drawn (file seconds), so a
+// clip trimmed or extended in Premiere is seen: the newest 400 files
+const FILE_SPANS_KEY = 'amh.styledSpans';
+function fileSpans() { try { return JSON.parse(localStorage.getItem(FILE_SPANS_KEY) || '{}') || {}; } catch (e) { return {}; } }
+function noteFileSpans(file, spans) {
+  try {
+    const k = path.basename(String(file || ''));
+    if (!k || !Array.isArray(spans) || !spans.length) return;
+    const m = fileSpans();
+    delete m[k];
+    m[k] = spans.map((x) => [Math.round(Number(x[0]) * 1000) / 1000, Math.round(Number(x[1]) * 1000) / 1000]);
+    const ks = Object.keys(m);
+    for (let i = 0; i < ks.length - 400; i++) delete m[ks[i]];
+    localStorage.setItem(FILE_SPANS_KEY, JSON.stringify(m));
+  } catch (e) {}
+}
+const EDGE_EPS = 0.08;     // more than two frames: a real trim, not frame rounding
+// how far a clip's start / end were dragged since it was placed (file seconds;
+// head > 0 = starts later, tail < 0 = ends sooner); null when not known
+function clipEdges(c, spansMap) {
+  const sp = (spansMap || fileSpans())[String((c && c.name) || '')];
+  const ip = c ? c.inPoint : null;
+  if (!Array.isArray(sp) || ip === null || ip === undefined || !isFinite(Number(ip))) return null;
+  const a = Number(ip), z = a + (Number(c.end) - Number(c.start));
+  let best = null, bo = -Infinity;
+  sp.forEach((x) => { const ov = Math.min(z, x[1]) - Math.max(a, x[0]); if (ov > bo) { bo = ov; best = x; } });
+  if (!best || bo <= 0) return null;
+  const r = (v) => (Math.abs(v) < EDGE_EPS ? 0 : Math.round(v * 1000) / 1000);
+  return { a, z, head: r(a - best[0]), tail: r(z - best[1]) };
+}
+// a cue starting / ending where its clip's dragged edge is now (record time,
+// before any move); too short = unchanged
+function cueTrimmed(cue, e) {
+  const c2 = { start: Number(cue.start), end: Number(cue.end), text: String(cue.text || '') };
+  if (Array.isArray(cue.wt)) c2.wt = cue.wt.map((w) => (Array.isArray(w) ? w.slice() : w));
+  if (!e || (!e.head && !e.tail)) return c2;
+  const s0 = e.head ? shiftT(e.aT, 0) : c2.start, e0 = e.tail ? shiftT(e.zT, 0) : c2.end;
+  if (!(e0 - s0 >= 0.2)) return c2;
+  c2.start = s0; c2.end = e0;
+  if (c2.wt) c2.wt = c2.wt.map((w) => (Array.isArray(w) ? [Math.min(Math.max(Number(w[0]), s0), e0), Math.min(Math.max(Number(w[1]), s0), e0)].concat(w.slice(2)) : w));
+  return c2;
+}
+// every caption's clips on the timeline now -> Map(cue index -> { d, head, tail })
+function timelineEdits(rec, clips) {
+  const base0 = Number(rec.startSeconds) || 0, bases = fileBases(), sps = fileSpans();
+  const per = new Map();
+  let unknown = 0;
+  for (const c of clips) {
+    if (bases[c.name] === undefined || c.inPoint === null || c.inPoint === undefined) { unknown++; continue; }
+    const d = clipShift(c, bases);
+    const i = cueForClip(rec, c.name, (Number(c.start) + Number(c.end)) / 2 - d - base0, true);
+    if (i < 0) continue;
+    const e = clipEdges(c, sps);
+    const off = Number(bases[c.name]) - base0;      // file second -> record second
+    const cur = per.get(i) || { d, head: 0, tail: 0, a: Infinity, z: -Infinity };
+    if (e && e.a < cur.a) { cur.a = e.a; cur.head = e.head; cur.aT = e.a + off; }
+    if (e && e.z > cur.z) { cur.z = e.z; cur.tail = e.tail; cur.zT = e.z + off; }
+    per.set(i, cur);
+  }
+  return { per, unknown };
+}
+// one caption's place and edges on the timeline now (null = could not read)
+async function cueOnTimeline(rec, i) {
+  try {
+    const r = await hostCall('amh_styledClips', { prefix: rec.placed.prefix });
+    if (!r || !r.ok || !Array.isArray(r.clips)) return null;
+    return timelineEdits(rec, r.clips).per.get(i) || null;
+  } catch (e) { return null; }
+}
+// the cue as it is on the timeline now: trimmed, then moved
+function cueNow(cue, e, d) {
+  const t = cueTrimmed(cue, e);
+  return cueMoved(t, e ? e.d : (d || 0));
+}
+function setCueTimes(cue, c2) {
+  cue.start = c2.start; cue.end = c2.end;
+  if (c2.wt) cue.wt = c2.wt;
+}
 // seconds a placed clip was moved since it was placed (0 = not moved or not known)
 function clipShift(c, bases) {
   const b = (bases || fileBases())[String((c && c.name) || '')];
@@ -9533,12 +9625,6 @@ function cueMoved(cue, d) {
   const c2 = { start: shiftT(cue.start, d), end: shiftT(cue.end, d), text: String(cue.text || '') };
   if (Array.isArray(cue.wt) && cue.wt.length) c2.wt = cue.wt.map((w) => (Array.isArray(w) ? [shiftT(w[0], d), shiftT(w[1], d)].concat(w.slice(2)) : w));
   return c2;
-}
-function moveCue(cue, d) {
-  if (!d) return;
-  const c2 = cueMoved(cue, d);
-  cue.start = c2.start; cue.end = c2.end;
-  if (c2.wt) cue.wt = c2.wt;
 }
 // The caption a clip belongs to. A caption drawn again where it was moved
 // keeps the name of its file (cue.f): its times are that file's, so it is
@@ -9557,25 +9643,25 @@ function cueForClip(rec, name, t, exact) {
 // "All captions": every caption takes its place on the timeline now; a caption
 // whose clips were all deleted in Premiere is left out (it stays deleted).
 async function syncFromTimeline(rec) {
-  const none = { moved: 0, gone: new Set() };
+  const none = { moved: 0, trimmed: 0, gone: new Set() };
   let r = null;
   try { r = await hostCall('amh_styledClips', { prefix: rec.placed.prefix }); } catch (e) { r = null; }
   if (!r || !r.ok || !Array.isArray(r.clips)) return none;
-  const base0 = Number(rec.startSeconds) || 0, bases = fileBases();
-  const shift = new Map();
-  let unknown = 0;
-  for (const c of r.clips) {
-    if (bases[c.name] === undefined || c.inPoint === null || c.inPoint === undefined) { unknown++; continue; }
-    const d = clipShift(c, bases);
-    const i = cueForClip(rec, c.name, (Number(c.start) + Number(c.end)) / 2 - d - base0, true);
-    if (i >= 0 && !shift.has(i)) shift.set(i, d);
-  }
-  let moved = 0;
-  shift.forEach((d, i) => { if (d) { moveCue(rec.cues[i], d); moved++; } });
+  const { per, unknown } = timelineEdits(rec, r.clips);
+  let moved = 0, trimmed = 0;
+  per.forEach((e, i) => {
+    const cue = rec.cues[i];
+    const c2 = cueNow(cue, e);
+    if (c2.start !== Number(cue.start) || c2.end !== Number(cue.end)) {
+      if (e.d) moved++;
+      if (e.head || e.tail) { const t = cueTrimmed(cue, e); if (t.start !== Number(cue.start) || t.end !== Number(cue.end)) trimmed++; }
+      setCueTimes(cue, c2);
+    }
+  });
   // only when every clip could be read: a caption with no clip left was deleted
-  const gone = (unknown || !shift.size) ? new Set() : new Set(rec.cues.map((_, i) => i).filter((i) => !shift.has(i) && String(rec.cues[i].text || '').trim()));
+  const gone = (unknown || !per.size) ? new Set() : new Set(rec.cues.map((_, i) => i).filter((i) => !per.has(i) && String(rec.cues[i].text || '').trim()));
   rec.cues.forEach((c, i) => { if (c && c.off) gone.add(i); });
-  return { moved, gone };
+  return { moved, trimmed, gone };
 }
 function findStyledRecent(sel) {
   const mid = (Number(sel.start) + Number(sel.end)) / 2;
@@ -9706,12 +9792,16 @@ async function quickFixApply(rec, i, value) {
   note('⏳ ' + L('Fixing it on the timeline…'));
   try {
     const d = (INSP.rec === rec && INSP.i === i && INSP.shift) || 0;     // 1.95.64 a caption moved in Premiere
-    const c2 = cueMoved({ start: cue.start, end: cue.end, text, wt: cue.wt }, d);
+    const e = await cueOnTimeline(rec, i);                               // 1.95.67 ... or trimmed there
+    const c2 = cueNow({ start: cue.start, end: cue.end, text, wt: cue.wt }, e, d);
+    const moved = c2.start !== Number(cue.start) || c2.end !== Number(cue.end);
+    const dd = e ? e.d : d;
     // the engine's word times stay when the words are the same in number
     if (!(Array.isArray(cue.wt) && cue.wt.length === text.split(' ').length)) delete c2.wt;
     const r1 = await redrawOneCaption(rec, c2, cueLookOpts(rec, cue));
-    if (d || cue.f) cue.f = path.basename(String(r1.out || ''));
-    if (d) { cue.start = c2.start; cue.end = c2.end; if (c2.wt) cue.wt = c2.wt; INSP.shift = 0; }
+    if (dd || cue.f) cue.f = path.basename(String(r1.out || ''));
+    if (moved) { cue.start = c2.start; cue.end = c2.end; if (c2.wt) cue.wt = c2.wt; }
+    if (dd || moved) INSP.shift = 0;
     // learned like a fix in the review: one word changed for one word
     const a = was.split(' '), b = text.split(' ');
     if (a.length === b.length) {
@@ -10051,6 +10141,7 @@ async function inspApply() {
         rec.cues.forEach((c, i) => { delete c.f; if (sync.gone.has(i)) c.off = true; });   // one file (one time) for all again
         await redrawOwnLooks(rec, sync.gone);
         if (sync.moved) log('↔ ' + sync.moved + ' caption(s) were moved in ' + HOST_NAME + ' — drawn where they are now.');
+        if (sync.trimmed) log('✂ ' + sync.trimmed + ' caption(s) were trimmed or lengthened in ' + HOST_NAME + ' — drawn with their new start and end.');
         if (sync.gone.size) log('🗑 ' + sync.gone.size + ' caption(s) deleted in ' + HOST_NAME + ' stay deleted.');
         // 1.95.63 live: every clip is new; the card's caption is selected again so the card stays
         const cc = rec.cues[INSP.i], b0 = Number(rec.startSeconds) || 0;
@@ -10061,10 +10152,14 @@ async function inspApply() {
       } else {
         const cue = rec.cues[INSP.i];
         if (!cue) break;
-        const d = INSP.shift || 0;                 // 1.95.64 where it is on the timeline now
-        const r1 = await redrawOneCaption(rec, cueMoved(cue, d), cueLookOpts(rec, cue));
+        // 1.95.64 where it is on the timeline now; 1.95.67 with the edges the editor dragged
+        const e = await cueOnTimeline(rec, INSP.i);
+        const d = e ? e.d : (INSP.shift || 0);
+        const c2 = cueNow(cue, e, INSP.shift || 0);
+        const r1 = await redrawOneCaption(rec, c2, cueLookOpts(rec, cue));
         if (d || cue.f) cue.f = path.basename(String(r1.out || ''));
-        if (d) { moveCue(cue, d); INSP.shift = 0; }
+        if (c2.start !== Number(cue.start) || c2.end !== Number(cue.end)) setCueTimes(cue, c2);
+        INSP.shift = 0;
       }
       saveRecord(rec);
     } while (INSP.again && INSP.rec === rec);
