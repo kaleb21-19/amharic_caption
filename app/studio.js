@@ -254,7 +254,8 @@
     sheet.textContent = '';
     const box = el('div', 'st-sheet-box');
     const head = el('div', 'st-sheet-head');
-    head.appendChild(el('b', '', '⬆ ' + tx('ይላኩ', 'Export')));
+    const ttl = el('b', '', '⬆ ' + tx('ይላኩ', 'Export'));
+    head.appendChild(ttl);
     head.appendChild(el('span', 'st-flex'));
     head.appendChild(btn('st-ico', '✕', tx('ዝጋ', 'Close'), closeSheet));
     box.appendChild(head);
@@ -334,7 +335,15 @@
     if (f) {
       if (f.c !== head.nextSibling) box.insertBefore(f.c, head.nextSibling);
       f.c.classList.add('st-card-focus');
-      if (opts.run && f.run) f.run();
+      // 1.95.68 (owner: "the user came for the caption"): Send to CapCut /
+      // DaVinci is that one thing - no video grid, no second big button
+      if (opts.run && f.run) {
+        Array.from(box.children).forEach((n) => { if (n !== head && n !== f.c) n.remove(); });
+        const nm = opts.focus === 'capcut' ? 'CapCut' : 'DaVinci';
+        ttl.textContent = (opts.focus === 'capcut' ? '✂️ ' : '🎞️ ') + tx('ወደ ' + nm + ' ላክ', 'Send to ' + nm);
+        box.appendChild(btn('st-link st-other-ways', tx('ሌሎች መንገዶች — ቪዲዮ፣ .srt፣ ፋይሎች', 'Other ways — video, .srt, files'), '', () => openExport()));
+        f.run();
+      }
     }
   }
   sheet.addEventListener('click', (e) => { if (e.target === sheet) closeSheet(); });
