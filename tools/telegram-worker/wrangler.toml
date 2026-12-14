@@ -39,9 +39,16 @@ id = "49415337946e41168f0f2c8958ea3ede"
 [vars]
 AMH_GROUP_ID = "-1004403686687"
 # Support-group topic ids: topic names in the bot's group messages become links.
-AMH_GROUP_TOPICS = "discussion:164,windows:75,mac:80,payment:41,jobs:131"
-# Editing-jobs feed: the support group, and the public job channels it reads
-# (turn it on/off in the bot: /start -> 💼 Jobs feed).
+# 2026-12-14 (owner: "i dont want any topic just grop i post the user can descus
+# only"): the group is ONE plain chat, no topics. Empty = the welcome and the
+# answers say "write right here" instead of naming topics.
+AMH_GROUP_TOPICS = ""
+# 2026-12-14 (owner: "we only focus on Amharic caption"): the group is about
+# Amharic captions only. The editing-jobs feed is OFF: no jobs topic above and no
+# job channels below, so scanJobs, the Monday jobs digest and the welcome's jobs
+# line all stay silent. The code is kept; to bring it back, add jobs:<topic id>
+# above and the channel list below.
+# (Old notes on the job channels:)
 # Usernames verified against t.me/s/<name> on 2026-10-02 (each returns public
 # posts). Dropped as dead (zero posts in 24h): josad_jobs, geez_jobs, geezjob,
 # elelanajob. Still missing handles for "Ethio daily vacancy" and the Amharic
@@ -56,7 +63,8 @@ AMH_SUPPORT_INVITE = "https://t.me/AmharicCaptionsPro"
 AMH_GROUP_USERNAME = "AmharicCaptionsPro"
 # Optional public jobs channel (AMH_JOBS_CHANNEL = "@name"): every job card would
 # also be posted there. Off: the jobs live only in the group's Editing Jobs topic.
-AMH_JOB_CHANNELS = "beleqetjobs,freelance_ethio,AfriworkAmharic,ethiojobsofficial,ethiojobs_official,Ethiojobs2000,ethio_job_vacancy1,ethio_job_vacancy,ethio_jobs_vacancy,josad_digital,effoyjobs,harmeejobs,fanajobs,hahujobs,jobs_in_ethio,ngojobs,elelanajobs,ethiojobshubs"
+# was: beleqetjobs,freelance_ethio,AfriworkAmharic,ethiojobsofficial,ethiojobs_official,Ethiojobs2000,ethio_job_vacancy1,ethio_job_vacancy,ethio_jobs_vacancy,josad_digital,effoyjobs,harmeejobs,fanajobs,hahujobs,jobs_in_ethio,ngojobs,elelanajobs,ethiojobshubs
+AMH_JOB_CHANNELS = ""
 AMH_PRICE = "ETB 2,500"
 AMH_PRICE_ETB = "2500"
 AMH_ACCT_NAME = "KALEB TEGEGEN"

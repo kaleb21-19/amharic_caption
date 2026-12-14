@@ -1594,9 +1594,12 @@ console.log('\n:: scenario 12 — broadcast, /setexpiry, reply-keyboard hint');
     below.push(JSON.stringify(OUTBOUND.map((x) => x.body.reply_markup)));
   }
   for (const d of ['admin:queue', 'admin:history', 'admin:trials', 'admin:group', 'admin:export', 'admin:sales', 'admin:usage:7',
-    'admin:audit', 'admin:broadcast', 'admin:partners', 'admin:ref', 'admin:jobs-toggle', 'admin:help']) {
+    'admin:audit', 'admin:broadcast', 'admin:partners', 'admin:ref', 'admin:help']) {
     assert.ok(below.some((k) => k.includes('"' + d + '"')), 'reachable: ' + d);
   }
+  // 2026-12-14: the group is about Amharic captions only - with no jobs topic
+  // set, Settings shows no Jobs feed button
+  assert.ok(!below.some((k) => k.includes('"admin:jobs-toggle"')), 'no Jobs feed button without a jobs topic');
   assert.ok(below.every((k) => k.includes('admin:panel')), 'every section has ◀ Admin home');
   ok('admin /start opens a short dashboard; every screen is one tap below a section');
 
@@ -3152,7 +3155,9 @@ console.log('\n:: support group — quiet helper');
   assert.deepEqual(dels(n), [join1.message.message_id], 'join line removed');
   const w1 = sends(n);
   assert.equal(w1.length, 1);
-  assert.ok(w1[0].body.text.includes('Hana') && w1[0].body.text.includes('Discussion') && w1[0].body.text.includes('@AmharicCaptionsBot'));
+  assert.ok(w1[0].body.text.includes('Hana') && w1[0].body.text.includes('write right here') && w1[0].body.text.includes('@AmharicCaptionsBot'));
+  // 2026-12-14: a plain group (no topics) - the welcome names no topic
+  assert.ok(!/Discussion|topic|Window guide|Macos guide/i.test(w1[0].body.text), 'no topic names in a plain group: ' + w1[0].body.text);
   assert.ok(!/\d{10,}/.test(w1[0].body.text), 'no bank account numbers in the group');
   const w1id = w1[0].id;
   n = OUTBOUND.length;
