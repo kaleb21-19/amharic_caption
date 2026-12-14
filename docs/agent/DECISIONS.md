@@ -31,6 +31,7 @@ Add a line (with the date) when the owner decides something. Keep < 60 lines.
 
 ## Community / marketing
 - No public jobs channel; jobs only in the group's Editing Jobs topic.
+- 2026-12-14 (owner): the Telegram group @AmharicCaptionsPro is about Amharic captions ONLY. The editing-jobs feed is off (no jobs topic, no job channels in wrangler.toml); do not add jobs, editing work or other side content back.
 - Never post, message customers, broadcast or publish in the owner's name: prepare the text, the owner sends.
 - Customer texts: Amharic first, then English; polite form (እርስዎ) in product texts and promo videos.
 
