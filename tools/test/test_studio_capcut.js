@@ -115,7 +115,7 @@ function draftWith(video) {
 
   // 1.95.68 (owner: "the user came for the caption"): the CapCut card is ONE
   // button; the CapCut animation is folded under Options, not a step
-  await t('the CapCut card: one Send button, the animation folded, the button goes once pressed', async () => {
+  await t('the CapCut card: one Send button, a new project straight away, the animation folded', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'amh-cccard-'));
     try {
       const { sb } = load(dir, ['{}']);
@@ -131,7 +131,7 @@ function draftWith(video) {
       };
       const k = sb.__amhCapCutCard(card);
       assert.strictEqual(made.title, 'Captions to CapCut');
-      assert.ok(/CapCut timeline/.test(made.sub) && /Highlight/.test(made.sub), 'says where the captions go, in which style');
+      assert.ok(/new CapCut project/.test(made.sub) && /Highlight/.test(made.sub), 'says it makes a new CapCut project, in which style');
       const btns = k.h.children.filter((b) => b.tag === 'button');
       assert.strictEqual(btns.length, 1, 'one button, not Projects + New project');
       assert.ok(/Send to CapCut/.test(btns[0].textContent));
@@ -141,6 +141,11 @@ function draftWith(video) {
       assert.ok(!k.c.children.some((n) => /st-ccanim-pick/.test(n.className)), 'not on the card itself');
       k.run();
       assert.strictEqual(btns[0].style.display, 'none', 'pressed once: the button makes room for the result');
+      // 1.95.68 (owner: the user starts from the Studio): straight to a NEW
+      // project - no list of existing projects, no "close CapCut"
+      const said = k.out.children.map((n) => n.textContent).join(' | ');
+      assert.ok(/CapCut was not found/.test(said), 'went straight to making a new project: ' + said);
+      assert.ok(!/Choose the CapCut project|Close CapCut/.test(said), 'no project list, no close-CapCut step');
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   });
 

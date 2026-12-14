@@ -530,7 +530,7 @@ const WHATS_NEW = {
     },
     items: [
       { am: '✂ «ወደ CapCut ላክ» የራሱ ንጹሕ ገጽ አለው — የቪዲዮ ምርጫዎች አይቀላቀሉም', en: '✂ “Send to CapCut” has its own clean screen — no video choices mixed in' },
-      { am: '1️⃣ አንድ ቁልፍ፦ «ወደ CapCut ላክ» — «ፕሮጀክቶች» እና «አዲስ ፕሮጀክት» አንድ ሆነዋል', en: '1️⃣ One button: “Send to CapCut” — “Projects” and “New project” became one' },
+      { am: '1️⃣ አንድ ቁልፍ፦ «ወደ CapCut ላክ» ቪዲዮዎንና ካፕሽኖቹን እንደ አዲስ CapCut ፕሮጀክት ያዘጋጃል — CapCutን መዝጋት አያስፈልግም', en: '1️⃣ One button: “Send to CapCut” makes a new CapCut project with your video and captions — no need to close CapCut' },
       { am: '⚙ የCapCut እንቅስቃሴ ምርጫ ወደ «አማራጮች» ተሰብስቧል', en: '⚙ The CapCut animation choice moved under “Options”' },
       { am: '✓ ውጤቱ ግልጽ ነው፦ «በCapCut ዝግጁ ነው — 91 ካፕሽኖች» እና የሚከፍቱት ፕሮጀክት ስም', en: '✓ A clear result: “Ready in CapCut — 91 captions” and the project to open' },
     ],

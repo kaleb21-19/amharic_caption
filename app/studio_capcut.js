@@ -374,9 +374,9 @@
     try { ed = (typeof loadSettings === 'function' && loadSettings().editor) || ''; } catch (e) {}
     if (ed === 'capcut') { if (card.nextSibling !== anchor) anchor.before(card); }
     else if (card.previousSibling !== anchor) anchor.after(card);
-    // 1.94.10 (owner: "the CapCut projects are not necessary"): only for an
-    // editor who said they use CapCut; others send captions from Export
-    const list = ed === 'capcut' ? allProjects(6) : [];
+    // 1.94.10 (owner: "the CapCut projects are not necessary"); 1.95.68: none
+    // at all - the work starts from the Studio, CapCut gets a new project
+    const list = [];
     card.textContent = '';
     card.style.display = list && list.length ? '' : 'none';
     if (!list || !list.length) return;
@@ -533,7 +533,8 @@
       wait.remove();
       // 1.95.68: the captions first, in plain words; the edit's details folded
       say('✓ ' + tx('በCapCut ዝግጁ ነው — ' + built.placed + ' ካፕሽኖች', 'Ready in CapCut — ' + built.placed + ' captions'), 'st-ok st-ccdone');
-      say(tx('በCapCut መነሻ ገጽ ላይ «' + name + '»ን ይክፈቱ።', 'On CapCut\u2019s home screen, open «' + name + '».'));
+      say(tx('CapCutን ይክፈቱ — «' + name + '» በፕሮጀክቶችዎ መጀመሪያ ላይ ነው። (CapCut ክፍት ከሆነ ወደ መነሻ ገጹ ይመለሱ።)',
+        'Open CapCut — «' + name + '» is first in your projects. (CapCut already open? Go back to its home screen.)'));
       openBtn(out);
       if (edit) {
         const moving = plan.segs.filter((s) => s.kf.length > 1).length;
@@ -560,33 +561,12 @@
     // 1.95.68: captions first - one title, one button; the rest folded
     const style = typeof STYLE !== 'undefined' ? STYLE : 'plain';
     const sname = typeof styleLabel === 'function' ? styleLabel(style) : style;
+    // 1.95.68 (owner: "the user starts from the Studio, so he does not need
+    // the open / close CapCut stuff"): Send = a NEW CapCut project with the
+    // video and the captions - never an existing project, never "close CapCut"
     const k = card('✂️', tx('ካፕሽን ወደ CapCut', 'Captions to CapCut'),
-      tx('ካፕሽኖቹ በCapCut ታይምላይን ላይ እንደሚታረም ጽሑፍ ይገባሉ — በ«' + sname + '» ስታይል',
-        'The captions go on your CapCut timeline as text you can edit — in the «' + sname + '» style'));
-    const show = () => {
-      k.out.textContent = '';
-      const r = projectsFor(c.path);
-      if (r.none) { k.out.appendChild(el('div', 'st-sub', tx('CapCut በዚህ ኮምፒውተር ላይ አልተገኘም።', 'CapCut was not found on this PC.'))); return; }
-      if (!r.list.length) {
-        k.out.appendChild(el('div', 'st-sub', tx('ይህን ቪዲዮ የያዘ CapCut ፕሮጀክት የለም። በCapCut ውስጥ አዲስ ፕሮጀክት ከፍተው ይህን ቪዲዮ ያስገቡ፣ ይዝጉት፣ ከዚያ ↻ ይጫኑ።',
-          'No CapCut project uses this video yet. In CapCut, start a project with this video, close CapCut, then press ↻.')));
-        k.out.appendChild(btn('st-btn', '↻ ' + tx('እንደገና ፈልግ', 'Look again'), '', show));
-        return;
-      }
-      r.list.slice(0, 6).forEach((p) => {
-        const row = el('div', 'st-row st-ccrow');
-        const name = el('span', 'st-ccname', p.name);
-        name.title = p.dir;
-        row.appendChild(name);
-        row.appendChild(el('span', 'st-sub', new Date(p.at).toLocaleDateString() + (p.ours ? ' · ' + tx('ካፕሽኖች አሉት', 'has our captions') : '')));
-        row.appendChild(el('span', 'st-flex'));
-        const res = el('div', 'st-ccres');
-        row.appendChild(btn('st-btn primary', p.ours ? tx('አዘምን', 'Update') : tx('ካፕሽኖችን ጨምር', 'Add captions'), '', () => send(p, c.path, res)));
-        if (p.backup) row.appendChild(btn('st-btn', '↶', tx('የመጨረሻውን ለውጥ መልስ', 'Undo the last change'), () => undo(p, res)));
-        k.out.appendChild(row);
-        k.out.appendChild(res);
-      });
-    };
+      tx('ቪዲዮዎና የአማርኛ ካፕሽኖቹ እንደ አዲስ CapCut ፕሮጀክት — በ«' + sname + '» ስታይል፣ እንደሚታረም ጽሑፍ',
+        'Your video and its Amharic captions as a new CapCut project — in the «' + sname + '» style, as text you can edit'));
     const go = btn('st-btn primary st-ccgo', '✂️ ' + tx('ወደ CapCut ላክ', 'Send to CapCut'), '', () => k.run());
     k.h.appendChild(go);
     // the CapCut animation: a choice for later, not a step (folded)
@@ -594,16 +574,7 @@
     opt.appendChild(el('summary', '', '⚙ ' + tx('አማራጮች', 'Options')));
     opt.appendChild(animPicker());
     k.c.appendChild(opt);
-    // "Send to CapCut" (1.45): your projects with this video, else a new one
-    k.run = () => {
-      go.style.display = 'none';
-      const r = projectsFor(c.path);
-      if (r.list && r.list.length) {
-        show();
-        k.out.insertBefore(el('div', 'st-sub', tx('ይህ ቪዲዮ ያለበት የCapCut ፕሮጀክት ይምረጡ፦', 'Choose the CapCut project with this video:')), k.out.firstChild);
-        k.out.appendChild(btn('st-link', '＋ ' + tx('ወይም አዲስ የCapCut ፕሮጀክት', 'or a new CapCut project'), '', () => newProject(c.path, k.out)));
-      } else newProject(c.path, k.out);
-    };
+    k.run = () => { go.style.display = 'none'; newProject(c.path, k.out); };
     return k;
   };
   window.__amhCapCut = { newProject, untilClosed, draftsDir, projectsFor, allProjects, fileCues, send, undo, spread, capcutRunning, captionProject, homeCard, cachedCues };
