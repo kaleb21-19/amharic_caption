@@ -242,6 +242,7 @@ const AM_TEXT = {
   'working…': 'በመስራት ላይ…',
   '✓ Done': '✓ ተጠናቋል',
   '✓ Captions on timeline': '✓ ካፕሽኖቹ ታይምላይን ላይ ናቸው',
+  'Keyframes you set in Effect Controls are not copied when a caption is drawn again \u2014 set them again on the new clip.': 'ካፕሽኑ እንደገና ሲሣል በEffect Controls ያስቀመጡት ኪፍሬም አይገለበጥም፤ በአዲሱ ክሊፕ ላይ እንደገና ያስቀምጡት።',
   'If an earlier Subtitle track from this panel is still on the timeline, delete it so the captions don\u2019t show twice: right-click its name at the left of the timeline \u2192 Delete Track. Premiere doesn\u2019t let add-ons remove it.': 'ከዚህ ፓነል ቀድሞ የተቀመጠ Subtitle ትራክ ታይምላይኑ ላይ ካለ፣ ካፕሽኖቹ ሁለት ጊዜ እንዳይታዩ ያጥፉት፦ በታይምላይኑ ግራ በኩል ባለው ስሙ ላይ በቀኝ ጠቅ ያድርጉ \u2192 Delete Track። ፕሪሚየር ተጨማሪ ፕሮግራሞች እንዲያጠፉት አይፈቅድም።',
   'placement failed': 'ማስቀመጥ አልተሳካም',
   'trial credit required': 'የሙከራ ክሬዲት ያስፈልጋል',

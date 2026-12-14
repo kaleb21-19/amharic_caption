@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.65');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.66');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -2211,6 +2211,38 @@ await t('4v. 1.95.63 the selected caption\u2019s card: text (Enter redraws ONLY 
   } finally { p.close(); try { fs.unlinkSync(recFile); } catch (e) {} }
 });
 
+await t('4v4. 1.95.66 a caption drawn again keeps the editor\u2019s Effect Controls: the log says so, keyframes left behind get one clear notice', async () => {
+  const H = { reply: [] };
+  const p = loadPanel({ csiRaw: (jsx) => {
+    if (/^amh_overlaySpans/.test(jsx)) return JSON.stringify(H.reply.shift() || { ok: true, placed: 1 });
+    return JSON.stringify({ ok: true });
+  } });
+  try {
+    await flush(5);
+    const toasts = () => p.els('toasts').children.map((x) => x.children[0].textContent);
+    const spans = JSON.stringify(Array.from({ length: 45 }, (_, i) => [i, i + 0.5]));
+    const prep = "{ itemName: 'x.mov', track: 2 }";
+    // 45 spans = two host calls: the counts add up, one line, no notice
+    H.reply = [{ ok: true, placed: 40, keptLook: 2, keyedLook: 0 }, { ok: true, placed: 5, keptLook: 1, keyedLook: 0 }];
+    assert.strictEqual(await p.evalVm('placeSpans("C:/x/a.mov", ' + spans + ', 10, ' + prep + ', null, 0, 45)'), 45);
+    const lg = () => p.evalVm('logEl.textContent');
+    assert.strictEqual(lg().split('were kept on 3 caption(s)').length, 2, 'one line for the whole placement: ' + lg().slice(-200));
+    assert.deepStrictEqual(toasts(), []);
+    // a keyframed caption: one notice, in Amharic too
+    p.evalVm("i18nSetLang('am')");
+    H.reply = [{ ok: true, placed: 1, keptLook: 0, keyedLook: 1 }];
+    await p.evalVm('placeSpans("C:/x/b.mov", [[0, 1]], 10, ' + prep + ', null, 0, 1)');
+    assert.strictEqual(toasts().length, 1);
+    assert.ok(/ኪፍሬም/.test(toasts()[0]), toasts()[0]);
+    // an older host (no counts): nothing said
+    p.evalVm("while ($('toasts').children.length) $('toasts').removeChild($('toasts').children[0]);");
+    const before = lg().length;
+    H.reply = [{ ok: true, placed: 1 }];
+    await p.evalVm('placeSpans("C:/x/c.mov", [[0, 1]], 10, ' + prep + ', null, 0, 1)');
+    assert.strictEqual(lg().length, before);
+    assert.deepStrictEqual(toasts(), []);
+  } finally { p.close(); }
+});
 await t('4v3. 1.95.65 placing captions again where Premiere hides caption tracks: one clear warning, only the second time, only for that sequence', async () => {
   const p = loadPanel({});
   try {

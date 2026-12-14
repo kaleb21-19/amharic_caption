@@ -18,10 +18,23 @@ const JSX = path.resolve(__dirname, '..', '..', 'panel', 'jsx');
 const coll = (arr, n) => new Proxy(arr, { get: (t, p) => (p === n ? t.length : t[p]) });
 const T = (s) => ({ seconds: s });
 
+// 1.95.66 Effect Controls of a clip, as Premiere 2026 shows them live:
+// Opacity (Opacity, Blend Mode x2) and Motion (Position, Scale, ...)
+function fxComps() {
+  const prop = (displayName, v) => ({ displayName, v, tv: false, sets: 0,
+    getValue() { return this.v; }, setValue(x) { this.v = x; this.sets++; }, isTimeVarying() { return this.tv; } });
+  const comp = (matchName, props) => ({ matchName, properties: coll(props, 'numItems') });
+  return coll([
+    comp('AE.ADBE Opacity', [prop('Opacity', 100), prop('Blend Mode', 18), prop('Blend Mode', 0)]),
+    comp('AE.ADBE Motion', [prop('Position', [0.5, 0.5]), prop('Scale', 100), prop('Scale Width', 100), prop('Uniform Scale', true), prop('Rotation', 0), prop('Anchor Point', [0.5, 0.5])]),
+    comp('AE.ADBE Lumetri', [prop('Exposure', 0)]),
+  ], 'numItems');
+}
+const fx = (c, mn, i) => { for (let k = 0; k < c.components.numItems; k++) if (c.components[k].matchName === mn) return c.components[k].properties[i]; return null; };
 function makeTrack(clips) {
   const list = [];
   const mk = (s, e, name) => {
-    const c = { start: T(s), end: T(e), projectItem: { name: name || 'video.mp4' },
+    const c = { start: T(s), end: T(e), projectItem: { name: name || 'video.mp4' }, components: fxComps(),
                 remove() { list.splice(list.indexOf(c), 1); } };
     return c;
   };
@@ -256,6 +269,41 @@ test('the selected caption clip is found (ours only)', () => {
   assert.deepStrictEqual([r.name, r.start, r.end], [nm, 10.25, 11.4]);
   pp = makePremiere([[[0, 60]], [[10.25, 11.4, nm]]], { selection: (vt) => [vt[0].list[0]] });
   assert.strictEqual(pp.call('amh_selectedStyled()').none, true);
+});
+test('1.95.66 a caption drawn again keeps the Effect Controls the editor set (moved, scaled, faded); keyframes are counted, not copied', () => {
+  const o = 'amhstyle_talk__old.mov';
+  const pp = makePremiere([[[0, 60]], [[10.25, 11.4, o], [11.4, 12.6, o], [14, 15.5, o]]]);
+  const [a, b] = pp.vt[1].list;
+  fx(a, 'AE.ADBE Motion', 0).v = [0.5, 0.35]; fx(a, 'AE.ADBE Motion', 1).v = 80; fx(a, 'AE.ADBE Opacity', 0).v = 60; fx(a, 'AE.ADBE Motion', 4).v = -5;
+  fx(a, 'AE.ADBE Lumetri', 0).v = 2;                        // other effects: not ours to copy
+  fx(b, 'AE.ADBE Motion', 1).tv = true; fx(b, 'AE.ADBE Motion', 1).v = 130;   // keyframed scale
+  const { prep, r } = placeCut(pp, SP);
+  assert.ok(prep.ok && r.ok, JSON.stringify([prep, r]));
+  assert.strictEqual(prep.replaced, 3);
+  const at = (t) => pp.vt[prep.track - 1].list.find((c) => Math.abs(c.start.seconds - t) < 0.01);
+  const n1 = at(10.25), n2 = at(11.4), n3 = at(14);
+  assert.deepStrictEqual(Array.from(fx(n1, 'AE.ADBE Motion', 0).v), [0.5, 0.35], 'moved up');
+  assert.strictEqual(fx(n1, 'AE.ADBE Motion', 1).v, 80, 'smaller');
+  assert.strictEqual(fx(n1, 'AE.ADBE Opacity', 0).v, 60, 'faded');
+  assert.strictEqual(fx(n1, 'AE.ADBE Motion', 4).v, -5, 'rotated');
+  assert.strictEqual(fx(n1, 'AE.ADBE Lumetri', 0).v, 0, 'other effects are not touched');
+  assert.strictEqual(fx(n1, 'AE.ADBE Motion', 2).sets, 0, 'an unchanged value is not written');
+  assert.strictEqual(fx(n2, 'AE.ADBE Motion', 1).v, 100, 'a keyframed value is not copied');
+  assert.strictEqual(fx(n3, 'AE.ADBE Motion', 1).sets + fx(n3, 'AE.ADBE Opacity', 0).sets, 0, 'an untouched caption stays default');
+  assert.strictEqual(r.keptLook, 1);
+  assert.strictEqual(r.keyedLook, 1);
+  // a later first placement elsewhere carries nothing over
+  const p2 = pp.call('amh_overlayPrepare(' + J({ path: tmp, rangeStart: 40, rangeEnd: 42, replacePrefix: 'amhstyle_talk__' }) + ')');
+  const r2 = pp.call('amh_overlaySpans(' + J({ itemName: p2.itemName, track: p2.track, base: 40, spans: [[0, 1.15]] }) + ')');
+  assert.ok(r2.ok && r2.keptLook === 0 && r2.keyedLook === 0, JSON.stringify(r2));
+  assert.strictEqual(fx(pp.vt[p2.track - 1].list.find((c) => c.start.seconds === 40), 'AE.ADBE Motion', 1).v, 100);
+});
+test('1.95.66 clips without Effect Controls (an older Premiere): placing works as before', () => {
+  const o = 'amhstyle_talk__old.mov';
+  const pp = makePremiere([[[0, 60]], [[10.25, 11.4, o]]]);
+  pp.vt[1].list[0].components = undefined;
+  const { prep, r } = placeCut(pp, SP);
+  assert.ok(prep.ok && r.ok && r.placed === 3 && r.keptLook === 0, JSON.stringify([prep, r]));
 });
 test('1.95.64 the playhead jump uses setPlayerPosition (Premiere 2026 has no setCurrentTime)', () => {
   const pp = makePremiere([[[0, 60]]]);

@@ -827,6 +827,81 @@ function amhCaptionItem(fileName, binName) {
 // Placing again (after an edit) replaces: our earlier styled clips for the
 // same captions (file name starts with prefix) in this time range are taken
 // off the timeline first. Nothing else is ever touched.
+// 1.95.66: an editor who moved, scaled or faded a placed caption in Effect
+// Controls keeps that when the panel draws the caption again. The Motion and
+// Opacity values of every clip taken off are kept here (by its time) until
+// the next amh_overlayPrepare, and amh_overlaySpans gives them to the new
+// clip at the same time. Keyframed values are not copied, only counted.
+var AMH_OLD_LOOKS = [];
+var AMH_LOOK_FX = { "AE.ADBE Motion": 1, "AE.ADBE Opacity": 1 };
+function amhLookComps(clip) {
+    var out = [];
+    var comps = null;
+    try { comps = clip.components; } catch (e) { return out; }
+    if (!comps) { return out; }
+    for (var i = 0; i < comps.numItems; i++) {
+        var mn = "";
+        try { mn = String(comps[i].matchName || ""); } catch (e1) {}
+        if (AMH_LOOK_FX[mn]) { out.push({ name: mn, comp: comps[i] }); }
+    }
+    return out;
+}
+function amhReadLook(clip) {
+    var look = { vals: [], keyed: 0 };
+    var cs = amhLookComps(clip);
+    for (var i = 0; i < cs.length; i++) {
+        var props = null;
+        try { props = cs[i].comp.properties; } catch (e) { continue; }
+        for (var j = 0; j < props.numItems; j++) {
+            var pr = props[j], tv = false, v;
+            try { tv = !!pr.isTimeVarying(); } catch (e2) { tv = false; }
+            if (tv) { look.keyed++; continue; }
+            try { v = pr.getValue(); } catch (e3) { continue; }
+            if (v === undefined || v === null) { continue; }
+            look.vals.push({ fx: cs[i].name, i: j, v: v });
+        }
+    }
+    return look;
+}
+function amhSameVal(a, b) {
+    if (a instanceof Array || (a && typeof a === "object" && a.length !== undefined)) {
+        if (!b || b.length !== a.length) { return false; }
+        for (var i = 0; i < a.length; i++) { if (Math.abs(Number(a[i]) - Number(b[i])) > 1e-6) { return false; } }
+        return true;
+    }
+    if (typeof a === "number" || typeof b === "number") { return Math.abs(Number(a) - Number(b)) < 1e-6; }
+    return a === b;
+}
+// returns how many values were changed on the new clip
+function amhApplyLook(clip, look) {
+    if (!look || !look.vals || !look.vals.length) { return 0; }
+    var cs = amhLookComps(clip), byFx = {}, n = 0;
+    for (var i = 0; i < cs.length; i++) { if (!byFx[cs[i].name]) { byFx[cs[i].name] = cs[i].comp; } }
+    for (var k = 0; k < look.vals.length; k++) {
+        var it = look.vals[k], comp = byFx[it.fx];
+        if (!comp) { continue; }
+        var pr = null;
+        try { pr = comp.properties[it.i]; } catch (e) { pr = null; }
+        if (!pr) { continue; }
+        try { if (pr.isTimeVarying()) { continue; } } catch (e1) {}
+        var cur;
+        try { cur = pr.getValue(); } catch (e2) { continue; }
+        if (amhSameVal(cur, it.v)) { continue; }
+        try { pr.setValue(it.v, true); n++; } catch (e3) {}
+    }
+    return n;
+}
+// the kept look of the old clip that covered most of [a, b] (or touched it)
+function amhOldLookFor(a, b) {
+    var best = null, bestOv = 0;
+    for (var i = 0; i < AMH_OLD_LOOKS.length; i++) {
+        var o = AMH_OLD_LOOKS[i];
+        var ov = Math.min(o.e, b) - Math.max(o.s, a);
+        if (ov > bestOv + 1e-6) { bestOv = ov; best = o; }
+    }
+    return best;
+}
+
 function amhRemoveStyled(seq, prefix, start, end) {
     var removed = 0;
     var pre = String(prefix || "");
@@ -845,7 +920,12 @@ function amhRemoveStyled(seq, prefix, start, end) {
                 // same video only touches it and stays (owner report, 1.16.12).
                 var ov = Math.min(ce, end) - Math.max(cs, start);
                 if (ce > cs && ov > 0.5 * (ce - cs)) {
-                    try { cl.remove(false, false); removed++; } catch (e) {}
+                    var lk = null;
+                    try { lk = amhReadLook(cl); } catch (e0) { lk = null; }
+                    try {
+                        cl.remove(false, false); removed++;
+                        if (lk) { AMH_OLD_LOOKS.push({ s: cs, e: ce, track: r, look: lk }); }
+                    } catch (e) {}
                 }
             }
         } catch (e) {}
@@ -969,6 +1049,7 @@ function amh_overlayPrepare(argsJSON) {
         var start = Number(args.rangeStart || 0), end = Number(args.rangeEnd || 0);
         var imp = amhImportCaptionFile(args.path, args.live ? AMH_LIVE_BIN : AMH_CAPTION_BIN);
         if (imp.error) { return amhErr(imp.error); }
+        AMH_OLD_LOOKS = [];
         var removed = amhRemoveStyled(seq, args.replacePrefix, start, end);
         var tg = amhStyledTarget(seq, start, end, Number(args.preferTrack || 0) - 1);
         if (tg.target < 0) {
@@ -993,7 +1074,7 @@ function amh_overlaySpans(argsJSON) {
         if (!track) { return amhErr("The caption track is gone."); }
         var base = Number(args.base || 0);
         var spans = args.spans || [];
-        var placed = 0;
+        var placed = 0, kept = 0, keyed = 0;
         var frame = 0;
         try { frame = Number(seq.timebase) / 254016000000; } catch (e) { frame = 0; }
         if (!(frame > 0 && frame < 1)) { frame = 0; }
@@ -1022,11 +1103,25 @@ function amh_overlaySpans(argsJSON) {
                     }
                 }
                 placed++;
+                if (AMH_OLD_LOOKS.length) {
+                    var old = amhOldLookFor(at, at + (b - a));
+                    if (old) {
+                        var nc = null;
+                        for (var c2 = 0; c2 < track.clips.numItems; c2++) {
+                            var cl2 = track.clips[c2];
+                            if (Math.abs(Number(cl2.start.seconds) - at) < 0.05) { nc = cl2; }
+                        }
+                        if (nc) {
+                            try { if (amhApplyLook(nc, old.look) > 0) { kept++; } } catch (eL) {}
+                        }
+                        if (old.look.keyed > 0) { keyed++; }
+                    }
+                }
             }
         } finally {
             amhClearRange(item);
         }
-        return amhOk({ placed: placed });
+        return amhOk({ placed: placed, keptLook: kept, keyedLook: keyed });
     });
 }
 

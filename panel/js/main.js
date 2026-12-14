@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.65';
+const APP_VERSION = '1.95.66';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -523,6 +523,19 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.66': {
+    panel: true,
+    banner: {
+      am: '🎛 በፕሪሚየር Effect Controls ያንቀሳቀሱት፣ ያሳነሱት ወይም ያደበዘዙት ካፕሽን ከካርዱ ሲቀይሩት እንደዚያው ይቆያል። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '🎛 A caption you moved, resized or faded in Premiere’s Effect Controls stays that way when you change it from the card, and your license stays the same.',
+    },
+    items: [
+      { am: '📍 በEffect Controls የቀየሩት ቦታ፣ መጠን፣ መዞርና ግልጽነት ካፕሽኑ እንደገና ሲሣል አይጠፋም', en: '📍 The position, size, rotation and opacity you set in Effect Controls survive a redraw' },
+      { am: '🎨 «ሁሉም ካፕሽኖች» ሲጫኑም እያንዳንዱ ካፕሽን የራሱን ቦታ ይይዛል', en: '🎨 With “All captions” every caption keeps its own place too' },
+      { am: '🔑 ኪፍሬም ያለው ካፕሽን ካለ ፓነሉ በግልጽ ይነግርዎታል', en: '🔑 If a caption had keyframes, the panel tells you clearly' },
+      { am: '🔒 ሌሎች የጨመሩት ኢፌክቶች አይነኩም', en: '🔒 Other effects you added are never touched' },
+    ],
+  },
   '1.95.65': {
     panel: true,
     banner: {
@@ -9392,6 +9405,7 @@ const hostCall = (fn, obj, ms) => evalScript(fn + '(' + escJson(escJson(obj)) + 
 async function placeSpans(file, spans, base, prep, show, done, total) {
   noteFileBase(file, base);
   const CH = 40;
+  let kept = 0, keyed = 0;   // 1.95.66 Effect Controls changes carried to the new clips
   for (let i = 0; i < spans.length; i += CH) {
     const res = await hostCall('amh_overlaySpans', { itemName: prep.itemName, track: prep.track, base, spans: spans.slice(i, i + CH), check: i === 0, live: !!prep.live });
     if (!res || !res.ok) {
@@ -9400,8 +9414,12 @@ async function placeSpans(file, spans, base, prep, show, done, total) {
       throw e;
     }
     done += res.placed || 0;
+    kept += Number(res.keptLook) || 0;
+    keyed += Number(res.keyedLook) || 0;
     if (show) show(0.5 + 0.5 * Math.min(1, done / Math.max(1, total)), L('Placing captions') + ' ' + done + '/' + total);
   }
+  if (kept) log('🎛 Your Effect Controls changes (position, size, rotation, opacity) were kept on ' + kept + ' caption(s).');
+  if (keyed) notify('Keyframes you set in Effect Controls are not copied when a caption is drawn again \u2014 set them again on the new clip.', 'warn');
   return done;
 }
 // 1.95.63 a caption changed on its own in the card keeps that change when the
