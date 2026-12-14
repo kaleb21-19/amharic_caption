@@ -296,8 +296,7 @@
     if (window.__amhMarkDone) window.__amhMarkDone('capcut');
     if (built.skipped) out.appendChild(el('div', 'st-sub', built.skipped + ' ' + tx('ካፕሽኖች ቪዲዮው በፕሮጀክቱ ውስጥ በሌለበት ክፍል ስለሆኑ አልተጨመሩም።', 'captions are in parts of the video that are not in the project, so they were left out.')));
     fixesNote(r, out);
-    out.appendChild(el('div', 'st-sub', tx('እያንዳንዱ ካፕሽን በCapCut ውስጥ እንደሚታረም ጽሑፍ ነው። እንቅስቃሴ (animation) በCapCut ውስጥ ለሁሉም በአንድ ጊዜ መጨመር ይቻላል።',
-      'Each caption is a normal CapCut text you can edit. Add a CapCut animation to all of them at once there if you like.')));
+    out.appendChild(el('div', 'st-sub', tx('እያንዳንዱ ካፕሽን በCapCut ውስጥ እንደሚታረም ጽሑፍ ነው።', 'Each caption is a CapCut text you can edit.')));
     openBtn(out);
     out.appendChild(btn('st-btn', '↶ ' + tx('የCapCut ለውጡን መልስ', 'Undo the CapCut change'), '', () => undo(p, out)));
   }
@@ -393,8 +392,6 @@
     const sname = typeof styleLabel === 'function' ? styleLabel(style) : style;
     card.appendChild(el('div', 'st-sub', tx('ስታይል፦ ', 'Style: ') + sname));
     // one tip for all (1.45), not one per project
-    if (list.some((p) => p.ours && !p.anim)) card.appendChild(el('div', 'st-sub st-cchint', '✨ ' + tx('ምክር፦ በCapCut ውስጥ ለአንድ ካፕሽን እንቅስቃሴ (Animation) ይስጡ — እዚህ ለሁሉም ይገለበጣል።',
-      'Tip: give one caption an animation in CapCut — it can be copied to all of them here.')));
     const res = el('div', 'st-ccres');
     const grid = el('div', 'studio-grid st-ccgrid');
     list.forEach((p) => {
@@ -422,8 +419,6 @@
       });
       if (!p.here.length) go.disabled = true;
       row.appendChild(go);
-      // 1.37: an animation given to one caption in CapCut -> all captions
-      if (p.ours && p.anim) row.appendChild(btn('st-btn', '✨ ' + tx('ለሁሉም', 'To all'), tx('በCapCut የሰጡት እንቅስቃሴ ለሁሉም ካፕሽኖች፦ ', 'The animation you gave in CapCut, to all captions: ') + p.anim, () => spread(p, res)));
       if (p.backup) row.appendChild(btn('st-btn', '↶', tx('የመጨረሻውን ለውጥ መልስ', 'Undo the last change'), () => undo(p, res)));
       info.appendChild(row);
       c.appendChild(info);
@@ -536,18 +531,21 @@
       });
       saveSent(dir, draft);
       wait.remove();
+      // 1.95.68: the captions first, in plain words; the edit's details folded
+      say('✓ ' + tx('በCapCut ዝግጁ ነው — ' + built.placed + ' ካፕሽኖች', 'Ready in CapCut — ' + built.placed + ' captions'), 'st-ok st-ccdone');
+      say(tx('በCapCut መነሻ ገጽ ላይ «' + name + '»ን ይክፈቱ።', 'On CapCut\u2019s home screen, open «' + name + '».'));
+      openBtn(out);
       if (edit) {
         const moving = plan.segs.filter((s) => s.kf.length > 1).length;
-        say('✓ ' + tx('«' + name + '» በCapCut ውስጥ ዝግጁ ነው — ' + st.fmt + '፣ ' + plan.segs.length + ' ክፍሎች፣ ' + built.placed + ' ካፕሽኖች።',
-          '«' + name + '» is ready in CapCut — ' + st.fmt + ', ' + plan.segs.length + ' clips, ' + built.placed + ' captions.'), 'st-ok');
-        if (moving) say('🎯 ' + tx('ፊትን መከተልና ማጉላት እንደ CapCut keyframe ገብተዋል (' + moving + ' ክፍሎች)።', 'Face-follow and zooms came in as CapCut keyframes (' + moving + ' clips).'));
         const more = E.sendNote ? E.sendNote(plan, st, tx('am', 'en') === 'am') : null;
-        if (more && more.came) say('🖼 ' + more.came);
-        if (more && more.left) say('ℹ ' + more.left);
-      } else say('✓ ' + tx('«' + name + '» በCapCut ውስጥ ዝግጁ ነው — ቪዲዮው እና ' + built.placed + ' ካፕሽኖች።', '«' + name + '» is ready in CapCut — the video and ' + built.placed + ' captions.'), 'st-ok');
-      say(tx('CapCutን ይክፈቱ (ክፍት ከሆነ ወደ መነሻ ገጹ ይመለሱ) እና «' + name + '»ን ይክፈቱ።',
-        'Open CapCut (already open? go back to its home screen) and open «' + name + '».'));
-      openBtn(out);
+        const d = el('details', 'st-ccmore');
+        d.appendChild(el('summary', '', tx('ኤዲቱም አብሮ ገብቷል — ዝርዝር', 'Your edit came too — details')));
+        d.appendChild(el('div', 'st-sub', tx(st.fmt + '፣ ' + plan.segs.length + ' ክፍሎች', st.fmt + ', ' + plan.segs.length + ' clips')));
+        if (moving) d.appendChild(el('div', 'st-sub', '🎯 ' + tx('ፊትን መከተልና ማጉላት እንደ CapCut keyframe ገብተዋል (' + moving + ' ክፍሎች)።', 'Face-follow and zooms came in as CapCut keyframes (' + moving + ' clips).')));
+        if (more && more.came) d.appendChild(el('div', 'st-sub', '🖼 ' + more.came));
+        if (more && more.left) d.appendChild(el('div', 'st-sub', 'ℹ ' + more.left));
+        out.appendChild(d);
+      }
       if (window.__amhCapCut) setTimeout(() => homeCard(), 300);
     } catch (e) {
       wait.remove();
@@ -559,9 +557,12 @@
   window.__amhCapCutCard = function (card) {
     const c = window.__amhAppChosen && window.__amhAppChosen();
     if (!c) return;
-    const k = card('✏️', 'CapCut — ' + tx('የሚታረሙ ካፕሽኖች', 'editable captions'),
-      tx('ኤዲቱና ካፕሽኖቹ እንደ CapCut ፕሮጀክት — ወይም ወደ ራስዎ ፕሮጀክት።',
-        'Your edit and the captions as a CapCut project — or into one of yours.'));
+    // 1.95.68: captions first - one title, one button; the rest folded
+    const style = typeof STYLE !== 'undefined' ? STYLE : 'plain';
+    const sname = typeof styleLabel === 'function' ? styleLabel(style) : style;
+    const k = card('✂️', tx('ካፕሽን ወደ CapCut', 'Captions to CapCut'),
+      tx('ካፕሽኖቹ በCapCut ታይምላይን ላይ እንደሚታረም ጽሑፍ ይገባሉ — በ«' + sname + '» ስታይል',
+        'The captions go on your CapCut timeline as text you can edit — in the «' + sname + '» style'));
     const show = () => {
       k.out.textContent = '';
       const r = projectsFor(c.path);
@@ -586,15 +587,21 @@
         k.out.appendChild(res);
       });
     };
-    k.h.appendChild(btn('st-btn', tx('ፕሮጀክቶች', 'Projects'), tx('ይህን ቪዲዮ የያዙ የCapCut ፕሮጀክቶችዎ', 'Your CapCut projects that use this video'), show));
-    k.h.appendChild(btn('st-btn primary', '✨ ' + tx('አዲስ ፕሮጀክት', 'New project'), tx('አዲስ የCapCut ፕሮጀክት ከቪዲዮው እና ከካፕሽኖቹ ጋር', 'A new CapCut project with the video and the captions'), () => newProject(c.path, k.out)));
-    k.c.insertBefore(animPicker(), k.out);
+    const go = btn('st-btn primary st-ccgo', '✂️ ' + tx('ወደ CapCut ላክ', 'Send to CapCut'), '', () => k.run());
+    k.h.appendChild(go);
+    // the CapCut animation: a choice for later, not a step (folded)
+    const opt = el('details', 'st-ccopt');
+    opt.appendChild(el('summary', '', '⚙ ' + tx('አማራጮች', 'Options')));
+    opt.appendChild(animPicker());
+    k.c.appendChild(opt);
     // "Send to CapCut" (1.45): your projects with this video, else a new one
     k.run = () => {
+      go.style.display = 'none';
       const r = projectsFor(c.path);
       if (r.list && r.list.length) {
         show();
-        k.out.insertBefore(el('div', 'st-sub', tx('ይህ ቪዲዮ ያለበት ፕሮጀክት ይምረጡ — ወይም «✨ አዲስ ፕሮጀክት»።', 'Choose a project that uses this video — or «✨ New project».')), k.out.firstChild);
+        k.out.insertBefore(el('div', 'st-sub', tx('ይህ ቪዲዮ ያለበት የCapCut ፕሮጀክት ይምረጡ፦', 'Choose the CapCut project with this video:')), k.out.firstChild);
+        k.out.appendChild(btn('st-link', '＋ ' + tx('ወይም አዲስ የCapCut ፕሮጀክት', 'or a new CapCut project'), '', () => newProject(c.path, k.out)));
       } else newProject(c.path, k.out);
     };
     return k;

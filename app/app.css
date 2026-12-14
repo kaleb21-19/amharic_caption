@@ -1294,3 +1294,13 @@ html.amh-studio .whats-new .wn-list li { margin: 0 0 6px; }
 html.amh-studio #review .st-more .st-btn.primary { background: #1a2420; border-color: rgba(52,199,132,.5); color: var(--accent); }
 html.amh-studio #review .st-more .st-btn.primary:hover:not(:disabled) { background: var(--accent); color: #06110c; }
 html.amh-studio #review .st-expgo .st-queue { max-height: 150px; overflow-y: auto; margin: 0 0 8px; }
+
+/* 1.95.68 CapCut: captions first - one button, options folded, a clear result */
+.st-ccopt, .st-ccmore { margin-top: 8px; }
+.st-ccopt > summary, .st-ccmore > summary { cursor: pointer; color: var(--text-secondary); font-size: var(--font-s); list-style: none; padding: 4px 0; }
+.st-ccopt > summary:hover, .st-ccmore > summary:hover { color: var(--accent); }
+.st-ccopt > summary::before, .st-ccmore > summary::before { content: '▸ '; }
+.st-ccopt[open] > summary::before, .st-ccmore[open] > summary::before { content: '▾ '; }
+.st-ccopt .st-ccanim-pick { margin-top: 6px; }
+.st-ccdone { font-size: 15px; font-weight: 700; margin: 4px 0 2px; }
+.st-other-ways { display: block; margin: 14px auto 2px; }

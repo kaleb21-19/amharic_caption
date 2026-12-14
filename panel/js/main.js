@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.67';
+const APP_VERSION = '1.95.68';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -523,6 +523,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.68': {
+    banner: {
+      am: '✂ «ወደ CapCut ላክ» አሁን አንድ ነገር ብቻ ያሳያል፦ ካፕሽኖቹ ወደ CapCut ታይምላይንዎ። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '✂ “Send to CapCut” now shows one thing: your captions going onto your CapCut timeline, and your license stays the same.',
+    },
+    items: [
+      { am: '✂ «ወደ CapCut ላክ» የራሱ ንጹሕ ገጽ አለው — የቪዲዮ ምርጫዎች አይቀላቀሉም', en: '✂ “Send to CapCut” has its own clean screen — no video choices mixed in' },
+      { am: '1️⃣ አንድ ቁልፍ፦ «ወደ CapCut ላክ» — «ፕሮጀክቶች» እና «አዲስ ፕሮጀክት» አንድ ሆነዋል', en: '1️⃣ One button: “Send to CapCut” — “Projects” and “New project” became one' },
+      { am: '⚙ የCapCut እንቅስቃሴ ምርጫ ወደ «አማራጮች» ተሰብስቧል', en: '⚙ The CapCut animation choice moved under “Options”' },
+      { am: '✓ ውጤቱ ግልጽ ነው፦ «በCapCut ዝግጁ ነው — 91 ካፕሽኖች» እና የሚከፍቱት ፕሮጀክት ስም', en: '✓ A clear result: “Ready in CapCut — 91 captions” and the project to open' },
+    ],
+  },
   '1.95.67': {
     panel: true,
     banner: {
