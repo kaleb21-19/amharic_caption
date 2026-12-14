@@ -39,7 +39,10 @@ id = "49415337946e41168f0f2c8958ea3ede"
 [vars]
 AMH_GROUP_ID = "-1004403686687"
 # Support-group topic ids: topic names in the bot's group messages become links.
-AMH_GROUP_TOPICS = "discussion:164,windows:75,mac:80,payment:41"
+# 2026-12-14 (owner: "i dont want any topic just grop i post the user can descus
+# only"): the group is ONE plain chat, no topics. Empty = the welcome and the
+# answers say "write right here" instead of naming topics.
+AMH_GROUP_TOPICS = ""
 # 2026-12-14 (owner: "we only focus on Amharic caption"): the group is about
 # Amharic captions only. The editing-jobs feed is OFF: no jobs topic above and no
 # job channels below, so scanJobs, the Monday jobs digest and the welcome's jobs

@@ -2729,8 +2729,8 @@ async function handleMessage(msg, env) {
   if (['/support', '/support@amhariccaptionsbot'].includes(lower)) {
     await sendText(chatId,
       '💬 <b>ድጋፍ / Support</b>\n\n' +
-      'ጥያቄ ወይም ችግር ካለዎት በቴሌግራም ግሩፓችን <b>Discussion</b> ላይ ይጻፉ — በፍጥነት እንመልሳለን።\n' +
-      '<i>Questions or a problem? Write in the Discussion topic of our group — we answer fast.</i>\n\n' +
+      'ጥያቄ ወይም ችግር ካለዎት በቴሌግራም ግሩፓችን ይጻፉ — በፍጥነት እንመልሳለን።\n' +
+      '<i>Questions or a problem? Write in our group — we answer fast.</i>\n\n' +
       'የፈቃድ ወይም የክፍያ ጉዳይ ከሆነ በግል ያናግሩን።\n' +
       '<i>License or payment issue? Message us privately.</i>',
       [[{ text: '👥 ግሩፑን ይክፈቱ · Open the group', url: SUPPORT_INVITE }],
@@ -3010,8 +3010,8 @@ const JOIN_PROMPT_TEXT =
 
 const JOINED_TEXT =
   '✅ <b>እንኳን ወደ ግሩፑ በደህና መጡ!</b>\n' +
-  '<i>You are in. Ask your questions in the Discussion topic.</i>\n\n' +
-  'ጥያቄዎን በ<b>Discussion</b> ርዕስ ይጻፉ።';
+  '<i>You are in. Ask your questions right there in the group.</i>\n\n' +
+  'ጥያቄዎን እዚያው በግሩፑ ይጻፉ።';
 
 // Ask a buyer, once, to join the group — but only if we can positively confirm
 // they are not already in it. Returns true when a prompt was sent.
@@ -3032,11 +3032,15 @@ function groupWelcomeNew(names, chatId) {
   return (
     `👋 እንኳን ወደ <b>አማርኛ ካፕሽን ፕሮ</b> ግሩፕ በደህና መጡ${who}!\n` +
     '<i>Welcome to the Amharic Captions Pro group!</i>\n\n' +
-    `💬 ጥያቄ፣ ችግር ወይም ሀሳብ → ${t('discussion', 'Discussion')}\n` +
-    '<i>Questions, problems or ideas → Discussion (the only topic where members write).</i>\n' +
-    `🪟 ${t('windows', 'Windows guide')} · 🍎 ${t('mac', 'Mac guide')} · 💳 ${t('payment', 'Payment')}\n` +
-    (GROUP_TOPICS.jobs ? `💼 የኤዲቲንግ ስራዎች → ${t('jobs', 'Editing Jobs')}\n` : '') +
-    (Object.keys(GROUP_TOPICS).length ? '<i>Tap a name to open that topic.</i>\n\n' : '\n') +
+    (Object.keys(GROUP_TOPICS).length
+      ? `💬 ጥያቄ፣ ችግር ወይም ሀሳብ → ${t('discussion', 'Discussion')}\n` +
+        '<i>Questions, problems or ideas → Discussion (the only topic where members write).</i>\n' +
+        `🪟 ${t('windows', 'Windows guide')} · 🍎 ${t('mac', 'Mac guide')} · 💳 ${t('payment', 'Payment')}\n` +
+        (GROUP_TOPICS.jobs ? `💼 የኤዲቲንግ ስራዎች → ${t('jobs', 'Editing Jobs')}\n` : '') +
+        '<i>Tap a name to open that topic.</i>\n\n'
+      // 2026-12-14: one plain group, about Amharic captions only
+      : '💬 ስለ አማርኛ ካፕሽን ጥያቄ፣ ችግር ወይም ሀሳብ ካለዎት እዚሁ ይጻፉ።\n' +
+        '<i>Questions, problems or ideas about Amharic captions: write right here.</i>\n\n') +
     '⚠️ ክፍያ በ @AmharicCaptionsBot ብቻ — Key ወይም Machine ID በግሩፑ አይለጥፉ።\n' +
     '<i>Pay only through @AmharicCaptionsBot. Never post your key or Machine ID here.</i>'
   );
@@ -3055,7 +3059,9 @@ const GROUP_FAQ = {
   install: (chatId) => '📲 <b>①</b> ያውርዱ · <i>download</i>  <b>②</b> Premiere / After Effects ይዝጉ፣ <b>Install</b> ን ያስኪዱ · <i>close them, run Install</i>\n' +
     '<b>③</b> Premiere ይክፈቱ → <b>Window → Extensions → Amharic Captions Pro</b>\n' +
     '✂️ CapCut / DaVinci፦ ዴስክቶፕ ላይ <b>Amharic Captions Studio</b> ን ይክፈቱ · <i>open Amharic Captions Studio on your desktop</i>\n\n' +
-    `🪟 / 🍎 ሙሉ መመሪያ፦ ${topicRef(chatId, 'windows', 'Window guide')} · ${topicRef(chatId, 'mac', 'Macos guide')} <i>(full steps in the guide topics)</i>`,
+    (GROUP_TOPICS.windows || GROUP_TOPICS.mac
+      ? `🪟 / 🍎 ሙሉ መመሪያ፦ ${topicRef(chatId, 'windows', 'Windows guide')} · ${topicRef(chatId, 'mac', 'Mac guide')} <i>(full steps in the guide topics)</i>`
+      : ''),
 };
 const GROUP_FAQ_KB = {
   price: () => [[OPEN_BOT_BTN]],

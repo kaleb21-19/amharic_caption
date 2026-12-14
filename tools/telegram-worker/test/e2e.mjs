@@ -3155,7 +3155,9 @@ console.log('\n:: support group — quiet helper');
   assert.deepEqual(dels(n), [join1.message.message_id], 'join line removed');
   const w1 = sends(n);
   assert.equal(w1.length, 1);
-  assert.ok(w1[0].body.text.includes('Hana') && w1[0].body.text.includes('Discussion') && w1[0].body.text.includes('@AmharicCaptionsBot'));
+  assert.ok(w1[0].body.text.includes('Hana') && w1[0].body.text.includes('write right here') && w1[0].body.text.includes('@AmharicCaptionsBot'));
+  // 2026-12-14: a plain group (no topics) - the welcome names no topic
+  assert.ok(!/Discussion|topic|Window guide|Macos guide/i.test(w1[0].body.text), 'no topic names in a plain group: ' + w1[0].body.text);
   assert.ok(!/\d{10,}/.test(w1[0].body.text), 'no bank account numbers in the group');
   const w1id = w1[0].id;
   n = OUTBOUND.length;
