@@ -452,10 +452,15 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-# Intel Mac — cross-stages the x86_64 runtime from the arm64 macOS runner.
+# Intel Mac — built natively on GitHub's Intel macOS runner (the same
+# macos-15-intel the mac-smoke job already uses). On the arm64 runner it was
+# cancelled 5 runs in a row (2026-12-14..16): "The job was not acquired by
+# Runner of type hosted" during GitHub's macOS arm64 capacity shortage, which
+# held back the whole 1.95.66-1.95.68 release. AMH_TARGET still picks the
+# target, so prepare_python.sh/build.sh do not depend on the host chip.
   build-x64:
     needs: model
-    runs-on: macos-15
+    runs-on: macos-15-intel
     env:
       AMH_TARGET: mac-x64
     steps:
