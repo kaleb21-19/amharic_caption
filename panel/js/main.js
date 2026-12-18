@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.68';
+const APP_VERSION = '1.95.69';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -523,6 +523,17 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.69': {
+    banner: {
+      am: '✂ በCapCut የአማርኛ ካፕሽኖች ከእንግዲህ በቃል መሐል አይሰበሩም — መስመሩ ሁልጊዜ በክፍተት ላይ ይቀየራል። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '✂ Amharic captions in CapCut no longer break in the middle of a word — lines always change at a space, and your license stays the same.',
+    },
+    items: [
+      { am: '✂ «ወደ CapCut ላክ»፦ ረጅም ካፕሽን በቃላት መካከል በእኩል መስመሮች ይከፈላል', en: '✂ “Send to CapCut”: a long caption is split into even lines between words' },
+      { am: '🔤 የመስመሩ ርዝመት በመረጡት ፊደልና መጠን ይለካል', en: '🔤 The line length follows the font and size you chose' },
+      { am: '⬛ ሳጥን ያላቸው ስታይሎች በCapCut ሳጥናቸውን ይዘው ይገባሉ', en: '⬛ Styles with a box keep their box in CapCut' },
+    ],
+  },
   '1.95.68': {
     banner: {
       am: '✂ «ወደ CapCut ላክ» አሁን አንድ ነገር ብቻ ያሳያል፦ ካፕሽኖቹ ወደ CapCut ታይምላይንዎ። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
