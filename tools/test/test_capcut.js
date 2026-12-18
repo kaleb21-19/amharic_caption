@@ -151,7 +151,9 @@ test('overlapping captions are joined: no words, highlights or word times are lo
   const sg = built.track.segments[0];
   assert.deepStrictEqual([sg.target_timerange.start, sg.target_timerange.duration], [7e6, 3e6], 'the caption covers both cues');
   const mat = built.texts[0], c = JSON.parse(mat.content);
-  assert.strictEqual(c.text, 'ሰላም ለሁላችሁ እንኳን ደህና', 'every word survived');
+  // 1.95.69: the joined caption is too wide for one line, so it is broken at a space
+  assert.strictEqual(c.text.replace(/\n/g, ' '), 'ሰላም ለሁላችሁ እንኳን ደህና', 'every word survived');
+  assert.ok(c.text.split('\n').every((l) => C.textEm(l, look.em) <= look.room), 'the joined caption is re-fitted to the line');
   assert.strictEqual(mat.base_content, mat.content, 'the saved original stays in step');
   const at = c.text.indexOf('እንኳን');
   assert.ok(c.styles.some((s) => s.range[0] === at && s.range[1] === at + 'እንኳን'.length), 'the second caption\'s highlight moved with its text');
@@ -439,5 +441,78 @@ test('1.95.50 titles go to CapCut as editable text: the MP4\'s words, place, siz
   assert.ok(mat(sc).check_flag & 16 && mat(sc).background_color === '#FFD60A', 'the box is on (CapCut 9.6 needs bit 16)');
   assert.ok(/(\d+) titles? \(as text you can edit\)/.test(E.sendNote(plan, st, false).came), 'the note says the titles came');
   assert.ok(/titles/.test(E.sendNote(plan, st, false, () => ({})).left), 'DaVinci: titles stay in the MP4 (said)');
+});
+// 1.95.69: CapCut wraps Amharic letter by letter ("ሶስት ል / ጆች" in the owner's
+// live test), so every caption reaches CapCut already broken at spaces
+test('1.95.69: long Amharic captions are broken at spaces, no line wider than CapCut\'s room', () => {
+  const sample = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'app', 'sample', 'amharic_sample.json'), 'utf8')).cues;
+  const NOTO = 'C:/Users/me/AppData/Local/Microsoft/Windows/Fonts/NotoSansEthiopic-Bold.ttf';
+  // the live test: «ደማቅ» on the 720x1280 sample = size 23 on 9:16; CapCut broke after 7.75 em, before 7.98 em
+  const bold = C.lookFor('bold', {}, NOTO, true, undefined, 1280 / 720);
+  assert.strictEqual(bold.fontSize, 23);
+  assert.ok(bold.room > 7 && bold.room < 7.75, 'the room is just inside what CapCut showed: ' + bold.room);
+  assert.ok(C.textEm('አንድ አባት ሶስት ል', bold.em) > 7.2 && C.textEm('አንድ አባት ሶስት ልጆ', bold.em) > 7.9, 'letter widths match what CapCut drew');
+  const long = 'አላሾፈም፣ እውነቱን ነው፤ እኔ ፈላስፋ አይደለሁም። ነገር ግን ጣፋጭ ትወድ ነበር፤ በአራተኛውም ቀን ይህንኑ አደረገ። መንገዱ ግን አልጋ በአልጋ አልነበረም።';
+  const fonts = [NOTO, 'C:/f/Menbere-Bold.ttf', 'C:/f/yebse.ttf', 'C:/f/NotoSerifEthiopic-Black.ttf', 'C:/f/my-own-font.ttf', ''];
+  const styles = ['bold', 'word', 'pop', 'karaoke', 'cinema'];
+  const shapes = [[true, 16 / 9], [false, 9 / 16], [true, 1], [true, 5 / 4]];
+  let broken = 0;
+  fonts.forEach((fp) => styles.forEach((st) => shapes.forEach(([portrait, hw]) => [1, 2].forEach((lines) => {
+    const lk = C.lookFor(st, { lines, size: st === 'word' ? 'xl' : 1 }, fp, portrait, undefined, hw);
+    sample.map((c) => c.text).concat([long]).forEach((raw) => {
+      const t = C.styledText(raw, lk).text;
+      const out = C.fitLines(t, lk);
+      const where = st + ' ' + (fp || 'default') + ' ' + hw.toFixed(2) + ' lines=' + lines + ': ' + JSON.stringify(out);
+      assert.strictEqual(out.length, t.length, 'one character for one: ' + where);
+      for (let i = 0; i < t.length; i++) if (out[i] !== t[i]) assert.ok(t[i] === ' ' && out[i] === '\n', 'a break only where a space was: ' + where);
+      const ls = out.split('\n');
+      ls.forEach((l) => assert.ok(C.textEm(l, lk.em) <= lk.room || !/ /.test(l), 'no line wider than the room: ' + where));
+      ls.forEach((l) => assert.ok(l.length && l[0] !== ' ' && l[l.length - 1] !== ' ', 'no empty or padded line: ' + where));
+      if (lines === 2 && / /.test(t)) assert.ok(ls.length >= 2, 'the 2-line option still gives two lines: ' + where);
+      if (lines === 1 && C.textEm(t, lk.em) <= lk.room) assert.strictEqual(out, t, 'a caption that fits stays on one line: ' + where);
+      if (ls.length > 1) broken++;
+    });
+  }))));
+  assert.ok(broken > 100, 'long captions really were broken (' + broken + ')');
+  // the owner's three captions, no longer cut inside a word
+  const got = sample.map((c) => C.fitLines(C.styledText(c.text, bold).text, bold));
+  assert.ok(got.every((x) => x.split('\n').every((l) => C.textEm(l, bold.em) <= 7.75)), 'every line fits CapCut\'s measured 7.75 em: ' + JSON.stringify(got));
+  assert.deepStrictEqual(got[0].split('\n'), ['አንድ አባት ሶስት', 'ልጆች ነበሩት።']);
+  assert.ok(!/ል\nጆ|ይ\nህ|አይ\nደ/.test(got.join('|')), 'no word cut in two');
+  // balanced: the lines of one caption are close in width
+  const two = got[3].split('\n').map((l) => C.textEm(l, bold.em));
+  assert.ok(Math.abs(two[0] - two[1]) < 2, 'balanced lines: ' + got[3]);
+  // a single word wider than the room stays whole
+  assert.strictEqual(C.fitLines('ሀሀሀሀሀሀሀሀሀሀሀሀሀሀሀሀ', bold), 'ሀሀሀሀሀሀሀሀሀሀሀሀሀሀሀሀ');
+});
+
+test('1.95.69: the breaks reach CapCut, the ★ ranges stay on their words, the outline / box flags are on', () => {
+  const NOTO = 'C:/Fonts/NotoSansEthiopic-Bold.ttf';
+  const lk = C.lookFor('bold', {}, NOTO, true, undefined, 16 / 9);
+  const p = project();
+  const built = C.buildTrackAll(p, [{ video: 'C:/Users/me/Videos/talk.mp4', cues: [
+    { start: 12, end: 15, text: 'አላሾፈም፣ እውነቱን ነው፤ እኔ *ፈላስፋ* አይደለሁም 5,000 ብር' },
+  ] }], lk, { rand });
+  const mat = built.texts[0], c = JSON.parse(mat.content);
+  assert.ok(/\n/.test(c.text), 'broken into lines: ' + JSON.stringify(c.text));
+  assert.ok(c.text.split('\n').every((l) => C.textEm(l, lk.em) <= lk.room));
+  ['ፈላስፋ', '5,000', 'ብር'].forEach((w) => {
+    const at = c.text.indexOf(w);
+    assert.ok(c.styles.some((s) => s.range[0] === at && s.range[1] === at + w.length && s.fill.content.solid.color.join() === C.rgb(lk.highlight).join()), w + ' keeps its highlight');
+  });
+  assert.ok(c.styles.every((s) => s.bold && s.strokes && s.strokes.length), 'bold + the black outline on every range');
+  assert.strictEqual(mat.check_flag & 8, 8, 'the outline bit is on');
+  assert.strictEqual(mat.check_flag & 16, 0, 'no box');
+  const boxed = C.buildTrack(project(), 'C:/Users/me/Videos/talk.mp4', [{ start: 12, end: 14, text: 'ሰላም' }], C.lookFor('karaoke', { box: true }, NOTO, true)).texts[0];
+  assert.strictEqual(boxed.check_flag & 24, 16, 'a box style: the box bit, no outline');
+  // sending again: our own line breaks are not "the editor changed this caption"
+  const d = C.addTrack(project(), built);
+  const sent = C.sentMap(d);
+  const id = Object.keys(sent)[0];
+  sent[id] = sent[id].replace(/\n/g, ' ');           // sent by 1.95.68 (one line); CapCut kept it
+  const m = d.materials.texts.find((x) => x.id === mat.id);
+  assert.strictEqual(C.userEdits(d, sent).length, 0, 'only line breaks differ: no edit');
+  m.content = m.content.replace('ፈላስፋ', 'ፈላስፋዎች');
+  assert.strictEqual(C.userEdits(d, sent).length, 1, 'a real word change is still kept');
 });
 console.log('ALL PASS  (' + passed + ' tests)');

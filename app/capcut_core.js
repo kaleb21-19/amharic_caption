@@ -149,6 +149,8 @@
       color: o.text || '#FFFFFF', highlight: o.color || STYLE_HL[style] || '#FFE500',
       stroke: o.box ? '' : '#000000', strokeWidth: 0.08, box: !!o.box, bold: true,
       popNumbers: o.emph !== 'off', y: Math.round((1 - 2 * centre) * 1000) / 1000, lines: Number(o.lines) === 2 ? 2 : 1,
+      room: lineRoom(ccSize(style, portrait, k, hw), hw > 0 ? hw : (portrait ? 16 / 9 : 9 / 16), fitOf(fontPath)),
+      em: fontEm(fontPath),
     };
   }
   // two balanced lines (1.50): the space nearest the middle becomes a line
@@ -160,6 +162,94 @@
       if (t[i] === ' ' && (best < 0 || Math.abs(t.length - 1 - 2 * i) < Math.abs(t.length - 1 - 2 * best))) best = i;
     }
     return best < 0 ? t : t.slice(0, best) + '\n' + t.slice(best + 1);
+  }
+  // 1.95.69: CapCut wraps Amharic LETTER by letter ("ሶስት ል / ጆች"), so the
+  // Studio breaks every caption itself, at spaces, before CapCut has to.
+  // How much fits on one line, in em (letter widths of the font):
+  // line_max_width (0.82 of the frame) x LINE_K / size. LINE_K = CapCut's
+  // size per em / frame width (ccTitleSize, measured in CapCut 9.6) - the
+  // owner's live test agrees: Noto Sans Ethiopic Bold at 23 on 9:16 broke
+  // its lines after 7.75 em and before 7.98 em (217 x 0.82 / 23 = 7.74).
+  // fit keeps a margin: 0.97 for Noto Sans Ethiopic Bold (its own letter
+  // widths, below), 0.88 for other fonts (measured through Noto's letters).
+  const LINE_MAX = 0.82;
+  function lineRoom(size, hw, fit) {
+    if (!(size > 0)) return 0;
+    const k = hw > 1.2 ? 217 : hw < 1 / 1.2 ? 228 : 215;
+    return Math.round((fit || 0.88) * LINE_MAX * k / size * 100) / 100;
+  }
+  // Each letter's width in em: NotoSansEthiopic-Bold (the Studio's sans,
+  // fontTools, from the font file), U+1200-U+137F in steps of 0.025 em.
+  // A letter's width differs by up to 30 % from the average (ጣፋጭ vs ነገር).
+  const B64 = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz-_';
+  const ETH_W = 'QUNNPUYcQTWQYTcUWccWfWWcgmgeieeeafaadeaaMPORPMRRQUVQXQQSQVVQXRQSSSSRSSSSYSdSSdSSSSSSSVRSXSdSSdSSQUUQXVQSQVVPXTPSPPPQQPPPQQQQQUSPNSSOUPWWZSXRUXSSIMMMMOSPOUTOSPTPOTUOXQOTRVVRZRRUfSbTYbSSYccYfYXSmSiafhSSWbUUUcUbNTSOVNNSOTTOWTORZZZZbaZZLMRMTUSWPbbWWVTVPbbWWUTVPbbVYTTaPUTPWVPQbSZPWaSSPUTPXWRUhllhpihklmlmunmlPVWOWTPUPVWOWSPUNTMLONNRRRUSYRUSPPPQQPQPQjUSS000WBMGGGOBSNNNNNNNQNLQPQNQPWNNUSSS';
+  // each font: [its Amharic letters' average width, its space] in em (letters
+  // weighted by how often Amharic uses them); a letter = its Noto width x
+  // the font's average / Noto's. Fonts other than Noto Sans keep a wider
+  // margin (their letters follow Noto's within about 10 %).
+  const FONT_EM = { 'notosansethiopic-bold.ttf': [0.715, 0.26], 'notosansethiopic-regular.ttf': [0.662, 0.26],
+    'notosansethiopic-light.ttf': [0.648, 0.26], 'notosansethiopic-medium.ttf': [0.678, 0.26], 'notosansethiopic-black.ttf': [0.752, 0.26],
+    'notosansethiopic-condensedbold.ttf': [0.598, 0.179], 'notosansethiopic-condensedblack.ttf': [0.624, 0.176],
+    'notoserifethiopic-bold.ttf': [0.752, 0.26], 'notoserifethiopic-regular.ttf': [0.693, 0.26], 'notoserifethiopic-light.ttf': [0.661, 0.26],
+    'notoserifethiopic-medium.ttf': [0.709, 0.26], 'notoserifethiopic-black.ttf': [0.794, 0.26], 'notoserifethiopic-condensedbold.ttf': [0.633, 0.227],
+    'menbere-bold.ttf': [0.861, 0.275], 'menbere-regular.ttf': [0.82, 0.275], 'menbere-thin.ttf': [0.783, 0.275], 'menbere-light.ttf': [0.808, 0.275],
+    'menbere-medium.ttf': [0.834, 0.275], 'abyssinicasil-regular.ttf': [0.682, 0.45], 'yebse.ttf': [0.66, 0.399], 'washrab.ttf': [0.691, 0.272],
+    'agbalumo-regular.ttf': [0.771, 0.18], 'tint.ttf': [0.756, 0.289], 'fantuwua.ttf': [0.643, 0.272], 'jiret.ttf': [0.565, 0.28],
+    'hiburmono-regular.ttf': [0.6, 0.6], 'yigezubisratgothic.ttf': [0.612, 0.279] };
+  const EM_OTHER = [0.8, 0.3];             // the editor's own font: a wide guess, so it breaks early rather than inside a word
+  const fitOf = (fontPath) => (!fontPath || /(^|[\\/])notosansethiopic-bold\.ttf$/i.test(fontPath) ? 0.97 : 0.88);
+  function fontEm(fontPath) {
+    return FONT_EM[String(fontPath || '').split(/[\\/]/).pop().toLowerCase()] || (fontPath ? EM_OTHER : FONT_EM['notosansethiopic-bold.ttf']);
+  }
+  function textEm(s, em) {
+    const k = em[0] / FONT_EM['notosansethiopic-bold.ttf'][0];
+    let w = 0;
+    for (const ch of String(s || '')) {
+      const c = ch.charCodeAt(0);
+      w += ch === ' ' ? em[1] : c >= 0x1200 && c < 0x1380 ? B64.indexOf(ETH_W[c - 0x1200]) * 0.025 * k : c > 32 && c < 127 ? 0.6 : 0.75 * k;
+    }
+    return w;
+  }
+  // the caption on as few balanced lines as fit look.room (look.lines = 2:
+  // never fewer than two): spaces become line breaks - one character for
+  // one, so every ★ range stays where it is. A single word wider than the
+  // room stays whole on its own line.
+  function fitLines(text, look) {
+    const t = String(text || '').replace(/\n/g, ' ');
+    const two = look && look.lines === 2;
+    const room = look && look.room, em = (look && look.em) || FONT_EM['notosansethiopic-bold.ttf'];
+    if (!(room > 0)) return two ? twoLines(t) : t;
+    if (!two && textEm(t, em) <= room) return t;
+    if (two) { const tl = twoLines(t); if (tl.split('\n').every((l) => textEm(l, em) <= room)) return tl; }
+    const words = t.split(' ');
+    const ws = words.map((w) => textEm(w, em));
+    const span = (a, b) => { let x = em[1] * (b - a - 1); for (let i = a; i < b; i++) x += ws[i]; return x; };
+    const W = words.length;
+    let pick = null;
+    for (let n = two ? 2 : 1; n <= W; n++) {
+      // best[k][j]: the smallest widest line for the first j words on k lines
+      const best = [], from = [];
+      for (let k = 0; k <= n; k++) { best.push(new Array(W + 1).fill(Infinity)); from.push(new Array(W + 1).fill(-1)); }
+      best[0][0] = 0;
+      for (let k = 1; k <= n; k++) {
+        for (let j = k; j <= W; j++) {
+          for (let i = k - 1; i < j; i++) {
+            if (best[k - 1][i] === Infinity) continue;
+            const v = Math.max(best[k - 1][i], span(i, j));
+            if (v < best[k][j] - 1e-9) { best[k][j] = v; from[k][j] = i; }
+          }
+        }
+      }
+      const cuts = [];
+      for (let k = n, j = W; k > 0; k--) { const i = from[k][j]; if (i > 0) cuts.push(i); j = i; }
+      pick = cuts;
+      if (best[n][W] <= room) break;
+    }
+    const out = t.split('');
+    let at = 0;
+    const starts = words.map((w) => { const a = at; at += w.length + 1; return a; });
+    (pick || []).forEach((i) => { out[starts[i] - 1] = '\n'; });
+    return out.join('');
   }
 
   // CapCut's own text animations (1.51), put on every caption by the Studio:
@@ -193,7 +283,7 @@
     (cues || []).forEach((c) => {
       const t = styledText(c.text, look);
       if (!t.text) return;
-      if (look.lines === 2) t.text = twoLines(t.text);
+      t.text = fitLines(t.text, look);
       const place = placeCue(pl, Number(c.start), Number(c.end));
       if (!place || place.end - place.start < 0.05) { skipped++; return; }
       const mat = clone(TEMPLATE.text), seg = clone(TEMPLATE.segment), an = clone(TEMPLATE.animation);
@@ -207,6 +297,11 @@
       mat.border_color = look.stroke || '';
       mat.border_width = look.stroke ? look.strokeWidth : 0;
       if (look.box) { mat.background_style = 1; mat.background_color = '#000000'; mat.background_alpha = 0.6; mat.background_round_radius = 0.2; }
+      // 1.95.69: CapCut draws a box only when bit 16 is on (the titles found
+      // that in 1.95.50); 8 = the outline, as CapCut marks it. Checked in
+      // CapCut 9.6: the outline itself comes from the styles' strokes (a
+      // caption with 7 drew it too), so before this a box style lost its box.
+      mat.check_flag = 7 | (look.stroke ? 8 : 0) | (look.box ? 16 : 0);
       seg.material_id = mat.id;
       seg.extra_material_refs = [an.id];
       seg.target_timerange = { start: Math.round(place.start * US), duration: Math.round((place.end - place.start) * US) };
@@ -223,14 +318,14 @@
   // time. Shortening the earlier segment cut its last words off; join the two
   // into ONE caption instead - all the text, both highlight ranges and both
   // word timings stay (a later one that starts inside an earlier one).
-  function joinOverlap(prev, x) {
+  function joinOverlap(prev, x, look) {
     const p = prev.sg.target_timerange, q = x.sg.target_timerange;
     const pEnd = p.start + p.duration, qEnd = q.start + q.duration;
     const at = Math.max(0, q.start - p.start) / 1000;   // µs -> ms
     try {
       const a = JSON.parse(prev.text.content), b = JSON.parse(x.text.content);
       const split = a.text.length + 1;
-      a.text += ' ' + b.text;
+      a.text = fitLines(a.text + ' ' + b.text, look);
       (b.styles || []).forEach((s) => { if (Array.isArray(s.range)) s.range = [s.range[0] + split, s.range[1] + split]; });
       a.styles = (a.styles || []).concat(b.styles || []);
       const content = JSON.stringify(a);
@@ -260,7 +355,7 @@
       const prev = kept[kept.length - 1];
       if (prev) {
         const pEnd = prev.sg.target_timerange.start + prev.sg.target_timerange.duration;
-        if (x.sg.target_timerange.start < pEnd) { joinOverlap(prev, x); return; }
+        if (x.sg.target_timerange.start < pEnd) { joinOverlap(prev, x, look); return; }
       }
       kept.push(x);
     });
@@ -362,7 +457,7 @@
       const m = texts.find((x) => x.id === sg.material_id);
       if (!m) return;
       const now = textOf(m);
-      if (now === sent[sg.id]) return;
+      if (now === sent[sg.id] || now.replace(/\s+/g, ' ') === String(sent[sg.id]).replace(/\s+/g, ' ')) return;
       const r = sg.target_timerange || {};
       out.push({ start: r.start || 0, end: (r.start || 0) + (r.duration || 0), text: now, was: sent[sg.id], mat: clone(m) });
     }));
@@ -736,7 +831,7 @@
     for (let i = 2; ; i++) { const n = clean + ' (' + i + ')'; if (low.indexOf(n.toLowerCase()) < 0) return n; }
   }
 
-  const api = { editDraft, ccTitleSize, titleTrack, TITLES_NAME, clipPlace, ccSize, STYLE_SIZE, CC_ANIMS, ccAnimEntry, twoLines, newDraft, freeName, TEMPLATE, NAME, uuid, rgb, placements, placeCue, styledText, contentOf, lookFor, buildTrack, buildTrackAll, videosOf, addTrack, chosenAnims, spreadAnims, fitAnims, sentMap, userEdits, keepEdits, wordPairs, textOf, expectedSent, removeOurs, ourTracks, summary, normPath };
+  const api = { editDraft, ccTitleSize, titleTrack, TITLES_NAME, clipPlace, ccSize, STYLE_SIZE, CC_ANIMS, ccAnimEntry, twoLines, fitLines, lineRoom, fontEm, textEm, FONT_EM, newDraft, freeName, TEMPLATE, NAME, uuid, rgb, placements, placeCue, styledText, contentOf, lookFor, buildTrack, buildTrackAll, videosOf, addTrack, chosenAnims, spreadAnims, fitAnims, sentMap, userEdits, keepEdits, wordPairs, textOf, expectedSent, removeOurs, ourTracks, summary, normPath };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AmhCapCut = api;
 })(typeof window !== 'undefined' ? window : this);
