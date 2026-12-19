@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.69';
+const APP_VERSION = '1.95.70';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -523,6 +523,18 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.70': {
+    banner: {
+      am: '⚡ ካፕሽኖች DaVinci Resolve ታይምላይን ላይ በሰከንዶች ይገባሉ — ከእንግዲህ ደቂቃ መጠበቅ የለም። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '⚡ Captions now land on your DaVinci Resolve timeline in seconds, not minutes, and your license stays the same.',
+    },
+    items: [
+      { am: '⚡ «ወደ DaVinci ላክ»፦ 60 ካፕሽኖች ከ66 ሰከንድ ወደ 6 ሰከንድ ገደማ (DaVinci 21.1.1 እና ከዚያ በላይ)', en: '⚡ “Send to DaVinci”: 60 captions went from 66 seconds to about 6 (DaVinci 21.1.1 and newer)' },
+      { am: '🔢 ቁጥሮችና የእንግሊዝኛ ፊደላት (2026፣ ABC፣ %) በDaVinci ካፕሽኖች ላይ ከእንግዲህ ባዶ ሳጥን አይሆኑም', en: '🔢 Numbers and English letters (2026, ABC, %) no longer show as empty boxes in DaVinci captions' },
+      { am: '🔤 የWashRa ፎንት ካፕሽኖች DaVinci ላይ ይታያሉ', en: '🔤 Captions in the WashRa font now show in DaVinci' },
+      { am: '✏ እያንዳንዱ ካፕሽን እንደቀድሞው DaVinci ውስጥ የሚስተካከል Text+ ነው', en: '✏ Every caption is still its own Text+ you can edit in DaVinci' },
+    ],
+  },
   '1.95.69': {
     banner: {
       am: '✂ በCapCut የአማርኛ ካፕሽኖች ከእንግዲህ በቃል መሐል አይሰበሩም — መስመሩ ሁልጊዜ በክፍተት ላይ ይቀየራል። ፈቃድዎ እንደቀድሞው ይቀጥላል።',

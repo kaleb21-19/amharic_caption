@@ -314,7 +314,7 @@ check(all(n in shipped for n in ("OFL.txt", "OFL-Menbere.txt", "OFL-NotoSerifEth
       "every font's license is shipped")
 _m = A._metrics()
 check(all(("%s|1" % fam) in _m and ("%s|0" % fam) in _m for fam in A.FONTS.values()), "every font has letter widths (Glide / Spotlight / Bounce)")
-check(all(f in shipped for f, _ in A.FONT_INSTALL) and len(A.FONT_INSTALL) == 33, "Install fonts: every shipped file, under its own name")
+check(all(f in shipped for f, _ in A.FONT_INSTALL) and len(A.FONT_INSTALL) == 34, "Install fonts: every shipped file, under its own name")
 
 # Install fonts on this PC (1.28.0): into a test folder (and a test registry key on Windows), never the real ones
 _fd = tempfile.mkdtemp()
@@ -324,9 +324,9 @@ os.environ["AMH_FONT_REG_KEY"] = r"Software\AmharicCaptionsTest\Fonts"
 try:
     _r1 = A.install_fonts(os.path.join(REPO, "tools", "fonts"))
     _r2 = A.install_fonts(os.path.join(REPO, "tools", "fonts"))
-    check(len(_r1["installed"]) == 33 and not _r1["failed"] and sorted(os.listdir(_fd)) == sorted(f for f, _ in A.FONT_INSTALL),
-          "install: all 33 font files copied (%s)" % (_r1["failed"],))
-    check(len(_r2["already"]) == 33 and not _r2["installed"], "install again: nothing copied twice")
+    check(len(_r1["installed"]) == 34 and not _r1["failed"] and sorted(os.listdir(_fd)) == sorted(f for f, _ in A.FONT_INSTALL),
+          "install: all 34 font files copied (%s)" % (_r1["failed"],))
+    check(len(_r2["already"]) == 34 and not _r2["installed"], "install again: nothing copied twice")
     if sys.platform == "win32":
         import winreg
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\AmharicCaptionsTest\Fonts") as k:

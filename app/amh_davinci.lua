@@ -1,4 +1,4 @@
--- Amharic Captions for DaVinci Resolve (Workspace > Scripts > Amharic Captions), 1.57.0.
+-- Amharic Captions for DaVinci Resolve (Workspace > Scripts > Amharic Captions), 1.95.70.
 -- Installed by Amharic Captions Studio, which writes the captions to DATA.
 --
 -- Puts the captions, styled, as Text+ titles over the CURRENT timeline:
@@ -13,8 +13,13 @@
 -- 1.95.48: with a Studio edit the EDIT comes in first - its own timeline (an
 -- FCPXML the Studio wrote: frame, cuts, speeds, face-follow, zooms) - and the
 -- captions go at the edit's own seconds (sped-up parts too).
+-- 1.95.70: those captions come in as ONE ready timeline file the Studio wrote
+-- (60 in 0.6 s instead of 66 s: every playhead move costs DaVinci ~0.34 s).
+-- Making them one by one stays for DaVinci before 21.1.1, for a timeline re-cut
+-- in DaVinci, and for when the file is refused.
 local DATA = nil   -- set by the Studio on install: the captions file
 
+local OLDFONT = "Noto Sans Ethiopic"      -- before 1.95.70: no digits, no Latin letters
 local R = resolve or (Resolve and Resolve()) or (bmd and bmd.scriptapp and bmd.scriptapp("Resolve"))
 local FU = fusion or fu or app
 local D = nil
@@ -74,6 +79,19 @@ end
 local proj = R:GetProjectManager():GetCurrentProject()
 if not proj then say({ tx("መጀመሪያ በDaVinci ውስጥ አንድ Project ይክፈቱ (ወይም New Project)።", "First open a project in DaVinci (or New Project).") }); return end
 local mp = proj:GetMediaPool()
+
+-- 1.95.70: a font put on this computer while DaVinci is open is not in its list
+-- until it looks again (measured: then it draws at once, no restart). Still not
+-- there -> the old font, so the Amharic never turns into boxes.
+local oldFont = false
+pcall(function()
+  local fm, want = FU.FontManager, D.look and D.look.font
+  local function has(f) local l = fm:GetFontList(); return l and l[f] ~= nil end
+  if want and not has(want) then
+    fm:ScanDir()
+    if not has(want) and has(OLDFONT) then D.look.font = OLDFONT; D.look.style = "Bold"; oldFont = true end
+  end
+end)
 
 -- ── 1.95.48: the Studio edit. Its timeline is used when it is in the project
 -- (else imported); one the editor has re-cut since is captioned piece by
@@ -331,7 +349,7 @@ end
 local function style(tool, text)
   local t, n = wrap(text)
   tool:SetInput("StyledText", t)
-  tool:SetInput("Font", L.font or "Noto Sans Ethiopic")
+  tool:SetInput("Font", L.font or OLDFONT)
   tool:SetInput("Style", L.style or "Bold")
   tool:SetInput("Size", size)
   local c = L.color or { 1, 1, 1 }
@@ -348,13 +366,47 @@ local function style(tool, text)
   end
 end
 
--- ── 1) the captions timeline: a copy of yours, emptied (same size/fps/start)
+-- ── 1) the captions timeline: the Studio's ready file, else a copy of yours,
+-- emptied (same size/fps/start), and the captions made one by one
 local function stamp() return tostring(math.random(100, 999)) end
 local name = "Amharic Captions - " .. tl:GetName()
 for i = 1, proj:GetTimelineCount() do
   if proj:GetTimelineByIndex(i):GetName() == name then name = name .. " " .. stamp() break end
 end
-local ct = tl:DuplicateTimeline(name)
+local made, ct = 0, nil
+if editTl and E.drt and W == E.w and H == E.h and math.abs(fps - E.fps) < 0.01 then
+  -- 21.1.1 and newer only: the file is that version's, and a DaVinci that
+  -- cannot read it stops with an "Unable to Import Project" box (measured)
+  local v21 = false
+  pcall(function()
+    local v = R:GetVersion()
+    v21 = (tonumber(v[1]) or 0) * 10000 + (tonumber(v[2]) or 0) * 100 + (tonumber(v[3]) or 0) >= 210101
+  end)
+  local ok4, t4 = false, nil
+  if v21 then ok4, t4 = pcall(function() return mp:ImportTimelineFromFile(E.drt, { timelineName = name }) end) end
+  if ok4 and t4 then
+    -- DaVinci names it after the file: our own name back (an older captions
+    -- track is known by it)
+    pcall(function() if t4:GetName() ~= name then t4:SetName(name) end end)
+    made = #(t4:GetItemListInTrack("video", 1) or {})
+    local same4 = tonumber(t4:GetSetting("timelineResolutionWidth")) == W and tonumber(t4:GetSetting("timelineResolutionHeight")) == H
+      and math.abs((tonumber(t4:GetSetting("timelineFrameRate")) or 0) - fps) < 0.01
+    if made == E.drtN and same4 then
+      ct = t4
+      if oldFont then
+        for _, it in ipairs(t4:GetItemListInTrack("video", 1)) do
+          pcall(function() local x = it:GetFusionCompByIndex(1):FindToolByID("TextPlus"); x:SetInput("Font", L.font); x:SetInput("Style", L.style) end)
+        end
+      end
+    else                                     -- not whole: ours only, taken away again
+      made = 0
+      proj:SetCurrentTimeline(tl)
+      pcall(function() mp:DeleteTimelines({ t4 }) end)
+    end
+  end
+end
+if not ct then
+ct = tl:DuplicateTimeline(name)
 if not ct then say({ tx("የካፕሽን Timeline መስራት አልተቻለም።", "Could not make the captions timeline.") }); proj:SetCurrentTimeline(tl); return end
 proj:SetCurrentTimeline(ct)
 for _, kind in ipairs({ "video", "audio", "subtitle" }) do
@@ -372,7 +424,8 @@ local function tc(frame)
   return string.format("%02d:%02d:%02d:%02d", h, m, s, math.floor(f))
 end
 -- the split trick: a title at the caption's start, a "cutter" at its end,
--- then only the pieces that start at a caption's start stay
+-- then only the pieces that start at a caption's start stay (a cutter left out
+-- where the next caption starts right there lost a caption: measured 1.95.70)
 for _, c in ipairs(list) do
   ct:SetCurrentTimecode(tc(c.a))
   local it = ct:InsertFusionTitleIntoTimeline("Text+")
@@ -389,10 +442,10 @@ for _, it in ipairs(ct:GetItemListInTrack("video", 1) or {}) do
   if starts[it:GetStart()] then starts[it:GetStart()] = nil else drop[#drop + 1] = it end
 end
 if #drop > 0 then ct:DeleteClips(drop, false) end
-local made = 0
 for i, it in ipairs(ct:GetItemListInTrack("video", 1) or {}) do
   made = made + 1
   if it.SetName then pcall(function() it:SetName("Amharic caption " .. i) end) end
+end
 end
 
 -- ── 2) onto your timeline: everything locked, one new track on top
