@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.70';
+const APP_VERSION = '1.95.71';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -523,6 +523,16 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.71': {
+    banner: {
+      am: '🎬 በStudio የመጀመሪያው ካፕሽን ከእንግዲህ «ካፕሽን እየተሰራ ነው…» ላይ አይቆምም። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '🎬 In the Studio, your first captions no longer stop at “Making captions…”. Your license stays the same.',
+    },
+    items: [
+      { am: '🎬 Studio፦ ከመጀመሪያው ካፕሽን በፊት የሚመጣው ካርድ ከኤዲተሩ ጀርባ ተደብቆ ነበር — አሁን ይታያል፣ ስራውም ይቀጥላል', en: '🎬 Studio: the card before your first captions was hidden behind the editor — now you see it, and the work goes on' },
+      { am: '💳 የነጻ ደቂቃ፣ የግዢና የሀሳብ መስጫ ካርዶችም በStudio ኤዲተር ላይ ይታያሉ', en: '💳 The free minutes, Buy and feedback cards now show over the Studio editor too' },
+    ],
+  },
   '1.95.70': {
     banner: {
       am: '⚡ ካፕሽኖች DaVinci Resolve ታይምላይን ላይ በሰከንዶች ይገባሉ — ከእንግዲህ ደቂቃ መጠበቅ የለም። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
