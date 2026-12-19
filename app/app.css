@@ -780,6 +780,10 @@ html.amh-editor .ed-cwrap { height: auto; }
 .st-search .search-card { border: 0; background: none; padding: 0; margin: 0; }
 .st-search .search-card .card-head { display: none; }
 .st-search .search-results { max-height: 55vh; }
+/* 1.95.71: in the Studio the editor is the page itself, so every card (the tips before the first
+   captions, free minutes used up, Buy, feedback) is ABOVE it. It shared the cards' layer and came later
+   in the page: the cards were open but hidden, and the first captions waited for a button nobody saw. */
+html.amh-studio #review { z-index: var(--z-menu); }
 /* the project library (1.76): every project, search, groups, ⋯ menu */
 html.amh-studio .st-pick { display: none; }
 .st-lib-head { display: flex; align-items: center; gap: 10px; margin: 4px 0 6px; flex-wrap: wrap; }
