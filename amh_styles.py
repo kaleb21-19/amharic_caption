@@ -489,6 +489,8 @@ FONT_INSTALL = [
     ("NotoSerifEthiopic-Light.ttf", "Noto Serif Ethiopic Light"), ("NotoSerifEthiopic-Medium.ttf", "Noto Serif Ethiopic Medium"),
     ("NotoSerifEthiopic-Black.ttf", "Noto Serif Ethiopic Black"), ("NotoSerifEthiopic-CondensedBold.ttf", "Noto Serif Ethiopic Condensed Bold"),
     ("Menbere-Thin.ttf", "Menbere Thin"), ("Menbere-Light.ttf", "Menbere Light"), ("Menbere-Medium.ttf", "Menbere Medium"),
+    # 1.95.70: for DaVinci - Noto Sans Ethiopic Bold has no digits or Latin letters
+    ("AmharicCaptionsSans-Bold.ttf", "Amharic Captions Sans Bold"),
 ]
 
 

@@ -14,10 +14,13 @@
  */
 (function (root) {
   'use strict';
-  // the style's font id -> family name + style inside the font files (amh_styles.FONTS)
+  // the style's font id -> family name + style inside the font files (amh_styles.FONTS).
+  // 1.95.70: sans = our own Noto Sans Ethiopic Bold + Lato's digits and Latin
+  // letters (as the MP4 draws them): a Text+ has one font and no fallback, so
+  // "2026" and "ABC" came out as empty boxes (tools/fonts/make_davinci_font.py)
   const FONTS = {
-    sans: ['Noto Sans Ethiopic', 'Bold'], menbere: ['Menbere', 'Bold'], serif: ['Noto Serif Ethiopic', 'Bold'],
-    abyssinica: ['Abyssinica SIL', 'Regular'], yebse: ['Ethiopic Yebse', 'Regular'], washra: ['Ethiopic WashRa Bold', 'Regular'],
+    sans: ['Amharic Captions Sans', 'Bold'], menbere: ['Menbere', 'Bold'], serif: ['Noto Serif Ethiopic', 'Bold'],
+    abyssinica: ['Abyssinica SIL', 'Regular'], yebse: ['Ethiopic Yebse', 'Regular'], washra: ['Ethiopic WashRa Bold', 'Bold'],
     agbalumo: ['Agbalumo', 'Regular'], tint: ['Ethiopic Tint', 'Regular'], fantuwua: ['Ethiopic Fantuwua', 'Regular'],
     jiret: ['Ethiopia Jiret', 'Regular'], hibur: ['Hibur Mono', 'Regular'], gothic: ['Ethiopic Yigezu Bisrat Gothic', 'Regular'],
   };
@@ -70,7 +73,7 @@
     const L = look || {};
     const out = ['-- Amharic Captions Studio: captions for DaVinci Resolve (made ' + new Date().toISOString().slice(0, 10) + ')', 'return {',
       '  version = 1, lang = ' + luaStr(lang === 'en' ? 'en' : 'am') + ',',
-      '  look = { font = ' + luaStr(L.font || 'Noto Sans Ethiopic') + ', style = ' + luaStr(L.style || 'Bold') + ', k = ' + num(L.k || 1) +
+      '  look = { font = ' + luaStr(L.font || FONTS.sans[0]) + ', style = ' + luaStr(L.style || 'Bold') + ', k = ' + num(L.k || 1) +
         ', color = { ' + (L.color || [1, 1, 1]).map(num).join(', ') + ' }, pos = ' + luaStr(L.pos || 'bottom') +
         (L.lines === 2 ? ', lines = 2' : '') +
         (L.ems ? ', ems = { ' + L.ems.map(String).join(', ') + ' }, dv = ' + num(L.dv || 1) : '') +
@@ -95,7 +98,8 @@
     let en = 0;
     if (edit && edit.file && edit.cues && edit.cues.length) {
       out.push('  edit = { file = ' + luaStr(String(edit.file).replace(/\\/g, '/')) + ', name = ' + luaStr(edit.name) +
-        ', fps = ' + num(edit.fps) + ', len = ' + Math.round(edit.len) + ', sig = { ' + edit.sig.join(', ') + ' }, cues = {');
+        ', fps = ' + num(edit.fps) + ', len = ' + Math.round(edit.len) + ', sig = { ' + edit.sig.join(', ') + ' }' +
+        (edit.drt ? ', drt = ' + luaStr(String(edit.drt).replace(/\\/g, '/')) + ', drtN = ' + edit.drtN + ', w = ' + edit.w + ', h = ' + edit.h : '') + ', cues = {');
       edit.cues.forEach((c) => { const t = plain(c.text); if (t && c.end > c.start) { out.push('    { ' + num(c.start) + ', ' + num(c.end) + ', ' + luaStr(t) + ' },'); en++; } });
       out.push('  } },');
     }
@@ -143,12 +147,14 @@
     return { x: o.x + o.sw / 2 - fullW / 2, y: o.y + o.sh / 2 - fullH / 2, w: fullW, h: fullH, fit: false };
   }
   // 1.95.50: a Studio font id -> [family, face] as DaVinci lists it
+  // (1.95.70: a title is not a Text+: it fills in digits from another font by
+  // itself, and sees a new font only after a restart -> it keeps Noto)
   function dvFont(id) {
-    const k = String(id || 'sans');
-    if (FONTS[k]) return FONTS[k];
+    const k = String(id || 'sans'), SANS = ['Noto Sans Ethiopic', 'Bold'];
+    if (FONTS[k] && k !== 'sans') return FONTS[k];
     const m = /^(sans|serif|menbere)(cond)?(black|medium|light|thin)?$/.exec(k);
-    if (!m) return FONTS.sans;
-    const fam = { sans: 'Noto Sans Ethiopic', serif: 'Noto Serif Ethiopic', menbere: 'Menbere' }[m[1]];          // a condensed face: the family's own (DaVinci names it by file)
+    if (!m) return SANS;
+    const fam = { sans: SANS[0], serif: 'Noto Serif Ethiopic', menbere: 'Menbere' }[m[1]];          // a condensed face: the family's own (DaVinci names it by file)
     return [fam, m[3] ? m[3][0].toUpperCase() + m[3].slice(1) : 'Bold'];
   }
   // plan = AmhEdit.capcutPlan(...) -> { xml, sig: clip starts (frames), len (frames), clips }

@@ -35,7 +35,7 @@ test('the style -> font family, size, colour, place', () => {
   assert.deepStrictEqual(l.color, [1, 0.898, 0]);
   assert.strictEqual(l.y, null, 'no dragged height: the position decides');
   const d = V.lookFor('plain', { font: 'nope', size: 1.33, y: 0.7, box: true });
-  assert.deepStrictEqual([d.font, d.k, d.y, d.box, d.outline, d.pos], ['Noto Sans Ethiopic', 1.33, 0.7, true, false, 'bottom']);
+  assert.deepStrictEqual([d.font, d.k, d.y, d.box, d.outline, d.pos], ['Amharic Captions Sans', 1.33, 0.7, true, false, 'bottom']);
   assert.strictEqual(V.lookFor('plain', {}, 0.81).y, 0.81, 'the Studio\'s dragged caption height');
   assert.deepStrictEqual(V.lookFor('plain', {}).color, [1, 1, 1]);
   assert.strictEqual(V.lookFor('x', { font: 'yebse' }).style, 'Regular', 'one-file fonts are Regular');
@@ -67,7 +67,7 @@ test('the captions file: every video, file seconds, bad cues left out', () => {
   assert.ok(r.text.includes('{ 5.5, 6.123, "line break" },'));
   assert.ok(!r.text.includes('D:/b.mp4') && !r.text.includes('no path'), 'videos without captions are left out');
   assert.ok(/^return \{$/m.test(r.text) && r.text.trim().endsWith('}'), 'one Lua table');
-  assert.ok(r.text.includes('lang = "am"') && r.text.includes('font = "Noto Sans Ethiopic", style = "Bold", k = 1'));
+  assert.ok(r.text.includes('lang = "am"') && r.text.includes('font = "Amharic Captions Sans", style = "Bold", k = 1'));
   assert.ok(!/ y = /.test(r.text), 'no y without a dragged height');
   assert.ok(V.dataLua([], look, 'en').text.includes('lang = "en"'));
   // balanced braces = the table closes (the script dofile()s it)
@@ -248,6 +248,105 @@ test('1.95.51 titles go to DaVinci as editable Text titles: measured size, place
   assert.deepStrictEqual(V.dvFont('menbere'), ['Menbere', 'Bold']);
   const n = E.sendNote(plan, st, false, V.dvBox);
   assert.ok(/3 titles \(as text you can edit\)/.test(n.came) && /the box behind titles/.test(n.left), 'the note: titles came, their box stays in the MP4');
+});
+
+test('1.95.70 the captions as one ready DaVinci timeline (.drt): same frames and look as the script', () => {
+  const D = require('../../app/davinci_drt.js');
+  const look = V.lookFor('bold', { text: '#FFE500' });
+  const cues = [{ start: 0.4, end: 1.5, text: 'ሰላም "ጓደኞቼ"' }, { start: 1.4, end: 3, text: 'a\\b <c> & ዛሬ' }, { start: 5, end: 5.03, text: 'አጭር' }, { start: 99, end: 100, text: 'ውጭ' }];
+  // never two at once, 2 frames at least, inside the edit
+  assert.deepStrictEqual(D.frames(cues, 30, 300).map((c) => [c.a, c.b]), [[12, 42], [42, 90]]);
+  const r = D.captionsDrt({ name: 'ሙከራ & <1>', fps: 30, W: 1080, H: 1920, len: 300, cues, look });
+  assert.strictEqual(r.n, 2);
+  assert.ok(!/[^\x00-\xff]/.test(r.data), 'bytes only: written as latin1');
+  // a real zip: every file there, with the right checksum
+  const buf = Buffer.from(r.data, 'latin1'), files = {}, zlib = require('zlib');
+  for (let at = 0; buf.readUInt32LE(at) === 0x04034b50;) {
+    const n = buf.readUInt16LE(at + 26), size = buf.readUInt32LE(at + 22), from = at + 30 + n;
+    files[buf.toString('utf8', at + 30, from)] = buf.slice(from, from + size); at = from + size;
+  }
+  const names = Object.keys(files);
+  assert.deepStrictEqual([names[0], names[1], /^SeqContainer\/[0-9a-f-]{36}\.xml$/.test(names[2]), names.length], ['project.xml', 'MediaPool/Master/MpFolder.xml', true, 3]);
+  const all = names.map((k) => files[k].toString('utf8')).join('\n');
+  assert.ok(!/@x?\d+@|@[A-Z]+@|undefined|NaN/.test(all), 'every place of the template is filled');
+  assert.ok(all.includes('ሙከራ &amp; &lt;1&gt;'), 'the name, escaped');
+  assert.ok(!/[A-Z]:[\\/]|Users/.test(all), 'no path of the computer it was made on');
+  // the Text+ itself, unpacked as DaVinci does
+  const comps = (all.match(/<CompositionBA>([0-9a-f]+)/g) || []).map((x) => {
+    const b = Buffer.from(x.slice(15), 'hex'), u = zlib.inflateSync(b.slice(4));
+    assert.strictEqual(b.readUInt32BE(0), u.length); return u.toString('utf8');
+  });
+  assert.strictEqual(comps.length, 2);
+  assert.ok(comps[0].includes('StyledText = Input { Value = "ሰላም \\"ጓደኞቼ\\""'), 'Amharic and quotes');
+  assert.ok(comps[1].includes('a\\\\b <c> & ዛሬ'), 'a backslash');
+  assert.ok(comps[0].includes('Font = Input { Value = ' + V.luaStr(look.font)) && comps[0].includes('GlobalOut = Input { Value = 29,'));
+  assert.ok(D.captionsDrt({ name: 'x', fps: 30, W: 1080, H: 1920, len: 300, cues: [], look }) === null, 'nothing to put');
+  // a long video: the plain zlib blocks (65,535 bytes each) still open
+  const long = D.captionsDrt({ name: 'x', fps: 30, W: 1080, H: 1920, len: 9e5, look, cues: [{ start: 0, end: 5, text: 'ሰላም '.repeat(9000) }] });
+  const hex = Buffer.from(long.data, 'latin1').toString('latin1').match(/<CompositionBA>([0-9a-f]+)/)[1];
+  assert.ok(zlib.inflateSync(Buffer.from(hex, 'hex').slice(4)).length > 65535);
+});
+
+test('1.95.70 the look numbers compared live in DaVinci 21.1.1: size, place, box, outline', () => {
+  const D = require('../../app/davinci_drt.js');
+  const b = V.lookFor('bold', {}), em = b.ems[0] * 1920, i = D.inputs('ሰላም', b, 1080, 1920);
+  assert.ok(Math.abs(i.Size - em * 1.25 / 1080) < 1e-5);
+  assert.deepStrictEqual([i.Enabled2, i.Thickness2, i.Softness2, i.Enabled4], ['1', '0.08', '1', undefined], 'the outline as the script makes it (Softness2 1: DaVinci\'s own when switched on)');
+  const p = D.inputs('ሰላም', V.lookFor('podcast', { box: true, color: '#7A2CFF' }), 1920, 1080);
+  assert.deepStrictEqual([p.Enabled4, p.Alpha4, p.Enabled2], ['1', '0.6', undefined]);
+  assert.deepStrictEqual(D.wrap('አንድ ሁለት ሦስት አራት', 10, true), ['አንድ ሁለት\nሦስት አራት', 2], 'two even lines');
+  // the same formulas stand in the script: change one, change both
+  for (const s of ['em * (L.dv or 1) / W', '(L.ems and 0.5 or 0.62) * em']) assert.ok(LUA.includes(s), s);
+});
+
+test('1.95.70 the script takes the ready file only where it is safe, else makes them one by one', () => {
+  assert.ok(LUA.includes('if editTl and E.drt and W == E.w and H == E.h'), 'only onto the Studio\'s own edit, same frame');
+  assert.ok(LUA.includes('>= 210101'), 'older DaVinci shows an error box: never offered there');
+  assert.ok(LUA.includes('if made == E.drtN and same4 then'), 'every caption in, or not used');
+  assert.ok(LUA.indexOf('if not ct then\nct = tl:DuplicateTimeline(name)'.replace(/\n/g, LUA.includes('\r\n') ? '\r\n' : '\n')) > 0, 'the old way stays');
+  const edit = { file: 'C:/e.fcpxml', name: 'n', fps: 30, len: 300, sig: [0], cues: [{ start: 0, end: 1, text: 'ሀ' }] };
+  const look = V.lookFor('bold', {});
+  assert.ok(!V.dataLua([], look, 'am', edit).text.includes('drt'), 'no file: as before');
+  assert.ok(V.dataLua([], look, 'am', Object.assign({ drt: 'C:\\a b\\x.drt', drtN: 1, w: 1080, h: 1920 }, edit)).text.includes('drt = "C:/a b/x.drt", drtN = 1, w = 1080, h = 1920'));
+  const root = path.join(__dirname, '..', '..'), rd = (f) => fs.readFileSync(path.join(root, f), 'utf8');
+  assert.ok(rd('app/studio_davinci.js').includes("encoding: 'latin1'"));
+  for (const f of ['app/amh_app.py', 'tools/build.sh', 'tools/build_win.ps1']) assert.ok(rd(f).includes('davinci_drt.js'), f + ' ships it');
+});
+
+test('1.95.70 digits and English in DaVinci: every caption font has them, under the style name it carries', () => {
+  // a TrueType file: its names, and whether a letter is in it (cmap format 4)
+  const font = (f) => {
+    const b = fs.readFileSync(path.join(__dirname, '..', 'fonts', f)), tab = {}, names = {};
+    for (let i = 0; i < b.readUInt16BE(4); i++) { const o = 12 + i * 16; tab[b.toString('latin1', o, o + 4)] = b.readUInt32BE(o + 8); }
+    const n = tab.name, str = n + b.readUInt16BE(n + 4);
+    for (let i = 0; i < b.readUInt16BE(n + 2); i++) {
+      const o = n + 6 + i * 12, at = str + b.readUInt16BE(o + 10);
+      if (b.readUInt16BE(o) === 3 && b.readUInt16BE(o + 4) === 0x409) names[b.readUInt16BE(o + 6)] = Buffer.from(b.slice(at, at + b.readUInt16BE(o + 8))).swap16().toString('utf16le');
+    }
+    const c = tab.cmap; let s = 0;
+    for (let i = 0; i < b.readUInt16BE(c + 2); i++) { const t = c + b.readUInt32BE(c + 8 + i * 8); if (b.readUInt16BE(t) === 4) s = t; }
+    const seg = b.readUInt16BE(s + 6), has = (u) => {
+      for (let i = 0; i < seg; i += 2) {
+        if (b.readUInt16BE(s + 14 + i) < u) continue;
+        const st = b.readUInt16BE(s + 16 + seg + i), ro = s + 16 + 3 * seg + i, off = b.readUInt16BE(ro);
+        if (st > u) return false;
+        return (off ? b.readUInt16BE(ro + off + (u - st) * 2) : (u + b.readUInt16BE(s + 16 + 2 * seg + i)) & 65535) !== 0;
+      }
+      return false;
+    };
+    return { family: names[1], style: names[2], has };
+  };
+  const all = fs.readdirSync(path.join(__dirname, '..', 'fonts')).filter((f) => /\.ttf$/.test(f)).map(font);
+  for (const [id, [fam, sty]] of Object.entries(V.FONTS)) {
+    const f = all.find((x) => x.family === fam && x.style === sty);
+    assert.ok(f, id + ': ' + fam + ' / ' + sty + ' is a shipped font (WashRa as "Regular" drew no captions at all)');
+    for (const ch of 'ሰላም፣።09%AZaz.,!?$()-') assert.ok(f.has(ch.codePointAt(0)), id + ' has ' + ch);
+  }
+  assert.ok(!font('NotoSansEthiopic-Bold.ttf').has(0x32), 'why: the old font has no 2 (else this font is not needed)');
+  assert.deepStrictEqual(V.dvFont('sans'), ['Noto Sans Ethiopic', 'Bold'], 'titles fill in digits by themselves: as before');
+  // seen without a restart, before anything is put in; the old font if it is not there
+  assert.ok(LUA.indexOf('fm:ScanDir()') > 0 && LUA.indexOf('fm:ScanDir()') < LUA.indexOf('ImportTimelineFromFile(E.file'));
+  assert.ok(LUA.includes('D.look.font = OLDFONT'));
 });
 
 console.log('\n' + passed + ' passed');

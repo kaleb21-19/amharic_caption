@@ -66,7 +66,7 @@
     const st = ed && ed.state ? ed.state() : null;
     const plan = st && st.built && E && E.capcutPlan ? E.capcutPlan(st.clips, st.media, st.fmt, st.zm, E.trackedState(st)) : null;
     const its = items(videoPath);
-    let edit = null, xml = '';
+    let edit = null, xml = '', drt = null;
     if (plan && plan.segs.length) {
       const chosen = window.__amhAppChosen && window.__amhAppChosen();
       const base = String((chosen && chosen.name) || path.basename(videoPath)).replace(/\.[^.]+$/, '');
@@ -76,6 +76,14 @@
       // the captions as the Studio holds them = the edit's own seconds
       const cues = ((typeof reviewCues !== 'undefined' && reviewCues) || []).filter((c) => c.end > c.start && c.start < x.len / 30);
       edit = { file: path.join(path.dirname(dataFile()), 'edit.fcpxml'), name, fps: 30, len: x.len, sig: x.sig, cues };
+      // ⚡ 1.95.70: the captions as one ready DaVinci timeline (a second, not minutes);
+      // without it the script makes them one by one
+      try {
+        const D = window.AmhDaVinciDrt;
+        drt = D ? D.captionsDrt({ name: 'Amharic Captions - ' + name, fps: 30, W: plan.W, H: plan.H, len: x.len, look,
+          cues: cues.map((c) => ({ start: c.start, end: c.end, text: V.plain(c.text) })) }) : null;
+      } catch (e) { drt = null; }
+      if (drt) Object.assign(edit, { drt: path.join(path.dirname(dataFile()), 'Amharic Captions.drt'), drtN: drt.n, w: plan.W, h: plan.H });
     }
     const data = V.dataLua(its, look, typeof AMH_LANG !== 'undefined' ? AMH_LANG : 'am', edit);
     if (!data.cues) { say(tx('የሚላክ ካፕሽን የለም።', 'There are no captions to send.'), 'st-warn'); return; }
@@ -89,6 +97,7 @@
       if (!fs.existsSync(path.dirname(df))) fs.mkdirSync(path.dirname(df), { recursive: true });
       fs.writeFileSync(df, data.text, { encoding: 'utf8' });
       if (edit) fs.writeFileSync(edit.file, xml, { encoding: 'utf8' });
+      if (drt) fs.writeFileSync(edit.drt, drt.data, { encoding: 'latin1' });
       const dir = scriptsDir();
       if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
       fs.writeFileSync(path.join(dir, V.SCRIPT_NAME), V.withData(src, df), { encoding: 'utf8' });
