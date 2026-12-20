@@ -685,7 +685,7 @@ const heroKeyboard = (invite = false) => [
   [FAQ_BTN],
   [{ text: '🔑 ቁልፌ · My Key', callback_data: 'menu:mykey' }],
   ...(invite ? [[{ text: '🎁 ጓደኛ ይጋብዙ · Invite friends', callback_data: 'ref:invite' }]] : []),
-  [{ text: '💬 ድጋፍ · Support', url: SUPPORT_INVITE }],
+  [{ text: '💬 ድጋፍ · Support', url: SUPPORT_URL }],
 ];
 
 // The shop owner's /start opens the same dashboard as /admin (adminPanel):
@@ -2724,17 +2724,17 @@ async function handleMessage(msg, env) {
     return;
   }
 
-  // /support — the "/" menu had no way to reach a person. Two doors: the
-  // group (everyone, fast) and a private chat with the owner.
+  // /support — a private chat with the owner. 2026-12-20: members cannot write
+  // in the group (news only), so it is no longer offered for questions.
   if (['/support', '/support@amhariccaptionsbot'].includes(lower)) {
     await sendText(chatId,
       '💬 <b>ድጋፍ / Support</b>\n\n' +
-      'ጥያቄ ወይም ችግር ካለዎት በቴሌግራም ግሩፓችን ይጻፉ — በፍጥነት እንመልሳለን።\n' +
-      '<i>Questions or a problem? Write in our group — we answer fast.</i>\n\n' +
-      'የፈቃድ ወይም የክፍያ ጉዳይ ከሆነ በግል ያናግሩን።\n' +
-      '<i>License or payment issue? Message us privately.</i>',
-      [[{ text: '👥 ግሩፑን ይክፈቱ · Open the group', url: SUPPORT_INVITE }],
-       [{ text: '🙋 ሰው ያናግሩ · Ask a person', url: SUPPORT_URL }],
+      'ጥያቄ ወይም ችግር ካለዎት በግል ይጻፉልን፦ @AmharicCaptionPro\n' +
+      '<i>Questions or a problem? Message us privately: @AmharicCaptionPro</i>\n\n' +
+      '📣 አዳዲስ ዝማኔዎችና ትምህርቶች በግሩፓችን ይለጠፋሉ።\n' +
+      '<i>New versions and tutorials are posted in our group.</i>',
+      [[{ text: '🙋 ሰው ያናግሩ · Ask a person', url: SUPPORT_URL }],
+       [{ text: '👥 ግሩፑን ይክፈቱ · Open the group', url: SUPPORT_INVITE }],
        [MENU_BTN]]);
     return;
   }
@@ -3069,13 +3069,13 @@ const JOIN_PROMPT_KB = [
 const JOIN_PROMPT_TEXT =
   '👥 <b>የአማርኛ ካፕሽን ግሩፓችንን ይቀላቀሉ</b>\n' +
   '<i>Join our Amharic captions group.</i>\n\n' +
-  'ጥያቄ ሲኖርዎት በፍጥነት እንመልሳለን፤ አዳዲስ ዝማኔዎችና አጫጭር ትምህርቶችም እዚያ ይለጠፋሉ።\n' +
-  '<i>Ask anything and we answer fast. New versions and short tutorials are posted there.</i>';
+  'አዳዲስ ዝማኔዎችና አጫጭር ትምህርቶች እዚያ ይለጠፋሉ።\n' +
+  '<i>New versions and short tutorials are posted there.</i>';
 
 const JOINED_TEXT =
   '✅ <b>እንኳን ወደ ግሩፑ በደህና መጡ!</b>\n' +
-  '<i>You are in. Ask your questions right there in the group.</i>\n\n' +
-  'ጥያቄዎን እዚያው በግሩፑ ይጻፉ።';
+  '<i>You are in. Questions? Message us privately: @AmharicCaptionPro</i>\n\n' +
+  'ጥያቄ ካለዎት በግል ይጻፉልን፦ @AmharicCaptionPro';
 
 // Ask a buyer, once, to join the group — but only if we can positively confirm
 // they are not already in it. Returns true when a prompt was sent.
@@ -3102,9 +3102,9 @@ function groupWelcomeNew(names, chatId) {
         `🪟 ${t('windows', 'Windows guide')} · 🍎 ${t('mac', 'Mac guide')} · 💳 ${t('payment', 'Payment')}\n` +
         (GROUP_TOPICS.jobs ? `💼 የኤዲቲንግ ስራዎች → ${t('jobs', 'Editing Jobs')}\n` : '') +
         '<i>Tap a name to open that topic.</i>\n\n'
-      // 2026-12-14: one plain group, about Amharic captions only
-      : '💬 ስለ አማርኛ ካፕሽን ጥያቄ፣ ችግር ወይም ሀሳብ ካለዎት እዚሁ ይጻፉ።\n' +
-        '<i>Questions, problems or ideas about Amharic captions: write right here.</i>\n\n') +
+      // 2026-12-20: only the owner posts in the group; questions go to a person
+      : '💬 ጥያቄ ካለዎት በግል ይጻፉልን፦ @AmharicCaptionPro\n' +
+        '<i>Questions? Message us privately: @AmharicCaptionPro</i>\n\n') +
     '⚠️ ክፍያ በ @AmharicCaptionsBot ብቻ — Key ወይም Machine ID በግሩፑ አይለጥፉ።\n' +
     '<i>Pay only through @AmharicCaptionsBot. Never post your key or Machine ID here.</i>'
   );
