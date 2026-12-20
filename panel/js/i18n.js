@@ -643,6 +643,7 @@ const AM_TEXT = {
   'Transcribing…': 'ወደ ጽሑፍ በመቀየር ላይ…',
   'Transcription complete': 'ተጠናቋል',
   'Reading cached captions': 'የተቀመጡ ካፕሽኖችን በማንበብ ላይ',
+  'downloading the model': 'ሞዴሉ እየወረደ ነው',
   'model needed': 'ሞዴሉ መውረድ አለበት',
 
   // one-time model download card
@@ -669,6 +670,7 @@ const AM_TEXT = {
   'Trial used. Enter your license key above to continue.': 'ነጻ ሙከራዎቹ አልቀዋል። ለመቀጠል የፈቃድ ቁልፍዎን ከላይ ያስገቡ።',
   'Paste a license key first': 'መጀመሪያ የፈቃድ ቁልፍ ያስገቡ',
   'Validating…': 'በማረጋገጥ ላይ…',
+  'License activated — thank you!': 'ፈቃድዎ ነቅቷል — እናመሰግናለን!',
   'Invalid key': 'ልክ ያልሆነ ቁልፍ',
   'Invalid key format': 'የቁልፉ ቅርጸት ልክ አይደለም',
   'Key is for a different machine': 'ቁልፉ የሌላ ኮምፒውተር ነው',

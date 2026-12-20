@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.72');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.73');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -324,6 +324,10 @@ await t('3. license: initial trial, bad keys, activation', async () => {
     p.els('licenseActivate').fire('click');
     await flush(5);
     assert.strictEqual(p.els('licenseStatus').textContent, 'Invalid key format');
+    // 1.95.73: seen under the code box, and a status refresh does not take it away
+    p.evalVm("TRIAL_MIN = { status: 'none' }; updateLicenseUI()");
+    assert.strictEqual(p.els('licenseAnswer').textContent, 'Invalid key format');
+    assert.strictEqual(p.els('licenseAnswer').style.display, '');
 
     // wrong machine
     p.els('licenseInput').value = mkKey('ffffffff','00000000','0123456789abcdef');
@@ -349,6 +353,7 @@ await t('3. license: initial trial, bad keys, activation', async () => {
       p2.els('licenseActivate').fire('click');
       await flush(30);
       assert.strictEqual(p2.els('licenseStatus').textContent, 'Licensed');
+      assert.strictEqual(p2.els('licenseAnswer').style.display, 'none', 'nothing left under the code box');
       assert.strictEqual(p2.els('runBtn').disabled, false);
       assert.strictEqual(p2.els('machineIdSection').style.display, 'none');
       assert.strictEqual(p2.els('footLicensed').style.display, '', 'footer says Licensed');

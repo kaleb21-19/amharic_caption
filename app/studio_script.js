@@ -174,10 +174,25 @@
     } else if (st.state === 'model') {
       const tot = typeof MODEL_TOTAL_BYTES !== 'undefined' ? MODEL_TOTAL_BYTES : 0, got = typeof MODEL_UI !== 'undefined' ? Number(MODEL_UI.done) || 0 : 0;
       card.appendChild(el('div', 'st-capcard-t', '⬇ ' + tx('የአማርኛ ሞዴሉ እየወረደ ነው (አንድ ጊዜ ብቻ)', 'Downloading the Amharic model (one time only)') + (tot ? ' · ' + Math.min(100, Math.round(got / tot * 100)) + '%' : '')));
+      if (tot) { const bar = el('div', 'st-capbar'); const fill = el('i'); fill.style.width = Math.min(100, got / tot * 100).toFixed(1) + '%'; bar.appendChild(fill); card.appendChild(bar); }
+      // 1.95.73: how far, how long, or that the internet is gone - the same words as on the home
+      const lab = document.getElementById('modelLabel');
+      if (lab && lab.textContent) card.appendChild(el('div', 'st-capcard-s', lab.textContent));
       card.appendChild(el('div', 'st-capcard-s', tx('ሲያልቅ ጽሑፉ በራሱ ይጀምራል። ኤዲቲንጉን መቀጠል ይችላሉ።', 'The text starts by itself when it is ready. Keep editing meanwhile.')));
+      const ms = typeof MODEL_UI !== 'undefined' ? MODEL_UI.state : '';
+      if ((ms === 'paused' || ms === 'failed' || ms === 'retrying' || ms === 'idle') && typeof retryModelNow === 'function') {
+        const go = el('button', 'st-btn primary st-capcard-b', ms === 'retrying' ? tx('አሁን ይሞክሩ', 'Try now') : tx('ማውረዱን ቀጥል', 'Resume download')); go.type = 'button';
+        go.addEventListener('click', () => { retryModelNow(); renderSoon(); });
+        card.appendChild(go);
+      }
       capTick = setTimeout(renderSoon, 1000);
     } else {
       card.appendChild(el('div', 'st-capcard-t', '⚠ ' + (st.msg || tx('ጽሑፍ አልተሰራም።', 'The text was not made.'))));
+      if (st.nosound) {
+        card.appendChild(el('div', 'st-capcard-s', tx('ቪዲዮውን ኤዲት ማድረግ ይችላሉ። ለካፕሽን ንግግር ያለው ቪዲዮ ይጨምሩ።', 'You can still edit the video. For captions, add a video with speech.')));
+        into.appendChild(card);
+        return;
+      }
       const row = el('div', 'st-capcard-r');
       const again = el('button', 'st-btn primary', '📝 ' + tx('እንደገና ይሞክሩ', 'Try again')); again.type = 'button';
       again.addEventListener('click', () => { ed.transcribeAll(); });

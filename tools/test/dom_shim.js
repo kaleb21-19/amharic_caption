@@ -203,7 +203,7 @@ const KNOWN = [
   'whatsNew', 'wnTitle', 'wnList', 'wnTry', 'wnClose', 'wnHint',
   // license
   'machineIdSection', 'machineIdDisplay', 'machineIdCopy', 'machineMismatch', 'machineUnsaved',
-  'licensedNote', 'licenseInput', 'licenseActivate', 'licenseStatus', 'trialBanner',
+  'licensedNote', 'licenseInput', 'licenseActivate', 'licenseStatus', 'licenseAnswer', 'trialBanner',
   'licenseKeyField', 'licenseKeyOpen',
   'renewBox', 'renewTitle', 'renewSub', 'renewBtn', 'renewNote',
   'buyBtn', 'buyPending', 'bankDetails', 'bankBox', 'buyQrCard', 'buyQr', 'buyQrStatus', 'buyQrPc', 'buyQrClose',

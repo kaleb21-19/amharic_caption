@@ -64,8 +64,13 @@
 
   function choose(p, quiet) {
     if (!p) return;
+    // the answer to the last file goes away with the next one
+    document.querySelectorAll('#toasts .toast-error').forEach((t) => { if (t.parentNode) t.parentNode.removeChild(t); });
     if (!VIDEO_EXT.test(p)) {
-      log(tx('ይህ ቪዲዮ ወይም ድምፅ አይደለም፦ ', 'Not a video or audio file: ') + APP.path.basename(p));
+      const m = tx('ይህ ቪዲዮ ወይም ድምፅ አይደለም፦ ', 'Not a video or audio file: ') + APP.path.basename(p);
+      log(m);
+      // 1.95.73: said where it is seen too (it was only in the closed log)
+      try { if (typeof toast === 'function') toast(m, 'error'); } catch (e) {}
       return;
     }
     chosen = { path: p, name: APP.path.basename(p) };
