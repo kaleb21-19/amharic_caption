@@ -643,6 +643,7 @@ const AM_TEXT = {
   'Transcribing…': 'ወደ ጽሑፍ በመቀየር ላይ…',
   'Transcription complete': 'ተጠናቋል',
   'Reading cached captions': 'የተቀመጡ ካፕሽኖችን በማንበብ ላይ',
+  'downloading the model': 'ሞዴሉ እየወረደ ነው',
   'model needed': 'ሞዴሉ መውረድ አለበት',
 
   // one-time model download card

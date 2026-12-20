@@ -4226,6 +4226,8 @@ function updateLicenseUI() {
     // 1.30: no big thank-you box any more; the footer says "✓ Licensed".
     const licNote = document.getElementById('licensedNote');
     if (licNote) licNote.style.display = 'none';
+    const ansL = document.getElementById('licenseAnswer');      // 1.95.73: its "Validating…" is over
+    if (ansL) ansL.style.display = 'none';
   } else {
     LICENSED = false;
     // Ensure the license entry fields are always visible while unlicensed,
@@ -13913,6 +13915,10 @@ function setModelUi(state, done) {
 let MODEL_UI = { state: 'idle', done: 0 };
 function modelUi(state, done) {
   MODEL_UI = { state, done: typeof done === 'number' ? done : MODEL_UI.done };
+  // 1.95.73: a download on its way is not a red fault
+  const going = state === 'waiting' || state === 'running';
+  if (going && STATUS_EN === 'model needed') setStatus('busy', 'downloading the model');
+  else if (!going && state !== 'retrying' && STATUS_EN === 'downloading the model') setStatus('err', 'model needed');
   setModelUi(MODEL_UI.state, MODEL_UI.done);
 }
 function modelDownloadFinished(dir) {
