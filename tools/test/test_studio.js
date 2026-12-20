@@ -190,4 +190,19 @@ test('1.95.6: a project opened before the editor loaded waits for it (no timelin
   assert.ok(/attachEditor: \(e\) => \{[^}]*editorWaiters\.splice\(0\)\.forEach/.test(src), 'attaching the editor wakes the waiting open');
 });
 
+test('1.95.73: nothing is silent: doubtful words, the model wait, no sound, a broken or wrong file', () => {
+  const read = (n) => require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'app', n), 'utf8').replace(/\r\n/g, '\n');
+  const ed = read('studio_edit.js');
+  const make = ed.slice(ed.indexOf('async function makeCaptions('), ed.indexOf('const LIVE = {}'));
+  assert.ok(/o\.doubt = c\.doubt/.test(make), 'the words the engine was unsure of reach the editor');
+  const wait = ed.slice(ed.indexOf('async function modelWait('), ed.indexOf('async function captionsFor('));
+  assert.ok(/state: 'model' \}\);\s*showCard\(\);/.test(wait), 'the download card comes to the front');
+  assert.ok(/nosound: true[^\n]*showCard\(\)/.test(ed), 'no sound: said in front');
+  assert.ok(/\(\) => captionsFor\(id\)/.test(ed), 'the Media button waits for the model too');
+  const open = read('studio.js'), on = open.slice(open.indexOf('async function openNew('), open.indexOf('function autoCaptions('));
+  assert.ok(on.indexOf('ed.readable(c.path)') > 0 && on.indexOf('ed.readable(c.path)') < on.indexOf('openReview('), 'a broken file never opens an empty editor');
+  const ch = read('app_mode.js'); const c = ch.slice(ch.indexOf('function choose('), ch.indexOf('function pick('));
+  assert.ok(/toast\(m, 'error'\)/.test(c), 'a wrong file is said on the screen');
+});
+
 console.log('ALL PASS  (' + passed + ' tests)');

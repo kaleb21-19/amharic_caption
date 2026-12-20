@@ -1266,6 +1266,15 @@
       GROUP_SIZE = st.group || 3;
     } catch (e) {}
     running = true;
+    // 1.95.73: a broken file is said here; it opened an empty editor with two errors
+    try {
+      const ed = window.__amhEditor;
+      if (ed && ed.readable && !(await ed.readable(c.path))) {
+        running = false;
+        failNote('ይህ ፋይል ሊከፈት አልቻለም፦ ' + c.name + ' — ሌላ ቪዲዮ ይምረጡ።', 'This file could not be opened: ' + c.name + '. Please choose another video.');
+        return;
+      }
+    } catch (e) {}
     try {
       if (typeof lastCues !== 'undefined') lastCues = [];
       const tmp = path.join(os.tmpdir(), 'amh_review_studio_' + Date.now() + '.srt');

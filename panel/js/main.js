@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.72';
+const APP_VERSION = '1.95.73';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -4344,10 +4344,18 @@ async function activateLicense() {
   const licInput = document.getElementById('licenseInput');
   const licStatus = document.getElementById('licenseStatus');
   if (!licInput) return;
+  // 1.95.73: every answer is SEEN, right under the code box. It went to the
+  // status line above the prices, which updateLicenseUI hides while there are
+  // free minutes to get: a wrong code answered nothing at all.
+  const answer = document.getElementById('licenseAnswer');
+  const say = (m, c) => {
+    [licStatus, answer].forEach((e) => { if (e) { e.textContent = L(m); e.style.color = c || 'var(--err)'; } });
+    if (answer) { answer.style.display = ''; if (licStatus) licStatus.style.display = 'none'; }   // said once
+  };
 
   let key = licInput.value.trim();
   if (!key) {
-    if (licStatus) { licStatus.textContent = L('Paste your activation code or license key first'); licStatus.style.color = 'var(--err)'; }
+    say('Paste your activation code or license key first');
     return;
   }
 
@@ -4355,12 +4363,11 @@ async function activateLicense() {
   // computer, then activate with the key it returns exactly like a pasted key.
   const code = normActivationCode(key);
   if (code) {
-    if (licStatus) { licStatus.textContent = L('Checking your activation code…'); licStatus.style.color = 'var(--text-secondary)'; licStatus.style.display = ''; }
+    say('Checking your activation code…', 'var(--text-secondary)');
     const red = await apiPost('/api/redeem', { mid: MACHINE_ID, code: code });
-    const fail = (m) => { if (licStatus) { licStatus.textContent = L(m); licStatus.style.color = 'var(--err)'; licStatus.style.display = ''; } };
-    if (!red) { fail('Cannot reach the license server (or too many tries) — check the internet and try again in a few minutes.'); return; }
+    if (!red) { say('Cannot reach the license server (or too many tries) — check the internet and try again in a few minutes.'); return; }
     if (!red.ok || !red.key) {
-      fail({
+      say({
         used: 'This activation code was already used on another computer. Contact @AmharicCaptionPro on Telegram.',
         revoked: 'License revoked — contact @AmharicCaptionPro on Telegram',
         already_licensed: 'This computer already has a license — use your key from “My Key” in the bot.',
@@ -4371,14 +4378,14 @@ async function activateLicense() {
     licInput.value = key;
   }
 
-  if (licStatus) { licStatus.textContent = L('Validating…'); licStatus.style.color = 'var(--text-secondary)'; }
+  say('Validating…', 'var(--text-secondary)');
 
   try {
     // 1) Local structural check (fast shape check — not a keyed HMAC; see the
     //    comment near validateLicense()).
     const result = validateLicense(key, MACHINE_ID);
     if (!result.ok) {
-      if (licStatus) { licStatus.textContent = L(result.error || 'Invalid key'); licStatus.style.color = 'var(--err)'; }
+      say(result.error || 'Invalid key');
       return;
     }
 
@@ -4398,7 +4405,7 @@ async function activateLicense() {
         : serverResult.reason === 'shared'
         ? 'This key is used on other computers — contact @AmharicCaptionPro on Telegram'
         : 'Key not recognized — contact @AmharicCaptionPro on Telegram';
-      if (licStatus) { licStatus.textContent = L(reason); licStatus.style.color = 'var(--err)'; }
+      say(reason);
       track('activate_fail');
       return;
     }
@@ -4421,20 +4428,21 @@ async function activateLicense() {
         setLicense(Object.assign({}, store, { valid: false, token: null }));
         await assessLicense();
         updateLicenseUI();
-        if (licStatus) { licStatus.textContent = L('Could not save the signed lease to this installation. Check folder permissions and try again.'); licStatus.style.color = 'var(--err)'; }
+        say('Could not save the signed lease to this installation. Check folder permissions and try again.');
         return;
       }
       if (!LICENSED) {
-        if (licStatus) licStatus.textContent = L('Server returned no valid lease token. Contact support.');
+        say('Server returned no valid lease token. Contact support.');
         return;
       }
       const logBox = document.getElementById('logBox');
       if (logBox) logBox.textContent += (logBox.textContent ? '\n' : '') + 'License activated successfully.';
+      toast(L('License activated — thank you!'), 'success');
       track('activate_ok');
       return;
     }
     if (serverResult && serverResult.valid === true && !serverResult.token) {
-      if (licStatus) licStatus.textContent = L('License server is not signing leases. Contact support.');
+      say('License server is not signing leases. Contact support.');
       return;
     }
     // Server unreachable: only a previously verified signed lease may be reused.
@@ -4454,11 +4462,11 @@ async function activateLicense() {
         setLicense(Object.assign({}, store, { valid: false, token: null }));
         await assessLicense();
         updateLicenseUI();
-        if (licStatus) { licStatus.textContent = L('Could not save the cached lease to this installation. Check folder permissions and try again.'); licStatus.style.color = 'var(--err)'; }
+        say('Could not save the cached lease to this installation. Check folder permissions and try again.');
         return;
       }
       if (!LICENSED) {
-        if (licStatus) licStatus.textContent = L('Cached lease could not be verified.');
+        say('Cached lease could not be verified.');
         return;
       }
       const logBox = document.getElementById('logBox');
@@ -4471,7 +4479,7 @@ async function activateLicense() {
       licStatus.style.color = 'var(--err)';
     }
   } catch (e) {
-    if (licStatus) { licStatus.textContent = L('Validation error'); licStatus.style.color = 'var(--err)'; }
+    say('Validation error');
   }
 }
 
@@ -13788,7 +13796,7 @@ function modelReadyForRun(resume) {
   log('Your captions start by themselves when it is ready.');
   // 1.94.41: a job waiting for the model is queued, not failed (the pill was red)
   if (resume || MODEL_RESUME) setStatus('busy', L('captions start when the model is ready'));
-  else setStatus('err', 'model needed');
+  else setStatus('busy', L('captions start when the model is ready'));   // 1.95.73: downloading is not a fault
   if (!modelChild) {
     if (MODEL_UI.state === 'retrying') retryModelNow();
     else startModelDownload();
@@ -13953,6 +13961,10 @@ function startModelDownload() {
       const m = /^\[dl\] (\d+) (\d+)$/.exec(line);
       if (m) {
         const got = Number(m[1]);
+        // 1.95.73: the first line only says what is already on the disk. Until a
+        // byte arrives it stays "Connecting…" (offline it said "Downloading… 0"
+        // for 40 s)
+        if (child.__from == null) { child.__from = got; if (MODEL_UI.state === 'waiting') modelUi('waiting', got); continue; }
         if (MODEL_UI.state === 'waiting' || MODEL_UI.state === 'running') {
           // Bytes are flowing again: the next drop starts the waits over.
           if (got > MODEL_UI.done && MODEL_UI.state === 'running') MODEL_RETRY.n = 0;

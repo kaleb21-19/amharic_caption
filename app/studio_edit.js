@@ -3296,7 +3296,9 @@
   function setLeft(m) {
     review.classList.toggle('ed-mediamode', !!m);
     bMedia.classList.toggle('on', !!m);
-    if (sw) sw.querySelectorAll('button').forEach((b) => { if (b !== bMedia && m) b.classList.remove('on'); });
+    // 1.95.73: leaving Media by itself lights the tab that shows now (none was lit)
+    const on = m ? -1 : (review.classList.contains('st-scriptmode') ? 0 : 1);
+    if (sw) [].slice.call(sw.querySelectorAll('button')).filter((b) => b !== bMedia).forEach((b, i) => b.classList.toggle('on', i === on));
     if (m) renderMedia();
     else if (typeof ensureReviewRows === 'function' && !(window.__amhListHidden && window.__amhListHidden())) ensureReviewRows();
   }
@@ -3515,7 +3517,7 @@
               it.appendChild(btn('st-btn ed-mcapbtn', '🎁 ' + tx('ነጻ ደቂቃ ያግኙ', 'Get free minutes'), tx('ቴሌግራም ይከፈታል — START ይጫኑ', 'Telegram opens — press START'), () => window.__amhGetFreeMinutes()));
             }
           }
-          it.appendChild(btn('st-btn primary ed-mcapbtn', '💬 ' + tx('ካፕሽን ይስሩ', 'Make captions'), tx('ይህን ፋይል ወደ ጽሑፍ ቀይር', 'Turn this file\'s speech into captions'), () => makeCaptions(id)));
+          it.appendChild(btn('st-btn primary ed-mcapbtn', '💬 ' + tx('ካፕሽን ይስሩ', 'Make captions'), tx('ይህን ፋይል ወደ ጽሑፍ ቀይር', 'Turn this file\'s speech into captions'), () => captionsFor(id)));
           // 📄 1.95.20: or the captions it already has
           extra.push(btn('st-btn ed-msrt', '📄 ' + tx('.srt ይጠቀሙ', 'Use an .srt'), tx('ያለዎትን የ.srt ካፕሽን ለዚህ ፋይል ያስገቡ (ወይም .srt ፋይሉን ወደዚህ ይጣሉ)', 'Bring in captions you already have for this file (or drop the .srt here)'), () => useSrt(id)));
         }
@@ -3570,6 +3572,9 @@
       const clean = cues.filter((c) => String(c.text || '').trim()).map((c) => {
         const o = { start: Number(c.start), end: Number(c.end), text: String(c.text) };
         if (Array.isArray(c.wt)) o.wt = c.wt;
+        // 1.95.73: the words the engine was unsure of (they were lost here: the
+        // orange marks and ⚠ never showed in the Studio)
+        if (Array.isArray(c.doubt) && c.doubt.length) o.doubt = c.doubt;
         return o;
       });
       CAPJOBS[id] = { busy: false };
@@ -3691,23 +3696,12 @@
     if (capAll && (capAll.state === 'run' || capAll.state === 'model')) return;
     const ids = [];
     clips.forEach((c) => { const m = media[c.m]; if (m && m.audio && !m.image && !(SRC[c.m] || []).length && ids.indexOf(c.m) < 0) ids.push(c.m); });
-    if (!ids.length) { capAll = { state: 'err', msg: tx('በዚህ ኤዲት ውስጥ ድምፅ ያለው ቪዲዮ የለም።', 'There is no video with sound in this edit.') }; capSoon(); return; }
+    if (!ids.length) { capAll = { state: 'err', nosound: true, msg: tx('በዚህ ኤዲት ውስጥ ድምፅ ያለው ቪዲዮ የለም።', 'There is no video with sound in this edit.') }; showCard(); return; }
     capAll = { state: 'run', t0: Date.now(), n: ids.length, done: 0 };
     capSoon();
     for (const id of ids) {
       // the Amharic model downloads first (one time): wait for it, then go on
-      if (typeof MODEL_MISSING !== 'undefined' && MODEL_MISSING) {
-        capAll = Object.assign({}, capAll, { state: 'model' });
-        capSoon();
-        if (typeof modelReadyForRun === 'function') modelReadyForRun(null);
-        while (typeof MODEL_MISSING !== 'undefined' && MODEL_MISSING) {
-          await new Promise((r) => setTimeout(r, 1500));
-          capSoon();
-          if (!review.classList.contains('show')) { capAll = null; return; }
-        }
-        capAll = Object.assign({}, capAll, { state: 'run', t0: Date.now() });
-        capSoon();
-      }
+      if (!(await modelWait())) return;
       await makeCaptions(id);
       if (capAll && capAll.stop) { capAll = null; capSoon(); return; }
       const j = CAPJOBS[id] || {};
@@ -3719,6 +3713,35 @@
     capSoon();
   }
   const capSoon = () => { if (window.__amhScriptRender) window.__amhScriptRender(); };
+  // 1.95.73: what the 📝 card says (the model download, no sound) was written
+  // behind the Media tab a new video opens on: the app looked like it did nothing
+  const showCard = () => { if (review.classList.contains('ed-mediamode')) setLeft(false); capSoon(); };
+  const modelMissing = () => typeof MODEL_MISSING !== 'undefined' && MODEL_MISSING;
+  // false: the project was closed meanwhile
+  async function modelWait() {
+    if (!modelMissing()) return true;
+    capAll = Object.assign({ t0: Date.now(), n: 1, done: 0 }, capAll, { state: 'model' });
+    showCard();
+    if (typeof modelReadyForRun === 'function') modelReadyForRun(null);
+    while (modelMissing()) {
+      await new Promise((r) => setTimeout(r, 1500));
+      capSoon();
+      if (!review.classList.contains('show')) { capAll = null; return false; }
+    }
+    capAll = Object.assign({}, capAll, { state: 'run', t0: Date.now() });
+    capSoon();
+    return true;
+  }
+  // 💬 on a file's card: the same wait for the model, then this file
+  async function captionsFor(id) {
+    if (modelMissing()) {
+      if (capAll && capAll.state === 'model') { showCard(); return; }
+      if (!(await modelWait())) return;
+      capAll = null;
+    }
+    await makeCaptions(id);
+    capSoon();
+  }
   // what the 📝 card shows: null = nothing to show (there are captions)
   function capCard() {
     if (!built) return null;
@@ -7390,6 +7413,6 @@
   ST.attachEditor({ draw, drawSoon, seek, duration: total, peaks: editPeaks, open, shown, saveState, loadState, exportVideo, markedPart, format: () => fmt, sourceShort,
     queueExports, stopExport, clearDone, detectGpu, gpuName: (e) => GPU_NAMES[e] || '', queue: () => QUEUE, onQueue: (f) => qWatch.push(f),
     setFormat: (f) => { if (f !== fmt) { change('format', () => { fmt = f; clips = autoFit(clips, media, fmt); reframeAll(); }); showRfOffer(); } } });
-  window.__amhEditor = { strips: () => STRIPS, renderJob, snapshot, open, copySel, paste, duplicate, togglePick, selected, state: () => ({ clips, ovl, txt, mus, snd, zm, media, SRC, fmt, sel, built }), addOverlay, addText, addZoom, autoZooms, addBroll, brollPicker, findFaces, followFaces, frameClips, useSoundFolder, addMusic, addTransition, seek, play, pause, time, splitHere, deleteSel, cutRanges, cleanCut, offMouth, noSound, playing: () => playing, moveRange, total, redo,
+  window.__amhEditor = { strips: () => STRIPS, renderJob, snapshot, open, copySel, paste, duplicate, togglePick, selected, state: () => ({ clips, ovl, txt, mus, snd, zm, media, SRC, fmt, sel, built }), addOverlay, addText, addZoom, autoZooms, addBroll, brollPicker, findFaces, followFaces, readable: async (p) => { const i = await probe(p); return !!(i.dur || (i.image && i.w)); }, frameClips, useSoundFolder, addMusic, addTransition, seek, play, pause, time, splitHere, deleteSel, cutRanges, cleanCut, offMouth, noSound, playing: () => playing, moveRange, total, redo,
     hideReady, select: (id) => { sel = id; picks = []; renderInspector(); frame(); drawSoon(); }, addMedia: addAndPlace, transcribeAll, stopCaptions, capCard, captionsReady, capLeft, sourceShort, addToTimeline, insertMain, insertFound, startCrop, endCrop, cropState: () => cropEdit, setCropView: (v) => { if (cropEdit) { cropEdit.v = v; frame(); } }, freezeFrame, reverseClip, rampClip, guide: () => maybeGuide(true), queueExports, kinds, queue: () => QUEUE, markedPart, toggleMarker, markIO, clearIO, setShuttle, markers: () => mk, addToMedia, findFile, missingFiles, checkFiles, render, exportVideo, frame, setFormat: (f) => { if (f !== fmt) { change('format', () => { fmt = f; reframeAll(); }); showRfOffer(); } } };
 })();
