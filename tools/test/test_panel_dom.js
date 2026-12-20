@@ -353,6 +353,7 @@ await t('3. license: initial trial, bad keys, activation', async () => {
       p2.els('licenseActivate').fire('click');
       await flush(30);
       assert.strictEqual(p2.els('licenseStatus').textContent, 'Licensed');
+      assert.strictEqual(p2.els('licenseAnswer').style.display, 'none', 'nothing left under the code box');
       assert.strictEqual(p2.els('runBtn').disabled, false);
       assert.strictEqual(p2.els('machineIdSection').style.display, 'none');
       assert.strictEqual(p2.els('footLicensed').style.display, '', 'footer says Licensed');
