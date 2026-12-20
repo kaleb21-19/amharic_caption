@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.73';
+const APP_VERSION = '1.95.74';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -3133,14 +3133,14 @@ async function checkPendingBuy() {
     return;
   }
   if (r.status === 'pending') {
-    showBuyPending('⏳ Payment received — waiting for confirmation. This panel activates itself.', 'var(--text-secondary)');
+    showBuyPending('⏳ Payment received — waiting for confirmation. The program activates itself.', 'var(--text-secondary)');
   } else if (r.status === 'rejected') {
     hideBuyQr();
     showBuyPending('⚠️ The payment could not be confirmed — see the bot’s message in Telegram.', 'var(--err)');
   } else if (r.status === 'revoked') {
     showBuyPending('License revoked — contact @AmharicCaptionPro on Telegram', 'var(--err)');
   } else {
-    showBuyPending('After paying, send the screenshot to the bot in Telegram — this panel then activates itself.', 'var(--text-secondary)');
+    showBuyPending('After paying, send the screenshot to the bot in Telegram — the program then activates itself.', 'var(--text-secondary)');
   }
 }
 // The bot link of a purchase: it carries this computer and the purchase's
@@ -11306,13 +11306,16 @@ function customPage(open) {
     return;
   }
   const back = $('customBack');
-  if (back && !back.dataset.wired) {
-    back.dataset.wired = '1';
+  if (back) {
+    // 1.95.74: every time, not once: after a language switch they stayed in the old one
     back.textContent = '← ' + L('Captions');
     const title = $('customBar').querySelector ? $('customBar').querySelector('.custom-title') : null;
     if (title) title.textContent = '⚙ ' + L('Customize');
     $('customPrev').setAttribute('aria-label', L('Previous caption'));
     $('customNext').setAttribute('aria-label', L('Next caption'));
+  }
+  if (back && !back.dataset.wired) {
+    back.dataset.wired = '1';
     back.addEventListener('click', () => { STYLE_CUSTOM_OPEN = false; renderStyleCustom(); });
     const step = (d) => {
       const n = (reviewCues || []).length;
@@ -13795,8 +13798,8 @@ function modelReadyForRun(resume) {
   log('First the Amharic model is downloaded (' + mb(MODEL_TOTAL_BYTES) + ' MB, one time only).');
   log('Your captions start by themselves when it is ready.');
   // 1.94.41: a job waiting for the model is queued, not failed (the pill was red)
-  if (resume || MODEL_RESUME) setStatus('busy', L('captions start when the model is ready'));
-  else setStatus('busy', L('captions start when the model is ready'));   // 1.95.73: downloading is not a fault
+  // (1.95.73: the Studio's wait too: downloading is not a fault)
+  setStatus('busy', L('captions start when the model is ready'));
   if (!modelChild) {
     if (MODEL_UI.state === 'retrying') retryModelNow();
     else startModelDownload();

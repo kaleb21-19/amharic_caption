@@ -915,7 +915,12 @@ html.amh-studio .st-cappane:not(.st-capedit) .style-head { position: sticky; top
 
 /* 1.94.5 the first captions are ready: a note over the video with ▶ Watch;
    1.94.15: the next step + Export joined it, so let it wrap on a small screen */
-.st-toast.ed-ready { transform: translateX(-50%); padding: 9px 8px 9px 14px; border-color: var(--accent); font-size: 14px; font-weight: 600; flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 24px); }
+.st-toast.ed-ready { transform: translateX(-50%); display: grid; gap: 4px; justify-items: center; padding: 12px 40px 10px; border-color: var(--accent); font-size: 14px; width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; text-align: center; }
+.ed-ready .ed-ready-t { font-weight: 700; }
+.ed-ready .ed-ready-s { font-size: 12.5px; color: var(--text-secondary); line-height: 1.5; }
+.ed-ready .ed-ready-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; margin-top: 4px; }
+.ed-ready .ed-ready-acts button { white-space: nowrap; }
+.ed-ready .ed-ready-x { position: absolute; top: 8px; right: 8px; }
 
 /* 1.94.5 Simple: the freelancers' client word list only in Pro */
 html.amh-simple .st-thead .st-ico[data-client] { display: none; }
@@ -1256,6 +1261,9 @@ html.amh-studio .st-lib-more { opacity: .75; display: inline-flex; align-items: 
 html.amh-studio .st-lib-more .amh-ic { stroke-width: 3; margin: 0; }
 html.amh-studio .st-lib-mi { font-size: 12.5px; height: 32px; padding: 0 10px; display: flex; align-items: center; }
 html.amh-studio .panel-body .st-btn { height: 32px; padding: 0 14px; border-radius: 8px; border-color: #2a3833; background: #1a2420; font-size: 12.5px; }
+/* 1.95.74: (the rule above took the green from the sample button and left its dark letters) */
+html.amh-studio .panel-body .st-btn.primary { background: var(--accent); border-color: var(--accent); color: #06110c; font-weight: 700; }
+html.amh-studio .license-box a { color: var(--accent); }
 /* the licence: calm, three plans, one button of a normal size */
 html.amh-studio .panel-body .notice { border-radius: 10px; }
 html.amh-studio #trialBanner { border-color: #2a3833; border-left: 3px solid var(--warn); background: #171c17; margin-top: 18px; }
@@ -1308,3 +1316,9 @@ html.amh-studio #review .st-expgo .st-queue { max-height: 150px; overflow-y: aut
 .st-ccopt .st-ccanim-pick { margin-top: 6px; }
 .st-ccdone { font-size: 15px; font-weight: 700; margin: 4px 0 2px; }
 .st-other-ways { display: block; margin: 14px auto 2px; }
+
+/* 1.95.74: with ⚠ (words to check) in the head, the three tabs give up their
+   pictures: the + was pushed out over the video */
+@media (max-width: 1500px) {
+  html.amh-studio #review .st-thead:has(> .st-pill.warn:not([style*="none"])) .st-viewsw button .amh-ic { display: none; }
+}

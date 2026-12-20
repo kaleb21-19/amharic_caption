@@ -205,4 +205,16 @@ test('1.95.73: nothing is silent: doubtful words, the model wait, no sound, a br
   assert.ok(/toast\(m, 'error'\)/.test(c), 'a wrong file is said on the screen');
 });
 
+test('1.95.74: readable and calm: one font, a green sample button, one card at a time, Simple stays', () => {
+  const read = (...n) => require('fs').readFileSync(require('path').join(__dirname, '..', '..', ...n), 'utf8').replace(/\r\n/g, '\n');
+  assert.ok(/button, input, select, textarea, optgroup \{ font-family: inherit; \}/.test(read('panel', 'index.html')), 'buttons use the page font');
+  const css = read('app', 'app.css');
+  assert.ok(css.indexOf('.panel-body .st-btn.primary { background: var(--accent)') > css.indexOf('.panel-body .st-btn {'), 'a main button on the home stays green');
+  const ed = read('app', 'studio_edit.js');
+  assert.ok(!/px "Segoe UI"/.test(ed), 'the timeline draws Amharic in the shipped face');
+  const mode = ed.slice(ed.indexOf('function studioMode('), ed.indexOf('function setStudioMode('));
+  assert.ok(/if \(n > 1\) return 'pro';[\s\S]*saveSettings\(\{ studioMode: 'simple' \}\)/.test(mode), 'a new customer stays in Simple');
+  assert.ok(/\|\| \(readyEl && !force\)\) return;/.test(ed), 'the guide waits for the ready card');
+});
+
 console.log('ALL PASS  (' + passed + ' tests)');
