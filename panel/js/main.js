@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.71';
+const APP_VERSION = '1.95.72';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -523,6 +523,15 @@ setTimeout(() => { if (FIRST_OPEN) track('first_open'); track('open'); }, 1200);
 // cannot know what a release newer than itself contains, so `banner` must also
 // stay true of any later update. Amharic first, then English.
 const WHATS_NEW = {
+  '1.95.72': {
+    banner: {
+      am: '💬 ጥያቄ ወይም ችግር ካለዎት ከፕሮግራሙ በቀጥታ በቴሌግራም ይጻፉልን። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
+      en: '💬 A question or a problem? Message us on Telegram straight from the program. Your license stays the same.',
+    },
+    items: [
+      { am: '💬 ከነጻ ካፕሽን በኋላ የሚመጣው ካርድ አሁን በቀጥታ ወደ @AmharicCaptionPro ይወስድዎታል', en: '💬 The card after a free caption now takes you straight to @AmharicCaptionPro' },
+    ],
+  },
   '1.95.71': {
     banner: {
       am: '🎬 በStudio የመጀመሪያው ካፕሽን ከእንግዲህ «ካፕሽን እየተሰራ ነው…» ላይ አይቆምም። ፈቃድዎ እንደቀድሞው ይቀጥላል።',
@@ -6854,9 +6863,10 @@ function closeReview(keepArtifact) {
 // 7 of the first 9 trial users stopped after one free caption, and the panel
 // gave them no way to ask anything — most never opened the bot, so nobody
 // could help them. After each free caption (placed or discarded) a small card
-// offers the Telegram group, and Buy once the trial is used up. Licensed users
+// offers a person to message, and Buy once the trial is used up. 1.95.72: it was
+// the Telegram group, but members cannot write there any more (owner). Licensed users
 // never see it; it never covers the review.
-const SUPPORT_GROUP_URL = 'https://t.me/+L-bMfmIRyEo3MDg0';
+const SUPPORT_CHAT_URL = 'https://t.me/AmharicCaptionPro';
 let TRIAL_CARD_DUE = null;   // { remaining } set when a free caption was charged
 let TRIAL_CARD_MORE = 0;     // 1.77: the card's main button gets more free minutes
 
@@ -6887,7 +6897,7 @@ function showTrialCardIfDue() {
   const ct = $('tcCutText');
   if (ct && cut) ct.textContent = L('Your free minutes covered the first ' + fmtMinSec(due.cut) + ' of this video.');
   const buyFirst = last || cut;
-  // The main action first: the group while a free caption is left, Buy after.
+  // The main action first: message us while a free caption is left, Buy after.
   $('tcGroup').className = 'btn ' + (buyFirst ? 'btn-neutral' : 'btn-primary');
   $('tcBuy').className = 'btn ' + (buyFirst ? 'btn-primary' : 'btn-neutral');
   const tm = $('tcMore');
@@ -6895,8 +6905,8 @@ function showTrialCardIfDue() {
   card.classList.add('show');
   dlgOpen(card, hideTrialCard);
   log(cut ? 'Free minutes covered part of this video — showing the next-step card (buy).'
-    : last ? 'Free trial finished — showing the next-step card (buy / group).'
-      : 'Free caption done — showing the next-step card (group).');
+    : last ? 'Free trial finished — showing the next-step card (buy).'
+      : 'Free caption done — showing the next-step card (message us).');
 }
 // 1.94.71: Make captions with no free minutes left (used up / the trial time
 // ended) only wrote "Buy a license (below)" in the log - the bot's 'In the
@@ -6948,7 +6958,7 @@ function initTrialCard() {
     try { window.__adobe_cep__ && window.cep.util.openURLInDefaultBrowser(url); }
     catch (err) { window.open(url, '_blank'); }
   };
-  const g = $('tcGroup'); if (g) g.addEventListener('click', () => { open(SUPPORT_GROUP_URL); hideTrialCard(); });
+  const g = $('tcGroup'); if (g) g.addEventListener('click', () => { open(SUPPORT_CHAT_URL); hideTrialCard(); });
   const b = $('tcBuy');
   if (b) b.addEventListener('click', () => { hideTrialCard(); const buy = $('buyBtn'); if (buy) buy.click(); });
   const mo = $('tcMore');
