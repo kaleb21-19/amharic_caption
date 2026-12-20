@@ -23,6 +23,7 @@ import assert from 'node:assert/strict';
 const ADMIN_ID = process.env.AMH_ADMIN_ID_TEST || String(randomBytes(4).readUInt32BE(0));
 const BUYER = '900000001';
 const GROUP = '-1000000000001';
+const GROUP_STATUS = {};   // getChatMember answers, by user id
 const SECRET = process.env.AMH_SECRET_TEST || randomBytes(32).toString('base64');
 const WEBHOOK_SECRET = process.env.AMH_WEBHOOK_SECRET_TEST || randomBytes(16).toString('hex');
 const SIGNING_KEY = generateKeyPairSync('ec', { namedCurve: 'prime256v1' }).privateKey
@@ -267,6 +268,9 @@ globalThis.fetch = async (url, init = {}) => {
   }
   if (method === 'answerCallbackQuery') {
     return { ok: true, json: async () => ({ ok: true, result: true }) };
+  }
+  if (method === 'getChatMember' && GROUP_STATUS[body.user_id]) {
+    return { ok: true, json: async () => ({ ok: true, result: { status: GROUP_STATUS[body.user_id] } }) };
   }
   return { ok: true, json: async () => ({ ok: true, result: { message_id: MSG, chat: { id: body.chat_id } } }) };
 };
@@ -3248,6 +3252,51 @@ console.log('\n:: support group — quiet helper');
   assert.ok(w.includes('https://t.me/EthioEditingJobs/164"') && w.includes('https://t.me/EthioEditingJobs/131"'), 'public topic links');
   assert.ok(!w.includes('t.me/c/'), 'no members-only links');
   ok('group: with AMH_GROUP_USERNAME topic links are public (t.me/<username>/<topic>) and open before joining');
+}
+
+{
+  // 2026-12-20 (owner): members' spam links are taken down.
+  const { env } = fresh({ AMH_SUPPORT_GROUP: GROUP, AMH_GROUP_USERNAME: 'AmharicCaptionsPro' });
+  const G = Number(GROUP);
+  const M = { id: 970000301, first_name: 'Abel' }, A = { id: 970000302, first_name: 'Sara' }, U = { id: 970000303, first_name: 'Lia' };
+  GROUP_STATUS[M.id] = 'member'; GROUP_STATUS[A.id] = 'administrator';
+  // text with one link in it, marked the way Telegram marks it
+  const link = (l, type = 'url', pre = 'ሰላም 🎬 ') => ({ text: pre + l + ' ok', entities: [{ type, offset: pre.length, length: l.length }] });
+  const run = async (who, extra, chat = G) => {
+    const n = OUTBOUND.length, m = msg(chat, who, extra);
+    await post(env, m);
+    const out = OUTBOUND.slice(n);
+    return { gone: out.some((x) => x.method === 'deleteMessage' && x.body.message_id === m.message.message_id),
+      notes: out.filter((x) => x.method === 'sendMessage' && /I removed a link/.test(x.body.text)).length };
+  };
+  let notes = 0;
+  for (const l of ['https://t.me/othergroup', 't.me/+AbCdEf123', 'telegram.me/xx', 'https://t.me/joinchat/AAAA', 'casino.com', 'casino.com:8080/x',
+    'https://bit.ly/3abc', 'https://youtube.com.evil.io/x', 'https://youtube.com@evil.io/', 'https://notyoutube.com/x', 'https://t.me/c/999/5',
+    'https://github.com/other/tool', 'tg://resolve?domain=othergroup']) {
+    const r = await run(M, link(l));
+    assert.ok(r.gone, 'removed: ' + l);
+    notes += r.notes;
+  }
+  assert.equal(notes, 1, 'one notice for a wave of spam, got ' + notes);
+  assert.ok((await run(M, link('@FreeCryptoBot', 'mention'))).gone, "another bot's name");
+  assert.ok((await run(M, { text: 'click', entities: [{ type: 'text_link', offset: 0, length: 5, url: 'https://casino.com' }] })).gone, 'hidden link');
+  assert.ok((await run(M, { photo: [{ file_id: 'AgAC-ad' }], caption: 'bit.ly/x', caption_entities: [{ type: 'url', offset: 0, length: 8 }] })).gone, 'photo caption');
+  assert.ok((await run(M, { text: 'win', reply_markup: { inline_keyboard: [[{ text: 'Go', url: 'https://casino.com' }]] } })).gone, 'link button');
+  assert.ok((await run({ id: 136817688, first_name: 'Channel' }, { ...link('https://t.me/ads'), sender_chat: { id: -100777 } })).gone, 'posting as a channel');
+  ok('group: spam links removed (groups, bots, look-alike hosts, hidden links, captions, buttons); one notice per wave');
+
+  for (const l of ['https://www.youtube.com/watch?v=x', 'https://youtu.be/x', 'https://vm.tiktok.com/x', 'https://drive.google.com/file/d/x',
+    'https://t.me/AmharicCaptionsBot?start=dl', 't.me/amhariccaptionspro/12', 'https://t.me/+L-bMfmIRyEo3MDg0', 'https://t.me/c/0000000001/7', 'https://amhariccaption.com/install',
+    'https://github.com/kaleb21-19/amharic_caption/releases/latest', 'clip.mov', 'final.zip', 'Premiere.pro']) {
+    assert.ok(!(await run(M, link(l))).gone, 'kept: ' + l);
+  }
+  for (const l of ['@AmharicCaptionsBot', '@abel_ed']) assert.ok(!(await run(M, link(l, 'mention'))).gone, 'kept: ' + l);
+  const spam = link('https://t.me/othergroup');
+  assert.ok(!(await run(A, spam)).gone, 'a group admin may link');
+  assert.ok(!(await run({ id: 1087968824, first_name: 'Group' }, { ...spam, sender_chat: { id: G } })).gone, 'an anonymous admin may link');
+  assert.ok(!(await run(U, spam)).gone, 'Telegram cannot say who it is: left alone');
+  assert.ok(!(await run(M, spam, -100555)).gone, 'only the support group');
+  ok('group: video links, our own links, file names, people and admins are left alone');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

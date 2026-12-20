@@ -2768,7 +2768,8 @@ async function handleMessage(msg, env) {
 // ── support group ───────────────────────────────────────────────────────────
 // In a group the bot stays quiet. It only: welcomes new members (one welcome
 // on screen at a time), removes the "X joined / X left" lines, takes down a
-// license key / Machine ID / activation code someone posts by mistake, and
+// license key / Machine ID / activation code someone posts by mistake, removes
+// members' spam links (groupLinkOk is the list of allowed places), and
 // answers the three questions everyone asks (price, free trial, install) —
 // each at most once per half hour, so people still talk to people.
 // The bot needs admin rights "Delete messages" (and topics: "Manage topics").
@@ -2789,6 +2790,69 @@ function groupSecretKind(text) {
 }
 // Editors write "H264-HEVC"; those are formats, not codes.
 const VIDEO_WORDS = new Set(['H264', 'H265', 'X264', 'X265', 'HEVC', 'AVC1', 'PRORES', 'MPEG', 'UHD4', 'HDR10']);
+
+// ── spam links in the support group (owner, 2026-12-20) ─────────────────────
+// Members may link our own pages and the places editors really share from;
+// any other link (other Telegram groups and bots, betting, shops, short links)
+// is taken down. Links are read from Telegram's own entities, so text that only
+// looks like an address is not one. Admins are never touched.
+const GROUP_OK_HOSTS = [
+  'amhariccaption.com', 'amharic-caption-pro.vercel.app', 'amharic-captions-bot.amhcaps.workers.dev',
+  'youtube.com', 'youtu.be', 'tiktok.com', 'instagram.com', 'facebook.com', 'fb.watch', 'vimeo.com',
+  'drive.google.com', 'photos.app.goo.gl', 'imgur.com',
+  'capcut.com', 'adobe.com', 'blackmagicdesign.com',
+];
+const GROUP_OK_TG = new Set(['amhariccaptionsbot', 'amhariccaptionspro', 'amhariccaptionpro']);
+// Telegram also marks file names as links ("clip.mov", "final.zip"): not links.
+const FILE_NAME_RE = /^[^\s\/:]+\.(mov|zip|pro|ai|ps|py|sh|app)$/i;
+
+function groupLinkOk(raw) {
+  const s = String(raw || '').trim();
+  if (FILE_NAME_RE.test(s)) return true;
+  let u;
+  try { u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(s) && !/^[^/]+:\d/.test(s) ? s : 'https://' + s); } catch (e) { return false; }
+  const ownTg = (name) => GROUP_OK_TG.has(name.toLowerCase()) || (GROUP_USERNAME && name.toLowerCase() === GROUP_USERNAME.toLowerCase());
+  if (u.protocol === 'tg:') return ownTg(u.searchParams.get('domain') || '');
+  if (u.protocol !== 'https:' && u.protocol !== 'http:') return false;
+  const host = u.hostname.toLowerCase().replace(/^www\./, '');
+  const path = u.pathname.split('/').filter(Boolean);
+  if (['t.me', 'telegram.me', 'telegram.dog'].includes(host)) {
+    if (path[0] === 'c') return path[1] === SUPPORT_GROUP.replace(/^-100/, '');
+    return ownTg(path[0] || '') || '/' + path.join('/') === new URL(SUPPORT_INVITE).pathname || path[0] === '+L-bMfmIRyEo3MDg0';
+  }
+  if (host === 'github.com') return (path[0] || '').toLowerCase() === 'kaleb21-19';
+  return GROUP_OK_HOSTS.some((h) => host === h || host.endsWith('.' + h));
+}
+
+// The first link in the message that does not belong in the group, or ''.
+function groupSpamLink(msg) {
+  const body = String(msg.text || msg.caption || '');
+  for (const e of msg.entities || msg.caption_entities || []) {
+    const part = body.slice(e.offset, e.offset + e.length);      // both count UTF-16 units
+    if (e.type === 'url' && !groupLinkOk(part)) return part;
+    if (e.type === 'text_link' && !groupLinkOk(e.url)) return String(e.url);
+    // @name: a person is fine; every bot's name ends in "bot".
+    if (e.type === 'mention' && /bot$/i.test(part) && !GROUP_OK_TG.has(part.slice(1).toLowerCase())) return part;
+  }
+  for (const row of (msg.reply_markup && msg.reply_markup.inline_keyboard) || []) {
+    for (const b of row) if (b.url && !groupLinkOk(b.url)) return String(b.url);
+  }
+  return '';
+}
+
+// May this sender post any link? The owner, the group's admins, and the group
+// itself (an anonymous admin) or its linked channel. When Telegram cannot say,
+// yes: a real customer's message must not vanish because a lookup failed.
+async function groupMayLink(msg) {
+  if (msg.is_automatic_forward) return true;
+  if (msg.sender_chat) return String(msg.sender_chat.id) === String(msg.chat.id);
+  const uid = (msg.from || {}).id;
+  if (!uid || isAdmin(uid)) return true;
+  const r = await safeSend(tg(TOKEN, 'getChatMember', { chat_id: msg.chat.id, user_id: uid }));
+  const st = r && r.ok && r.result && r.result.status;
+  if (!st) { log('warn', 'group_link_sender_unknown', { err: r && r.description }); return true; }
+  return st === 'administrator' || st === 'creator';
+}
 
 // A message reads as a question: a question mark, or a question word.
 function looksLikeQuestion(text) {
@@ -3458,6 +3522,22 @@ async function handleGroupMessage(msg, text) {
       `<i>I removed your message because it contained a ${what}. Send it only to @AmharicCaptionsBot in a private chat.</i>`,
       [[OPEN_BOT_BTN]]);
     log('info', 'group_secret_removed', { kind: secret });
+    return;
+  }
+
+  // A spam link in the support group: take it down. One notice per 10 minutes,
+  // so a spam wave does not become a wave of bot messages.
+  if (SUPPORT_GROUP && String(chatId) === SUPPORT_GROUP && groupSpamLink(msg) && !(await groupMayLink(msg))) {
+    const del = await groupDelete(chatId, msg.message_id);
+    if (!del || !del.ok) { log('error', 'group_link_delete_failed', { err: del && del.description }); return; }
+    log('info', 'group_link_removed', {});
+    const nkey = 'grp:linknote:' + chatId;
+    if (!(await kvGet(nkey))) {
+      await kvPut(nkey, '1', 10 * 60);
+      await groupSend(msg,
+        '🔗 አንድ ሊንክ አጥፍቻለሁ — ይህ ግሩፕ ስለ አማርኛ ካፕሽን ብቻ ነው። የቪዲዮ ሊንክ (YouTube፣ TikTok፣ Instagram፣ Google Drive) ይቻላል።\n' +
+        '<i>I removed a link: this group is about Amharic captions only. Video links (YouTube, TikTok, Instagram, Google Drive) are fine.</i>');
+    }
     return;
   }
 
