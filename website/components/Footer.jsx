@@ -29,8 +29,8 @@ export default function Footer() {
         <div className="footer-col">
           <h4><Tx am="ድጋፍ" en="Support" /></h4>
           <a href={BOT_URL} target="_blank" rel="noopener"><Tx am="ይግዙ" en="Buy" /> · @{BOT_USERNAME}</a>
-          <a href={GROUP_URL} target="_blank" rel="noopener"><Tx am="የድጋፍ ግሩፕ" en="Support group" /></a>
           <a href={SUPPORT_URL} target="_blank" rel="noopener"><Tx am="ድጋፍ ያግኙ" en="Contact support" /></a>
+          <a href={GROUP_URL} target="_blank" rel="noopener"><Tx am="ዝማኔዎችና ትምህርቶች" en="Updates & tutorials" /></a>
           <Link href="/legal/"><Tx am="ህጋዊ ውሎች" en="Legal" /></Link>
         </div>
       </div>
