@@ -339,7 +339,7 @@
     if (!OFFLINE[id]) return;
     ctx.fillStyle = 'rgba(200,40,40,.55)';
     ctx.fillRect(x0 + 1, top, Math.max(2, x1 - x0 - 2), h);
-    if (x1 - x0 > 40) { ctx.fillStyle = '#fff'; ctx.font = '700 11px "Segoe UI", sans-serif'; ctx.fillText('⚠ ' + tx('ፋይሉ የለም', 'File missing'), x0 + 6, top + h - 5); }
+    if (x1 - x0 > 40) { ctx.fillStyle = '#fff'; ctx.font = '700 11px ' + UIF; ctx.fillText('⚠ ' + tx('ፋይሉ የለም', 'File missing'), x0 + 6, top + h - 5); }
   }
   async function findFile(id) {
     const m = media[id];
@@ -1746,8 +1746,12 @@
     try { v = loadSettings().studioMode; } catch (e) {}
     if (v === 'simple' || v === 'pro') return v;
     let n = 0;
-    try { n = (ST.listProjects && ST.listProjects().length) || 0; } catch (e) {}
-    return n > 1 ? 'pro' : 'simple';
+    try { n = (ST.listProjects && ST.listProjects().length) || 0; } catch (e) { return 'simple'; }
+    if (n > 1) return 'pro';
+    // 1.95.74: a new customer stays in Simple until they press Pro (it turned
+    // itself into Pro at their second project)
+    try { if (ST.listProjects) saveSettings({ studioMode: 'simple' }); } catch (e) {}
+    return 'simple';
   }
   function setStudioMode(v) {
     try { saveSettings({ studioMode: v }); } catch (e) {}
@@ -2335,6 +2339,10 @@
   let baseKey = '';
   const drawKey = (w) => [view.start, view.pps, w, LH, canvas.width, canvas.height].join('|');
   let RFONT = '';
+  // 1.95.74: the timeline's letters in the page's own Ethiopic face (it drew
+  // Amharic in whatever old font the PC has); drawn again once it is loaded
+  const UIF = '"AMH Ethiopic", "Segoe UI", system-ui, sans-serif';
+  try { Promise.all(['400', '700'].map((w) => document.fonts.load(w + ' 12px "AMH Ethiopic"', 'ሀ'))).then(() => drawSoon(), () => {}); } catch (e) {}
   function draw() {
     if (!ctx || !review.classList.contains('show')) return;
     relayout();
@@ -2371,7 +2379,7 @@
     // the ruler: big ticks with the time, small ticks between them (1.94.97)
     ctx.fillStyle = '#18211d'; ctx.fillRect(0, 0, w, RULER);
     ctx.fillStyle = '#26332e'; ctx.fillRect(0, RULER - 1, w, 1);
-    ctx.font = '600 10px "Segoe UI", sans-serif'; ctx.textBaseline = 'middle';
+    ctx.font = '600 10px ' + UIF; ctx.textBaseline = 'middle';
     const tk = S.ticks(view, w);
     const stepX = tk.length > 1 ? tk[1].x - tk[0].x : 0;
     const subN = stepX >= 100 ? 10 : stepX >= 50 ? 5 : 2;
@@ -2450,7 +2458,7 @@
       if (edgeHot) { ctx.fillStyle = '#ffffff'; ctx.fillRect(hover.edge === 'in' ? x0 + 1 : x1 - 4, mainTop, 3, MAIN); }
       if (x1 - x0 > 30) {
         ctx.save(); ctx.beginPath(); ctx.rect(x0 + 6, mainTop, x1 - x0 - 12, MAIN); ctx.clip();
-        ctx.fillStyle = '#e6f2fa'; ctx.font = '600 11px "Segoe UI", sans-serif';
+        ctx.fillStyle = '#e6f2fa'; ctx.font = '600 11px ' + UIF;
         ctx.fillText((camN ? '🎥 ' + camN + '  ' : '') + (c.ramp ? '🎢 ' : '') + (c.revOf ? '⏪ ' : '') + (media[c.m] && media[c.m].made === 'freeze' ? '⏸ ' + tx('የቆመ ፍሬም', 'Frozen frame') : (media[pc.m] ? media[pc.m].name : '')) + '  ·  ' + S.fmtClock(c.e - c.s, true) + (E.speedOf(c) !== 1 ? '  ·  ' + E.speedOf(c) + '×' : '') + (E.colorOn(c.col) ? '  ·  🎨' : ''), x0 + 7, mainTop + 11);
         ctx.restore();
       }
@@ -2501,7 +2509,7 @@
       if (hover && hover.lane === 'zm' && hover.id === o.id && hover.edge !== 'body') { ctx.fillStyle = '#fff'; ctx.fillRect(hover.edge === 'in' ? x0 + 1 : x1 - 4, zmTop, 3, ZM); }
       if (x1 - x0 > 26) {
         ctx.save(); ctx.beginPath(); ctx.rect(x0 + 4, zmTop, x1 - x0 - 8, ZM); ctx.clip();
-        ctx.fillStyle = '#dff8fc'; ctx.font = '600 10px "Segoe UI", sans-serif';
+        ctx.fillStyle = '#dff8fc'; ctx.font = '600 10px ' + UIF;
         ctx.fillText('🔍 ' + zoomName(o.style) + ' · ' + Math.round((Number(o.amt) || 1.2) * 100) + '%', x0 + 5, zmTop + ZM / 2);
         ctx.restore();
       }
@@ -2523,7 +2531,7 @@
       if (hover && hover.lane === 'ov' && hover.id === o.id && hover.edge !== 'body') { ctx.fillStyle = '#fff'; ctx.fillRect(hover.edge === 'in' ? x0 + 1 : x1 - 4, y0, 3, hh); }
       if (x1 - x0 > 24) {
         ctx.save(); ctx.beginPath(); ctx.rect(x0 + 5, y0, x1 - x0 - 10, hh); ctx.clip();
-        ctx.fillStyle = '#f0e8ff'; ctx.font = '600 11px "Segoe UI", sans-serif';
+        ctx.fillStyle = '#f0e8ff'; ctx.font = '600 11px ' + UIF;
         ctx.fillText((m && m.image ? '🖼 ' : '🎞 ') + (m ? m.name : ''), x0 + 6, y0 + hh / 2);
         ctx.restore();
       }
@@ -2559,7 +2567,7 @@
       if (hover && hover.lane === 'mu' && hover.id === o.id && hover.edge !== 'body') { ctx.fillStyle = '#fff'; ctx.fillRect(hover.edge === 'in' ? x0 + 1 : x1 - 4, musTop, 3, MUS); }
       if (x1 - x0 > 24) {
         ctx.save(); ctx.beginPath(); ctx.rect(x0 + 5, musTop, x1 - x0 - 10, MUS); ctx.clip();
-        ctx.fillStyle = '#e4fff0'; ctx.font = '600 11px "Segoe UI", sans-serif';
+        ctx.fillStyle = '#e4fff0'; ctx.font = '600 11px ' + UIF;
         ctx.fillText('♪ ' + (m ? m.name : '') + ((o.duck == null ? E.MUS_DEFAULT.duck : o.duck) > 0 ? '  ·  ⤵ ' + tx('ይቀንሳል', 'ducks') : ''), x0 + 6, musTop + MUS / 2);
         ctx.restore();
       }
@@ -2567,7 +2575,7 @@
     });
     // 1.94.99: how much a trim / roll changes, next to the cursor
     if (drag && (drag.kind === 'trim' || drag.kind === 'roll') && drag.label) {
-      ctx.font = '600 11px "Segoe UI", sans-serif';
+      ctx.font = '600 11px ' + UIF;
       const tw = ctx.measureText(drag.label).width + 16;
       const lx = Math.max(2, Math.min(w - tw - 2, drag.lx + 12));
       const ly = Math.max(RULER + 2, mainTop - 26);
@@ -3637,14 +3645,17 @@
     if (review.classList.contains('ed-mediamode')) setLeft(false);
     if (readyEl) readyEl.remove();
     readyEl = el('div', 'st-toast ed-ready');
-    readyEl.appendChild(el('span', '', '✓ ' + n + ' ' + tx('ካፕሽኖች ዝግጁ ናቸው', 'captions are ready')));
+    readyEl.amhCount = n;
+    // 1.95.74: the news, what comes next, the buttons: one line each
+    const acts = el('div', 'ed-ready-acts');
+    readyEl.appendChild(el('span', 'ed-ready-t', '✓ ' + n + ' ' + tx('ካፕሽኖች ዝግጁ ናቸው', 'captions are ready')));
     // 1.94.15: say what comes next and put the export button right there. The
     // old "next step" bar in studio.js was never shown; a new editor only saw
     // "captions are ready" and did not know how to get them into CapCut.
     let ed = '';
     try { ed = (typeof loadSettings === 'function' && loadSettings().editor) || ''; } catch (e) {}
     const nx = S.readyNext(ed);
-    readyEl.appendChild(el('span', '', tx(nx.am, nx.en)));
+    readyEl.appendChild(el('span', 'ed-ready-s', tx(nx.am, nx.en)));
     // 1.94.17: Quick mode is drop -> Save SRT. That button used to be buried
     // under the Export sheet's "More ways", so put it right in the toast.
     const srtBtn = btn('', '💾 ' + tx('SRT አስቀምጥ', 'Save SRT'), '', () => {
@@ -3658,26 +3669,30 @@
         srtBtn.textContent = '✓ ' + tx('SRT ተቀምጧል', 'SRT saved') + name;
         srtBtn.disabled = true;
         clearTimeout(readyT);
-        readyT = setTimeout(hideReady, 8000);
+        readyT = setTimeout(readyOver, 8000);
       } catch (e) {
         srtBtn.textContent = '⚠ ' + (e && e.message ? e.message : String(e));
       }
     });
-    readyEl.appendChild(srtBtn);
-    readyEl.appendChild(btn('', (ed === 'capcut' ? '✂️ ' : '⬆ ') + tx('ይላኩ', 'Export'), '', () => {
+    acts.appendChild(srtBtn);
+    acts.appendChild(btn('', (ed === 'capcut' ? '✂️ ' : '⬆ ') + tx('ይላኩ', 'Export'), '', () => {
       hideReady(); ST.openExport({ focus: ed, run: true });
     }));
     const w = btn('', '▶ ' + tx('ይመልከቱ', 'Watch'), '', () => { hideReady(); seek(0).then(() => play()); });
-    readyEl.appendChild(w);
-    readyEl.appendChild(btn('', '✕', tx('ዝጋ', 'Close'), hideReady));
+    acts.appendChild(w);
+    readyEl.appendChild(acts);
+    readyEl.appendChild(btn('ed-ready-x', '✕', tx('ዝጋ', 'Close'), readyOver));
     review.appendChild(readyEl);
     const r = stage.getBoundingClientRect();     // over the video
     readyEl.style.left = Math.round(r.left + r.width / 2) + 'px';
     readyEl.style.top = Math.round(r.top + 12) + 'px';
     clearTimeout(readyT);
-    readyT = setTimeout(hideReady, 15000);
-    setTimeout(() => maybeGuide(false), 1600);
+    readyT = setTimeout(readyOver, 15000);
   }
+  // 1.95.74: one card at a time: the welcome guide comes when this one goes
+  // (it opened on top 1.6 s later)
+  function readyOver() { hideReady(); setTimeout(() => maybeGuide(false), 400); }
+  if (typeof i18nOnChange === 'function') i18nOnChange(() => setTimeout(() => { if (readyEl) captionsReady(readyEl.amhCount); }, 0));
   function hideReady() { clearTimeout(readyT); if (readyEl) { readyEl.remove(); readyEl = null; } }
   // ■ Stop: the file being transcribed now, and the rest of "Transcribe all"
   function stopCaptions() {
@@ -3745,6 +3760,9 @@
   // what the 📝 card shows: null = nothing to show (there are captions)
   function capCard() {
     if (!built) return null;
+    // 1.95.74: the clock starts with the work, not while the first tips wait for their button
+    const tips = document.getElementById('audioTipCard');
+    if (tips && tips.classList.contains('show')) { if (capAll) capAll.t0 = Date.now(); Object.keys(CAPJOBS).forEach((k) => { if (CAPJOBS[k].busy) CAPJOBS[k].t0 = Date.now(); }); }
     const words = ((typeof reviewCues !== 'undefined' && reviewCues) || []).some((q) => String(q.text || '').trim());
     // 1.95.37: captions came after all (an .srt, another file): an old error is over
     if (words && capAll && capAll.state === 'err') capAll = null;
@@ -7375,7 +7393,7 @@
   function maybeGuide(force) {
     let done = false;
     try { done = localStorage.getItem(GUIDE_KEY) === '1'; } catch (e) {}
-    if ((done && !force) || guideEl || !built) return;
+    if ((done && !force) || guideEl || !built || (readyEl && !force)) return;
     // 1.94.5: not while the first captions are being made (it covered the
     // timeline and the styles); it comes when they are ready
     const hasWords = ((typeof reviewCues !== 'undefined' && reviewCues) || []).some((q) => String(q.text || '').trim());

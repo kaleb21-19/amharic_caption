@@ -478,6 +478,12 @@
     if (t1) t1.textContent = tx('ቪዲዮ', 'Video');
     const h1 = document.querySelector('[data-i18n="src.hint"]');
     if (h1) h1.textContent = tx('CapCut · DaVinci · ሌሎች', 'for CapCut · DaVinci · others');
+    // 1.95.74: there is no music track to mute here: the advice a Studio user can follow
+    const tip = document.querySelector('[data-i18n="at.t2"]') || document.querySelector('[data-app-tip]');
+    if (tip) {
+      tip.removeAttribute('data-i18n'); tip.setAttribute('data-app-tip', '1');
+      tip.textContent = tx('ከንግግሩ ስር ከፍ ያለ ሙዚቃ አለ? ካለዎት ሙዚቃ የሌለበትን ቪዲዮ ይምረጡ።', 'Loud music under the speech? Choose the video without music, if you have it.');
+    }
     // First-run guide: the panel's steps talk about Premiere's timeline.
     const ob = (key, am, en) => {
       const el = document.querySelector('[data-i18n-html="' + key + '"]') || document.querySelector('[data-app-ob="' + key + '"]');
