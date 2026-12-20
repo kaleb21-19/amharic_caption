@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.71');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.72');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -4122,7 +4122,7 @@ await t('5d3. 1.94.72 before the first captions (trial users, once): three audio
   } finally { p.close(); }
 });
 
-await t('5d. after a free caption: next-step card (group while one is left, Buy after the last); never on a denied charge', async () => {
+await t('5d. after a free caption: next-step card (message us while one is left, Buy after the last); never on a denied charge', async () => {
   const fixture = path.join(REPO, 'tools', 'test', 'fixtures', 'twospeaker.wav');
   const key = cacheKeyFor(fixture, { cap:'grouped', group:3, chars:42, speakers:false })   // 1.94.6: 3 words is the default;
   const snap = snapshotCache();
@@ -4152,7 +4152,7 @@ await t('5d. after a free caption: next-step card (group while one is left, Buy 
         assert.ok(!card.classList.contains('show'), 'the card never covers the review');
       };
 
-      // 1st free caption, placed: the group is the main action.
+      // 1st free caption, placed: messaging us is the main action.
       await run();
       p.els('reviewPlace').fire('click');
       await flush(30);
@@ -4161,7 +4161,7 @@ await t('5d. after a free caption: next-step card (group while one is left, Buy 
       assert.strictEqual(p.els('tcLeftText').textContent, 'You have 15:00 free minutes left.');
       assert.ok(/btn-primary/.test(p.els('tcGroup').className) && !/btn-primary/.test(p.els('tcBuy').className));
       p.els('tcGroup').fire('click');
-      assert.strictEqual(p.evalVm('__opened'), 'https://t.me/+L-bMfmIRyEo3MDg0', 'opens the Telegram group');
+      assert.strictEqual(p.evalVm('__opened'), 'https://t.me/AmharicCaptionPro', 'opens a chat with us, not the group (members cannot write there)');
       assert.ok(!card.classList.contains('show'), 'and closes');
 
       // 2nd (last) free caption, discarded: Buy is the main action and starts the normal purchase.
