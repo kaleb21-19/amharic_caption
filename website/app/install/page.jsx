@@ -71,7 +71,7 @@ export default function InstallPage() {
                 <Tx am="ድጋፍ ያግኙ" en="Message support" />
               </a>
               <a className="btn btn-ghost btn-lg" href={GROUP_URL} target="_blank" rel="noopener">
-                <Tx am="የድጋፍ ግሩፑን ይቀላቀሉ" en="Join the support group" />
+                <Tx am="የዝማኔዎች ግሩፑን ይቀላቀሉ" en="Join the updates group" />
               </a>
             </div>
           </div>
