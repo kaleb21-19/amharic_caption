@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.75';
+const APP_VERSION = '1.95.76';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -33,6 +33,7 @@ if (typeof i18nOnChange === 'function') {
         if (rv && rv.classList.contains('show')) renderReview();
       },
       () => { syncClientButton(); renderClientPanel(); },
+      () => syncMemoryButton(),   // 1.95.76: «Memory (24)» stayed English after EN / አማ
       () => {
         const pl = document.getElementById('progLabel');
         if (pl && PROGRESS_EN) pl.textContent = L(PROGRESS_EN);
@@ -10621,6 +10622,18 @@ async function lcEnsureCanvas(stage, fr) {
   stage.style.maxHeight = maxH + 'px';
   stage.style.maxWidth = ratio > 1 ? Math.round(maxH / ratio) + 'px' : '';
 }
+// 1.95.76: Customize's tabs stick right under the pinned preview, so its
+// height is kept in --cc-pin-h on #review (the preview's size follows the
+// panel and the video's shape)
+(function pinTabsUnderPreview() {
+  if (typeof document === 'undefined' || typeof ResizeObserver !== 'function') return;
+  const pin = document.querySelector('.sc-stage-pin');
+  const rv = document.getElementById('review');
+  if (!pin || !rv || !rv.style || !rv.style.setProperty) return;
+  const set = () => { try { rv.style.setProperty('--cc-pin-h', (pin.offsetHeight || 0) + 'px'); } catch (e) {} };
+  try { new ResizeObserver(set).observe(pin); } catch (e) {}
+  set();
+})();
 // messages from the renderer page (only from our own frame)
 function lcOnMessage(e) {
   const d = e && e.data;

@@ -84,7 +84,7 @@ t('durations only from the motion tokens', () => {
 
 t('every var() is a real token (or one the code sets at runtime)', () => {
   const defined = new Set((tokens + css).match(/--[a-z0-9-]+(?=\s*:)/g));
-  const runtime = new Set(['--review-font', '--sw-ink', '--my-color']);
+  const runtime = new Set(['--review-font', '--sw-ink', '--my-color', '--cc-pin-h']);
   const used = uniq((css + inline).match(/var\(--[a-z0-9-]+/g).map((v) => v.slice(4)));
   assert.deepStrictEqual(used.filter((v) => !defined.has(v) && !runtime.has(v)), []);
 });
@@ -240,6 +240,14 @@ t('in the Studio every card is above the editor (1.95.71)', () => {
     const m = new RegExp('#' + id + ' \\{[^}]*z-index: var\\(--z-([a-z]+)\\)').exec(css);
     assert.ok(m && level(m[1]) > level(review[1]), '#' + id + ' is drawn above the editor, or nobody can press its button');
   });
+});
+
+t('Customize tabs stay clickable under the pinned preview (1.95.76)', () => {
+  // live in Premiere 340x560: the tabs stuck at top 0, under the preview (z 10)
+  assert.ok(/#review\.customizing \.sc-compact \.cc-tabs \{ top: calc\(var\(--cc-pin-h/.test(css), 'the tabs stick below the preview');
+  const main = fs.readFileSync(path.join(ROOT, 'panel', 'js', 'main.js'), 'utf8');
+  assert.ok(/setProperty\('--cc-pin-h'/.test(main) && /ResizeObserver/.test(main), 'main.js keeps --cc-pin-h at the preview height');
+  assert.ok(/\(\) => syncMemoryButton\(\),/.test(main), 'the Memory button is relabelled on EN / አማ');
 });
 
 console.log('ALL PASS  (' + passed + ' tests)');
