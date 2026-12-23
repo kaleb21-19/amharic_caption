@@ -50,7 +50,8 @@ def suites(area):
                 ("studio", node + ["tools/test/test_studio.js"], ROOT), ("capcut", node + ["tools/test/test_capcut.js"], ROOT), ("davinci", node + ["tools/test/test_davinci.js"], ROOT),
                 ("editor", node + ["tools/test/test_edit.js"], ROOT)],
         "bot": [("bot e2e", node + ["test/e2e.mjs"], os.path.join(ROOT, "tools", "telegram-worker"))],
-        "versions": [("versions", ["bash", "tools/check_versions.sh"], ROOT)],
+        "versions": [("versions", ["bash", "tools/check_versions.sh"], ROOT),
+                     ("mac retry", py + ["tools/test/test_mac_retry.py"], ROOT)],
     }
     if area == "all":
         return [s for k in ("versions", "panel", "host", "styles", "texts", "update", "engine", "app", "bot") for s in table[k]]

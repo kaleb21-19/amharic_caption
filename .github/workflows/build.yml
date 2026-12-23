@@ -455,7 +455,10 @@ jobs:
 # Intel Mac — cross-stages the x86_64 runtime from the arm64 macOS runner.
   build-x64:
     needs: model
-    runs-on: macos-15
+    # 2026-12-23: an Intel machine (was an arm64 one via Rosetta). The arm64
+    # machines are short - this job waited 15 minutes for one and was
+    # cancelled, run after run - and the Intel build runs natively here.
+    runs-on: macos-15-intel
     env:
       AMH_TARGET: mac-x64
     steps:

@@ -1,0 +1,41 @@
+name: mac-retry
+
+# 2026-12-23: GitHub's macOS arm64 machines are short. A Mac job of a release
+# run waited 15 minutes, was "not acquired by Runner of type hosted" and was
+# cancelled, so the Mac files were never added and Macs stayed behind. When a
+# release run fails ONLY because Mac jobs never got a machine, this re-runs
+# those jobs (their dependents, mac-smoke and publish-mac, follow) - at most 3
+# times, only for the newest commit on main. A job that ran and failed is a
+# real fault and is never retried (tools/mac_retry.py decides).
+
+on:
+  workflow_run:
+    workflows: [build-zips]
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-retry-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  retry:
+    if: ${{ github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/mac_retry.py
+          sparse-checkout-cone-mode: false
+      - name: Re-run Mac jobs that never got a machine
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+        # wait 10 minutes first: give GitHub's Mac machines a moment
+        run: python3 tools/mac_retry.py "$RUN_ID" --wait 600
