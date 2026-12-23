@@ -5735,6 +5735,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
       <div class="li" id="bFaq"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg></span><span class="t am">ጥያቄዎች<small>Questions and answers</small></span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></div>
       <div class="li" id="bShare"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg></span><span class="t am">ቪዲዮዎን ያጋሩ<small>Share a video you made</small></span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></div>
       <div class="li" id="bHelp"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><span class="t am">ሰው ያናግሩ<small>Talk to a person</small></span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></div>
+      <div class="li hide" id="bHome"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 8v6"/><path d="M9 11h6"/><path d="M11 18h2"/></svg></span><span class="t am">ስልክዎ ላይ ያስቀምጡ<small>Add the app to your home screen</small></span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></div>
     </div>
   </section>
 
@@ -6324,6 +6325,16 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
   $('bKey').onclick = keys;
   $('bInstall').onclick = function () { buzz(); if (vidOf('install')) guide('install'); else openWeb(info.site + '/install'); };
   $('bHelp').onclick = support;
+  /* 📲 an icon on the phone's home screen (Telegram 8.0): only where it can be added and is not yet */
+  (function () {
+    var b = $('bHome');
+    if (!tg || !tg.addToHomeScreen || !tg.checkHomeScreenStatus || onComputer()) return;
+    try {
+      tg.checkHomeScreenStatus(function (st) { if (st === 'missed' || st === 'unknown') b.classList.remove('hide'); });
+      tg.onEvent('homeScreenAdded', function () { b.classList.add('hide'); toast('ተጨምሯል · Added to your home screen'); try { tg.HapticFeedback.notificationOccurred('success'); } catch (e) {} });
+    } catch (e) { return; }
+    b.onclick = function () { buzz(); try { tg.addToHomeScreen(); } catch (e) {} };
+  })();
   $('bFaq').onclick = faq;
   $('bTik').onclick = function (e) { e.preventDefault(); buzz(); openWeb(info.tiktok); };
   $('bShare').onclick = function () { act('share'); };
