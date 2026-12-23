@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.78');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.79');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -1469,7 +1469,8 @@ await t('4n3j. 1.94.5 the Studio shows 8 good styles first; + More styles shows 
     const top = chips.children.filter((c) => c.dataset.style && !c.classList.contains('st-extra')).map((c) => c.dataset.style).sort();
     assert.strictEqual(JSON.stringify(top), JSON.stringify(p.evalVm('STUDIO_TOP_STYLES.slice().sort()')), 'the 8 good ones are not hidden');
     assert.strictEqual(p.evalVm('STUDIO_TOP_STYLES.length'), 8);
-    assert.ok(extra.indexOf('plain') >= 0 && extra.indexOf('neon') >= 0);
+    // 1.95.79 only the Pro looks are offered; an older look in use (bold) still shows
+    assert.ok(extra.indexOf('plain') >= 0 && extra.indexOf('bold') >= 0 && extra.indexOf('neon') < 0, JSON.stringify(extra));
     assert.match(p.els('styleMore').textContent, new RegExp('\(' + extra.length + '\)'));
     assert.notStrictEqual(p.els('styleMore').style.display, 'none');
     p.els('styleMore').fire('click');
@@ -1487,7 +1488,7 @@ await t('4n3j. 1.94.5 the Studio shows 8 good styles first; + More styles shows 
     assert.ok(!qc.classList.contains('st-few'), 'Premiere: no style hidden');
     assert.strictEqual(qc.children.filter((c) => c.classList.contains('st-extra')).length, 0);
     const n = qc.children.filter((c) => c.dataset.style && c.dataset.style !== 'plain' && !c.dataset.my).length;
-    assert.ok(n >= 55, 'every style: ' + n);
+    assert.strictEqual(n, 8, '1.95.79 (owner: the old 55 are not professional): the eight Pro looks only');
     assert.ok(q.els('styleMore').textContent.indexOf('See all styles (' + n + ')') >= 0, q.els('styleMore').textContent);
     q.els('styleMore').fire('click');
     assert.ok(qc.classList.contains('st-grid') && !qc.classList.contains('st-few'), 'See all styles: the grid');
@@ -1500,9 +1501,9 @@ await t('4n3j. 1.94.5 the Studio shows 8 good styles first; + More styles shows 
     q.els('review').classList.add('customizing');
     q.els('styleMore').fire('click');
     assert.ok(qc.classList.contains('st-grid'));
-    qc.children.find((c) => c.dataset.style === 'neon').fire('click');
+    qc.children.find((c) => c.dataset.style === 'progold').fire('click');
     assert.ok(!qc.classList.contains('st-grid'), 'a pick on the Customize page folds the grid');
-    assert.strictEqual(q.evalVm('STYLE'), 'neon');
+    assert.strictEqual(q.evalVm('STYLE'), 'progold');
     q.els('review').classList.remove('customizing');
     const plainQ = q.els('styleChips').children.find((c) => c.dataset.style === 'plain');
     assert.ok(!plainQ.classList.contains('st-extra') && plainQ.style.order === '-40', 'Premiere: Plain first, never hidden');
@@ -2589,10 +2590,10 @@ await t('4f7. 1.94.58 the style names in Amharic: every look has one, the chips 
     assert.strictEqual(p.evalVm("styleLabel('goldbox')"), 'የወርቅ ሳጥን');
     p.evalVm('LICENSED = true; STYLE_OK = true; STYLE = "bold"; reviewOpen = true; reviewCues = [{ text: "አንድ", start: 0, end: 1 }]; renderStyleStrip();');
     const chipText = (id) => { const b = p.els('styleChips').children.find((c) => c.dataset.style === id && !c.dataset.my); return b && b.children.find((x) => x.tagName === 'SPAN' || x.tagName === 'span').textContent; };
-    assert.strictEqual(chipText('neon'), 'ኒዮን', 'the chip shows the Amharic name');
+    assert.strictEqual(chipText('procinema'), 'ሲኒማ', 'the chip shows the Amharic name');
     p.evalVm("i18nSetLang('en'); renderStyleStrip();");
     assert.strictEqual(p.evalVm("styleLabel('goldbox')"), 'Gold Box', 'English: as before');
-    assert.strictEqual(chipText('neon'), 'Neon');
+    assert.strictEqual(chipText('procinema'), 'Cinema');
     assert.strictEqual(p.evalVm("styleLabel('nosuch')"), 'nosuch');
     p.evalVm("i18nSetLang('am')");
   } finally { p.close(); }
@@ -3064,8 +3065,8 @@ await t('4f. caption styles (1.11): strip, choice remembered, styled layer place
     const chips = p.els('styleChips').children;
     // Plain + the 18 styles + the templates group + the 14 templates (1.66)
     // (1.95.78: minus the older looks a Pro look replaces, unless one is in use)
-    const wantChips = p.evalVm('STYLE_LIST.length') + 1 + p.evalVm('TEMPLATE_LIST.length') + 1   // + the "short clips" heading (1.94.6)
-      - p.evalVm('PRO_REPLACES.filter((id) => id !== STYLE).length');
+    // 1.95.79: Plain + the eight Pro looks (+ an older look while it is in use)
+    const wantChips = 1 + 8 + p.evalVm("(PRO_LOOKS.indexOf(STYLE) < 0 && STYLE !== 'plain' ? 1 : 0)");
     assert.strictEqual(chips.length, wantChips, 'Plain + 18 styles + the templates');
     assert.strictEqual(chips[0].dataset.style, 'plain');
     // 1.94.35: a strong look (Bold) is the default; Plain is still the first tile, one click away
@@ -3074,21 +3075,22 @@ await t('4f. caption styles (1.11): strip, choice remembered, styled layer place
     chips[0].fire('click');
     assert.ok(chips[0].classList.contains('active'), 'Plain: one click');
     assert.match(p.els('styleNote').textContent, /own captions/);
-    const kar = Array.from(chips).find((b) => b.dataset.style === 'spotlight');
+    const kar = Array.from(chips).find((b) => b.dataset.style === 'prokaraoke');
     kar.fire('click');
-    assert.strictEqual(p.evalVm('STYLE'), 'spotlight');
+    assert.strictEqual(p.evalVm('STYLE'), 'prokaraoke');
     assert.ok(kar.classList.contains('active') && !chips[0].classList.contains('active'));
-    assert.strictEqual(JSON.parse(storage.getItem('amh.settings')).style, 'spotlight', 'the choice is remembered');
+    assert.strictEqual(JSON.parse(storage.getItem('amh.settings')).style, 'prokaraoke', 'the choice is remembered');
     // 1.94.38: one short line - where it goes (licensed) or the free-version tag (trial)
     assert.match(p.els('styleNote').textContent, /video layer|small tag/);
     assert.ok(p.els('styleNote').textContent.length < 70, 'one short line: ' + p.els('styleNote').textContent);
     // the templates (1.66): their own group, their own font, the choice is remembered
-    const tpl = Array.from(chips).find((b) => b.dataset.style === 'boldpop');
+    const tpl = Array.from(chips).find((b) => b.dataset.style === 'progold');
     assert.ok(tpl, 'the templates are in the strip');
-    assert.strictEqual(p.evalVm('styleOpts("boldpop").font'), 'sansblack', 'a template starts on its own font');
+    assert.ok(!Array.from(chips).some((b) => b.dataset.style === 'boldpop' || b.dataset.style === 'neon'), '1.95.79: the older looks are not offered');
+    assert.strictEqual(p.evalVm('styleOpts("progold").font'), 'serifblack', 'a template starts on its own font');
     tpl.fire('click');
-    assert.strictEqual(p.evalVm('STYLE'), 'boldpop');
-    assert.strictEqual(JSON.parse(storage.getItem('amh.settings')).style, 'boldpop', 'the template is remembered');
+    assert.strictEqual(p.evalVm('STYLE'), 'progold');
+    assert.strictEqual(JSON.parse(storage.getItem('amh.settings')).style, 'progold', 'the template is remembered');
     assert.ok(tpl.classList.contains('active'), 'the template is the one in use');
     p.evalVm('STYLE = "karaoke"; renderStyleStrip();');
 
@@ -3297,12 +3299,11 @@ await t('4h. My styles (1.13): save a look under a name, one click to use it aga
     const mine = () => chips().filter((b) => b.dataset.my);
     assert.strictEqual(chips()[0].dataset.style, 'plain', 'Plain first');
     assert.strictEqual(chips()[1].dataset.my, saved[0].id, 'then My styles');
-    const wantChips = 1 + 1 + (p.evalVm('STYLE_LIST.length') - 1) + 1 + p.evalVm('TEMPLATE_LIST.length') + 1   // + "short clips" heading
-      - p.evalVm('PRO_REPLACES.filter((id) => id !== STYLE).length');   // 1.95.78
+    const wantChips = 1 + 1 + 8 + p.evalVm("(PRO_LOOKS.indexOf(STYLE) < 0 && STYLE !== 'plain' ? 1 : 0)");   // 1.95.79 Plain + saved + the Pro looks
     assert.strictEqual(chips().length, wantChips, 'Plain + 1 saved + 18 styles + the templates: ' + chips().map((b) => b.dataset.my ? 'MY' : b.dataset.style).join(','));
     // the modern styles (1.16) come first after the saved looks; only the
     // newest pack (1.94.4) carries a NEW mark
-    assert.deepStrictEqual(chips().slice(2, 5).map((b) => b.dataset.style), ['glide', 'spotlight', 'bounce']);
+    assert.deepStrictEqual(chips().slice(2, 5).map((b) => b.dataset.style), ['proclean', 'probold', 'prohighlight']);
     const isNew = (b) => b.children.some((c) => c.className === 'style-new');
     assert.strictEqual(JSON.stringify(chips().filter(isNew).map((b) => b.dataset.style)), JSON.stringify(p.evalVm('STYLE_NEW.slice()')),
       'NEW: only the newest pack');

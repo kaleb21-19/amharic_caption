@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.78';
+const APP_VERSION = '1.95.79';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -9199,7 +9199,7 @@ function renderStyleStrip() {
   // Rebuilt only when the saved looks change: rebuilding on every click
   // would also jump the strip back to the start after scrolling to a style.
   // (1.94.4: the language too — the NEW tag stayed «አዲስ» in English)
-  const sig = JSON.stringify([typeof AMH_LANG !== 'undefined' ? AMH_LANG : ''].concat(list.map((m) => [m.id, m.name, m.style, m.opts && m.opts.color])));
+  const sig = JSON.stringify([typeof AMH_LANG !== 'undefined' ? AMH_LANG : '', PRO_LOOKS.indexOf(STYLE) < 0 && STYLE !== 'plain' ? STYLE : ''].concat(list.map((m) => [m.id, m.name, m.style, m.opts && m.opts.color])));
   if (chips.dataset.sig === sig && chips.children.length) {
     for (const b of Array.from(chips.children)) {
       const on = b.dataset.my ? !!mine && mine.id === b.dataset.my : b.dataset.style === STYLE && !mine;
@@ -9282,22 +9282,12 @@ function renderStyleStrip() {
     b.appendChild(del);
     chips.appendChild(b);
   });
-  // 1.95.78 the older looks the Pro looks replace (same name, same idea) are
-  // not listed twice; a project or setting that uses one still opens with it
-  STYLE_LIST.slice(1).filter((id) => PRO_REPLACES.indexOf(id) < 0 || id === STYLE).forEach(builtIn);
-  // 1.66: the templates in their own group
-  const grp = document.createElement('span');
-  grp.className = 'style-group';
-  grp.textContent = L('Templates');
-  chips.appendChild(grp);
-  TEMPLATE_LIST.forEach(builtIn);
-  {
-    // (1.94.6: in Premiere / After Effects too)
-    const sg = document.createElement('span');
-    sg.className = 'style-group st-shortgrp';
-    sg.textContent = L('For short clips (Reels, TikTok hooks) — 2-3 lines');
-    chips.appendChild(sg);
-  }
+  // 1.95.79 (owner: "the previous 55 are very unprofessional - do not let the
+  // user use them; excellent, not very good"): only the eight Pro looks are
+  // offered. A project, setting or My style that uses an older look still
+  // opens and draws with it (that one look shows while it is in use).
+  PRO_LOOKS.forEach(builtIn);
+  if (STYLE !== 'plain' && PRO_LOOKS.indexOf(STYLE) < 0 && LOOK_LIST.indexOf(STYLE) >= 0) builtIn(STYLE);
   setStyleNote($('styleNote'));
   syncStyleMore(chips);
   renderStyleCustom();
@@ -9311,7 +9301,6 @@ function renderStyleStrip() {
 // first - in the Studio and in Premiere / After Effects; every other look is
 // still there under "See all styles" / "More styles"
 const PRO_LOOKS = ['proclean', 'probold', 'prohighlight', 'prokaraoke', 'prooneword', 'protv', 'procinema', 'progold'];
-const PRO_REPLACES = ['clean', 'bold', 'highlight', 'karaoke', 'word', 'cinema'];
 const STUDIO_TOP_STYLES = PRO_LOOKS;
 let STYLE_MORE = false;
 // 1.94.92 (owner: "it should show all 55 captions but it shows 13"):
