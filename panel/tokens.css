@@ -8,6 +8,8 @@
  * text-primary 17.1:1, text-secondary 6.8:1, accent 7.4:1, danger 4.9:1 (on a card),
  * border-control 3.2-3.5:1 (a control's edge), white on danger-solid 5.0:1.
  * Dark only (1.13.0): the panel looks the same in every host theme.
+ * 1.95.83: the calm layout of the owner's pick (design B) in the brand green;
+ * larger corners.
  */
 /* 1.94.49: Ethiopic letters always in Noto Sans Ethiopic (shipped with the
    program in runtime/fonts, OFL) - the same shapes on every computer instead of
@@ -112,8 +114,8 @@
 
   /* ── radius ─────────────────────────────────────────────────────────── */
   --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 10px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
   --radius-pill: 999px;
   --radius-round: 50%;
 

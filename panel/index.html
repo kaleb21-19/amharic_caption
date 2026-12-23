@@ -1615,6 +1615,110 @@
   .lic-keyopen { height: 28px; margin: 0; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-md); background: transparent;
     color: var(--color-accent); font-size: var(--font-size-sm); font-weight: var(--font-weight-semibold); cursor: pointer; }
   .lic-keyopen:hover { background: var(--color-bg-hover); }
+  /* ═══ 1.95.83 the calm layout (the owner's pick of three directions, design B,
+     in the brand green - "amateur, like junior design" before). One rule: the
+     green marks only the main action and the chosen thing; everything else is
+     quiet, few boxes, more air. ═══ */
+  /* style tiles: no frame, the picture is the button; the chosen one has a green ring */
+  html:not(.amh-studio) .style-chip { border: 0; border-radius: var(--radius-lg); background: transparent; padding: 0 0 var(--space-1); color: var(--color-text-secondary); }
+  html:not(.amh-studio) .style-chip img { border-radius: var(--radius-md); opacity: .82; transition: opacity var(--duration-fast) var(--ease-standard); }
+  html:not(.amh-studio) .style-chip span { display: block; margin-top: var(--space-2); }
+  html:not(.amh-studio) .style-chips { padding: var(--space-2) var(--space-2) var(--space-2); }
+  html:not(.amh-studio) .style-chip:hover { border-color: transparent; color: var(--color-text-primary); }
+  html:not(.amh-studio) .style-chip:hover img { opacity: 1; }
+  html:not(.amh-studio) .style-chip.active { border-color: transparent; box-shadow: none; color: var(--color-text-primary); }
+  html:not(.amh-studio) .style-chip.active img { opacity: 1; outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  /* Customize: a quiet text button, not a second green button beside Place */
+  html:not(.amh-studio) .sc-toggle { border-color: var(--color-border-control); color: var(--color-text-primary); background: transparent; }
+  html:not(.amh-studio) .sc-toggle:hover { border-color: var(--color-accent); color: var(--color-accent); }
+  /* the Customize page */
+  html:not(.amh-studio) .style-custom.sc-compact { border: 0; background: transparent; padding: var(--space-4) var(--space-1) 0; }
+  html:not(.amh-studio) .sc-compact .cc-tabs { padding: var(--space-1); gap: var(--space-1); border: 0; border-radius: var(--radius-lg); background: var(--color-bg-raised); }
+  html:not(.amh-studio) .sc-compact .cc-tabs .cc-sec { min-height: 30px; flex-direction: row; padding: 0 var(--space-1); border: 0; border-radius: var(--radius-md); font-weight: var(--font-weight-regular); }
+  html:not(.amh-studio) .sc-compact .cc-tabs .cc-sec svg { display: none; }
+  html:not(.amh-studio) .sc-compact .cc-tabs .cc-sec:hover { background: transparent; color: var(--color-text-primary); }
+  html:not(.amh-studio) .sc-compact .cc-tabs .cc-sec.open { background: var(--color-bg-selected); color: var(--color-text-primary); font-weight: var(--font-weight-semibold); border-color: transparent; }
+  html:not(.amh-studio) .sc-compact .cc-row { min-height: 44px; }
+  html:not(.amh-studio) .sc-compact .cc-label { font-weight: var(--font-weight-regular); color: var(--color-text-primary); }
+  html:not(.amh-studio) .sc-compact .cc-row.cc-stack > .cc-label { color: var(--color-text-secondary); }
+  html:not(.amh-studio) .sc-compact .cc-font { border: 0; border-radius: var(--radius-lg); background: var(--color-bg-raised); padding: var(--space-4) var(--space-1) var(--space-3); }
+  html:not(.amh-studio) .sc-compact .cc-font .cc-fname { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  html:not(.amh-studio) .sc-compact .cc-font:hover { background: var(--color-bg-hover); }
+  html:not(.amh-studio) .sc-compact .cc-font.active { background: var(--color-bg-selected); box-shadow: inset 0 0 0 2px var(--color-accent); }
+  html:not(.amh-studio) .sc-compact .cc-font.active .cc-fname { color: var(--color-text-primary); }
+  html:not(.amh-studio) .sc-compact .cc-font .cc-fsample { font-size: var(--font-size-xl); line-height: var(--line-height-tight); }
+  html:not(.amh-studio) .sc-compact .cc-dot { border-color: var(--color-swatch-ring); }
+  html:not(.amh-studio) .sc-compact .cc-dot.active { outline: 2px solid var(--color-text-primary); outline-offset: 2px; }
+  html:not(.amh-studio) .sc-compact .cc-chips .cc-opt { border-color: transparent; border-radius: var(--radius-pill); }
+  html:not(.amh-studio) .sc-compact .cc-chips .cc-opt.active { border-color: var(--color-text-primary); background: var(--color-text-primary); color: var(--color-bg-base); }
+  /* the foot: Save is a quiet text action; Place on timeline is the one green button */
+  html:not(.amh-studio) .sc-compact .cc-foot { margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; background: var(--color-bg-base); }
+  html:not(.amh-studio) .sc-compact .cc-foot .cc-reset { border: 0; border-radius: var(--radius-md); background: var(--color-bg-raised); }
+  html:not(.amh-studio) .sc-compact .cc-foot .cc-name { border-color: transparent; border-radius: var(--radius-md); background: var(--color-bg-raised); }
+  html:not(.amh-studio) .sc-compact .cc-foot .cc-save { border: 0; background: transparent; color: var(--color-accent); padding: 0 var(--space-2); }
+  html:not(.amh-studio) .sc-compact .cc-foot .cc-save { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  html:not(.amh-studio) .sc-compact .cc-foot .cc-name { flex: 1 1 72px; }
+  html:not(.amh-studio) .sc-compact .cc-foot .cc-save:hover:not(:disabled) { background: transparent; color: var(--color-accent-hover); }
+  /* the bar of the page and the foot of the panel */
+  html:not(.amh-studio) #review.customizing > .custom-bar #customBack { border: 0; background: transparent; padding-left: 0; font-weight: var(--font-weight-semibold); }
+  html:not(.amh-studio) .custom-nav button { border: 0; background: var(--color-bg-raised); border-radius: var(--radius-md); }
+  html:not(.amh-studio) .btn-primary { border-radius: var(--radius-pill); box-shadow: none; }
+  html:not(.amh-studio) .review-foot #reviewDiscard { border-color: transparent; background: var(--color-bg-raised); border-radius: var(--radius-pill); }
+  /* ═══ 1.95.84 comfortable at every panel size and while it scrolls (owner: "the
+     panel size with the customization, when it scrolls - think deep"). Measured at
+     300x480, 340x560, 420x720 and 560x420: two pinned bottom bars took a fifth of a
+     short panel, two scroll bars showed at once, a short tab left a gap in the
+     middle, and a wide panel stretched every row. ═══ */
+  /* one pinned bar at the bottom: My style closes the settings, it is not pinned */
+  html:not(.amh-studio) .sc-compact .cc-foot { position: static; margin: var(--space-5) 0 var(--space-4); padding: var(--space-5) 0 0;
+    border-top: 1px solid var(--color-border-subtle); background: transparent; }
+  /* Reset in the page's top bar: an icon in a narrow panel, the word when there is room */
+  html:not(.amh-studio) .custom-reset { flex: 0 0 auto; display: inline-flex; align-items: center; gap: var(--space-2); height: var(--target-min);
+    padding: 0 var(--space-3); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-text-secondary);
+    font-size: var(--font-size-xs); cursor: pointer; }
+  html:not(.amh-studio) .custom-reset:hover { color: var(--color-text-primary); background: var(--color-bg-hover); }
+  html:not(.amh-studio) .custom-reset .cr-i { font-size: var(--font-size-md); }
+  @media (max-width: 379px) { html:not(.amh-studio) .custom-reset .cr-t { display: none; } }
+  /* the style row: no scroll bar of its own (it scrolls by wheel, drag or keys), soft edges, tiles snap */
+  html:not(.amh-studio) .style-chips { scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding: 0 var(--space-2); }
+  html:not(.amh-studio) .style-chips::-webkit-scrollbar { display: none; }
+  html:not(.amh-studio) .style-chips > .style-chip { scroll-snap-align: start; }
+  html:not(.amh-studio) #review.customizing .style-chips:not(.st-grid) { -webkit-mask-image: linear-gradient(90deg, transparent 0, var(--color-static-black) var(--space-4), var(--color-static-black) calc(100% - var(--space-7)), transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, var(--color-static-black) var(--space-4), var(--color-static-black) calc(100% - var(--space-7)), transparent 100%); }
+  /* the page's scroll bar: thin and only strong under the mouse */
+  html:not(.amh-studio) #review.customizing .style-strip { scrollbar-color: transparent transparent; }
+  html:not(.amh-studio) #review.customizing .style-strip:hover { scrollbar-color: var(--color-neutral) transparent; }
+  html:not(.amh-studio) #review.customizing .style-strip::-webkit-scrollbar { width: 6px; }
+  html:not(.amh-studio) #review.customizing .style-strip::-webkit-scrollbar-thumb { background: transparent; border-radius: var(--radius-pill); }
+  html:not(.amh-studio) #review.customizing .style-strip:hover::-webkit-scrollbar-thumb { background: var(--color-neutral); }
+  /* a wide panel: the settings keep a comfortable width instead of stretching */
+  html:not(.amh-studio) #review.customizing .style-custom.sc-compact { max-width: 520px; }
+  /* fonts: as many columns as fit, never fewer than three */
+  html:not(.amh-studio) .sc-compact .cc-fonts { grid-template-columns: repeat(auto-fill, minmax(max(86px, calc((100% - 2 * var(--space-2)) / 4)), 1fr)); }
+  @media (max-width: 379px) { html:not(.amh-studio) .sc-compact .cc-fonts { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  /* one meaning for "chosen" everywhere: a green edge on a soft green */
+  html:not(.amh-studio) .sc-compact .cc-chips .cc-opt.active { border-color: var(--color-accent); background: var(--color-accent-soft); color: var(--color-text-primary); }
+  html:not(.amh-studio) .sc-compact .cc-tabs .cc-sec.open { background: var(--color-bg-selected); color: var(--color-text-primary); }
+  /* a short panel (Premiere docked under the monitor): the room goes to the settings */
+  @media (max-height: 460px) {
+    html:not(.amh-studio) #review.customizing #styleNote.st-info { display: none; }
+    html:not(.amh-studio) #review.customizing .style-chip img { height: 30px; }
+    html:not(.amh-studio) #review.customizing .style-chip span { margin-top: var(--space-1); }
+    html:not(.amh-studio) .sc-compact .cc-row { min-height: 38px; }
+  }
+  /* on / off and other small choices: the same segmented control as the tabs */
+  html:not(.amh-studio) .sc-compact .cc-seg { padding: var(--space-1); gap: var(--space-1); border: 0; border-radius: var(--radius-lg); background: var(--color-bg-raised); }
+  html:not(.amh-studio) .sc-compact .cc-seg .cc-opt { border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-text-secondary); }
+  html:not(.amh-studio) .sc-compact .cc-seg .cc-opt:hover { color: var(--color-text-primary); }
+  html:not(.amh-studio) .sc-compact .cc-seg .cc-opt.active { background: var(--color-bg-selected); color: var(--color-text-primary); font-weight: var(--font-weight-semibold); }
+  /* a narrow panel: colour swatches get the whole line under their name, in one tidy row */
+  @media (max-width: 379px) {
+    html:not(.amh-studio) .sc-compact .cc-row.cc-has-dots { flex-wrap: wrap; row-gap: var(--space-3); padding-top: var(--space-3); padding-bottom: var(--space-3); }
+    html:not(.amh-studio) .sc-compact .cc-row.cc-has-dots > .cc-label { flex: 0 0 100%; color: var(--color-text-secondary); }
+    html:not(.amh-studio) .sc-compact .cc-row.cc-has-dots .cc-dots { flex-wrap: nowrap; gap: var(--space-3); padding: 0 var(--space-1); }
+  }
+  /* the pinned tab bar hides what scrolls under it (text peeked out at its round corners) */
+  html:not(.amh-studio) #review.customizing .sc-compact .cc-tabs { outline: var(--space-4) solid var(--color-bg-base); }
 </style>
 </head>
 <body>
@@ -1693,7 +1797,7 @@
       </div>
       <div class="ob-step">
         <div class="ob-step-num">2</div>
-        <div data-i18n-html="ob.style"><b>Choose your style</b><span>Pick a caption look — 50+ styles, one tap each.</span></div>
+        <div data-i18n-html="ob.style"><b>Choose your style</b><span>Pick a caption look — 8 pro looks, one tap each.</span></div>
       </div>
       <div class="ob-step">
         <div class="ob-step-num">3</div>
@@ -1985,7 +2089,7 @@
   </div>
   <div class="sel-cap-bar" id="selCapBar" style="display:none;"></div>
   <div class="panel-footer">
-    <span>v<span id="panelVersion">1.95.81</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
+    <span>v<span id="panelVersion">1.95.84</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
     <span class="foot-links">
       <a href="#" id="recentLink" title="Reopen captions you placed" data-i18n="recent.link" data-i18n-title="recent.linkTitle">🕘 Recent</a>
       <a href="#" id="feedbackLink" title="Send us an idea, a problem or a question" data-i18n="fb.link" data-i18n-title="fb.linkTitle">💡 Ideas</a>
@@ -2072,6 +2176,7 @@
     <div class="custom-bar" id="customBar">
       <button type="button" class="btn btn-neutral" id="customBack">← Captions</button>
       <span class="custom-title">⚙ Customize</span>
+      <button type="button" class="custom-reset" id="customReset">Reset</button>
       <span class="custom-nav"><button type="button" id="customPrev" aria-label="Previous caption">‹</button><span id="customAt"></span><button type="button" id="customNext" aria-label="Next caption">›</button></span>
     </div>
     <!-- 1.11: caption styles (shown only when this computer's ffmpeg can draw them) -->

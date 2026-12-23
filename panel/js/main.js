@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.81';
+const APP_VERSION = '1.95.84';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -9179,6 +9179,13 @@ function styleChip(id, label, img, onClick) {
   const pic = document.createElement('img');
   pic.src = 'img/styles/' + img + '.jpg';
   pic.alt = '';
+  // 1.95.82: a Pro look's tile plays the look (its own entrance and word
+  // timing) under the mouse and while chosen - the still picture otherwise
+  if (PRO_LOOKS.indexOf(img) >= 0) {
+    b.dataset.moving = img;
+    b.addEventListener('mouseenter', () => { b._hover = true; syncStyleMotion(b); });
+    b.addEventListener('mouseleave', () => { b._hover = false; syncStyleMotion(b); });
+  }
   const name = document.createElement('span');
   name.textContent = label;
   b.appendChild(pic);
@@ -9186,12 +9193,37 @@ function styleChip(id, label, img, onClick) {
   b.addEventListener('click', onClick);
   return b;
 }
+// 1.95.82: which tiles move - the chosen one and the one under the mouse
+// (not when the computer asks for less motion)
+function syncStyleMotion(b) {
+  const id = b && b.dataset && b.dataset.moving;
+  const pic = id && b.querySelector && b.querySelector('img');
+  if (!pic) return;
+  let still = false;
+  try { still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) {}
+  const want = 'img/styles/' + id + (!still && (b._hover || b.classList.contains('active')) ? '.webp' : '.jpg');
+  if (pic.getAttribute('src') !== want) pic.setAttribute('src', want);
+}
 function renderStyleStrip() {
   syncReviewSteps();
   syncStarTip();
   const strip = $('styleStrip');
   const chips = $('styleChips');
   if (!strip || !chips) return;
+  // 1.95.84: the row has no scroll bar of its own - the mouse wheel moves it
+  // sideways (and the page again once the row is at its end)
+  if (!chips.dataset.wheel && chips.addEventListener) {
+    chips.dataset.wheel = '1';
+    chips.addEventListener('wheel', (e) => {
+      if (chips.classList.contains('st-grid') || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      const max = chips.scrollWidth - chips.clientWidth;
+      if (max <= 0) return;
+      const to = Math.max(0, Math.min(max, chips.scrollLeft + e.deltaY));
+      if (to === chips.scrollLeft) return;
+      chips.scrollLeft = to;
+      e.preventDefault();
+    }, { passive: false });
+  }
   strip.style.display = STYLE_OK ? '' : 'none';
   if (!STYLE_OK) return;
   const mine = activeMyStyle();
@@ -9205,6 +9237,7 @@ function renderStyleStrip() {
       const on = b.dataset.my ? !!mine && mine.id === b.dataset.my : b.dataset.style === STYLE && !mine;
       b.classList.toggle('active', on);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      syncStyleMotion(b);
     }
     setStyleNote($('styleNote'));
     syncStyleMore(chips);
@@ -9288,6 +9321,7 @@ function renderStyleStrip() {
   // opens and draws with it (that one look shows while it is in use).
   PRO_LOOKS.forEach(builtIn);
   if (STYLE !== 'plain' && PRO_LOOKS.indexOf(STYLE) < 0 && LOOK_LIST.indexOf(STYLE) >= 0) builtIn(STYLE);
+  Array.from(chips.children).forEach(syncStyleMotion);
   setStyleNote($('styleNote'));
   syncStyleMore(chips);
   renderStyleCustom();
@@ -11357,7 +11391,17 @@ function customPage(open) {
     // 1.95.74: every time, not once: after a language switch they stayed in the old one
     back.textContent = '← ' + L('Captions');
     const title = $('customBar').querySelector ? $('customBar').querySelector('.custom-title') : null;
-    if (title) title.textContent = '⚙ ' + L('Customize');
+    if (title) title.textContent = L('Customize');
+    const rs = $('customReset');
+    if (rs) {
+      rs.textContent = '';
+      const ic = document.createElement('span'); ic.className = 'cr-i'; ic.textContent = '↺';
+      const tx = document.createElement('span'); tx.className = 'cr-t'; tx.textContent = L('Reset');
+      rs.appendChild(ic); rs.appendChild(tx);                  // the word shows when the panel has room
+      rs.title = L('Reset') + ' — ' + L('Back to the style’s own');
+      rs.setAttribute('aria-label', L('Reset'));
+      if (!rs.dataset.wired) { rs.dataset.wired = '1'; rs.addEventListener('click', resetStyleOpts); }
+    }
     $('customPrev').setAttribute('aria-label', L('Previous caption'));
     $('customNext').setAttribute('aria-label', L('Next caption'));
   }
@@ -11375,6 +11419,15 @@ function customPage(open) {
     $('customNext').addEventListener('click', () => step(1));
   }
   customBarSync();
+  // 1.95.84: the chosen look in view when the page opens (it was cut at the edge)
+  if (!was) {
+    const chips = $('styleChips');
+    const on = chips && chips.querySelector ? chips.querySelector('.style-chip.active') : null;
+    if (on && chips.scrollTo) {
+      const x = on.offsetLeft - (chips.clientWidth - on.offsetWidth) / 2;
+      try { chips.scrollTo({ left: Math.max(0, x) }); } catch (e) {}
+    }
+  }
 }
 function customBarSync() {
   const n = (reviewCues || []).length;
@@ -11431,6 +11484,7 @@ function renderCompactCustom(wrap, opts) {
     return box;
   };
   const dots = (row, list, current, key) => {
+    if (row.classList) row.classList.add('cc-has-dots');      // 1.95.84: a narrow panel puts the swatches under the name
     const box = el('span', 'cc-dots');
     list.forEach((c) => {
       const b = el('button', 'cc-dot' + (c === current ? ' active' : '') + (c ? '' : ' auto'));
@@ -11604,13 +11658,11 @@ function renderCompactCustom(wrap, opts) {
       r.appendChild(box);
     });
   }
+  // 1.95.84 (owner: "comfortable to edit, at every panel size, when it
+  // scrolls"): one bar is pinned at the bottom (Discard / Place). Saving a
+  // look is rare, so it closes the settings instead of taking a second
+  // pinned bar; Reset is in the page's top bar.
   const foot = el('div', 'cc-foot');
-  const reset = el('button', 'cc-reset', '↺');
-  reset.type = 'button';
-  reset.title = L('Reset') + ' — ' + L('Back to the style’s own');
-  reset.setAttribute('aria-label', L('Reset'));
-  reset.addEventListener('click', resetStyleOpts);
-  foot.appendChild(reset);
   // 1.94.35: keep a look for the next video (it becomes a ★ tile at the start of the strip)
   const name = el('input', 'cc-name');
   name.type = 'text';

@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.81');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.84');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -1877,6 +1877,13 @@ await t('4f2. 1.94.35 Premiere styling: the star tip once, a labelled Customize,
     const name = find(p.els('styleOpts'), 'myStyleName');
     const save = find(p.els('styleOpts'), 'myStyleSave');
     assert.ok(name && save, 'Save as My style is in the Premiere box');
+    // 1.95.84: Reset is in the page's top bar (one pinned bar at the bottom); it puts the look back
+    assert.strictEqual(p.els('customReset').title.indexOf(p.evalVm("L('Reset')")), 0, 'Reset in the top bar');
+    const size0 = p.evalVm('styleOpts(STYLE).size');
+    p.evalVm("setStyleOpt('size', 1.4)");
+    assert.notStrictEqual(p.evalVm('styleOpts(STYLE).size'), size0);
+    p.els('customReset').fire('click');
+    assert.strictEqual(p.evalVm('styleOpts(STYLE).size'), size0, 'Reset puts the size back');
     // 1.94.38: Animation in two groups - the six used most, then More (every animation still there)
     p.evalVm("STYLE_SECTION = 'motion'; renderStyleCustom()");      // 1.94.39: in its own section
     // 1.94.85: chips, not a drop-down - the six common ones, then the rest
