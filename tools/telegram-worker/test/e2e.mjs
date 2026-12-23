@@ -227,6 +227,7 @@ globalThis.fetch = async (url, init = {}) => {
   }
   if (url.startsWith('https://api.github.com/')) {
     GH.calls++;
+    if (/\/releases\?per_page=/.test(url)) return { ok: true, status: 200, json: async () => GH.list || [] };   // the recent releases
     return { ok: GH.status === 200, status: GH.status, json: async () => GH.body };
   }
   // fake public channel pages (t.me/s/<channel>) for the jobs feed
@@ -1457,7 +1458,22 @@ console.log('\n:: scenario 9 — extension API: trial, rate limits, API key togg
     GH.body = rel('1.95.85', ['win-x64']);
     j = await (await api(envS.env, '/api/latest', { headers: { 'CF-Connecting-IP': '203.0.113.156', 'User-Agent': MAC_UA } })).json();
     assert.equal(j.version, '1.95.74', 'the Mac version comes from the last good answer');
-    GH.files = {}; GH.body = { tag_name: 'v1.8.0' };
+    // 1.95.86: 1.95.86 ships (Windows first) before 1.95.85's Mac files arrive;
+    // then they do - a Mac is moved to 1.95.85 without waiting for 1.95.86's
+    await envM.kv.delete('latest:release');
+    await envM.kv.put('latest:mac', JSON.stringify({ version: '1.95.74', update: { 'mac-arm64': { url: 'x' }, 'mac-x64': { url: 'y' } } }));
+    GH.body = rel('1.95.86', ['win-x64']);
+    GH.list = [GH.body, rel('1.95.85', ['win-x64']), { draft: true, ...rel('1.95.90', ['win-x64', 'mac-arm64', 'mac-x64']) }];
+    j = await latest(MAC_UA, '203.0.113.157');
+    assert.equal(j.version, '1.95.74', 'no newer release has its Mac files yet (a draft never counts)');
+    await envM.kv.delete('latest:release');
+    GH.list = [GH.body, rel('1.95.85', ['win-x64', 'mac-arm64', 'mac-x64']), rel('1.95.74', ['win-x64', 'mac-arm64', 'mac-x64'])];
+    j = await latest(MAC_UA, '203.0.113.158');
+    assert.equal(j.version, '1.95.85', 'the Mac files added to an older release are found');
+    assert.equal(j.update['mac-x64'].url, REL + 'download/v1.95.85/amharic-captions-update-mac-x64.zip');
+    j = await latest(WIN_UA, '203.0.113.159');
+    assert.equal(j.version, '1.95.86');
+    GH.files = {}; GH.body = { tag_name: 'v1.8.0' }; GH.list = [];
   }
   ok('Windows first: a release without its Mac files - Macs get the newest version that has them (updates and downloads), Windows the newest');
 

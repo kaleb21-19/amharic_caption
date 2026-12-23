@@ -8657,6 +8657,13 @@ async function withMacFallback(out) {
   }
   let mac = null;
   try { mac = JSON.parse((await kvGet('latest:mac')) || 'null'); } catch (e) {}
+  // 1.95.86: a newer version may have shipped (Windows first) before the Mac
+  // files of the one before it were added - look down the recent releases for
+  // the newest one that has them now (once an hour at most: this answer is cached)
+  if (out.update) try {               // a release with Windows files only, not one with none
+    const found = await newestMacRelease(out.version, mac && mac.version);
+    if (found) { mac = found; await kvPut('latest:mac', JSON.stringify(mac)); }
+  } catch (e) { log('warn', 'mac_release_lookup_failed', { err: String((e && e.message) || e) }); }
   if (!mac) {                       // the first answer after this change: the last good one may have them
     try {
       const last = JSON.parse((await kvGet('latest:last')) || 'null');
@@ -8666,6 +8673,26 @@ async function withMacFallback(out) {
   if (mac && hasMacFiles(mac.update) && /^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(String(mac.version)) && verNewer(out.version, mac.version)) out.mac = mac;
   else delete out.mac;
   return out;
+}
+async function newestMacRelease(newest, known) {
+  const res = await fetch(RELEASES_API.replace(/\/latest$/, '?per_page=10'), {
+    headers: { 'User-Agent': 'amharic-captions-worker', Accept: 'application/vnd.github+json' },
+  });
+  if (!res.ok) return null;
+  const list = await res.json();
+  if (!Array.isArray(list)) return null;
+  const cands = list
+    .filter((r) => r && !r.draft && !r.prerelease)
+    .map((r) => ({ r, v: String(r.tag_name || '').replace(/^v/, '') }))
+    .filter((c) => /^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(c.v) && verNewer(newest, c.v) && (!known || verNewer(c.v, known)))
+    .sort((a, b) => (verNewer(a.v, b.v) ? -1 : 1));
+  for (const c of cands) {
+    const names = new Set((c.r.assets || []).map((a) => a && a.name));
+    if (!MAC_TARGETS.every((t) => names.has('amharic-captions-update-' + t + '.zip'))) continue;
+    const update = await releaseUpdates(c.r, c.v);
+    if (hasMacFiles(update)) return { version: c.v, update: Object.fromEntries(MAC_TARGETS.map((t) => [t, update[t]])) };
+  }
+  return null;
 }
 // What one computer is told: a Mac (its panel says so in the User-Agent) gets
 // the Mac version while the newest release has no Mac files yet.
