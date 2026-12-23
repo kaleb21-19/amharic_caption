@@ -275,6 +275,9 @@ globalThis.fetch = async (url, init = {}) => {
   if (method === 'getChatMember' && GROUP_STATUS[body.user_id]) {
     return { ok: true, json: async () => ({ ok: true, result: { status: GROUP_STATUS[body.user_id] } }) };
   }
+  if (method === 'sendPhoto' && body.photo && typeof body.photo !== 'string') {   // an uploaded picture gets a file_id
+    return { ok: true, json: async () => ({ ok: true, result: { message_id: MSG, chat: { id: body.chat_id }, photo: [{ file_id: 'AgAC-up' + MSG, file_unique_id: 'UQup' + MSG }] } }) };
+  }
   return { ok: true, json: async () => ({ ok: true, result: { message_id: MSG, chat: { id: body.chat_id } } }) };
 };
 
@@ -5169,6 +5172,69 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
   assert.ok(row(env, "SELECT 1 AS x FROM funnel WHERE uid=? AND event='src_tiktok'", '880000301'), '?start=tiktok is counted');
   assert.ok(/Welcome to Amharic Captions Pro/.test(OUTBOUND.filter((x) => x.method === 'sendMessage').at(-1).body.text), 'and shows the usual home');
   ok('tiktok: @amhariccaptions in the app, group posts and bot profile; ?start=tiktok counted, then the usual home');
+}
+
+{
+  // 📱 In the app, not the chat: checkout → screenshot upload → order status → code; keys, questions, download.
+  const { env } = fresh();
+  const A = Number(ADMIN_ID);
+  const sign = (user) => {
+    const p = new URLSearchParams({ auth_date: String(Math.floor(Date.now() / 1000) - 10), query_id: 'AAE1', user: JSON.stringify(user) });
+    const dcs = [...p.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}=${v}`).join('\n');
+    const secret = createHmac('sha256', 'WebAppData').update(TG).digest();
+    p.set('hash', createHmac('sha256', secret).update(dcs).digest('hex'));
+    return p.toString();
+  };
+  const call = async (path, body) => { const r = await api(env, path, { method: 'POST', body, headers: { 'CF-Connecting-IP': '203.0.113.140' } }); return { status: r.status, ...(await r.json()) }; };
+  const U = 880000401, G = 880000402;
+  const as = (id, name) => sign({ id, first_name: name, username: 'u' + id });
+  const IMG = 'data:image/jpeg;base64,' + Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(4000, 7)]).toString('base64');
+  const html = await (await api(env, '/app')).text();
+  assert.ok(/id="sheet"/.test(html) && /api\/app\/pay/.test(html) && /api\/app\/keys/.test(html) && !/act\('buy', sel\)/.test(html), 'the app has its own screens (Buy no longer hands over to the chat)');
+  // home data: questions and the downloads, in the app
+  let j = await call('/api/app/me', { initData: as(U, 'Liya') });
+  assert.ok(j.faq.length >= 6 && j.faq.every((f) => f.q && f.a), 'questions come with the app data');
+  assert.deepEqual(j.downloads, [], 'no Telegram file yet: no download choices');
+  assert.equal((await call('/api/app/quote', { initData: '', plan: 'm1' })).status, 401, 'checkout needs the Telegram login');
+  // checkout
+  const q = await call('/api/app/quote', { initData: as(U, 'Liya'), plan: 'm1' });
+  assert.ok(q.ok && q.plan === 'm1' && q.amount === 500 && q.accounts.length === 3 && q.accounts[0].number && q.name, 'checkout: plan, amount, bank accounts: ' + JSON.stringify(q));
+  assert.equal((await call('/api/app/pay', { initData: as(U, 'Liya'), plan: 'm1', image: 'data:image/jpeg;base64,AAAA' })).error, 'image', 'a broken picture is refused');
+  OUTBOUND.length = 0;
+  const pay = await call('/api/app/pay', { initData: as(U, 'Liya'), plan: 'm1', image: IMG });
+  assert.ok(pay.ok && pay.order && pay.order.status === 'pending' && pay.order.pos === 1 && pay.order.label.en === '1 month', 'screenshot sent: the order is waiting: ' + JSON.stringify(pay));
+  const o = row(env, 'SELECT * FROM orders WHERE uid=?', String(U));
+  assert.ok(o.plan === 'm1' && o.amount_etb === 500 && /^code-/.test(o.machine_id) && /^AgAC-up/.test(o.photo_key), 'booked like a chat order (plan, price, phone order, the uploaded picture)');
+  assert.ok(OUTBOUND.some((x) => x.method === 'sendPhoto' && String(x.body.chat_id) === String(A) && x.body.photo === o.photo_key), 'the admin card shows the screenshot');
+  assert.ok(OUTBOUND.some((x) => x.method === 'sendPhoto' && String(x.body.chat_id) === String(U)), 'the chat keeps the screenshot too');
+  j = await call('/api/app/me', { initData: as(U, 'Liya') });
+  assert.ok(j.me.order && j.me.order.id === o.id && j.me.order.status === 'pending', 'home shows the order being checked');
+  // a second picture replaces the proof, no second order
+  assert.ok((await call('/api/app/pay', { initData: as(U, 'Liya'), plan: 'm1', image: IMG })).ok, 'a new picture');
+  assert.equal(row(env, 'SELECT COUNT(*) AS n FROM orders WHERE uid=?', String(U)).n, 1, 'replaces the proof, no second order');
+  // approval → the code in the app
+  await cb(env, { id: A }, `approve:${o.id}`);
+  const st = await call('/api/app/order', { initData: as(U, 'Liya') });
+  assert.ok(st.order.status === 'approved' && /^[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(st.order.code) && !st.order.used, 'approved: the code shows in the app: ' + JSON.stringify(st.order));
+  const k = await call('/api/app/keys', { initData: as(U, 'Liya') });
+  assert.ok(k.ok && k.codes.includes(st.order.code), 'My key in the app lists the code');
+  // a gift from the app
+  const gq = await call('/api/app/quote', { initData: as(G, 'Meron'), plan: 'y1', gift: 1 });
+  assert.ok(gq.ok && gq.gift && gq.amount === 2500, 'gift checkout');
+  const gp = await call('/api/app/pay', { initData: as(G, 'Meron'), plan: 'y1', gift: 1, image: IMG });
+  assert.ok(gp.ok && gp.order.gift, 'the order is a gift');
+  // never pressed START: the app falls back to the chat link
+  FAIL_NEXT = 1;
+  assert.equal((await call('/api/app/pay', { initData: as(880000403, 'N'), plan: 'm1', image: IMG })).error, 'nochat', 'bot cannot write first: nochat');
+  // download: the file to the chat, the app stays open
+  await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('tgfile_win_x64', ?)").bind(JSON.stringify({ file_id: 'BQAC-win', name: 'amharic-captions-win-x64.zip', size: 700 * 1048576 })).run();
+  j = await call('/api/app/me', { initData: as(U, 'Liya') });
+  assert.ok(j.downloads.length === 1 && j.downloads[0].t === 'win-x64' && j.downloads[0].mb === 700, 'download choices');
+  OUTBOUND.length = 0;
+  assert.ok((await call('/api/app/act', { initData: as(U, 'Liya'), act: 'dlf', t: 'win-x64' })).ok, 'download chosen in the app');
+  assert.ok(OUTBOUND.some((x) => x.method === 'sendDocument' && String(x.body.chat_id) === String(U) && x.body.document === 'BQAC-win'), 'the file goes to the chat');
+  assert.equal((await call('/api/app/act', { initData: as(U, 'Liya'), act: 'dlf', t: '../x' })).status, 400, 'unknown target refused');
+  ok('in-app: questions and downloads in the app data; checkout with bank accounts; the screenshot uploads from the app and books the same order (admin card, chat copy); a new picture replaces the proof; status and the code after approval; My key; gifts; nochat fallback; download sends the file while the app stays open');
 }
 
 // Across EVERY scenario: nothing may be silently refused by Telegram (a refused
