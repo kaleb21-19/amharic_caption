@@ -4590,6 +4590,145 @@ console.log('\n:: 📥 the program as a Telegram file');
   ok('📥 Telegram download: the owner sends the zip once (admin only), customers get it from the menu, /download or ?start=dl, with the install steps');
 }
 
+// ═══════════════════════════════════════════════════════════════════════════
+console.log('\n:: 📣 the group as a company page (2026-12-23)');
+{
+  // 1. /post: the owner's banner is previewed WITH the buttons, then posted as the group.
+  const { env } = fresh({ AMH_SUPPORT_GROUP: GROUP, AMH_GROUP_USERNAME: 'AmharicCaptionsPro' });
+  const A = Number(ADMIN_ID);
+  const to = (from, chat) => OUTBOUND.slice(from).filter((x) => String(x.body.chat_id) === String(chat));
+  const kbOf = (x) => JSON.stringify(x.body.reply_markup || {});
+  let n = OUTBOUND.length;
+  await post(env, msg(A, { id: A }, { text: '/post' }));
+  assert.ok(to(n, A).some((x) => /Post in the group/.test(x.body.text || '')), 'asks for the post');
+  n = OUTBOUND.length;
+  const banner = msg(A, { id: A }, { photo: [{ file_id: 'AgACbanner' }], caption: 'ልዩነቱን ይመልከቱ 👀' });
+  await post(env, banner);
+  const prev = to(n, A).find((x) => x.method === 'copyMessage');
+  assert.ok(prev && prev.body.message_id === banner.message.message_id && prev.body.from_chat_id === A, 'preview is the real post');
+  assert.ok(kbOf(prev).includes('start=dl') && kbOf(prev).includes('t.me/AmharicCaptionPro'), 'preview has the two buttons');
+  assert.equal(to(n, GROUP).length, 0, 'nothing posted yet');
+  assert.equal(row(env, "SELECT COUNT(*) AS n FROM orders").n, 0, 'the photo is not a payment');
+  const go = to(n, A).map((x) => kbOf(x)).join(' ').match(/admin:gp-pin:([a-z0-9]+)/);
+  assert.ok(go, 'post / pin / cancel buttons');
+  n = OUTBOUND.length;
+  await cb(env, { id: A }, 'admin:gp-pin:' + go[1]);
+  const posted = to(n, GROUP).find((x) => x.method === 'copyMessage');
+  assert.ok(posted && kbOf(posted).includes('start=dl'), 'posted in the group with the buttons');
+  assert.ok(to(n, GROUP).some((x) => x.method === 'pinChatMessage'), 'pinned');
+  assert.ok(to(n, A).some((x) => kbOf(x).includes('https://t.me/AmharicCaptionsPro/' + posted.id)), 'owner gets the link to the post');
+  n = OUTBOUND.length;
+  await cb(env, { id: A }, 'admin:gp-go:' + go[1]);
+  assert.equal(to(n, GROUP).length, 0, 'a second tap posts nothing');
+  // a customer cannot post
+  n = OUTBOUND.length;
+  await cb(env, { id: 978100001 }, 'admin:gp-go:' + go[1]);
+  await post(env, msg(978100001, { id: 978100001 }, { text: '/post' }));
+  assert.equal(to(n, GROUP).length, 0, 'customers cannot post');
+  // cancel: nothing posted; any command ends the wait
+  await post(env, msg(A, { id: A }, { text: '/post' }));
+  await post(env, msg(A, { id: A }, { text: 'Hello group' }));
+  const c = OUTBOUND.map((x) => kbOf(x)).join(' ').match(/admin:gp-no:([a-z0-9]+)/g).pop().split(':')[2];
+  n = OUTBOUND.length;
+  await cb(env, { id: A }, 'admin:gp-no:' + c);
+  await cb(env, { id: A }, 'admin:gp-go:' + c);
+  assert.equal(to(n, GROUP).length, 0, 'cancelled post never goes out');
+  await post(env, msg(A, { id: A }, { text: '/post' }));
+  await post(env, msg(A, { id: A }, { text: '/find' }));
+  n = OUTBOUND.length;
+  await post(env, msg(A, { id: A }, { text: 'just a note to myself' }));
+  assert.ok(!to(n, A).some((x) => x.method === 'copyMessage'), 'a command ended the wait');
+  // the Marketing screen has the button
+  n = OUTBOUND.length;
+  await cb(env, { id: A }, 'admin:sec:market');
+  assert.ok(to(n, A).some((x) => kbOf(x).includes('admin:gpost')), 'Marketing → Post in the group');
+  ok('group posts: /post → preview with Try free / Ask us → Post (or pin) as the group, once; customers cannot; Cancel and commands stop it');
+}
+{
+  // 2. New version: once Windows and Mac zips of the latest version are in the bot.
+  const { env } = fresh({ AMH_SUPPORT_GROUP: GROUP, AMH_GROUP_USERNAME: 'AmharicCaptionsPro' });
+  const A = Number(ADMIN_ID);
+  const to = (from, chat) => OUTBOUND.slice(from).filter((x) => String(x.body.chat_id) === String(chat));
+  const kbOf = (x) => JSON.stringify(x.body.reply_markup || {});
+  const zip = (name, id) => msg(A, { id: A }, { document: { file_id: id, file_unique_id: id, file_name: name, mime_type: 'application/zip', file_size: 700000000 } });
+  let n = OUTBOUND.length;
+  await post(env, zip('amharic-captions-win-x64.zip', 'BQACw'));
+  assert.ok(!to(n, A).some((x) => kbOf(x).includes('admin:ann:')), 'Windows only: not yet');
+  n = OUTBOUND.length;
+  await post(env, zip('amharic-captions-mac-arm64.zip', 'BQACm'));
+  assert.ok(to(n, A).some((x) => kbOf(x).includes('admin:ann:1.8.0')), 'both saved: Tell the group about v1.8.0');
+  n = OUTBOUND.length;
+  await cb(env, { id: A }, 'admin:ann:1.8.0');
+  const p1 = to(n, A).find((x) => /v1\.8\.0/.test(x.body.text || '') && kbOf(x).includes('start=dl'));
+  assert.ok(p1 && /Update/.test(p1.body.text), 'preview of the announcement');
+  const note = to(n, A).map((x) => kbOf(x)).join(' ').match(/admin:ann-note:([a-z0-9]+)/);
+  assert.ok(note, 'Add what is new');
+  await cb(env, { id: A }, 'admin:ann-note:' + note[1]);
+  n = OUTBOUND.length;
+  await post(env, msg(A, { id: A }, { text: 'DaVinci ፈጣን ሆኗል\n<ቁጥሮች> በትክክል ይጻፋሉ' }));
+  const p2 = to(n, A).find((x) => /✨ DaVinci ፈጣን ሆኗል/.test(x.body.text || ''));
+  assert.ok(p2 && p2.body.text.includes('✨ &lt;ቁጥሮች&gt;'), 'lines added, escaped');
+  const go = to(n, A).map((x) => kbOf(x)).join(' ').match(/admin:gp-go:([a-z0-9]+)/);
+  n = OUTBOUND.length;
+  await cb(env, { id: A }, 'admin:gp-go:' + go[1]);
+  assert.ok(to(n, GROUP).some((x) => x.method === 'sendMessage' && /✨ DaVinci/.test(x.body.text) && kbOf(x).includes('start=dl')), 'announced in the group');
+  n = OUTBOUND.length;
+  await post(env, zip('amharic-captions-mac-x64.zip', 'BQACi'));
+  assert.ok(!to(n, A).some((x) => kbOf(x).includes('admin:ann:')), 'announced once per version');
+  ok('new version: Windows + Mac zips saved → "Tell the group" → preview, what is new added → posted once');
+}
+{
+  // 3. Members' videos: Share → owner approves → posted with their first name; they are told.
+  const { env } = fresh({ AMH_SUPPORT_GROUP: GROUP, AMH_GROUP_USERNAME: 'AmharicCaptionsPro' });
+  const A = Number(ADMIN_ID), U = 978200001;
+  const to = (from, chat) => OUTBOUND.slice(from).filter((x) => String(x.body.chat_id) === String(chat));
+  const kbOf = (x) => JSON.stringify(x.body.reply_markup || {});
+  let n = OUTBOUND.length;
+  await post(env, msg(U, { id: U, first_name: 'Hana' }, { text: '/start' }));
+  assert.ok(to(n, U).some((x) => kbOf(x).includes('share:start')), 'Share your video in the menu');
+  await cb(env, { id: U }, 'share:start');
+  n = OUTBOUND.length;
+  const v = msg(U, { id: U, first_name: '<Hana>', username: 'hana_e' }, { video: { file_id: 'BAACvid', duration: 20 } });
+  await post(env, v);
+  assert.ok(to(n, U).some((x) => /አመሰግናለሁ/.test(x.body.text || '')), 'thanked');
+  assert.ok(to(n, A).some((x) => x.method === 'copyMessage' && x.body.from_chat_id === U), 'owner sees the video');
+  const ok1 = to(n, A).map((x) => kbOf(x)).join(' ').match(/admin:sv-ok:([a-z0-9]+)/);
+  assert.ok(ok1, 'Post / No buttons');
+  assert.equal(to(n, GROUP).length, 0, 'not posted before the owner says so');
+  n = OUTBOUND.length;
+  await cb(env, { id: U }, 'admin:sv-ok:' + ok1[1]);
+  assert.equal(to(n, GROUP).length, 0, 'the customer cannot approve it');
+  await cb(env, { id: A }, 'admin:sv-ok:' + ok1[1]);
+  const gp = to(n, GROUP).find((x) => x.method === 'copyMessage');
+  assert.ok(gp && gp.body.caption.includes('&lt;Hana&gt;') && /Made by/.test(gp.body.caption) && kbOf(gp).includes('start=dl'), 'posted with the name and buttons');
+  assert.ok(to(n, U).some((x) => /ተለጥፏል/.test(x.body.text || '') && kbOf(x).includes('t.me/AmharicCaptionsPro/')), 'they are told, with the link');
+  n = OUTBOUND.length;
+  await cb(env, { id: A }, 'admin:sv-ok:' + ok1[1]);
+  assert.equal(to(n, GROUP).length, 0, 'posted once');
+  // No: nothing posted, they are not told
+  await cb(env, { id: U }, 'share:start');
+  await post(env, msg(U, { id: U, first_name: 'Hana' }, { video: { file_id: 'BAACvid2' } }));
+  const no = OUTBOUND.map((x) => kbOf(x)).join(' ').match(/admin:sv-no:([a-z0-9]+)/g).pop().split(':')[2];
+  n = OUTBOUND.length;
+  await cb(env, { id: A }, 'admin:sv-no:' + no);
+  assert.equal(to(n, GROUP).length + to(n, U).length, 0, 'declined quietly');
+  // a payment photo after Share is still a payment; a video without Share is not taken
+  await cb(env, { id: U }, 'share:start');
+  n = OUTBOUND.length;
+  await post(env, msg(U, { id: U }, { photo: [{ file_id: 'AgACpay' }] }));
+  assert.ok(!to(n, A).some((x) => /A video from/.test(x.body.text || '')), 'a photo is never a shared video');
+  n = OUTBOUND.length;
+  await post(env, msg(U, { id: U }, { video: { file_id: 'BAACx' } }));
+  assert.ok(!to(n, A).some((x) => /A video from/.test(x.body.text || '')), 'no Share tap: not taken');
+  // at most 3 a day
+  for (let i = 0; i < 2; i++) { await cb(env, { id: U }, 'share:start'); await post(env, msg(U, { id: U }, { video: { file_id: 'BAACd' + i } })); }
+  await cb(env, { id: U }, 'share:start');
+  n = OUTBOUND.length;
+  await post(env, msg(U, { id: U }, { video: { file_id: 'BAACd9' } }));
+  assert.ok(to(n, U).some((x) => /enough videos for today/.test(x.body.text || '')) && !to(n, A).length, '3 a day');
+  ok('members\' videos: Share your video → owner sees it → Post puts it in the group with their first name and tells them; No is quiet; payments untouched; 3 a day');
+}
+
 // Across EVERY scenario: nothing may be silently refused by Telegram (a refused
 // call is a screen the user never sees). Only the recovered photo→file case.
 {

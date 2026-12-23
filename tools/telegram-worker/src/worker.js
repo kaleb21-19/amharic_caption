@@ -285,11 +285,13 @@ async function saveTgDlFile(chatId, uid, doc) {
   await setSetting(tgDlKey(t), JSON.stringify(v));
   await audit(uid, 'tg_download_file', t + ' ' + v.name);
   const mb = v.size ? ' · ' + Math.round(v.size / 1048576) + ' MB' : '';
+  const annKb = (await versionReadyToAnnounce(ver))
+    ? [[{ text: `📣 Tell the group about v${ver}`, callback_data: 'admin:ann:' + ver }]] : undefined;
   await sendText(chatId,
     `✅ <b>Saved as the ${esc(TG_DL_TARGETS.find((x) => x[0] === t)[1])} download</b> (${esc(v.name)}${mb}).\n\n` +
     'Customers get it with 📥 <b>Download in Telegram</b> in the bot menu, or the link ' +
     `<code>${BOT_LINK}?start=dl</code> (also on the website).` +
-    (v.lite ? '\n\n<i>Lite: the Amharic model (612 MB) downloads on first use. The full zip includes it.</i>' : ''));
+    (v.lite ? '\n\n<i>Lite: the Amharic model (612 MB) downloads on first use. The full zip includes it.</i>' : ''), annKb);
   return true;
 }
 // 2026-11-29: the Telegram download was the 14 Nov upload (1.94.8) while the
@@ -685,6 +687,7 @@ const heroKeyboard = (invite = false) => [
   [FAQ_BTN],
   [{ text: '🔑 ቁልፌ · My Key', callback_data: 'menu:mykey' }],
   ...(invite ? [[{ text: '🎁 ጓደኛ ይጋብዙ · Invite friends', callback_data: 'ref:invite' }]] : []),
+  [{ text: '🎬 ቪዲዮዎን ያጋሩ · Share your video', callback_data: 'share:start' }],
   [{ text: '💬 ድጋፍ · Support', url: SUPPORT_URL }],
 ];
 
@@ -2651,6 +2654,7 @@ async function handleMessage(msg, env) {
       return;
     }
     if (['/help', '/help@amhariccaptionsbot', '/commands'].includes(lower)) { await adminHelp(chatId); return; }
+    if (lower === '/post') { await askGroupPost(uid, chatId); return; }
   }
 
   // admin: composing a broadcast → the next free-text message becomes a DRAFT
@@ -2663,6 +2667,21 @@ async function handleMessage(msg, env) {
       // The owner's words exactly as typed ("Premiere & After Effects" used to
       // be refused by Telegram), keeping the bold / italic / links they set.
       await draftBroadcast(chatId, entitiesToHtml(msg.text || '', msg.entities).trim());
+      return;
+    }
+    // 📣 the next message is the group post (anything but a release zip)
+    if (await kvGet('gpost:await:' + uid) && !lower.startsWith('/') &&
+        !(msg.document && TG_DL_RE.test(String(msg.document.file_name || '')))) {
+      await kvDel('gpost:await:' + uid);
+      await draftGroupPost(chatId, { k: 'copy', from: chatId, mid: msg.message_id });
+      return;
+    }
+    const gn = await kvGet('gann:await:' + uid);
+    if (gn && text && !lower.startsWith('/')) {
+      await kvDel('gann:await:' + uid);
+      const [pid, ver] = gn.split('|');
+      await kvDel('gpost:' + pid);
+      await draftGroupPost(chatId, { k: 'text', ver, html: versionPostHtml(ver, text) });
       return;
     }
     const pm = await kvGet('pmsg:await:' + uid);
@@ -2701,6 +2720,14 @@ async function handleMessage(msg, env) {
   }
 
   // 📥 the owner sends a release zip: it becomes the Telegram download
+  // 🎬 a customer's video for the group (after they tapped Share your video).
+  // Anything else ends the wait and is handled as usual (a payment photo!).
+  if (privateChat && (await kvGet('share:await:' + uid))) {
+    await kvDel('share:await:' + uid);
+    if (isVideoMsg(msg)) { await submitShareVideo(msg, uid, chatId); return; }
+  }
+  if (privateChat && (lower === '/share' || lower === '/share@amhariccaptionsbot')) { await askShareVideo(uid, chatId); return; }
+
   if (msg.document && isAdmin(user.id) && TG_DL_RE.test(String(msg.document.file_name || ''))) {
     await saveTgDlFile(chatId, uid, msg.document);
     return;
@@ -3108,6 +3135,175 @@ function groupWelcomeNew(names, chatId) {
     '⚠️ ክፍያ በ @AmharicCaptionsBot ብቻ — Key ወይም Machine ID በግሩፑ አይለጥፉ።\n' +
     '<i>Pay only through @AmharicCaptionsBot. Never post your key or Machine ID here.</i>'
   );
+}
+
+// ── 📣 the group as a company page (2026-12-23, owner) ───────────────────────
+// Only the owner posts in the group; members read. The bot makes every post
+// look like a company's: the owner sends a post to the bot, sees it exactly as
+// it will look, and the bot posts it in the group with two real buttons under
+// it. Also: a new version is announced from the "Saved" message of the zips,
+// and customers can send a video they captioned — the owner approves it and it
+// is posted with their first name. Polls need no code: Telegram's own (📎 →
+// Poll) in the group.
+const GROUP_POST_KB = () => [
+  [{ text: '📥 ነጻ ይሞክሩ · Try it free', url: BOT_LINK + '?start=dl' }],
+  [{ text: '💬 ጥያቄ ካለዎት · Ask us', url: SUPPORT_URL }],
+];
+function groupPostUrl(messageId) {
+  if (GROUP_USERNAME) return `https://t.me/${GROUP_USERNAME}/${Number(messageId)}`;
+  return `https://t.me/c/${String(SUPPORT_GROUP).replace(/^-100/, '')}/${Number(messageId)}`;
+}
+const newPostId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+
+// A draft is {k:'copy', from, mid} (a message the owner sent: photo, video,
+// text… copied as it is) or {k:'text', html, ver} (a version announcement).
+async function sendGroupDraft(chatId, d, kb) {
+  if (d.k === 'copy') {
+    return safeSend(tg(TOKEN, 'copyMessage', {
+      chat_id: chatId, from_chat_id: d.from, message_id: d.mid,
+      ...(d.caption ? { caption: d.caption, parse_mode: 'HTML' } : {}),
+      reply_markup: { inline_keyboard: kb },
+    }));
+  }
+  return safeSend(tg(TOKEN, 'sendMessage', {
+    chat_id: chatId, text: d.html, parse_mode: 'HTML', disable_web_page_preview: true,
+    reply_markup: { inline_keyboard: kb },
+  }));
+}
+async function draftGroupPost(chatId, d) {
+  if (!SUPPORT_GROUP) { await sendText(chatId, 'ℹ️ No group is set (AMH_SUPPORT_GROUP).'); return; }
+  const id = newPostId();
+  await kvPut('gpost:' + id, JSON.stringify(d), 60 * 60 * 24);
+  // The preview IS the post, buttons included, exactly as members will see it.
+  const shown = await sendGroupDraft(chatId, d, GROUP_POST_KB());
+  if (!shown || !shown.ok) {
+    await kvDel('gpost:' + id);
+    await sendText(chatId, '⚠️ Telegram could not show that post, so nothing was posted. Try again with /post.');
+    return;
+  }
+  const kb = [[{ text: '✅ Post in the group', callback_data: 'admin:gp-go:' + id }],
+    [{ text: '📌 Post and pin it', callback_data: 'admin:gp-pin:' + id }]];
+  if (d.ver) kb.push([{ text: '✏️ Add what is new', callback_data: 'admin:ann-note:' + id }]);
+  kb.push([{ text: '✖ Cancel', callback_data: 'admin:gp-no:' + id }]);
+  await sendText(chatId,
+    '👆 <b>Preview</b> — this is exactly how it will look in the group, with the two buttons.\n' +
+    '<i>The bot posts it under its own name and logo (Amharic Captions Pro), not under your name. Nothing is posted yet.</i>', kb);
+}
+async function postGroupDraft(chatId, messageId, cbId, uid, id, pin) {
+  const raw = await kvGet('gpost:' + id);
+  if (!raw || (await kvGet('gpost:done:' + id))) { await answerCb(cbId, 'Already posted, cancelled or expired'); return; }
+  await kvPut('gpost:done:' + id, '1', 60 * 60 * 24);   // a double tap posts once
+  await kvDel('gpost:' + id);
+  const d = JSON.parse(raw);
+  const r = await sendGroupDraft(SUPPORT_GROUP, d, GROUP_POST_KB());
+  if (!r || !r.ok || !r.result) {
+    await kvDel('gpost:done:' + id);
+    await kvPut('gpost:' + id, raw, 60 * 60 * 24);
+    await answerCb(cbId, 'Telegram refused it');
+    await sendText(chatId, '⚠️ Telegram refused the post' + (r && r.description ? ': ' + esc(r.description) : '') +
+      '. The bot must be an admin of the group.');
+    return;
+  }
+  let pinned = '';
+  if (pin) {
+    const p = await safeSend(tg(TOKEN, 'pinChatMessage', { chat_id: SUPPORT_GROUP, message_id: r.result.message_id }));
+    pinned = p && p.ok ? ' and pinned' : ' (pinning failed: the bot needs the "Pin messages" right)';
+  }
+  if (d.ver) await setSetting('group_announced', d.ver);
+  await audit(uid, 'group_post', (d.ver ? 'v' + d.ver : d.k) + ' #' + r.result.message_id + (pin ? ' pinned' : ''));
+  await answerCb(cbId, 'Posted');
+  const t = `✅ <b>Posted in the group${pinned}.</b>`;
+  const kb = [[{ text: '👀 Open the post', url: groupPostUrl(r.result.message_id) }], [{ text: '📣 New post', callback_data: 'admin:gpost' }]];
+  const e = messageId ? await editText(chatId, messageId, t, kb) : null;
+  if (!e || !e.ok) await sendText(chatId, t, kb);
+}
+
+// New version: one tap from the "Saved" message once Windows and a Mac zip of
+// the same version are in the bot.
+function versionPostHtml(ver, note) {
+  return `🆕 <b>አዲስ ስሪት v${esc(ver)} ወጥቷል!</b>\n<i>Version ${esc(ver)} is out.</i>\n\n` +
+    (note ? note.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => '✨ ' + esc(l)).join('\n') + '\n\n' : '') +
+    '🔄 ፕሮግራሙ ካለዎት፦ ፓነሉ ውስጥ <b>Update</b> ን ይጫኑ — በአንድ ንክኪ።\n' +
+    '<i>Already have it? Press Update in the panel — one tap.</i>\n\n' +
+    '📥 አዲስ ከሆኑ፦ ከታች ያውርዱ፤ በነጻ ይሞክሩ።\n<i>New here? Download below and try it free.</i>';
+}
+async function versionReadyToAnnounce(ver) {
+  if (!ver || !SUPPORT_GROUP) return false;
+  const files = await tgDlFiles();
+  const same = (t) => files[t] && files[t].version === ver;
+  if (!same('win-x64') || !(same('mac-arm64') || same('mac-x64'))) return false;
+  return (await getSettings()).group_announced !== ver;
+}
+
+// Members' videos.
+const SHARE_PROMPT =
+  '🎬 <b>ቪዲዮዎን ያጋሩ</b>\n\n' +
+  'በአማርኛ ካፕሽን ፕሮ ካፕሽን ያደረጉትን ቪዲዮ አሁን እዚህ ይላኩ። ከወደድነው በግሩፓችን በስምዎ እንለጥፈዋለን። 🎉\n\n' +
+  '<i>Send a video you captioned with Amharic Captions Pro. If we like it, we post it in our group with your first name.</i>';
+const SHARE_DAILY = 3;
+async function askShareVideo(uid, chatId) {
+  await kvPut('share:await:' + uid, '1', 30 * 60);
+  await sendText(chatId, SHARE_PROMPT, [[{ text: '✖ ይቅር · Cancel', callback_data: 'share:no' }]]);
+}
+const isVideoMsg = (m) => !!(m.video || m.animation || (m.document && /^video\//i.test(String(m.document.mime_type || ''))));
+async function submitShareVideo(msg, uid, chatId) {
+  const user = msg.from || {};
+  const nkey = 'share:n:' + uid + ':' + new Date().toISOString().slice(0, 10);
+  const n = Number((await kvGet(nkey)) || 0);
+  if (n >= SHARE_DAILY) {
+    await sendText(chatId, '🙏 ዛሬ በቂ ቪዲዮ ልከዋል — ነገ ይላኩ።\n<i>That is enough videos for today — send more tomorrow.</i>', [[MENU_BTN]]);
+    return;
+  }
+  await kvPut(nkey, String(n + 1), 60 * 60 * 26);
+  const id = newPostId();
+  const name = String(user.first_name || user.username || 'a member').slice(0, 40);
+  await kvPut('share:' + id, JSON.stringify({ from: chatId, mid: msg.message_id, uid, name }), 60 * 60 * 24 * 7);
+  await sendText(chatId,
+    '🙏 <b>አመሰግናለሁ!</b> ቪዲዮዎን እናየዋለን፤ በግሩፑ ከለጠፍነው እዚህ እንነግርዎታለን።\n' +
+    '<i>Thank you! We will watch it, and tell you here if it is posted in the group.</i>', [[MENU_BTN]]);
+  for (const adm of adminUids()) {
+    const c = await safeSend(tg(TOKEN, 'copyMessage', { chat_id: adm, from_chat_id: chatId, message_id: msg.message_id }));
+    if (!c || !c.ok) continue;
+    await sendText(adm,
+      `🎬 <b>A video from ${esc(name)}</b>${user.username ? ' (@' + esc(user.username) + ')' : ''}\n\n` +
+      'Post it in the group with their first name and the two buttons?',
+      [[{ text: '✅ Post in the group', callback_data: 'admin:sv-ok:' + id }],
+       [{ text: '✖ No', callback_data: 'admin:sv-no:' + id }]]);
+  }
+}
+async function decideShareVideo(chatId, messageId, cbId, uid, id, ok) {
+  const raw = await kvGet('share:' + id);
+  if (!raw) { await answerCb(cbId, 'Already done or expired'); return; }
+  await kvDel('share:' + id);
+  const s = JSON.parse(raw);
+  if (!ok) {
+    await answerCb(cbId, 'Not posted');
+    await editText(chatId, messageId, `✖ Not posted — the video from ${esc(s.name)}. They are not told.`);
+    return;
+  }
+  const r = await sendGroupDraft(SUPPORT_GROUP, {
+    k: 'copy', from: s.from, mid: s.mid,
+    caption: `🎬 በ<b>${esc(s.name)}</b> የተሰራ — በአማርኛ ካፕሽን ፕሮ\n<i>Made by ${esc(s.name)} with Amharic Captions Pro</i>`,
+  }, GROUP_POST_KB());
+  if (!r || !r.ok || !r.result) {
+    await kvPut('share:' + id, raw, 60 * 60 * 24 * 7);
+    await answerCb(cbId, 'Telegram refused it');
+    await sendText(chatId, '⚠️ Telegram refused the post — maybe they deleted the video. The bot must be an admin of the group.');
+    return;
+  }
+  const url = groupPostUrl(r.result.message_id);
+  await audit(uid, 'group_member_video', s.uid + ' #' + r.result.message_id);
+  await answerCb(cbId, 'Posted');
+  await editText(chatId, messageId, `✅ <b>Posted</b> — the video from ${esc(s.name)}. They were told.`, [[{ text: '👀 Open the post', url }]]);
+  await sendText(s.from, '🎉 <b>ቪዲዮዎ በግሩፓችን ተለጥፏል!</b> እናመሰግናለን።\n<i>Your video is posted in our group. Thank you!</i>',
+    [[{ text: '👀 ይመልከቱ · See it', url }]]);
+}
+async function askGroupPost(uid, chatId) {
+  await kvPut('gpost:await:' + uid, '1', 900);
+  await sendText(chatId,
+    '📣 <b>Post in the group</b>\n\nSend me the post now: a banner or video <b>with its caption</b>, or just text.\n' +
+    'You will see it with the buttons <b>📥 Try it free</b> and <b>💬 Ask us</b> under it before anything is posted.\n' +
+    '<i>The bot posts it under its own name, not yours. /start to cancel.</i>');
 }
 
 const GROUP_FAQ = {
@@ -4584,10 +4780,12 @@ async function adminSection(chatId, messageId, name) {
   } else if (name === 'market') {
     const refOn = refTerms(await getSettings()).on;
     text = '📣 <b>Marketing</b>\n\n' +
+      '• <b>Post in the group</b> — a banner, video or text with Try free / Ask us buttons (/post)\n' +
       '• <b>Broadcast</b> — one message to every buyer (preview first)\n' +
       '• <b>Partners</b> — their links, sales and payouts\n' +
       `• <b>Referrals</b> — customers bring customers · ${refOn ? '🟢 ON' : '⚪ OFF'}`;
-    kb = [[{ text: '📣 Broadcast', callback_data: 'admin:broadcast' }, { text: '🤝 Partners', callback_data: 'admin:partners' }],
+    kb = [[{ text: '📣 Post in the group', callback_data: 'admin:gpost' }],
+          [{ text: '📣 Broadcast', callback_data: 'admin:broadcast' }, { text: '🤝 Partners', callback_data: 'admin:partners' }],
           [{ text: `🎁 Referrals · ${refOn ? '🟢 ON' : '⚪ OFF'}`, callback_data: 'admin:ref' }], home];
   } else {
     // 2026-12-14: the group is about Amharic captions only - the jobs feed
@@ -4709,6 +4907,8 @@ async function cancelBroadcastCompose(uid) {
   await kvDel('tmsg:await:' + uid);
   await kvDel('move:await:' + uid);
   await kvDel('find:await:' + uid);
+  await kvDel('gpost:await:' + uid);
+  await kvDel('gann:await:' + uid);
   // Runs before EVERY admin command. It must never be able to break them: a
   // missing table (a deploy whose migration was not applied yet) once made
   // /start, /admin and /find all fail silently for the owner.
@@ -5309,6 +5509,7 @@ async function adminHelp(chatId) {
     '<code>/partnerterms CODE reward discount</code> — their amounts\n' +
     '<code>/partnerinfo CODE</code> · <code>/pmsg CODE text</code>\n\n' +
     '<b>Group</b>\n' +
+    '<code>/post</code> — post a banner, video or text in the group, with Try free / Ask us buttons (preview first)\n' +
     '<code>/topics</code> — the support group\'s forum topics, and which ones the bot has seen\n\n' +
     '<b>Security</b>\n' +
     '<code>/unlock PIN</code> · <code>/lock</code> · <code>/audit</code>\n\n' +
@@ -6782,6 +6983,16 @@ async function handleCallback(cb) {
     return;
   }
 
+  if (data === 'share:start' || data === 'share:no') {
+    if (!isPrivateChat(chatId, fromUid)) { await answerCb(cbId, '🔒 በግል ቻት ይቀጥሉ · Continue in a private chat'); return; }
+    await answerCb(cbId, '');
+    if (data === 'share:start') await askShareVideo(fromUid, chatId);
+    else {
+      await kvDel('share:await:' + fromUid);
+      await editText(chatId, messageId, '✖ ተሰርዟል · Cancelled', [[MENU_BTN]]);
+    }
+    return;
+  }
   if (data.startsWith('dl:')) {
     const t = data.slice(3);
     if (t === 'menu') { await answerCb(cbId, ''); await showTgDownload(chatId, messageId); return; }
@@ -7011,6 +7222,29 @@ async function handleCallback(cb) {
         'You will see a <b>preview</b> with Send / Cancel before anything goes out.\n\n' +
         '<i>Only buyers receive it — admins are skipped. Changed your mind? Send /start.</i>');
     }
+    else if (action === 'gpost') { await answerCb(cbId, 'Send the post'); await askGroupPost(fromUid, chatId); }
+    else if (action === 'gp-go' || action === 'gp-pin') await postGroupDraft(chatId, messageId, cbId, fromUid, parts[2], action === 'gp-pin');
+    else if (action === 'gp-no') {
+      await kvDel('gpost:' + parts[2]);
+      await answerCb(cbId, 'Cancelled');
+      await editText(chatId, messageId, '✖ <b>Cancelled</b> — nothing was posted.');
+    }
+    else if (action === 'ann' && /^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(parts[2] || '')) {
+      await answerCb(cbId, '');
+      await draftGroupPost(chatId, { k: 'text', ver: parts[2], html: versionPostHtml(parts[2], '') });
+    }
+    else if (action === 'ann-note') {
+      const raw = await kvGet('gpost:' + parts[2]);
+      const d = raw ? JSON.parse(raw) : null;
+      if (!d || !d.ver) { await answerCb(cbId, 'Expired — tap the version button again'); }
+      else {
+        await kvPut('gann:await:' + fromUid, parts[2] + '|' + d.ver, 900);
+        await answerCb(cbId, 'Write what is new');
+        await sendText(chatId, '✏️ <b>What is new in v' + esc(d.ver) + '?</b>\n\nSend one short line per change, in simple Amharic. ' +
+          'Each line gets a ✨. You will see the post again before it goes out. <i>/start to cancel.</i>');
+      }
+    }
+    else if (action === 'sv-ok' || action === 'sv-no') await decideShareVideo(chatId, messageId, cbId, fromUid, parts[2], action === 'sv-ok');
     else if (action === 'bcast-send') await startBroadcast(chatId, messageId, cbId, parseInt(parts[2] || '0', 10), parts[3] || 'all');
     else if (action === 'bcast-cancel') await cancelBroadcast(chatId, messageId, cbId, parseInt(parts[2] || '0', 10));
     else if (action === 'sales-export') await adminSalesExport(chatId, cbId);
