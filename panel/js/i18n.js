@@ -326,6 +326,7 @@ const AM_TEXT = {
   'captions start when the model is ready': 'ሞዴሉ ሲዘጋጅ ካፕሽኖቹ ይጀምራሉ',
   'Common': 'የተለመዱ',
   'More': 'ተጨማሪ',
+  'Save SRT, VTT, TXT': 'SRT፣ VTT፣ TXT ያስቀምጡ',
   'Fade': 'ቀስ ብሎ መታየት',
   'Pop': 'ብቅ ማለት',
   'Blur': 'ደብዛዛ',

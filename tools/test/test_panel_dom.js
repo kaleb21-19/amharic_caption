@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.89');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.90');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -3813,7 +3813,8 @@ await t('4m. 🔍 auto zoom (1.16.23): ★ words and numbers listed with tick bo
     fs.writeFileSync(tmp, '1\n00:00:01,000 --> 00:00:02,000\nx\n');
     await p.evalVm('openReview(' + JSON.stringify(tmp) + ', "talk.mp4", 0, {})');
     p.evalVm('setPreviewMedia([{ path: "C:/v/talk.mp4", offset: 0 }])');
-    assert.notStrictEqual(p.els('revZoom').style.display, 'none', 'the 🔍 button is in the review header (Premiere)');
+    // 1.95.90 (owner): the button is gone from the header - the zoom itself still works
+    assert.strictEqual(p.els('revZoom').style.display, 'none', 'no 🔍 button in the review header (1.95.90)');
     p.evalVm('toggleZoomPanel()');
     assert.deepStrictEqual(JSON.parse(p.evalVm('JSON.stringify(ZOOM.items.map((x) => x.text))')), ['5,000', 'ልዩ']);
     // ★ only
@@ -3969,12 +3970,20 @@ await t('4o. panel polish (1.16.25): what will be captioned, the review step bar
     assert.ok(!/[①②③④⑤]/u.test(txt('stepText') + txt('revCleanup')), txt('stepText'));
     const doubts = p.evalVm('reviewDoubtCount()');
     if (doubts) assert.ok(/⚠ \d/.test(txt('stepText')) && /warn/.test(p.els('stepText').className), 'doubtful words left: orange, with the count');
-    assert.ok(/^✂ \S/.test(txt('revCleanup')) && txt('revZoom') === '🔍 Auto zoom', txt('revCleanup') + ' / ' + txt('revZoom'));   // 1.95.55 words, not a bare 🔍 (read as search)
+    assert.ok(/^✂ \S/.test(txt('revCleanup')), txt('revCleanup'));
+    // 1.95.90 (owner: "remove anything unnecessary on top"): one row - no Auto zoom;
+    // Follow Premiere and Files in the ⋯ menu
+    assert.strictEqual(p.els('revZoom').style.display, 'none', 'no Auto zoom button');
+    const more = p.evalVm('!!REV_MORE');
+    assert.ok(more, 'a ⋯ menu in Premiere');
+    assert.strictEqual(p.evalVm('$("revFollow").parentNode === REV_MORE.parentNode.children[1] && $("reviewExport").parentNode === REV_MORE.parentNode.children[1]'), true, 'Follow Premiere and Files are in it');
+    assert.ok(/Follow Premiere/.test(txt('revFollow')) && /SRT, VTT, TXT/.test(txt('reviewExport')), txt('revFollow') + ' / ' + txt('reviewExport'));
+    p.evalVm('REV_MORE.fire ? REV_MORE.fire("click") : REV_MORE.click()');
+    assert.strictEqual(p.evalVm('REV_MORE.parentNode.classList.contains("open") && REV_MORE.getAttribute("aria-expanded")'), 'true', 'the ⋯ opens its menu');
     assert.strictEqual(p.els('stepStyle').style.display, 'none', 'Style is at the bottom only');
     assert.strictEqual(p.els('stepPlace').style.display, 'none', 'Place is at the bottom only');
     p.evalVm('CLEAN = { done: { sequence: "x" }, items: [] }; ZOOM = { done: { zoomed: 1 }, items: [] }; syncReviewSteps();');
     assert.ok(/✓/.test(txt('revCleanup')) && /done/.test(p.els('revCleanup').className), 'a finished step gets ✓');
-    assert.ok(/done/.test(p.els('revZoom').className), 'a finished zoom is marked');
     p.evalVm('CLEAN = null; ZOOM = null;');
     // ── shortcuts in a caption: Ctrl+B = ★, Ctrl+D = ✂, Ctrl+↓ = next caption
     const ta = (i) => { const row = p.els('reviewList').children[i]; const f = (n) => { if (n.tagName === 'TEXTAREA') return n; for (const c of (n.children || [])) { const x = f(c); if (x) return x; } return null; }; return f(row); };

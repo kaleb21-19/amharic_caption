@@ -1488,9 +1488,12 @@ _FIN = re.compile(r"\\alpha&H([0-9A-Fa-f]{2})&")
 
 
 def _finish_tags(size):
-    """1.94.84 elite finish of a template line: a soft dark halo and a soft
-    shadow straight below (not a hard stroke): see the owner's references."""
-    return "\\bord%.1f\\xshad0\\yshad%.1f\\3a&H70&\\4a&H60&" % (size * 0.05, size * 0.06)
+    """1.94.84 elite finish of a template line: a soft shadow straight below.
+    1.95.90 (owner: "I don't like the shadow ... also the stroke"): no dark
+    halo around the letters any more - sharp letters on a soft shadow only.
+    The 1 px outline is there but invisible (\\3a&HFF&): libass blurs the
+    outline and the shadow then, never the letters."""
+    return "\\bord1\\xshad0\\yshad%.1f\\3a&HFF&\\4a&H8C&" % (size * 0.06)
 
 
 def _soften(script, finish=False, strong=False):
@@ -1522,12 +1525,12 @@ def _soften(script, finish=False, strong=False):
                 fl = soft.get(name)
                 if name in sizes:
                     # the halo keeps its softness: an entrance's \\alpha&H00& would make it solid
-                    text = _FIN.sub(lambda m: "\\1a&H%s&\\2a&H%s&\\3a&H%02X&\\4a&H%02X&" % (
-                        m.group(1), m.group(1), max(0x38 if strong else 0x70, int(m.group(1), 16)), max(0x40 if strong else 0x60, int(m.group(1), 16))), text)
+                    # (1.95.90 the outline stays invisible through an entrance's \\alpha)
+                    text = _FIN.sub(lambda m: "\\1a&H%s&\\2a&H%s&\\3a&HFF&\\4a&H%02X&" % (
+                        m.group(1), m.group(1), max(0x70 if strong else 0x8C, int(m.group(1), 16))), text)
                     tag = _finish_tags(sizes[name])
-                    if strong:                       # the bold styles: darker, so they read on white too
-                        tag = tag.replace(chr(92) + "3a&H70&", chr(92) + "3a&H38&").replace(chr(92) + "4a&H60&", chr(92) + "4a&H40&").replace(
-                            chr(92) + "bord%.1f" % (sizes[name] * 0.05), chr(92) + "bord%.1f" % (sizes[name] * 0.075))
+                    if strong:                       # the bold styles: a darker shadow, so they read on white too
+                        tag = tag.replace(chr(92) + "4a&H8C&", chr(92) + "4a&H70&")
                     text = ("{" + tag + text[1:]) if text.startswith("{") else ("{" + tag + "}" + text)
                 if fl is None and name == "G":
                     m = re.search(r"\\blur([\d.]+)", text)
@@ -1996,7 +1999,7 @@ def _modern(words, style, width, height, font, K, NW, o):
                 b = int(round((g[i + 1][1] - s0) * 1000)) if i + 1 < len(g) else 0
                 on = "\\1c%s&\\3a&HFF&\\4a&HFF&" % BLACK
                 lit = "{%s}" % on if i == 0 else "{\\t(%d,%d,%s)}" % (a, a + 70, on)
-                off = "{\\t(%d,%d,\\1c%s&\\3a&H70&\\4a&H60&)}" % (b, b + 70, WHITE) if b else ""
+                off = "{\\t(%d,%d,\\1c%s&\\3a&HFF&\\4a&H8C&)}" % (b, b + 70, WHITE) if b else ""
                 lines.append("Dialogue: 2,%s,%s,S,,0,0,0,,%s{\\an5\\pos(%d,%d)\\fad(120,90)}%s%s%s" % (
                     _ts(s0), _ts(e), IN, round(cx), round(cy), lit, off, w[0]))
         elif style == "glide":
@@ -2044,7 +2047,7 @@ def _modern(words, style, width, height, font, K, NW, o):
                 b = int(round((g[i + 1][1] - s0) * 1000)) if i + 1 < len(g) else 0
                 on = "\\3a&HFF&\\4a&HFF&"
                 clean = ("{%s}" % on if i == 0 else "{\\t(%d,%d,%s)}" % (a, a + 160, on)) + (
-                    "{\\t(%d,%d,\\3a&H70&\\4a&H60&)}" % (b, b + 160) if b else "")
+                    "{\\t(%d,%d,\\3a&HFF&\\4a&H8C&)}" % (b, b + 160) if b else "")
                 lines.append("Dialogue: 2,%s,%s,S,,0,0,0,,%s{\\an5\\pos(%d,%d)\\fad(120,90)}%s%s" % (
                     _ts(s0), _ts(e), IN, round(cx), round(cy), clean, w[0]))
         elif style == "spotlight":

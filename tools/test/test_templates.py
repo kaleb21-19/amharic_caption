@@ -278,10 +278,10 @@ check(min(xs) > 1080 * 0.08 and max(xs) < 1080 * 0.92, "arch: the curve stays in
 # the elite finish: a soft halo + soft shadow, never solid again after an entrance
 t = A.build(W, "modern", 1080, 1920)
 sl = [l for l in events(t) if ",S," in l and BAND not in l]
-check(sl and all("\\3a&H70&" in l and "\\yshad" in l for l in sl), "modern: the soft premium shadow is on every line")
+check(sl and all("\\3a&HFF&" in l and "\\yshad" in l for l in sl), "modern: the soft premium shadow is on every line, no stroke (1.95.90)")
 check(not any("\\alpha&H00&" in l for l in sl), "modern: a word that appears keeps its halo soft")
 own = A.build(W, "modern", 1080, 1920, opts={"outline": 0.1})
-check(not any("\\3a&H70&" in l for l in events(own)), "the editor's own outline wins over the finish")
+check(not any("\\3a&HFF&\\xshad0" in l or "\\bord1\\xshad0" in l for l in events(own)), "the editor's own outline wins over the finish")
 
 # a stacked look with a box gets one box behind both lines
 A.TEMPLATES["_box2"] = {"name": "Box2",
