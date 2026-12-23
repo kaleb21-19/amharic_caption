@@ -100,6 +100,7 @@ class D1 {
     this.db.exec(readFileSync(new URL('../migrations/0027_trial_minutes.sql', import.meta.url), 'utf8'));
     this.db.exec(readFileSync(new URL('../migrations/0028_plans.sql', import.meta.url), 'utf8'));
     this.db.exec(readFileSync(new URL('../migrations/0029_trial_week.sql', import.meta.url), 'utf8'));
+    this.db.exec(readFileSync(new URL('../migrations/0030_genna_box.sql', import.meta.url), 'utf8'));
     this.db.exec(readFileSync(new URL('../migrations/0022_jobs_d1.sql', import.meta.url), 'utf8'));
     this.db.exec(readFileSync(new URL('../migrations/0023_group_members.sql', import.meta.url), 'utf8'));
     this.db.exec("ALTER TABLE customers ADD COLUMN revoked INTEGER NOT NULL DEFAULT 0"); // migration 0008
@@ -4973,6 +4974,97 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
   // group posts carry the one link that opens the app anywhere
   assert.ok(/const GROUP_POST_KB = \(\) => \[\s+\[\{ text: '📱[^\n]*\?startapp'/.test(WORKER_SRC), 'group posts: Open the app (?startapp) first');
   ok('mini app: page (CSP) in the private menu only; Telegram-signed login (forged / old refused); own license only; Buy / Gift / Download / My key hand back to the chat; never started the bot → the chat opens with /start app_<act>; group posts open the app (?startapp)');
+}
+
+{
+  // 🎄 Genna gift box: one box per account, a prize drawn on the server, one gift per computer, not a sale.
+  const { env } = fresh({ AMH_SUPPORT_GROUP: GROUP });
+  const sign = (user) => {
+    const p = new URLSearchParams({ auth_date: String(Math.floor(Date.now() / 1000) - 10), query_id: 'AAE1', user: JSON.stringify(user) });
+    const dcs = [...p.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}=${v}`).join('\n');
+    const secret = createHmac('sha256', 'WebAppData').update(TG).digest();
+    p.set('hash', createHmac('sha256', secret).update(dcs).digest('hex'));
+    return p.toString();
+  };
+  const call = async (path, body, ip = '203.0.113.130') => { const r = await api(env, path, { method: 'POST', body, headers: { 'CF-Connecting-IP': ip } }); return { status: r.status, ...(await r.json()) }; };
+  const set = (k, v) => env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').bind(k, v).run();
+  const day = (n) => new Date(Date.now() + 3 * 3600e3 + n * 86400e3).toISOString().slice(0, 10);
+  const ymdOf = (n) => day(n).replace(/-/g, '');
+  const said = (uid) => OUTBOUND.filter((x) => x.method === 'sendMessage' && String(x.body.chat_id) === String(uid));
+  const U = 880000101, U2 = 880000102, BUYER = 880000150, M1 = 'feedc0de00000001', M2 = 'feedc0de00000002', MLIC = 'feedc0de000000aa';
+  assert.ok(/const GENNA_PRIZES = \[\[40, 3\], \[35, 5\], \[22, 7\], \[3, 30\]\]/.test(WORKER_SRC), 'prizes: 3/5/7 days, a rare 30');
+  // before the dates: "soon", no box can be opened
+  await set('genna_start', day(2)); await set('genna_end', day(9));
+  let j = await call('/api/app/me', { initData: sign({ id: U, first_name: 'Hana' }) });
+  assert.ok(j.genna && !j.genna.open && j.genna.start === day(2), 'before the start: the box shows "soon"');
+  assert.equal((await call('/api/app/genna', { initData: sign({ id: U, first_name: 'Hana' }) })).error, 'soon', 'cannot open early');
+  // open
+  await set('genna_start', day(-1));
+  assert.equal((await call('/api/app/genna', { initData: '' })).status, 401, 'no login: no box');
+  j = await call('/api/app/me', { initData: sign({ id: U, first_name: 'Hana' }) });
+  assert.ok(j.genna.open && !j.genna.box && !j.genna.owner && /startapp=genna/.test(j.genna.link), 'open: a closed box waits');
+  OUTBOUND.length = 0;
+  const o1 = await call('/api/app/genna', { initData: sign({ id: U, first_name: 'Hana' }) });
+  assert.ok(o1.ok && [3, 5, 7, 30].includes(o1.box.days) && /^[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(o1.box.code) && !o1.box.used, 'the box opens: ' + JSON.stringify(o1.box));
+  assert.ok(said(U).some((x) => x.body.text.includes(o1.box.code) && /Genna/.test(x.body.text)), 'the card with the code is also sent to the chat');
+  const o1b = await call('/api/app/genna', { initData: sign({ id: U, first_name: 'Hana' }) });
+  assert.ok(o1b.ok && o1b.again && o1b.box.code === o1.box.code && o1b.box.days === o1.box.days, 'one box per account: opening again shows the same prize');
+  // a buyer gets "send to a friend" instead
+  await env.DB.prepare("INSERT INTO customers (machine_id, name, expiry, key, status, uid) VALUES (?, '@b', ?, 'K', 'sold', ?)").bind(MLIC, ymdOf(200), String(BUYER)).run();
+  assert.equal((await call('/api/app/genna', { initData: sign({ id: BUYER, first_name: 'B' }) })).error, 'owner', 'a buyer cannot take a box');
+  assert.ok((await call('/api/app/me', { initData: sign({ id: BUYER, first_name: 'B' }) })).genna.owner, 'a buyer sees Send a box to a friend');
+  // 5 boxes per network per day
+  const o2 = await call('/api/app/genna', { initData: sign({ id: U2, first_name: 'Abel' }) });
+  for (let i = 3; i <= 5; i++) assert.ok((await call('/api/app/genna', { initData: sign({ id: 880000100 + i, first_name: 'X' }) })).ok, 'box ' + i);
+  assert.equal((await call('/api/app/genna', { initData: sign({ id: 880000106, first_name: 'X' }) })).error, 'limit', 'the 6th box from one network today is refused');
+  // activation: days start now, one gift per computer, not on a licensed computer
+  OUTBOUND.length = 0;
+  const r1 = await call('/api/redeem', { mid: M1, code: o1.box.code.toLowerCase() }, '198.51.100.31');
+  assert.ok(r1.ok && r1.key, 'the box code activates a computer');
+  const c1 = row(env, 'SELECT * FROM customers WHERE machine_id=?', M1);
+  assert.ok(c1.status === 'genna' && c1.uid === '' && c1.expiry === ymdOf(o1.box.days), 'license: ' + o1.box.days + ' days from today, status genna (not a sale), no owner uid');
+  assert.equal(row(env, 'SELECT COUNT(*) AS n FROM sales').n, 0, 'no sale is booked');
+  assert.ok(said(U).some((x) => /Genna gift is active/.test(x.body.text)), 'the person is told it is active');
+  const v = await api(env, '/api/validate', { method: 'POST', body: { mid: M1, key: r1.key } });
+  assert.ok((await v.json()).valid, 'the key validates');
+  assert.ok((await call('/api/redeem', { mid: M1, code: o1.box.code }, '198.51.100.31')).ok, 'the same code again on the same computer: still fine');
+  assert.equal((await call('/api/redeem', { mid: M2, code: o1.box.code }, '198.51.100.32')).reason, 'used', 'one code = one computer');
+  OUTBOUND.length = 0;
+  assert.equal((await call('/api/redeem', { mid: M1, code: o2.box.code }, '198.51.100.33')).reason, 'used', 'a computer that used a gift can never take another');
+  assert.ok(said(U2).some((x) => /one gift per computer/.test(x.body.text)), 'and the code owner is told why');
+  assert.equal((await call('/api/redeem', { mid: MLIC, code: o2.box.code }, '198.51.100.34')).reason, 'already_licensed', 'a licensed computer cannot take a gift');
+  assert.ok(!row(env, 'SELECT redeemed_mid FROM genna_boxes WHERE uid=?', String(U2)).redeemed_mid, 'the refused code stays usable elsewhere');
+  j = await call('/api/app/me', { initData: sign({ id: U, first_name: 'Hana' }) });
+  assert.ok(j.genna.box.used && j.genna.box.active && j.genna.box.daysLeft === o1.box.days, 'the app shows the gift active with days left');
+  // reminders: waiting box after 2 days, the last day, the end with normal prices (no discount)
+  const tick = () => worker.scheduled({ cron: '0 */6 * * *' }, env);
+  await env.DB.prepare("UPDATE genna_boxes SET created_at = datetime('now', '-3 days') WHERE uid=?").bind(String(U2)).run();
+  await env.DB.prepare('UPDATE genna_boxes SET expiry=? WHERE uid=?').bind(ymdOf(1), String(U)).run();
+  OUTBOUND.length = 0;
+  await tick();
+  assert.ok(said(U2).some((x) => /gift is waiting/.test(x.body.text) && x.body.text.includes(o2.box.code)), 'not activated after 2 days: one reminder with the code');
+  assert.ok(said(U).some((x) => /last day/.test(x.body.text)), 'the last day: a reminder');
+  await env.DB.prepare('UPDATE genna_boxes SET expiry=? WHERE uid=?').bind(ymdOf(0), String(U)).run();
+  OUTBOUND.length = 0;
+  await tick(); await tick();
+  const end = said(U).filter((x) => /has ended/.test(x.body.text));
+  assert.ok(end.length === 1 && /1 month ETB 500/.test(end[0].body.text) && !/%|off|discount/i.test(end[0].body.text), 'the end: once, normal prices, no discount');
+  assert.equal(said(U2).length, 0, 'each reminder only once');
+  // the owner: numbers, dates, on/off, the group post
+  const A = Number(ADMIN_ID);
+  OUTBOUND.length = 0;
+  await post(env, msg(A, { id: A }, { text: '/genna 2026-12-30 2027-01-08' }));
+  assert.ok(row(env, "SELECT value FROM settings WHERE key='genna_end'").value === '2027-01-08' && said(A).some((x) => /Opened: <b>5<\/b> · activated: <b>1<\/b>/.test(x.body.text)), 'owner: /genna sets the dates and shows the numbers');
+  await cb(env, { id: A }, 'admin:genna:post', { chatId: A });
+  assert.ok(said(A).some((x) => /Genna gift box/.test(x.body.text) && /startapp=genna/.test(JSON.stringify(x.body.reply_markup)) && /until Jan 8/.test(x.body.text)), 'owner: a group post preview with Open your box');
+  await cb(env, { id: A }, 'admin:genna:off', { chatId: A });
+  assert.equal((await call('/api/app/me', { initData: sign({ id: U, first_name: 'Hana' }) })).genna, null, 'turned off: no box in the app');
+  OUTBOUND.length = 0;
+  await post(env, msg(U2, { id: U2, first_name: 'Abel' }, { text: '/start genna' }));
+  assert.ok(JSON.stringify(said(U2).at(-1).body.reply_markup).includes('/app#genna'), '/start genna opens the box in the app');
+  const html = await (await api(env, '/app')).text();
+  assert.ok(/id="gn"/.test(html) && /api\/app\/genna/.test(html), 'the app has the gift box');
+  ok('genna box: dates from settings; one box per account (same prize again); drawn on the server; 5 per network a day; buyers send to friends; days start at activation; one gift per computer, never on a licensed one; not a sale; waiting / last day / ended reminders once each, no discount; owner /genna, on/off, group post');
 }
 
 // Across EVERY scenario: nothing may be silently refused by Telegram (a refused
