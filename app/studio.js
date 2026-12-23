@@ -1164,22 +1164,9 @@
     recent.textContent = '';
     recent.style.display = '';
     document.documentElement.classList.toggle('amh-has-proj', !!items.length);   // 1.95.2 a returning editor: a slim start card
-    if (!items.length) {               // a new user (1.47): how it works, no wizard
-      const ed = editorNow();
-      const to = ed === 'davinci' ? 'DaVinci' : ed === 'premiere' ? 'Premiere' : 'CapCut';
-      recent.appendChild(el('div', 'st-home-h', tx('እንዴት ይሰራል', 'How it works')));
-      const how = el('div', 'st-how');
-      [['⬇', tx('ቪዲዮ ያስገቡ', 'Drop a video'), tx('ቃላቱ ያለ ኢንተርኔት ይጻፋሉ — ፋይልዎ ከኮምፒውተርዎ አይወጣም።', 'The words are written offline — your file never leaves your PC.')],
-        ['✎', tx('ያርሙ እና ስታይል ይምረጡ', 'Fix and style'), tx('ቃል ይንኩና ያርሙ፤ ስታይሉ ወዲያውኑ በቪዲዮው ላይ ይታያል።', 'Click a word to fix it; the style shows on the video at once.')],
-        ['⬆', tx('ወደ ' + to + ' ይላኩ', 'Send to ' + to), tx('ካፕሽኖቹ እንደሚታረሙ ጽሑፎች ይገባሉ — ወይም MP4 ቪዲዮ።', 'The captions arrive as editable texts — or as an MP4 video.')]]
-        .forEach(([ic, t, d], i) => {
-          const c = el('div', 'st-how-step');
-          c.appendChild(el('div', 'st-how-ic', ic));
-          c.appendChild(el('b', '', (i + 1) + '. ' + t));
-          c.appendChild(el('span', '', d));
-          how.appendChild(c);
-        });
-      recent.appendChild(how);
+    if (!items.length) {               // a new user: the start card says it all
+      // 1.95.94 (owner: remove what is not the main purpose): the three
+      // "How it works" cards only repeated the start card - gone
       // 1.94.58 (S3): a first project without a video of their own - the
       // sample's captions come with it (no minutes used, nothing to wait for)
       if (sampleHere()) {
