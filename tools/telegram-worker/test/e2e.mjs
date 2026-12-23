@@ -5275,6 +5275,78 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
   ok('app: a gift key links to its holder with "Add my key" (any paste format; wrong / taken keys refused); the opened Genna gift shows as a license');
 }
 
+{
+  // 🔁 Renewing from the app: the license's own computer is extended (nothing to type);
+  // a code typed on a computer with a timed license adds the days; gift codes shown apart.
+  const { env } = fresh();
+  const A = Number(ADMIN_ID);
+  const sign = (user) => {
+    const p = new URLSearchParams({ auth_date: String(Math.floor(Date.now() / 1000) - 10), query_id: 'AAE1', user: JSON.stringify(user) });
+    const dcs = [...p.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}=${v}`).join('\n');
+    const secret = createHmac('sha256', 'WebAppData').update(TG).digest();
+    p.set('hash', createHmac('sha256', secret).update(dcs).digest('hex'));
+    return p.toString();
+  };
+  let ipn = 150;
+  const call = async (path, body) => { const r = await api(env, path, { method: 'POST', body, headers: { 'CF-Connecting-IP': '203.0.113.' + (ipn++) } }); return { status: r.status, ...(await r.json()) }; };
+  const IMG = 'data:image/jpeg;base64,' + Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(4000, 7)]).toString('base64');
+  const plusDays = (ymd8, d) => { const t = Date.UTC(+ymd8.slice(0, 4), +ymd8.slice(4, 6) - 1, +ymd8.slice(6, 8)) + d * 86400000; return new Date(t).toISOString().slice(0, 10).replace(/-/g, ''); };
+  // 1. an ENDED license, renewed from the app
+  const U = 880000601, M = 'aa11bb22cc33dd44', OLD = '20261201';
+  await env.DB.prepare("INSERT INTO customers (machine_id, name, expiry, key, status, uid) VALUES (?, 'x', ?, ?, 'sold', ?)").bind(M, OLD, keyFor(M, OLD), String(U)).run();
+  const q = await call('/api/app/quote', { initData: sign({ id: U, first_name: 'Abel' }), plan: 'y1' });
+  assert.ok(q.renew && q.renew.mid8 === M.slice(0, 8) && q.renew.ended, 'checkout says: renews your license on this computer: ' + JSON.stringify(q.renew));
+  assert.ok((await call('/api/app/pay', { initData: sign({ id: U, first_name: 'Abel' }), plan: 'y1', image: IMG })).ok, 'paid');
+  let o = row(env, 'SELECT * FROM orders WHERE uid=? ORDER BY id DESC LIMIT 1', String(U));
+  assert.equal(o.machine_id, M, 'the order is for the license computer (no code)');
+  await cb(env, { id: A }, `approve:${o.id}`);
+  let c = row(env, 'SELECT * FROM customers WHERE machine_id=?', M);
+  assert.ok(c.expiry === yearEnd() && c.key === keyFor(M, c.expiry) && c.uid === String(U), 'renewed: a year from today, new key: ' + c.expiry);
+  assert.ok(!(await call('/api/app/order', { initData: sign({ id: U, first_name: 'Abel' }) })).order.code, 'no code to type');
+  // 2. "for another computer" → an activation code
+  const q2 = await call('/api/app/quote', { initData: sign({ id: U, first_name: 'Abel' }), plan: 'm1', other: 1 });
+  assert.ok(!q2.renew && q2.other, 'for another computer: no renewal');
+  assert.ok((await call('/api/app/pay', { initData: sign({ id: U, first_name: 'Abel' }), plan: 'm1', other: 1, image: IMG })).ok, 'paid for a new computer');
+  o = row(env, 'SELECT * FROM orders WHERE uid=? ORDER BY id DESC LIMIT 1', String(U));
+  assert.ok(/^code-/.test(o.machine_id), 'a code order');
+  // 3. an ACTIVE license: the days are added on top
+  const V = 880000602, VM = 'ee55ff66aa77bb88', VE = yearEnd(40);
+  await env.DB.prepare("INSERT INTO customers (machine_id, name, expiry, key, status, uid) VALUES (?, 'v', ?, ?, 'sold', ?)").bind(VM, VE, keyFor(VM, VE), String(V)).run();
+  const q3 = await call('/api/app/quote', { initData: sign({ id: V, first_name: 'V' }), plan: 'm3' });
+  assert.ok(q3.renew && !q3.renew.ended, 'active: extends');
+  await call('/api/app/pay', { initData: sign({ id: V, first_name: 'V' }), plan: 'm3', image: IMG });
+  o = row(env, 'SELECT * FROM orders WHERE uid=? ORDER BY id DESC LIMIT 1', String(V));
+  await cb(env, { id: A }, `approve:${o.id}`);
+  assert.equal(row(env, 'SELECT expiry FROM customers WHERE machine_id=?', VM).expiry, plusDays(VE, 90), 'the 40 days left are kept, 90 added');
+  // 4. a code typed on a computer whose license ENDED: the days are added (was "already licensed")
+  const W = 880000603, WM = '0123abcd4567ef89', WE = '20261101';
+  await env.DB.prepare("INSERT INTO customers (machine_id, name, expiry, key, status, uid) VALUES (?, 'w', ?, ?, 'sold', ?)").bind(WM, WE, keyFor(WM, WE), String(W)).run();
+  await call('/api/app/pay', { initData: sign({ id: W, first_name: 'W' }), plan: 'm1', other: 1, image: IMG });
+  o = row(env, 'SELECT * FROM orders WHERE uid=? ORDER BY id DESC LIMIT 1', String(W));
+  await cb(env, { id: A }, `approve:${o.id}`);
+  const code = row(env, 'SELECT code FROM activation_codes WHERE order_id=?', o.id).code;
+  const red = await call('/api/redeem', { mid: WM, code });
+  c = row(env, 'SELECT * FROM customers WHERE machine_id=?', WM);
+  assert.ok(red.ok && red.key === c.key && c.expiry === yearEnd(30) && c.uid === String(W), 'the code renews the ended computer: ' + JSON.stringify(red) + ' ' + c.expiry);
+  // a forever license still refuses a code
+  const FM = '99aa88bb77cc66dd';
+  await env.DB.prepare("INSERT INTO customers (machine_id, name, expiry, key, status, uid) VALUES (?, 'f', '00000000', ?, 'sold', '1')").bind(FM, keyFor(FM, '00000000')).run();
+  await call('/api/app/pay', { initData: sign({ id: 880000604, first_name: 'F' }), plan: 'm1', image: IMG });
+  o = row(env, 'SELECT * FROM orders WHERE uid=? ORDER BY id DESC LIMIT 1', '880000604');
+  await cb(env, { id: A }, `approve:${o.id}`);
+  const code2 = row(env, 'SELECT code FROM activation_codes WHERE order_id=?', o.id).code;
+  assert.equal((await call('/api/redeem', { mid: FM, code: code2 })).reason, 'already_licensed', 'a forever license needs no code');
+  // 5. a gift code is shown as a gift, not as "your code"
+  const G = 880000605;
+  await call('/api/app/pay', { initData: sign({ id: G, first_name: 'G' }), plan: 'y1', gift: 1, image: IMG });
+  o = row(env, 'SELECT * FROM orders WHERE uid=? ORDER BY id DESC LIMIT 1', String(G));
+  await cb(env, { id: A }, `approve:${o.id}`);
+  const k = await call('/api/app/keys', { initData: sign({ id: G, first_name: 'G' }) });
+  assert.ok(k.gifts.length === 1 && k.codes.length === 0, 'the gift code is listed as a gift: ' + JSON.stringify(k));
+  assert.equal((await call('/api/app/me', { initData: sign({ id: G, first_name: 'G' }) })).me.codes, 0, 'home does not say "your code is ready"');
+  ok('app renewals: an ended or active license is extended on its own computer (days kept, nothing to type); "another computer" gets a code; a code typed on a timed license adds the days; forever still refuses; gift codes shown as gifts');
+}
+
 // Across EVERY scenario: nothing may be silently refused by Telegram (a refused
 // call is a screen the user never sees). Only the recovered photo→file case.
 {
