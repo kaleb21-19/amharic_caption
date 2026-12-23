@@ -2450,6 +2450,11 @@ async function handleMessage(msg, env) {
       await appAct({ id: uid, first_name: user.first_name || '', username: user.username || '' }, appStart[1], appStart[2] || MAIN);
       return;
     }
+    if (privateChat && startArg && startArg[1] === 'genna') {
+      await sendText(chatId, '🎄 <b>የገና ስጦታ ሳጥን · The Genna gift box</b>\n\nሳጥንዎን በአፑ ውስጥ ይክፈቱ። · <i>Open your box in the app.</i>',
+        [[{ text: '🎁 ሳጥኑን ይክፈቱ · Open the box', web_app: { url: APP_URL + '#genna' } }]]);
+      return;
+    }
     if (privateChat && startArg && startArg[1] === 'gift') { await startGift(uid, chatId, null, msg.from); return; }
     const trialLink = privateChat && startArg && /^t_([a-z0-9]{16})$/.exec(startArg[1]);
     if (trialLink) {
@@ -2520,6 +2525,16 @@ async function handleMessage(msg, env) {
       return;
     }
     if (lower === '/audit') { await adminAudit(chatId); return; }
+    const gn = /^\/genna(?:\s+(\d{4}-\d{2}-\d{2})\s+(\d{4}-\d{2}-\d{2}))?$/i.exec(text.trim());
+    if (gn) {
+      if (gn[1]) {
+        if (gn[2] < gn[1]) { await sendText(chatId, '⚠️ The end date is before the start date.'); return; }
+        await setSetting('genna_start', gn[1]); await setSetting('genna_end', gn[2]);
+        await audit(uid, 'genna_dates', gn[1] + ' ' + gn[2]);
+      }
+      await adminGenna(chatId, null);
+      return;
+    }
     const sensitive = /^\/(partnerbank|partnerterms|refdiscount|refreward|refhold|revoke|unrevoke|ban|unban|revoke-mid|unrevoke-mid|setexpiry)\b/i.exec(text);
     if (sensitive && !(await requireUnlock(uid, chatId, null, '/' + sensitive[1]))) return;
     if (sensitive) await audit(uid, 'command', text.slice(0, 120));
@@ -3180,6 +3195,7 @@ const newPostId = () => Date.now().toString(36) + Math.random().toString(36).sli
 // A draft is {k:'copy', from, mid} (a message the owner sent: photo, video,
 // text… copied as it is) or {k:'text', html, ver} (a version announcement).
 async function sendGroupDraft(chatId, d, kb) {
+  if (d.kb) kb = d.kb;
   if (d.k === 'copy') {
     return safeSend(tg(TOKEN, 'copyMessage', {
       chat_id: chatId, from_chat_id: d.from, message_id: d.mid,
@@ -4676,6 +4692,232 @@ function receiptBlock(r) {
 async function giftFlag(uid) {
   try { const v = await kvGet('gift:on:' + uid); return v ? JSON.parse(v) : null; } catch (e) { return null; }
 }
+// ── 🎄 Genna gift box (2026-12-23, owner) ─────────────────────────────────
+// Between genna_start and genna_end (EAT, settings) every Telegram account
+// can open ONE box in the app: a full Pro license for 3, 5 or 7 days, or
+// rarely 30 (the golden box). The prize is drawn here, never in the page.
+// The days start when the code is activated. One gift per computer, ever:
+// a computer that activated a box code can never activate another one, and
+// a computer with a running license cannot take one. Boxes are not sales.
+const GENNA_PRIZES = [[40, 3], [35, 5], [22, 7], [3, 30]]; // percent, days
+const GENNA_IP_DAY = 5;
+function gennaTerms(s) {
+  const day = (v, d) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : d);
+  const start = day(s.genna_start, '2026-12-30');
+  const end = day(s.genna_end, '2027-01-08');
+  const today = ymdDash(ymd(todayEatDate()));
+  const on = s.genna_on !== '0';
+  return { on, start, end, open: on && today >= start && today <= end, soon: on && today < start };
+}
+function gennaDraw() {
+  const r = crypto.getRandomValues(new Uint32Array(1))[0] % 100;
+  let acc = 0;
+  for (const [p, days] of GENNA_PRIZES) { acc += p; if (r < acc) return days; }
+  return 3;
+}
+const gennaDaysAm = (d) => (d === 30 ? '30 ቀን (1 ወር)' : d + ' ቀን');
+const GENNA_LINK = () => `${BOT_LINK}?startapp=genna`;
+const GENNA_SHARE = () => 'https://t.me/share/url?url=' + encodeURIComponent(GENNA_LINK()) +
+  '&text=' + encodeURIComponent('🎄 የገና ስጦታ ሳጥን — Amharic Captions Pro. Open your own box:');
+async function gennaRow(uid) {
+  try { return await DB.prepare('SELECT * FROM genna_boxes WHERE uid = ?').bind(String(uid)).first(); }
+  catch (e) { return null; }
+}
+function gennaView(g) {
+  if (!g) return null;
+  const today = ymd(todayEatDate());
+  const exp = g.expiry || null;
+  const daysLeft = exp ? Math.max(0, Math.round((parseYmd(exp) - parseYmd(today)) / 86400000)) : null;
+  return {
+    days: g.days, golden: g.days >= 30, code: g.code,
+    active: !!g.redeemed_mid && daysLeft > 0, used: !!g.redeemed_mid,
+    until: exp ? lastDay(exp) : null, daysLeft,
+  };
+}
+// The box for the app: what this person sees in the Genna section.
+async function gennaInfo(user) {
+  const t = gennaTerms(await getSettings());
+  if (!t.on || (!t.open && !t.soon)) return null;
+  const out = { open: t.open, start: t.start, end: t.end, share: GENNA_SHARE(), link: GENNA_LINK(), box: null, owner: false };
+  if (user) {
+    out.box = gennaView(await gennaRow(user.id));
+    if (!out.box) out.owner = await isBuyer(user.id);
+  }
+  return out;
+}
+function gennaCardText(v) {
+  return (
+    (v.golden ? '🌟 <b>ወርቃማው ሳጥን! · The golden box!</b>\n\n' : '🎄 <b>መልካም ገና! · Merry Genna!</b>\n\n') +
+    `🎁 የገና ስጦታዎ፦ <b>${gennaDaysAm(v.days)} ሙሉ አማርኛ ካፕሽን ፕሮ</b>\n` +
+    `<i>Your Genna gift: ${v.days} days of full Amharic Captions Pro.</i>\n\n` +
+    `🔑 ኮድዎ / Your code:\n<code>${esc(v.code)}</code>\n\n` +
+    '<b>①</b> ፕሮግራሙን ያውርዱና ይጫኑ · <i>download and install the app</i>\n' +
+    '<b>②</b> ኮዱን <b>«የፈቃድ ቁልፍ»</b> ላይ ይጻፉ → <b>«አግብር»</b> · <i>type the code into “License key” → Activate</i>\n\n' +
+    '📅 ቀኖቹ የሚጀምሩት ሲያነቁት ነው · <i>the days start when you activate it</i>\n' +
+    '🖥 አንድ ኮምፒውተር አንድ ስጦታ ብቻ · <i>one gift per computer</i>'
+  );
+}
+const GENNA_CARD_KB = () => [
+  [{ text: '📥 ፕሮግራሙን ያውርዱ · Get the app', callback_data: 'dl:menu' }],
+  [{ text: '🎁 ለጓደኛ ሳጥን ይላኩ · Send a box to a friend', url: GENNA_SHARE() }],
+];
+// Open the box (once per account). → {ok, box} | {ok:false, error}
+async function gennaOpen(user, ip) {
+  const t = gennaTerms(await getSettings());
+  if (!t.open) return { ok: false, error: t.soon ? 'soon' : 'closed' };
+  const have = await gennaRow(user.id);
+  if (have) return { ok: true, box: gennaView(have), again: true };
+  if (await isBuyer(user.id)) return { ok: false, error: 'owner' };
+  const today = ymdDash(ymd(todayEatDate()));
+  const n = await DB.prepare("SELECT COUNT(*) AS n FROM genna_boxes WHERE ip = ? AND date(created_at, '+3 hours') = ?")
+    .bind(String(ip), today).first();
+  if (n && n.n >= GENNA_IP_DAY) return { ok: false, error: 'limit' };
+  const days = gennaDraw();
+  let code = null;
+  for (let i = 0; i < 5 && !code; i++) {
+    const c = newActivationCode();
+    const a = await DB.prepare('SELECT 1 AS x FROM activation_codes WHERE code = ?').bind(c).first();
+    if (a) continue;
+    const r = await DB.prepare('INSERT OR IGNORE INTO genna_boxes (uid, days, code, ip, name) VALUES (?,?,?,?,?)')
+      .bind(String(user.id), days, c, String(ip), giftName(user)).run();
+    if (r && r.meta && r.meta.changes > 0) code = c;
+    else { const g = await gennaRow(user.id); if (g) return { ok: true, box: gennaView(g), again: true }; }
+  }
+  if (!code) return { ok: false, error: 'busy' };
+  const box = gennaView(await gennaRow(user.id));
+  await addFunnel(user.id, 'genna_open');
+  log('info', 'genna_box_opened', { uid: String(user.id), days });
+  // The card in the chat too: the code is kept where the person finds it.
+  await safeSend(tg(TOKEN, 'sendMessage', {
+    chat_id: user.id, text: gennaCardText(box), parse_mode: 'HTML',
+    reply_markup: { inline_keyboard: GENNA_CARD_KB() },
+  }));
+  return { ok: true, box };
+}
+// /api/redeem for a box code. → a JSON body for the panel.
+async function gennaRedeem(code, mid) {
+  let g = null;
+  try { g = await DB.prepare('SELECT * FROM genna_boxes WHERE code = ?').bind(code).first(); } catch (e) { return null; }
+  if (!g) return null;
+  if (g.redeemed_mid && g.redeemed_mid !== mid) return { ok: false, reason: 'used' };
+  if (g.redeemed_mid === mid) {
+    const c = await DB.prepare('SELECT key, revoked FROM customers WHERE machine_id=?').bind(mid).first();
+    return c && !c.revoked ? { ok: true, key: c.key } : { ok: false, reason: c ? 'revoked' : 'not_found' };
+  }
+  const tell = (am, en) => sendText(g.uid, `🎄 ${am}\n<i>${en}</i>`, [[SUPPORT_BTN]]);
+  const before = await DB.prepare('SELECT 1 AS x FROM genna_boxes WHERE redeemed_mid = ?').bind(mid).first();
+  if (before) {
+    await tell('ይህ ኮምፒውተር የገና ስጦታ ቀድሞ ተጠቅሟል — አንድ ኮምፒውተር አንድ ስጦታ ብቻ።',
+      'This computer already used a Genna gift: one gift per computer.');
+    return { ok: false, reason: 'used' };
+  }
+  const have = await DB.prepare('SELECT expiry, revoked FROM customers WHERE machine_id=?').bind(mid).first();
+  const today = ymd(todayEatDate());
+  if (have && !have.revoked && (have.expiry === '00000000' || have.expiry > today)) {
+    await tell('ይህ ኮምፒውተር ፈቃድ አለው — ስጦታውን ለጓደኛ ይስጡ።',
+      'This computer already has a license: pass the gift to a friend.');
+    return { ok: false, reason: 'already_licensed' };
+  }
+  const expiry = planExpiry(g.days, null);
+  const key = await keyFor(mid, expiry);
+  const claim = await DB.prepare(
+    "UPDATE genna_boxes SET redeemed_mid=?, redeemed_at=datetime('now'), expiry=? WHERE code=? AND redeemed_mid IS NULL"
+  ).bind(mid, expiry, code).run();
+  if (!claim || !claim.meta || claim.meta.changes < 1) return { ok: false, reason: 'used' };
+  await DB.prepare(`INSERT INTO customers (machine_id, name, expiry, key, status, uid)
+    VALUES (?,?,?,?, 'genna', '') ON CONFLICT(machine_id) DO UPDATE SET
+      key=excluded.key, name=excluded.name, expiry=excluded.expiry, status='genna', uid='', revoked=0`)
+    .bind(mid, '🎄 Genna ' + g.days + 'd · ' + (g.name || g.uid), expiry, key).run();
+  await addFunnel(g.uid, 'genna_activated');
+  log('info', 'genna_box_redeemed', { uid: g.uid, mid, days: g.days });
+  await sendText(g.uid,
+    `🎉 <b>የገና ስጦታዎ ነቅቷል!</b> እስከ <b>${lastDay(expiry)}</b> ድረስ ሙሉ ፕሮ።\n` +
+    `<i>Your Genna gift is active: full Pro until ${lastDay(expiry)}.</i>\n\n` +
+    '🎬 ጥሩ ቪዲዮ ሰርተዋል? ያጋሩን! · <i>Made something good? Share it with us!</i>',
+    [[{ text: '🎬 ቪዲዮዎን ያጋሩ · Share your video', callback_data: 'share:start' }]]);
+  return { ok: true, key };
+}
+// Cron: a box not activated after 2 days; the last day; the end (normal prices).
+async function remindGennaBoxes() {
+  let rows = [];
+  try {
+    rows = (await DB.prepare(
+      "SELECT * FROM genna_boxes WHERE (redeemed_mid IS NULL AND nudge = 0 AND created_at <= datetime('now', '-2 days')) " +
+      'OR (redeemed_mid IS NOT NULL AND nudge < 3) ORDER BY created_at LIMIT 40'
+    ).all()).results || [];
+  } catch (e) { return; }
+  const today = ymd(todayEatDate());
+  let sent = 0;
+  for (const g of rows) {
+    if (sent >= 20) break;
+    let step = 0, text = '', kb = null;
+    if (!g.redeemed_mid) {
+      step = 1;
+      text = `🎁 <b>የገና ስጦታዎ ይጠብቅዎታል</b> — ${gennaDaysAm(g.days)} ሙሉ ፕሮ፣ ገና አልነቃም።\n` +
+        `<i>Your Genna gift is waiting: ${g.days} days of full Pro, not activated yet.</i>\n\n` +
+        `🔑 <code>${esc(g.code)}</code>\n<i>Install the app, type the code into “License key”, press Activate.</i>`;
+      kb = [[{ text: '📥 ፕሮግራሙን ያውርዱ · Get the app', callback_data: 'dl:menu' }]];
+    } else {
+      const left = Math.round((parseYmd(g.expiry) - parseYmd(today)) / 86400000);
+      if (left <= 0) {
+        step = 3;
+        text = '🎄 <b>የገና ስጦታዎ ተጠናቀቀ።</b> ስለሞከሩን እናመሰግናለን! 🙏\n' +
+          '<i>Your Genna gift has ended. Thank you for trying Amharic Captions Pro!</i>\n\n' +
+          `💳 ለመቀጠል፦ 1 ወር ETB ${money(PLANS.m1.etb)} · 1 ዓመት ${PRICE}\n` +
+          `<i>To keep going: 1 month ETB ${money(PLANS.m1.etb)} · 1 year ${PRICE}.</i>`;
+        kb = [[APP_BTN], [SUPPORT_BTN]];
+      } else if (left === 1 && g.nudge < 2) {
+        step = 2;
+        text = '⏳ <b>ዛሬ የገና ስጦታዎ የመጨረሻ ቀን ነው።</b> እንዴት ነበር?\n' +
+          '<i>Today is the last day of your Genna gift. How was it?</i>\n\n' +
+          '💳 ሳይቋረጥ ለመቀጠል አፑን ይክፈቱ። · <i>To keep going without a break, open the app.</i>';
+        kb = [[APP_BTN], [SUPPORT_BTN]];
+      }
+    }
+    if (!step) continue;
+    await DB.prepare('UPDATE genna_boxes SET nudge = ? WHERE uid = ?').bind(step, g.uid).run();
+    await sendText(g.uid, text, kb);
+    sent++;
+  }
+}
+// Owner: /genna — the numbers, the dates, on/off and the group post.
+async function adminGenna(chatId, messageId) {
+  const s = await getSettings();
+  const t = gennaTerms(s);
+  const st = await DB.prepare(
+    'SELECT COUNT(*) AS n, SUM(CASE WHEN redeemed_mid IS NOT NULL THEN 1 ELSE 0 END) AS used, ' +
+    'SUM(CASE WHEN days >= 30 THEN 1 ELSE 0 END) AS gold FROM genna_boxes').first();
+  const paid = await DB.prepare(
+    "SELECT COUNT(DISTINCT o.uid) AS n FROM orders o JOIN genna_boxes g ON g.uid = o.uid WHERE o.status = 'approved' AND o.created_at >= g.created_at").first();
+  const state = t.open ? '🟢 OPEN' : t.soon ? '🕒 starts ' + t.start : t.on ? '⚪ ended' : '⏸ OFF';
+  const text = '🎄 <b>Genna gift box</b> — ' + state + '\n\n' +
+    `📅 ${t.start} → ${t.end} (Ethiopian time)\n` +
+    `🎁 Opened: <b>${(st && st.n) || 0}</b> · activated: <b>${(st && st.used) || 0}</b> · golden: ${(st && st.gold) || 0}\n` +
+    `💳 Paid after their box: <b>${(paid && paid.n) || 0}</b>\n\n` +
+    'Prizes: 3 days 40% · 5 days 35% · 7 days 22% · 🌟 30 days 3%\n' +
+    'Change dates: <code>/genna 2026-12-30 2027-01-08</code>';
+  const kb = [
+    [{ text: t.on ? '⏸ Turn off' : '▶️ Turn on', callback_data: 'admin:genna:' + (t.on ? 'off' : 'on') }],
+    [{ text: '📣 Group post (preview first)', callback_data: 'admin:genna:post' }],
+  ];
+  const r = messageId ? await editText(chatId, messageId, text, kb) : null;
+  if (!r || !r.ok) await sendText(chatId, text, kb);
+}
+const gennaDay = (d) => ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][+d.slice(5, 7) - 1] + ' ' + (+d.slice(8, 10));
+function gennaPostDraft(s) {
+  return {
+    k: 'text',
+    html: '🎄 <b>የገና ስጦታ ሳጥን · The Genna gift box</b>\n\n' +
+      'ለገና ለእያንዳንዳችሁ ስጦታ አዘጋጅተናል! ሳጥኑን ይክፈቱ — ውስጥ <b>ሙሉ አማርኛ ካፕሽን ፕሮ</b> አለ፦ ' +
+      '3፣ 5 ወይም 7 ቀን… ዕድለኛ ከሆኑ ደግሞ 🌟 <b>ወርቃማው ሳጥን — 30 ቀን!</b>\n' +
+      '<i>A Genna gift for each of you: open the box for full Amharic Captions Pro — 3, 5 or 7 days, or the rare golden box: 30 days.</i>\n\n' +
+      '🎁 አንድ ሰው አንድ ሳጥን · ቀኖቹ የሚጀምሩት ሲያነቁት ነው\n' +
+      '<i>One box per person · the days start when you activate it</i>\n\n' +
+      `⏳ ሳጥኖቹ የሚከፈቱት እስከ <b>${gennaDay(gennaTerms(s).end)}</b> ብቻ ነው · <i>boxes open until ${gennaDay(gennaTerms(s).end)}</i>`,
+    kb: [[{ text: '🎁 ሳጥንዎን ይክፈቱ · Open your box', url: GENNA_LINK() }]],
+  };
+}
+
 async function giftOf(orderId) {
   try { const v = await kvGet('gift:ord:' + orderId); return v ? JSON.parse(v) : null; } catch (e) { return null; }
 }
@@ -4886,6 +5128,45 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
 .foot{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:30px;color:var(--muted2);font-size:12px}
 .foot .lgo{width:18px;height:18px;opacity:.85}
 .toast{position:fixed;left:50%;bottom:96px;transform:translate(-50%,10px);background:#1c2a25;border:1px solid var(--line2);color:var(--ink);padding:10px 16px;border-radius:12px;font-size:13.5px;opacity:0;transition:all .2s;pointer-events:none;white-space:nowrap}
+.gn{position:relative;overflow:hidden;margin:0 0 26px;padding:22px 18px 20px;border-radius:24px;text-align:center;background:radial-gradient(120% 70% at 50% 0,rgba(240,180,41,.16),transparent 60%),linear-gradient(170deg,#14241d,#0a1310);border:1px solid rgba(240,180,41,.32);box-shadow:0 24px 60px rgba(0,0,0,.5)}
+.gn:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.55;background:radial-gradient(circle at 12% 18%,#fff 0 1px,transparent 1.5px),radial-gradient(circle at 84% 12%,#fff 0 1px,transparent 1.5px),radial-gradient(circle at 70% 42%,#f5d77a 0 1px,transparent 1.5px),radial-gradient(circle at 22% 64%,#fff 0 1px,transparent 1.5px),radial-gradient(circle at 90% 70%,#f5d77a 0 1px,transparent 1.5px),radial-gradient(circle at 40% 30%,#fff 0 .8px,transparent 1.2px);animation:tw 3.2s ease-in-out infinite alternate}
+@keyframes tw{to{opacity:.2}}
+.gn .gl{position:relative;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#f5d77a;font-weight:700}
+.gn h2{position:relative;margin:6px 0 4px;font-size:23px;line-height:1.3;font-weight:800}
+.gn .gs{position:relative;margin:0 auto;max-width:330px;font-size:13.5px;color:var(--dim)}
+.gn .gs b{color:#f5d77a}
+.gbx{position:relative;width:132px;height:124px;margin:18px auto 6px;cursor:pointer}
+.gbx:after{content:"";position:absolute;left:50%;top:58%;width:220px;height:220px;margin:-110px 0 0 -110px;border-radius:50%;background:radial-gradient(closest-side,rgba(245,215,122,.30),transparent);z-index:-1;animation:gp 2.4s ease-in-out infinite}
+@keyframes gp{50%{transform:scale(1.12);opacity:.7}}
+.gbx .bd{position:absolute;left:12px;right:12px;bottom:0;height:80px;border-radius:10px;background:linear-gradient(160deg,#21734c,#0e3a28);box-shadow:inset 0 -12px 22px rgba(0,0,0,.35),0 18px 34px rgba(0,0,0,.55)}
+.gbx .lid{position:absolute;left:4px;right:4px;top:26px;height:26px;border-radius:8px;background:linear-gradient(160deg,#2c9264,#155638);box-shadow:0 6px 12px rgba(0,0,0,.35);transition:transform .7s cubic-bezier(.2,.9,.3,1.2),opacity .7s}
+.gbx .bd:before,.gbx .lid:before{content:"";position:absolute;left:50%;top:0;bottom:0;width:18px;margin-left:-9px;background:linear-gradient(90deg,#b8860b,#f5d77a 50%,#b8860b)}
+.gbx .bow{position:absolute;left:50%;top:6px;width:64px;height:26px;margin-left:-32px}
+.gbx .bow:before,.gbx .bow:after{content:"";position:absolute;top:0;width:30px;height:22px;border:6px solid #e9c46a;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;box-sizing:border-box}
+.gbx .bow:before{left:0;transform:rotate(-18deg)}.gbx .bow:after{right:0;transform:rotate(18deg)}
+.gbx.idle{animation:bob 2.6s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-5px)}}
+.gbx.shake{animation:shk .9s ease-in-out}
+@keyframes shk{10%,50%,90%{transform:rotate(-7deg)}30%,70%{transform:rotate(7deg)}100%{transform:none}}
+.gbx.open .lid{transform:translateY(-70px) rotate(-22deg);opacity:0}
+.gbx.open:before{content:"";position:absolute;left:50%;top:40px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:#fff6d5;box-shadow:0 0 40px 30px rgba(245,215,122,.8);animation:burst .7s ease-out forwards}
+@keyframes burst{to{transform:scale(9);opacity:0}}
+.gn .btn{position:relative;margin-top:14px}
+.btn.gd{background:linear-gradient(90deg,#d4a017,#f5d77a);color:#1a1404;box-shadow:0 8px 24px rgba(240,180,41,.25)}
+.btn.gh{background:rgba(240,180,41,.08);color:#f5d77a;border:1px solid rgba(240,180,41,.35);margin-top:10px}
+.gn .gf{position:relative;margin-top:10px;font-size:12px;color:var(--muted)}
+.gpz{position:relative;animation:pz .6s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes pz{from{opacity:0;transform:scale(.85)}}
+.gpz .dn{font-family:var(--serif);font-size:64px;line-height:1;font-weight:700;margin:14px 0 0;background:linear-gradient(180deg,#fff4c2,#e9c46a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.gpz .du{font-size:16px;font-weight:700;margin-top:4px}
+.gpz .code{display:inline-flex;align-items:center;gap:10px;margin:16px 0 4px;padding:11px 16px;border-radius:14px;border:1px dashed rgba(245,215,122,.55);background:rgba(0,0,0,.25);font-family:ui-monospace,Menlo,Consolas,monospace;font-size:21px;letter-spacing:.12em;color:#fff4c2;cursor:pointer}
+.gpz .code small{font-family:var(--sans);font-size:11px;letter-spacing:0;color:var(--muted)}
+.gst{display:grid;gap:8px;margin:14px 0 0;text-align:left}
+.gst div{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;color:var(--dim)}
+.gst i{flex:0 0 22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:800;background:rgba(245,215,122,.14);color:#f5d77a;border:1px solid rgba(245,215,122,.35)}
+.gtag{display:inline-block;margin-top:12px;padding:5px 12px;border-radius:99px;font-size:12.5px;background:rgba(61,220,138,.1);color:var(--brand);border:1px solid var(--bl)}
+.gtag.w{background:rgba(240,180,41,.1);color:#f5d77a;border-color:rgba(240,180,41,.35)}
+.gn.gold{border-color:rgba(245,215,122,.7);background:radial-gradient(120% 80% at 50% 0,rgba(245,215,122,.30),transparent 62%),linear-gradient(170deg,#2a2210,#0f0d07)}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .hide{display:none!important}
 .rv-in{opacity:0;transform:translateY(12px);transition:opacity .5s,transform .5s}.rv-in.vis{opacity:1;transform:none}
@@ -4907,6 +5188,8 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
     <div class="wm">Amharic Captions <b>Pro</b></div>
     <div class="who hide" id="who"><span id="whoName"></span><span class="av" id="av"></span></div>
   </header>
+
+  <section class="gn hide" id="gn"></section>
 
   <span class="eyebrow am"><i></i>ለአማርኛ ብቻ የተሰራ · ያለ ኢንተርኔት</span>
   <h1 class="am">የአማርኛ ንግግር፣ ወደ <em>ፕሮ ካፕሽን</em> — በአንድ ክሊክ</h1>
@@ -5103,6 +5386,89 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
     } else return;
     box.appendChild(c);
   }
+
+  /* the Genna gift box */
+  var genna = null;
+  function gnBox() { var b = el('div', 'gbx idle'); b.appendChild(el('div', 'bd')); b.appendChild(el('div', 'lid')); b.appendChild(el('div', 'bow')); return b; }
+  function gnHead(sec, title, sub) {
+    sec.appendChild(el('div', 'gl', 'Genna · የገና ስጦታ'));
+    sec.appendChild(el('h2', 'am', title));
+    var p = el('p', 'gs am'); p.innerHTML = sub; sec.appendChild(p);
+  }
+  function gnDate(d) { var m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']; return m[+d.slice(5, 7) - 1] + ' ' + (+d.slice(8, 10)); }
+  function gnFriend(sec, primary) {
+    var f = el('button', 'btn ' + (primary ? 'gd' : 'gh'), 'ለጓደኛ ሳጥን ይላኩ · Send a box to a friend');
+    f.onclick = function () { buzz(); openTg(genna.share); }; sec.appendChild(f);
+  }
+  function gnPrize(b, fresh) {
+    var sec = $('gn'); sec.textContent = ''; sec.className = 'gn' + (b.golden ? ' gold' : '');
+    var z = el('div', 'gpz');
+    z.appendChild(el('div', 'gl', b.golden ? 'ወርቃማው ሳጥን · The golden box' : (fresh ? 'እንኳን ደስ አለዎት · Congratulations' : 'የገና ስጦታዎ · Your Genna gift')));
+    z.appendChild(el('div', 'dn', String(b.days)));
+    z.appendChild(el('div', 'du am', 'ቀን ሙሉ ፕሮ · days of full Pro'));
+    if (b.used) {
+      z.appendChild(el('div', 'gtag' + (b.active ? '' : ' w'), b.active ? 'ነቅቷል · active until ' + b.until + ' · ' + b.daysLeft + ' days left' : 'አብቅቷል · ended ' + b.until));
+    } else {
+      var c = el('div', 'code', b.code); c.appendChild(el('small', null, 'copy'));
+      c.onclick = function () { buzz(); try { navigator.clipboard.writeText(b.code); toast('ተቀድቷል · Copied'); } catch (e) { toast(b.code); } };
+      z.appendChild(c);
+      var st = el('div', 'gst');
+      [['1', 'ፕሮግራሙን ያውርዱና ይጫኑ · download and install the app'], ['2', 'ኮዱን «የፈቃድ ቁልፍ» ላይ ይጻፉ · type the code into License key'], ['3', '«አግብር»ን ይጫኑ — ቀኖቹ ከዚያ ይጀምራሉ · press Activate, the days start then']]
+        .forEach(function (x) { var r = el('div', 'am'); r.appendChild(el('i', null, x[0])); r.appendChild(el('span', null, x[1])); st.appendChild(r); });
+      z.appendChild(st);
+      var d = el('button', 'btn gd', 'ፕሮግራሙን ያውርዱ · Get the app'); d.onclick = function () { act('dl'); }; z.appendChild(d);
+    }
+    sec.appendChild(z);
+    gnFriend(sec, b.used && !b.active);
+    sec.appendChild(el('div', 'gf', 'አንድ ኮምፒውተር አንድ ስጦታ · one gift per computer'));
+    sec.classList.remove('hide');
+  }
+  function gnOpen(box, btn) {
+    if (busy) return;
+    if (!initData) { openTg(genna.link); return; }
+    busy = true; buzz('heavy'); btn.disabled = true;
+    box.className = 'gbx shake';
+    var t0 = Date.now();
+    fetch('/api/app/genna', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData: initData }) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        setTimeout(function () {
+          busy = false;
+          if (j && j.ok && j.box) {
+            box.className = 'gbx open';
+            try { tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
+            setTimeout(function () { gnPrize(j.box, true); }, 650);
+          } else {
+            box.className = 'gbx idle'; btn.disabled = false;
+            if (j && j.error === 'owner') { genna.owner = true; renderGenna(); }
+            else toast(j && j.error === 'limit' ? 'ዛሬ ከዚህ ኢንተርኔት በቂ ሳጥኖች ተከፍተዋል · Too many boxes from this network today' : (j && (j.error === 'closed' || j.error === 'soon') ? 'ሳጥኖቹ አሁን ዝግ ናቸው · The boxes are closed now' : 'እንደገና ይሞክሩ · Please try again'));
+          }
+        }, Math.max(0, 900 - (Date.now() - t0)));
+      })
+      .catch(function () { busy = false; box.className = 'gbx idle'; btn.disabled = false; toast('ኢንተርኔት ይፈትሹ · Check your connection'); });
+  }
+  function renderGenna() {
+    var g = genna, sec = $('gn');
+    if (!g) return;
+    sec.textContent = ''; sec.className = 'gn';
+    if (g.box) { gnPrize(g.box, false); return; }
+    if (!g.open) {
+      gnHead(sec, 'የገና ስጦታ ሳጥን', 'ከ<b>' + gnDate(g.start) + '</b> ጀምሮ ለእያንዳንዳችሁ ስጦታ አለን።<span class="en">A Genna gift for everyone, from ' + gnDate(g.start) + '.</span>');
+      var b0 = gnBox(); sec.appendChild(b0);
+    } else if (g.owner) {
+      gnHead(sec, 'መልካም ገና!', 'ፕሮ አለዎት — ስጦታውን ለጓደኛዎ ያካፍሉ።<span class="en">You already have Pro. Share the gift with a friend: each friend opens their own box.</span>');
+      sec.appendChild(gnBox());
+      gnFriend(sec, true);
+    } else {
+      gnHead(sec, 'የገና ስጦታ ሳጥን', 'ውስጥ <b>ሙሉ አማርኛ ካፕሽን ፕሮ</b> አለ — 3፣ 5 ወይም 7 ቀን፣ ወይም ወርቃማው ሳጥን፦ <b>30 ቀን</b>።<span class="en">Full Pro inside: 3, 5 or 7 days, or the rare golden box with 30 days.</span>');
+      var box = gnBox(); sec.appendChild(box);
+      var ob = el('button', 'btn gd', 'ሳጥኑን ይክፈቱ · Open the box');
+      box.onclick = ob.onclick = function () { gnOpen(box, ob); };
+      sec.appendChild(ob);
+      sec.appendChild(el('div', 'gf', 'አንድ ሰው አንድ ሳጥን · until ' + gnDate(g.end)));
+    }
+    sec.classList.remove('hide');
+  }
   function renderReviews(rating, reviews) {
     if (!rating || !rating.n || !reviews || !reviews.length) return;
     $('revSum').textContent = rating.avg + ' ★ · ' + rating.n + ' customers';
@@ -5124,7 +5490,9 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
       if (j.freeMinutes) $('freeN').textContent = j.freeMinutes;
       renderMine(j.me);
       renderReviews(j.rating, j.reviews);
+      genna = j.genna || null; renderGenna();
       var sp = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || '';
+      if ((sp === 'genna' || location.hash === '#genna') && genna) { $('gn').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
       if (sp === 'gift') { var g = $('giftBox'); g.scrollIntoView({ behavior: 'smooth', block: 'center' }); g.style.boxShadow = '0 0 0 2px #f0b429'; }
     })
     .catch(function () { toast('ኢንተርኔት ይፈትሹ · Check your connection'); });
@@ -5149,7 +5517,9 @@ async function appInfo(user) {
     rating, reviews,
     support: SUPPORT_URL, site: SITE_URL, bot: BOT_LINK,
     me: null,
+    genna: null,
   };
+  try { out.genna = await gennaInfo(user); } catch (e) { /* no box */ }
   if (!user) return out;
   const me = { name: user.first_name, licenses: [], codes: 0, trial: null };
   try {
@@ -5494,6 +5864,7 @@ async function adminSection(chatId, messageId, name) {
       '• <b>Partners</b> — their links, sales and payouts\n' +
       `• <b>Referrals</b> — customers bring customers · ${refOn ? '🟢 ON' : '⚪ OFF'}`;
     kb = [[{ text: '📣 Post in the group', callback_data: 'admin:gpost' }],
+          [{ text: '🎄 Genna gift box', callback_data: 'admin:genna:show' }],
           [{ text: '📣 Broadcast', callback_data: 'admin:broadcast' }, { text: '🤝 Partners', callback_data: 'admin:partners' }],
           [{ text: `🎁 Referrals · ${refOn ? '🟢 ON' : '⚪ OFF'}`, callback_data: 'admin:ref' }], home];
   } else {
@@ -8003,6 +8374,13 @@ async function handleCallback(cb) {
         'You will see a <b>preview</b> with Send / Cancel before anything goes out.\n\n' +
         '<i>Only buyers receive it — admins are skipped. Changed your mind? Send /start.</i>');
     }
+    else if (action === 'genna') {
+      const a = parts[2];
+      if (a === 'on' || a === 'off') { await setSetting('genna_on', a === 'on' ? '1' : '0'); await audit(fromUid, 'genna_' + a); }
+      await answerCb(cbId, a === 'post' ? 'Preview' : '');
+      if (a === 'post') await draftGroupPost(chatId, gennaPostDraft(await getSettings()));
+      else await adminGenna(chatId, messageId);
+    }
     else if (action === 'gpost') { await answerCb(cbId, 'Send the post'); await askGroupPost(fromUid, chatId); }
     else if (action === 'gp-go' || action === 'gp-pin') await postGroupDraft(chatId, messageId, cbId, fromUid, parts[2], action === 'gp-pin');
     else if (action === 'gp-no') {
@@ -8442,7 +8820,7 @@ export default {
     // Marker-style limiter (one hit per window) is exactly a max of 1.
     const rateLimited = (k, ttl) => rlHit(k, 1, ttl);
     const clientIp = () => request.headers.get('CF-Connecting-IP') || '0.0.0.0';
-    if (request.method === 'POST' && (url.pathname === '/api/app/me' || url.pathname === '/api/app/act')) {
+    if (request.method === 'POST' && (url.pathname === '/api/app/me' || url.pathname === '/api/app/act' || url.pathname === '/api/app/genna')) {
       let body;
       try { body = await request.json(); } catch { return json({ ok: false, error: 'bad json' }, 400); }
       const user = await appUser(body && body.initData);
@@ -8451,6 +8829,10 @@ export default {
         return json(await appInfo(user));
       }
       if (!user) return json({ ok: false, error: 'auth' }, 401);
+      if (url.pathname === '/api/app/genna') {
+        if (await rlHit('rl:genna:' + user.id, 5, 60)) return json({ ok: false, error: 'throttled' }, 429);
+        return json(await gennaOpen(user, clientIp()));
+      }
       if (await rlHit('rl:appact:' + user.id, 8, 60)) return json({ ok: false, error: 'throttled' }, 429);
       const done = await appAct(user, String((body && body.act) || ''), String((body && body.plan) || ''));
       if (done === 'nochat') return json({ ok: false, error: 'nochat' });
@@ -8932,7 +9314,11 @@ export default {
       let ac = null;
       try { ac = await DB.prepare('SELECT * FROM activation_codes WHERE code=?').bind(code).first(); }
       catch (e) { return json({ ok: false, reason: 'unavailable' }, 503); }
-      if (!ac) return json({ ok: false, reason: 'not_found' });
+      if (!ac) {
+        if (!SECRET) return json({ ok: false, reason: 'unavailable' }, 503);
+        const gb = await gennaRedeem(code, mid);
+        return json(gb || { ok: false, reason: 'not_found' });
+      }
       if (ac.revoked) return json({ ok: false, reason: 'revoked' });
       if (ac.redeemed_mid && ac.redeemed_mid !== mid) return json({ ok: false, reason: 'used' });
       if (!SECRET) return json({ ok: false, reason: 'unavailable' }, 503);
@@ -9270,6 +9656,7 @@ export default {
     await remindTrialWeek();
     await remindReviews();
     await helpStuckUsers();
+    await remindGennaBoxes();
     await pruneOld();
     await remindReferralPayouts();
     await sendMonthlyPartnerReports();
