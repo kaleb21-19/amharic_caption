@@ -1248,6 +1248,14 @@
   html:not(.amh-studio) .style-strip > .style-custom { flex: 0 1 auto; min-height: 120px; overflow-y: auto; }
   /* 1.95.61 a short panel: the list gives room to the styles and Place */
   @media (max-height: 680px) { html:not(.amh-studio) #reviewList { min-height: 96px; } }
+  /* 1.95.76 (owner: "yes, do it"): a short panel keeps more captions in sight -
+     the info-only style line goes (the free-version line stays) and the style
+     tiles are a little lower; Memory / Client go compact in main.js
+     (reviewCompact, same size) */
+  @media (max-height: 680px) {
+    html:not(.amh-studio) #review:not(.customizing) #styleNote.st-info { display: none; }
+    html:not(.amh-studio) #review:not(.customizing):not(.st-grid-open) .style-chip img { height: 34px; }
+  }
   @media (max-height: 520px) { html:not(.amh-studio) #reviewList { min-height: 56px; } }
 
   /* ═══ 1.94.52 motion (panel UI plan U6) ═══════════════════════════════════
@@ -1560,6 +1568,10 @@
   html:not(.amh-studio) #review.customizing .style-strip { display: block; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
   html:not(.amh-studio) #review.customizing .style-strip > .style-custom { overflow: visible; max-height: none; min-height: 0; }
   html:not(.amh-studio) #review.customizing .sc-compact .cc-tabs { position: sticky; top: 0; z-index: 2; }
+  /* 1.95.76 (live, Premiere 340x560): the tabs stuck at top 0, which is UNDER the
+     pinned preview (z 10) - after a scroll Text / Highlight / Outline ... could not
+     be clicked. They now stick just below the preview (--cc-pin-h, set in main.js). */
+  html:not(.amh-studio) #review.customizing .sc-compact .cc-tabs { top: calc(var(--cc-pin-h, var(--space-4)) - var(--space-4)); }
   html:not(.amh-studio) .sc-compact .cc-fonts { max-height: none; overflow: visible; }
   /* ═══ 1.94.94 clean-up pass (owner: "anything that confuses, takes space
      without a function, any button or text - we remove it") ═══ */
@@ -1973,7 +1985,7 @@
   </div>
   <div class="sel-cap-bar" id="selCapBar" style="display:none;"></div>
   <div class="panel-footer">
-    <span>v<span id="panelVersion">1.95.75</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
+    <span>v<span id="panelVersion">1.95.76</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
     <span class="foot-links">
       <a href="#" id="recentLink" title="Reopen captions you placed" data-i18n="recent.link" data-i18n-title="recent.linkTitle">🕘 Recent</a>
       <a href="#" id="feedbackLink" title="Send us an idea, a problem or a question" data-i18n="fb.link" data-i18n-title="fb.linkTitle">💡 Ideas</a>
