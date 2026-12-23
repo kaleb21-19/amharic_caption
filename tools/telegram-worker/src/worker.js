@@ -445,6 +445,83 @@ async function serveGuideVideo(request, name) {
   return new Response(request.method === 'HEAD' ? null : up.body, { status: up.status, headers: out });
 }
 
+// ── 💬 support chat in the app (owner, 2026-12-23) ─────────────────────────
+// A question written in the Mini App reaches the admins in the bot as a card
+// (who it is, their license, their last order). An admin answers by replying
+// to the card (or ✍️ Reply, then typing): the answer shows in the app and is
+// sent to the customer's chat. The thread lives in D1 (support_msgs, 0031).
+async function supportWho(uid) {
+  const lines = [];
+  try {
+    const rows = await appLicRows(uid);
+    const today = todayEatDate();
+    for (const c of rows.slice(0, 3)) {
+      const exp = String(c.expiry || '00000000');
+      lines.push('🔑 ' + (c.revoked ? 'revoked' : exp === '00000000' ? 'forever' : (parseYmd(exp) > today ? 'until ' : 'ended ') + lastDay(exp)) + ' · <code>' + esc(c.machine_id) + '</code>');
+    }
+    if (!rows.length) lines.push('🔑 no license');
+  } catch (e) { /* skip */ }
+  try { const o = await appOrder(uid); if (o) lines.push('🧾 order #' + o.id + ' · ' + o.status); } catch (e) { /* skip */ }
+  return lines.join('\n');
+}
+async function supportThread(uid) {
+  const rows = ((await DB.prepare('SELECT id, dir, text, photo, created_at FROM support_msgs WHERE uid = ? ORDER BY id DESC LIMIT 60').bind(String(uid)).all()).results || []).reverse();
+  await DB.prepare("UPDATE support_msgs SET seen = 1 WHERE uid = ? AND dir = 'out' AND seen = 0").bind(String(uid)).run();
+  return rows.map((r) => ({ id: r.id, dir: r.dir, text: r.text || '', photo: !!r.photo, at: r.created_at }));
+}
+async function appSupport(user, body) {
+  const uid = String(user.id);
+  const text = String((body && body.text) || '').trim().slice(0, 2000);
+  const img = String((body && body.image) || '');
+  let m = null;
+  if (img) {
+    m = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(img);
+    if (!m || m[2].length < 2000 || m[2].length > 7000000) return { ok: false, error: 'image' };
+  }
+  if (!text && !m) return { ok: false, error: 'empty' };
+  const who = await supportWho(uid);
+  const nm = [user.first_name, user.last_name].filter(Boolean).join(' ') || 'Customer';
+  const card = '💬 <b>Support · from the app</b>\n' + esc(nm) + (user.username ? ' (@' + esc(user.username) + ')' : '') + ' · <code>' + uid + '</code>\n' + who +
+    '\n\n' + (text ? esc(text) : '<i>(a screenshot, above)</i>') +
+    '\n\n<i>↩️ Reply to this message, or tap ✍️ Reply, to answer: it shows in their app and chat.</i>';
+  const kb = [[{ text: '✍️ Reply', callback_data: 'admin:sup:' + uid }]];
+  let photo = null;
+  for (const adm of adminUids()) {
+    let replyTo;
+    if (m) {
+      const r = await safeSend(tg(TOKEN, 'sendPhoto', { chat_id: adm, photo: photo || 'data:image/jpeg;base64,' + m[2], caption: '📷 ' + nm.slice(0, 60) }));
+      const ph = r && r.ok && r.result && r.result.photo;
+      if (ph && !photo) photo = ph[ph.length - 1].file_id;
+      if (r && r.ok && r.result) replyTo = r.result.message_id;
+    }
+    const c = await safeSend(tg(TOKEN, 'sendMessage', Object.assign({ chat_id: adm, text: card, parse_mode: 'HTML', reply_markup: { inline_keyboard: kb } }, replyTo ? { reply_to_message_id: replyTo } : {})));
+    if (c && c.ok && c.result) await kvPut('supcard:' + adm + ':' + c.result.message_id, uid, 60 * 86400);
+  }
+  await DB.prepare("INSERT INTO support_msgs (uid, dir, text, photo, created_at) VALUES (?, 'in', ?, ?, ?)").bind(uid, text, photo, Date.now()).run();
+  await addFunnel(uid, 'app_support');
+  return { ok: true, msgs: await supportThread(uid) };
+}
+// An admin's message that answers a support card: a reply to the card, or the
+// next text after ✍️ Reply. Returns true when it was such an answer.
+async function supportAdminReply(msg, adminUid, chatId, text) {
+  if (text.startsWith('/')) { if (await kvGet('supto:' + adminUid)) await kvDel('supto:' + adminUid); return false; }
+  let to = null;
+  const rt = msg.reply_to_message;
+  if (rt && rt.message_id) to = await kvGet('supcard:' + chatId + ':' + rt.message_id);
+  if (!to) to = await kvGet('supto:' + adminUid);
+  if (!to) return false;
+  if (!text) { await sendText(chatId, '✍️ Text only: type the answer (a reply to the card).'); return true; }
+  await kvDel('supto:' + adminUid);
+  await DB.prepare("INSERT INTO support_msgs (uid, dir, text, created_at) VALUES (?, 'out', ?, ?)").bind(String(to), text.slice(0, 3000), Date.now()).run();
+  const r = await safeSend(tg(TOKEN, 'sendMessage', {
+    chat_id: to, text: '💬 <b>Amharic Captions · Support</b>\n\n' + esc(text), parse_mode: 'HTML',
+    reply_markup: { inline_keyboard: [[{ text: '📱 በአፑ ይመልሱ · Reply in the app', web_app: { url: APP_URL + '#support' } }]] },
+  }));
+  await sendText(chatId, r && r.ok ? '✅ Sent: they see it in the app and in their chat.' : '✅ Saved: they see it in the app (the bot cannot write to their chat).');
+  await audit(adminUid, 'support_reply', String(to));
+  return true;
+}
+
 async function licenseServicesReady() {
   if (!SECRET || !SIGN_KEY) return false;
   try {
@@ -2511,6 +2588,8 @@ async function handleMessage(msg, env) {
     await handleGroupMessage(msg, text);
     return;
   }
+  // 💬 an admin answering a support question from the app
+  if (isAdmin(user.id) && (await supportAdminReply(msg, uid, chatId, text))) return;
 
   // /start etc.
   const lower = text.toLowerCase();
@@ -5354,6 +5433,25 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
 .vh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:22px 2px 10px;font-size:14.5px}
 .vh span{color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
 .vmore{margin:24px 2px 10px;font-weight:700;font-size:14px}
+.sh2{font-size:12.5px;color:var(--muted);margin:-12px 2px 16px}
+.chat{display:flex;flex-direction:column;gap:8px;min-height:calc(100vh - 250px);padding-bottom:6px}
+.bub{max-width:84%;padding:10px 13px;border-radius:18px;font-size:14px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.bub.me{align-self:flex-end;background:#174532;border:1px solid var(--bl);border-bottom-right-radius:6px}
+.bub.us{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:6px}
+.bub small{display:block;font-size:10.5px;color:var(--muted);margin-top:3px;text-align:right}
+.bub .who{font-size:11.5px;font-weight:700;color:var(--brand);margin-bottom:2px}
+.bub .ph{font-size:12.5px;color:var(--dim)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 4px}
+.chip{border:1px solid var(--line2);background:var(--card);color:var(--ink);border-radius:99px;padding:9px 13px;font:inherit;font-size:12.5px;cursor:pointer;text-align:left}
+.wait{align-self:center;font-size:11.5px;color:var(--muted);margin-top:4px;text-align:center}
+.att{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--dim);margin:4px 0}
+.att img{width:44px;height:44px;object-fit:cover;border-radius:10px;border:1px solid var(--line2)}.att .x{margin-left:auto;width:30px;height:30px;flex:0 0 30px}
+.cmp{position:sticky;bottom:0;display:flex;align-items:flex-end;gap:8px;padding:10px 0 calc(6px + env(safe-area-inset-bottom));background:var(--bg)}
+.cmp textarea{flex:1;min-height:44px;max-height:120px;resize:none;padding:11px 15px;border-radius:22px;border:1px solid var(--line2);background:var(--card2);color:var(--ink);font:inherit;font-size:14.5px;line-height:1.4;outline:none}
+.cmp textarea:focus{border-color:var(--brand)}.cmp textarea::placeholder{color:var(--muted)}
+.ib{width:44px;height:44px;flex:0 0 44px;border-radius:50%;border:1px solid var(--line2);background:var(--card);color:var(--dim);display:grid;place-items:center;cursor:pointer}
+.ib.send{background:var(--brand);border-color:var(--brand);color:var(--on)}.ib[disabled]{opacity:.5}
+.nb{margin-left:auto;margin-right:8px;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--brand);color:var(--on);font-size:11.5px;font-weight:800;display:grid;place-items:center}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .hide{display:none!important}
 .rv-in{opacity:0;transform:translateY(12px);transition:opacity .5s,transform .5s}.rv-in.vis{opacity:1;transform:none}
@@ -5437,7 +5535,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
 
   <section class="sec rv-in">
     <div class="list">
-      <div class="li" id="bDl"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></span><span class="t am">ፕሮግራሙን ያውርዱ<small>Download in Telegram</small></span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></div>
+      <div class="li" id="bDl"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></span><span class="t am">ፕሮግራሙን ያውርዱ<small>Windows · Mac</small></span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></div>
       <div class="li" id="bInstall"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span><span class="t am">እንዴት እንደሚጫን<small>Install guide</small></span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></div>
       <div class="li" id="bKey"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.2-8.2M16 7l2 2M14 9l2 2"/></svg></span><span class="t am">ቁልፌ<small>My key or code</small></span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></div>
       <div class="li" id="bFaq"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg></span><span class="t am">ጥያቄዎች<small>Questions and answers</small></span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></div>
@@ -5664,7 +5762,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
       r.appendChild(el('h4', 'am', 'ክፍያውን ማረጋገጥ አልቻልንም · Not confirmed'));
       r.appendChild(el('p', null, 'We could not confirm this payment. Talk to us and we will sort it out.'));
       r.appendChild(facts);
-      var h = el('button', 'btn p am', 'ሰው ያናግሩ · Talk to a person'); h.style.marginTop = '16px'; h.onclick = function () { openTg(info.support); }; r.appendChild(h);
+      var h = el('button', 'btn p am', 'ሰው ያናግሩ · Talk to a person'); h.style.marginTop = '16px'; h.onclick = support; r.appendChild(h);
     }
     body.appendChild(r);
     var ok = el('button', 'btn s am', 'ዝጋ · Done'); ok.onclick = closeSheet; body.appendChild(ok);
@@ -5789,6 +5887,78 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
     }
   }
 
+  /* 💬 support chat: the question goes to us in the bot; the answer comes back here (and to the chat) */
+  function sp0() { return (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || ''; }
+  var CHIPS = ['ቁልፌ አልሰራም · My key does not work', 'መጫን አልቻልኩም · I cannot install it', 'ከፍያለሁ፤ ኮዱ የት ነው? · I paid, where is my code?'];
+  function support() {
+    if (!initData) { openTg(info.support); return; }
+    buzz();
+    var nb = document.querySelector('#bHelp .nb'); if (nb) nb.parentNode.removeChild(nb);
+    var body = sheet('ሰው ያናግሩ · Talk to us');
+    body.appendChild(el('div', 'sh2 am', 'ብዙ ጊዜ በጥቂት ሰዓታት ውስጥ እንመልሳለን · We usually answer within a few hours'));
+    var list = el('div', 'chat'); body.appendChild(list);
+    var att = el('div', 'att hide'); body.appendChild(att);
+    var cmp = el('div', 'cmp');
+    var pic = el('label', 'ib'); pic.setAttribute('aria-label', 'Add a screenshot');
+    pic.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>';
+    var fin = el('input'); fin.type = 'file'; fin.accept = 'image/*'; fin.style.display = 'none'; pic.appendChild(fin);
+    var ta = document.createElement('textarea'); ta.rows = 1; ta.maxLength = 2000; ta.placeholder = 'መልእክት ይጻፉ · Message'; ta.className = 'am';
+    var go = el('button', 'ib send'); go.setAttribute('aria-label', 'Send');
+    go.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>';
+    cmp.appendChild(pic); cmp.appendChild(ta); cmp.appendChild(go); body.appendChild(cmp);
+    var img = null, lastId = -1;
+    ta.oninput = function () { ta.style.height = 'auto'; ta.style.height = Math.min(120, ta.scrollHeight) + 'px'; };
+    fin.onchange = function () {
+      if (!fin.files || !fin.files[0]) return;
+      shrink(fin.files[0], function (d) {
+        img = d; att.textContent = ''; att.className = 'att';
+        var im = el('img'); im.src = d; im.alt = ''; att.appendChild(im); att.appendChild(el('span', 'am', 'ስክሪንሾት ተያይዟል · Screenshot added'));
+        var x = el('button', 'x', '✕'); x.onclick = function () { img = null; att.className = 'att hide'; fin.value = ''; }; att.appendChild(x);
+      });
+    };
+    function hhmm(t) { var d = new Date(t); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+    function bubble(m, pending) {
+      var b = el('div', 'bub ' + (m.dir === 'in' ? 'me' : 'us'));
+      if (m.dir !== 'in') b.appendChild(el('div', 'who', 'Amharic Captions'));
+      if (m.photo) b.appendChild(el('div', 'ph am', '📷 ስክሪንሾት · Screenshot'));
+      if (m.text) b.appendChild(el('div', null, m.text));
+      b.appendChild(el('small', null, pending ? 'በመላክ ላይ… · sending' : (m.at ? hhmm(m.at) : '')));
+      return b;
+    }
+    function bottom() { var sh = $('sheet'); sh.scrollTop = sh.scrollHeight; }
+    function draw(msgs, force) {
+      var top = msgs.length ? msgs[msgs.length - 1].id : 0;
+      if (!force && top === lastId) return;
+      lastId = top; list.textContent = '';
+      list.appendChild(bubble({ dir: 'out', text: 'ሰላም 👋 እንዴት ልንረዳዎ እንችላለን? · Hi! How can we help? Write below: you can add a screenshot too.' }));
+      if (!msgs.length) {
+        var ch = el('div', 'chips');
+        CHIPS.forEach(function (c) { var b = el('button', 'chip am', c); b.onclick = function () { buzz(); ta.value = c; ta.oninput(); ta.focus(); }; ch.appendChild(b); });
+        list.appendChild(ch);
+      }
+      msgs.forEach(function (m) { list.appendChild(bubble(m)); });
+      if (msgs.length && msgs[msgs.length - 1].dir === 'in') list.appendChild(el('div', 'wait am', '✓ ደርሶናል፤ መልሱ እዚህ እና በቻትዎ ይመጣል · Received: the answer comes here and in your chat'));
+      bottom();
+    }
+    function load() { api('/api/app/thread').then(function (j) { if (j && j.ok) draw(j.msgs || []); }); }
+    go.onclick = function () {
+      var t = ta.value.trim();
+      if (!t && !img) { ta.focus(); return; }
+      buzz('medium'); go.disabled = true;
+      var ch = list.querySelector('.chips'); if (ch) ch.parentNode.removeChild(ch);
+      var w = list.querySelector('.wait'); if (w) w.parentNode.removeChild(w);
+      var pb = bubble({ dir: 'in', text: t, photo: !!img }, true); list.appendChild(pb); bottom();
+      api('/api/app/support', { text: t, image: img || '' }).then(function (j) {
+        go.disabled = false;
+        if (j && j.ok) { ta.value = ''; ta.oninput(); img = null; att.className = 'att hide'; fin.value = ''; draw(j.msgs || [], true); try { tg.HapticFeedback.notificationOccurred('success'); } catch (e) {} return; }
+        pb.parentNode.removeChild(pb);
+        toast(j && j.error === 'throttled' ? 'ብዙ መልእክት ተልኳል፤ ትንሽ ይጠብቁ · Too many messages, wait a little' : 'አልተላከም፤ እንደገና ይሞክሩ · Not sent, please try again');
+      }).catch(function () { go.disabled = false; if (pb.parentNode) pb.parentNode.removeChild(pb); toast('ኢንተርኔት ይፈትሹ · Check your connection'); });
+    };
+    draw([], true); load();
+    sheetPoll = setInterval(load, 6000);
+  }
+
   /* questions */
   function faq() {
     buzz();
@@ -5799,7 +5969,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
       q.onclick = function () { buzz(); c.classList.toggle('on'); };
       c.appendChild(q); c.appendChild(a); body.appendChild(c);
     });
-    var h = el('button', 'btn s am', 'ሌላ ጥያቄ? ሰው ያናግሩ · Ask a person'); h.onclick = function () { openTg(info.support); }; body.appendChild(h);
+    var h = el('button', 'btn s am', 'ሌላ ጥያቄ? ሰው ያናግሩ · Ask a person'); h.onclick = support; body.appendChild(h);
   }
 
   /* download. On a computer it downloads right here (Telegram's own download
@@ -5959,7 +6129,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
   $('bDl').onclick = download;
   $('bKey').onclick = keys;
   $('bInstall').onclick = function () { buzz(); if (vidOf('install')) guide('install'); else openWeb(info.site + '/install'); };
-  $('bHelp').onclick = function () { buzz(); openTg(info.support); };
+  $('bHelp').onclick = support;
   $('bFaq').onclick = faq;
   $('bTik').onclick = function (e) { e.preventDefault(); buzz(); openWeb(info.tiktok); };
   $('bShare').onclick = function () { act('share'); };
@@ -6102,6 +6272,8 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
       plans = j.plans || []; renderPlans(); cta();
       if (j.freeMinutes) $('freeN').textContent = j.freeMinutes;
       renderMine(j.me);
+      if (j.me && j.me.unread) { var bd = el('span', 'nb', String(j.me.unread)); $('bHelp').insertBefore(bd, $('bHelp').querySelector('.chev')); }
+      if (sp0() === 'support' || location.hash === '#support') support();
       renderReviews(j.rating, j.reviews);
       genna = j.genna || null; renderGenna();
       var sp = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || '';
@@ -6140,7 +6312,8 @@ async function appInfo(user) {
     out.videos = GUIDE_VIDEOS.filter(([k]) => gv[k]).map(([k, label]) => ({ k, label, dur: gv[k].dur || 0, play: (gv[k].size || 0) <= GUIDE_MAX }));
   } catch (e) { out.videos = []; }
   if (!user) return out;
-  const me = { name: user.first_name, licenses: [], codes: 0, trial: null };
+  const me = { name: user.first_name, licenses: [], codes: 0, trial: null, unread: 0 };
+  try { const u = await DB.prepare("SELECT COUNT(*) AS n FROM support_msgs WHERE uid = ? AND dir = 'out' AND seen = 0").bind(String(user.id)).first(); me.unread = (u && u.n) || 0; } catch (e) { /* 0031 not applied */ }
   try {
     const results = await appLicRows(user.id);
     const today = ymd(todayEatDate());
@@ -9091,6 +9264,12 @@ async function handleCallback(cb) {
   if (data.startsWith('admin:')) {
     const parts = data.split(':');
     const action = parts[1];
+    if (action === 'sup' && /^\d{3,15}$/.test(parts[2] || '')) {
+      await kvPut('supto:' + fromUid, parts[2], 900);
+      await answerCb(cbId, '');
+      await sendText(chatId, '✍️ Type your answer now: it goes to the customer (or /cancel).');
+      return;
+    }
     // Money, broadcast, export and license-killing buttons need the PIN (when
     // one is set) and are always written to the audit log.
     const SENSITIVE = {
@@ -9709,7 +9888,7 @@ export default {
     // Marker-style limiter (one hit per window) is exactly a max of 1.
     const rateLimited = (k, ttl) => rlHit(k, 1, ttl);
     const clientIp = () => request.headers.get('CF-Connecting-IP') || '0.0.0.0';
-    if (request.method === 'POST' && /^\/api\/app\/(me|act|genna|quote|pay|order|keys|claim)$/.test(url.pathname)) {
+    if (request.method === 'POST' && /^\/api\/app\/(me|act|genna|quote|pay|order|keys|claim|support|thread)$/.test(url.pathname)) {
       let body;
       try { body = await request.json(); } catch { return json({ ok: false, error: 'bad json' }, 400); }
       const user = await appUser(body && body.initData);
@@ -9729,6 +9908,14 @@ export default {
       if (url.pathname === '/api/app/pay') {
         if (await rlHit('rl:apppay:' + user.id, 5, 600)) return json({ ok: false, error: 'throttled' }, 429);
         return json(await appPay(user, body || {}));
+      }
+      if (url.pathname === '/api/app/support') {
+        if (await rlHit('rl:appsup:' + user.id, 15, 600)) return json({ ok: false, error: 'throttled' }, 429);
+        return json(await appSupport(user, body || {}));
+      }
+      if (url.pathname === '/api/app/thread') {
+        if (await rlHit('rl:appthr:' + user.id, 60, 60)) return json({ ok: false, error: 'throttled' }, 429);
+        try { return json({ ok: true, msgs: await supportThread(user.id) }); } catch (e) { return json({ ok: true, msgs: [] }); }
       }
       if (url.pathname === '/api/app/claim') {
         if (await rlHit('rl:appclaim:' + user.id, 8, 600)) return json({ ok: false, error: 'throttled' }, 429);

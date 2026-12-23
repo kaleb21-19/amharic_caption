@@ -101,6 +101,7 @@ class D1 {
     this.db.exec(readFileSync(new URL('../migrations/0028_plans.sql', import.meta.url), 'utf8'));
     this.db.exec(readFileSync(new URL('../migrations/0029_trial_week.sql', import.meta.url), 'utf8'));
     this.db.exec(readFileSync(new URL('../migrations/0030_genna_box.sql', import.meta.url), 'utf8'));
+    this.db.exec(readFileSync(new URL('../migrations/0031_support_chat.sql', import.meta.url), 'utf8'));
     this.db.exec(readFileSync(new URL('../migrations/0022_jobs_d1.sql', import.meta.url), 'utf8'));
     this.db.exec(readFileSync(new URL('../migrations/0023_group_members.sql', import.meta.url), 'utf8'));
     this.db.exec("ALTER TABLE customers ADD COLUMN revoked INTEGER NOT NULL DEFAULT 0"); // migration 0008
@@ -5401,6 +5402,63 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
   assert.equal((await api(env, '/v/premiere.mp4')).status, 404, 'not streamed');
   assert.ok(/media-src 'self'/.test((await api(env, '/app')).headers.get('Content-Security-Policy') || ''), 'the app may play its own videos');
   ok('guide videos: the owner sends one with a caption (customers / no caption ignored); the app lists it and plays it from /v/ (streamed, Range); a download is followed by the install video; "watch in the chat"; over 20 MB plays in the chat only');
+}
+
+{
+  // 💬 Support chat in the app: question → admin card (who, license) → admin reply → app thread + chat.
+  const { env } = fresh();
+  const A = Number(ADMIN_ID);
+  const sign = (user) => {
+    const p = new URLSearchParams({ auth_date: String(Math.floor(Date.now() / 1000) - 10), query_id: 'AAE1', user: JSON.stringify(user) });
+    const dcs = [...p.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}=${v}`).join('\n');
+    const secret = createHmac('sha256', 'WebAppData').update(TG).digest();
+    p.set('hash', createHmac('sha256', secret).update(dcs).digest('hex'));
+    return p.toString();
+  };
+  const call = async (path, body) => { const r = await api(env, path, { method: 'POST', body, headers: { 'CF-Connecting-IP': '203.0.113.180' } }); return { status: r.status, ...(await r.json()) }; };
+  const U = 880000801, MID = 'ab12cd34ef56ab78';
+  const me = sign({ id: U, first_name: 'Selam', username: 'selam_e' });
+  await env.DB.prepare("INSERT INTO customers (machine_id, name, expiry, key, status, uid) VALUES (?, 'x', '20271222', ?, 'sold', ?)").bind(MID, keyFor(MID, '20271222'), String(U)).run();
+  assert.equal((await call('/api/app/support', { initData: me, text: '   ' })).error, 'empty', 'nothing to send');
+  assert.equal((await call('/api/app/support', { initData: '', text: 'hi' })).status, 401, 'needs the Telegram login');
+  let n = OUTBOUND.length;
+  const s1 = await call('/api/app/support', { initData: me, text: 'ቁልፌ አልሰራም <b>help</b>' });
+  assert.ok(s1.ok && s1.msgs.length === 1 && s1.msgs[0].dir === 'in' && s1.msgs[0].text === 'ቁልፌ አልሰራም <b>help</b>', 'saved in the thread');
+  const card = OUTBOUND.slice(n).find((x) => String(x.body.chat_id) === String(A) && /Support · from the app/.test(x.body.text || ''));
+  assert.ok(card && card.body.text.includes('Selam (@selam_e)') && card.body.text.includes(MID) && card.body.text.includes('until 2027-12-21') && card.body.text.includes('&lt;b&gt;help'), 'the admin sees who, the license, the question (escaped): ' + (card && card.body.text));
+  assert.ok(JSON.stringify(card.body.reply_markup).includes('admin:sup:' + U), 'with ✍️ Reply');
+  // the admin answers by replying to the card
+  n = OUTBOUND.length;
+  await post(env, msg(A, { id: A }, { text: 'Reinstall, then paste the key again 🙏', reply_to_message: { message_id: card.id } }));
+  const toU = OUTBOUND.slice(n).find((x) => String(x.body.chat_id) === String(U));
+  assert.ok(toU && /Support/.test(toU.body.text) && toU.body.text.includes('Reinstall') && JSON.stringify(toU.body.reply_markup).includes('#support'), 'the customer gets the answer in the chat, with Reply in the app');
+  // home shows 1 unread; opening the thread reads it
+  let j = await call('/api/app/me', { initData: me });
+  assert.equal(j.me.unread, 1, 'one unread answer');
+  const t = await call('/api/app/thread', { initData: me });
+  assert.ok(t.msgs.length === 2 && t.msgs[1].dir === 'out' && t.msgs[1].text.includes('Reinstall'), 'the thread has the answer');
+  j = await call('/api/app/me', { initData: me });
+  assert.equal(j.me.unread, 0, 'read');
+  // ✍️ Reply, then the next text goes to the customer; a command cancels it
+  await cb(env, { id: A }, 'admin:sup:' + U, { chatId: A });
+  await post(env, msg(A, { id: A }, { text: '/stats' }));
+  n = OUTBOUND.length;
+  await post(env, msg(A, { id: A }, { text: 'this is not for the customer' }));
+  assert.ok(!OUTBOUND.slice(n).some((x) => String(x.body.chat_id) === String(U)), 'a command cancelled the reply');
+  await cb(env, { id: A }, 'admin:sup:' + U, { chatId: A });
+  n = OUTBOUND.length;
+  await post(env, msg(A, { id: A }, { text: 'Second answer' }));
+  assert.ok(OUTBOUND.slice(n).some((x) => String(x.body.chat_id) === String(U) && x.body.text.includes('Second answer')), '✍️ Reply sends the next text');
+  // a customer cannot use the admin button
+  await cb(env, { id: U }, 'admin:sup:' + A, { chatId: U });
+  assert.ok(!(env.AMH_KV && (await env.AMH_KV.get('supto:' + U))), 'not for customers');
+  // a screenshot reaches the admin as a photo with the card under it
+  n = OUTBOUND.length;
+  const IMG = 'data:image/jpeg;base64,' + Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(4000, 7)]).toString('base64');
+  const s2 = await call('/api/app/support', { initData: me, text: '', image: IMG });
+  assert.ok(s2.ok && s2.msgs[s2.msgs.length - 1].photo, 'screenshot in the thread');
+  assert.ok(OUTBOUND.slice(n).some((x) => x.method === 'sendPhoto' && String(x.body.chat_id) === String(A)), 'the admin gets the picture');
+  ok('support chat: a question from the app reaches the admin with who / license / order (escaped) and ✍️ Reply; a reply to the card or ✍️ Reply goes to the customer (chat + app thread); unread count; a command cancels; customers cannot reply as admin; screenshots');
 }
 
 // Across EVERY scenario: nothing may be silently refused by Telegram (a refused
