@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.74';
+const APP_VERSION = '1.95.75';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -2469,6 +2469,8 @@ async function updateNow() {
   const mbs = (n) => (n / 1048576).toFixed(1);
   const r = await runUpdater(['apply'].concat(u.fast ? ['--url', u.fast] : [], ['--url', u.url, '--sha256', u.sha256, '--size', String(u.size)],
     ['--ext', EXT_DIR, '--version', u.version]), (line) => {
+    // 1.95.75: the Studio and the Adobe panel share the program folder: one updates, the other waits
+    if (/^\[wait\]/.test(line)) { setUpdateRun('running', L('Another window of the program is updating — waiting for it…')); return; }
     const m = /^\[up\] (\d+) (\d+)$/.exec(line);
     if (m) setUpdateRun('running', L('Downloading the update… ' + mbs(Number(m[1])) + ' / ' + mbs(u.size) + ' MB'));
   });
