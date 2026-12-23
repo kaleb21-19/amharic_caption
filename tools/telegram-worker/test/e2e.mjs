@@ -102,6 +102,7 @@ class D1 {
     this.db.exec(readFileSync(new URL('../migrations/0029_trial_week.sql', import.meta.url), 'utf8'));
     this.db.exec(readFileSync(new URL('../migrations/0030_genna_box.sql', import.meta.url), 'utf8'));
     this.db.exec(readFileSync(new URL('../migrations/0031_support_chat.sql', import.meta.url), 'utf8'));
+    this.db.exec(readFileSync(new URL('../migrations/0032_invite_days.sql', import.meta.url), 'utf8'));
     this.db.exec(readFileSync(new URL('../migrations/0022_jobs_d1.sql', import.meta.url), 'utf8'));
     this.db.exec(readFileSync(new URL('../migrations/0023_group_members.sql', import.meta.url), 'utf8'));
     this.db.exec("ALTER TABLE customers ADD COLUMN revoked INTEGER NOT NULL DEFAULT 0"); // migration 0008
@@ -2015,7 +2016,7 @@ console.log('\n:: scenario 17 — referral programme (owner-controlled, OFF by d
   const rw = row(env, 'SELECT * FROM referral_rewards WHERE order_id=?', o.id);
   assert.deepEqual([rw.amount_etb, rw.status, rw.referrer_uid], [300, 'earned', REFERRER], 'reward = locked 300, not the new 500');
   assert.ok(allTo(REFERRER).includes('300 ብር</b> አግኝተዋል'), 'referrer told what they earned');
-  assert.ok(kbOf(lastTo(FRIEND)).includes('ref:invite'), 'the new buyer is offered their own link');
+  assert.ok(kbOf(lastTo(FRIEND)).includes('#invite'), 'the new buyer is offered their own link (in the app)');
   await tap(ADMIN_ID, `approve:${o.id}`);
   assert.equal(row(env, 'SELECT COUNT(*) AS n FROM referral_rewards').n, 1, 'one reward however many taps');
   await say(ADMIN_ID, '/refreward 300');
@@ -5485,6 +5486,69 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
   assert.ok(j2.ok && !j2.news, 'no list → no card');
   GH.raw = {}; GH.body = { tag_name: 'v1.8.0' };
   ok("what's new: the app shows the newest WHATS_NEW entry of the latest release (bilingual, license line dropped, 3 items); none when missing");
+}
+
+{
+  // 🎁 Invite friends pays in free days: a year → +30 days on the inviter's license, automatic on approve.
+  const { env } = fresh();
+  const A = Number(ADMIN_ID);
+  const sign = (user) => {
+    const p = new URLSearchParams({ auth_date: String(Math.floor(Date.now() / 1000) - 10), query_id: 'AAE1', user: JSON.stringify(user) });
+    const dcs = [...p.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}=${v}`).join('\n');
+    const secret = createHmac('sha256', 'WebAppData').update(TG).digest();
+    p.set('hash', createHmac('sha256', secret).update(dcs).digest('hex'));
+    return p.toString();
+  };
+  const me = async (initData, extra = {}) => (await api(env, '/api/app/me', { method: 'POST', body: { initData, ...extra }, headers: { 'CF-Connecting-IP': '203.0.113.190' } })).json();
+  const INV = 880000901, FR = 880000902, MID = 'dd44dd44dd44dd44', FMID = 'ee55ee55ee55ee55';
+  const exp = yearEnd(100);
+  env.DB.prepare("INSERT INTO customers (machine_id, name, expiry, key, status, uid) VALUES (?, '@liya', ?, ?, 'sold', ?)").bind(MID, exp, keyFor(MID, exp), String(INV)).run();
+  const inv = sign({ id: INV, first_name: 'Liya' });
+  let j = await me(inv);
+  assert.equal(j.me.invite, null, 'programme OFF: no invite card');
+  await cb(env, { id: A }, 'admin:ref-toggle', { chatId: A });
+  j = await me(inv);
+  const v = j.me.invite;
+  assert.ok(v && /startapp=r_[A-Z2-9]{7}$/.test(v.link) && v.days.y1 === 30 && v.cash === 0 && v.discount === 200 && v.friends.length === 0, 'invite card: app link, +30 days, no cash: ' + JSON.stringify(v));
+  assert.ok(v.share.startsWith('https://t.me/share/url?') && v.share.includes(encodeURIComponent(v.link)), 'share link');
+  const ref = v.link.split('startapp=')[1];
+  // the friend opens the app from the link: who invited them + the discount
+  const fr = sign({ id: FR, first_name: 'Selam' });
+  j = await me(fr, { ref });
+  assert.deepEqual(j.invited, { discount: 200, name: 'Liya' }, 'friend sees "Liya invited you, 200 off"');
+  assert.equal(row(env, 'SELECT friend_name FROM referrals WHERE friend_uid=?', String(FR)).friend_name, 'Selam');
+  j = await me(inv);
+  assert.deepEqual(j.me.invite.friends.map((f) => [f.name, f.bought]), [['Selam', false]], 'inviter sees Selam opened');
+  // the friend buys a year (2,300) and the owner approves
+  env.DB.prepare("INSERT INTO orders (uid, username, machine_id, ref, photo_key, chat_id, status, amount_etb, referrer_uid, discount_etb, reward_etb, plan) VALUES (?, 'selam', ?, '', '', ?, 'pending', 2300, ?, 200, 300, 'y1')")
+    .bind(String(FR), FMID, String(FR), String(INV)).run();
+  const oid = row(env, 'SELECT id FROM orders WHERE uid=?', String(FR)).id;
+  const n = OUTBOUND.length;
+  await cb(env, { id: A }, `approve:${oid}`, { chatId: A });
+  const want = (() => { const d = new Date(Date.UTC(+exp.slice(0, 4), +exp.slice(4, 6) - 1, +exp.slice(6, 8)) + 30 * 86400000); return d.toISOString().slice(0, 10).replace(/-/g, ''); })();
+  const c = row(env, 'SELECT expiry, key FROM customers WHERE machine_id=?', MID);
+  assert.equal(c.expiry, want, '+30 days on the inviter license');
+  assert.equal(c.key, keyFor(MID, want), 'a new key for the new date');
+  const rw = row(env, 'SELECT status, days FROM referral_rewards WHERE order_id=?', oid);
+  assert.deepEqual([rw.status, rw.days], ['days', 30], 'reward recorded as days, not cash');
+  const note = OUTBOUND.slice(n).find((x) => String(x.body.chat_id) === String(INV) && /\+30/.test(x.body.text || ''));
+  assert.ok(note && note.body.text.includes('Selam') && !/ብር<\/b> አግኝተዋል/.test(note.body.text), 'inviter told: Selam bought, +30 days');
+  // a second approve tap adds nothing more
+  await cb(env, { id: A }, `approve:${oid}`, { chatId: A });
+  assert.equal(row(env, 'SELECT expiry FROM customers WHERE machine_id=?', MID).expiry, want, 'once only');
+  // nothing to pay in cash
+  await cb(env, { id: A }, 'admin:ref-pay', { chatId: A });
+  assert.ok(!OUTBOUND.at(-1).body.text.includes('Liya') && !OUTBOUND.at(-1).body.text.includes(String(INV)), 'no cash payout for days');
+  j = await me(inv);
+  assert.deepEqual([j.me.invite.bought, j.me.invite.totalDays, j.me.invite.friends[0].days], [1, 30, 30], 'app shows +30 days added');
+  // a 1-month friend: +7
+  const FR2 = 880000903;
+  env.DB.prepare('INSERT INTO referrals (friend_uid, referrer_uid, code) VALUES (?, ?, ?)').bind(String(FR2), String(INV), ref.slice(2)).run();
+  env.DB.prepare("INSERT INTO orders (uid, username, machine_id, ref, photo_key, chat_id, status, amount_etb, referrer_uid, discount_etb, reward_etb, plan) VALUES (?, 'b', 'ff66ff66ff66ff66', '', '', ?, 'pending', 450, ?, 50, 100, 'm1')")
+    .bind(String(FR2), String(FR2), String(INV)).run();
+  await cb(env, { id: A }, `approve:${row(env, 'SELECT id FROM orders WHERE uid=?', String(FR2)).id}`, { chatId: A });
+  assert.equal(row(env, 'SELECT days FROM referral_rewards WHERE friend_uid=?', String(FR2)).days, 7, '1 month → +7');
+  ok('invite friends: free days — app card with app link + share; the friend sees who invited them and the discount; approve adds +30 (year) / +7 (month) to the inviter license once, with a new key and a message; no cash payout; the app lists the friends');
 }
 
 // Across EVERY scenario: nothing may be silently refused by Telegram (a refused
