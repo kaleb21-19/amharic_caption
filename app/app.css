@@ -900,7 +900,8 @@ html.amh-studio .style-chip .style-gear { display: none; position: absolute; top
   align-items: center; justify-content: center; border-radius: 7px; background: rgba(0,0,0,.72); border: 1px solid var(--accent);
   color: #fff; font-size: 13px; cursor: pointer; }
 html.amh-studio .style-chip .style-gear .amh-ic { width: 14px; height: 14px; margin: 0; }
-html.amh-studio .style-chip.active .style-gear { display: flex; }
+/* 1.95.95: on the chosen tile only while pointed at - it sat on the sample's letters (Customize is above) */
+html.amh-studio .style-chip.active:hover .style-gear, html.amh-studio .style-chip.active:focus-within .style-gear { display: flex; }
 html.amh-studio .style-chip .style-gear:hover { background: var(--accent); color: #06110c; }
 html.amh-studio .st-cappane:not(.st-capedit) .style-head { position: sticky; top: -12px; z-index: 3; background: var(--bg-elev); margin: -12px -12px 6px; padding: 14px 12px 8px; }
 
