@@ -636,6 +636,32 @@ async function appInvitedBy(user, ref) {
   return { discount: offer.discount, name: (row && (await kvGet('refname:' + row.code))) || '' };
 }
 
+// ── ✅ Get started, for a new buyer (owner, 2026-12-24) ────────────────────
+// After the latest approved order: Paid ✓ → Downloaded → Activated, so every
+// buyer gets to the point where it works. Activated = the key (or the code)
+// was used by the panel since the order; downloaded = the bot sent the file,
+// or the app downloaded it (the app keeps that), or it is activated. Not for
+// gifts, nor for a renewal of a computer already in use.
+async function appStart(uid) {
+  const o = await DB.prepare("SELECT id, machine_id, created_at FROM orders WHERE uid = ? AND status = 'approved' ORDER BY id DESC LIMIT 1").bind(String(uid)).first();
+  if (!o) return null;
+  if (await giftOf(o.id)) return null;
+  const code = isCodePlaceholder(o.machine_id);
+  let act = false;
+  let mid = code ? null : String(o.machine_id || '').toLowerCase();
+  if (code) {
+    const ac = await DB.prepare('SELECT redeemed_mid FROM activation_codes WHERE order_id = ?').bind(o.id).first();
+    if (ac && ac.redeemed_mid) { act = true; mid = String(ac.redeemed_mid).toLowerCase(); }
+  }
+  if (mid) {
+    const before = await DB.prepare('SELECT 1 AS x FROM key_activations WHERE mid = ? AND first_seen < ? LIMIT 1').bind(mid, o.created_at).first();
+    if (before) return null;
+    if (!act) act = !!(await DB.prepare('SELECT 1 AS x FROM key_activations WHERE mid = ? AND last_seen >= ? LIMIT 1').bind(mid, o.created_at).first());
+  }
+  const dl = act || !!(await DB.prepare("SELECT 1 AS x FROM funnel WHERE uid = ? AND event IN ('tg_download', 'app_dl', 'app_dlf') AND ts >= ? LIMIT 1").bind(String(uid), o.created_at).first());
+  return { id: o.id, code, dl, act };
+}
+
 async function licenseServicesReady() {
   if (!SECRET || !SIGN_KEY) return false;
   try {
@@ -5609,6 +5635,17 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
 .ivf .nm{font-size:14px}.ivf .st{margin-left:auto;font-size:12px;color:var(--muted)}.ivf .st.ok{color:var(--brand);font-weight:700}
 .ivb{display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:14px 16px;border-radius:20px;border:1px solid rgba(240,180,41,.35);background:rgba(240,180,41,.07)}
 .ivb b{display:block;font-size:14.5px}.ivb small{display:block;font-size:12px;color:var(--dim);margin-top:2px}
+.gs{margin-top:12px;padding:16px;border-radius:20px;background:var(--card);border:1px solid var(--bl)}
+.gsh{display:flex;align-items:center;gap:8px}.gsh b{font-size:16px}.gsn{margin-left:auto;font-size:12.5px;font-weight:700;color:var(--brand)}.gsh .x{margin-left:auto;width:30px;height:30px;flex:0 0 30px}
+.gsb{height:5px;border-radius:9px;background:var(--line);margin:12px 0 6px;overflow:hidden}.gsb i{display:block;height:100%;background:var(--brand);border-radius:9px}
+.gss{display:flex;gap:12px;padding:12px 0 2px}
+.gsi{width:26px;height:26px;flex:0 0 26px;border-radius:50%;display:grid;place-items:center;font-size:12.5px;font-weight:800;border:1.5px solid var(--line2);color:var(--muted)}
+.gss.ok .gsi{background:var(--brand);border-color:var(--brand);color:var(--on)}.gss.now .gsi{border-color:var(--brand);color:var(--brand)}
+.gst2{flex:1;min-width:0}.gst2 b{display:block;font-size:14.5px}.gst2 small{display:block;font-size:12.5px;color:var(--muted);margin-top:1px;line-height:1.45}
+.gss.ok .gst2 b{color:var(--dim)}.gss:not(.ok):not(.now) .gst2{opacity:.6}
+.gsbt{display:grid;gap:8px;margin-top:10px}.gsbt .btn{margin:0}
+.gsr{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;color:var(--dim);line-height:1.5}
+.gsh2{display:block;width:100%;margin-top:12px;padding:10px 0 0;border:0;border-top:1px solid var(--line);background:none;color:var(--muted);font:inherit;font-size:12.5px;text-align:center;cursor:pointer}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .hide{display:none!important}
 .rv-in{opacity:0;transform:translateY(12px);transition:opacity .5s,transform .5s}.rv-in.vis{opacity:1;transform:none}
@@ -6145,7 +6182,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
      ['3', 'ዴስክቶፕ ላይ «Amharic Captions Studio» · it appears on your desktop']].forEach(function (x) { var rr = el('div', 'am'); rr.appendChild(el('i', null, x[0])); rr.appendChild(el('span', null, x[1])); st.appendChild(rr); });
     return st;
   }
-  function dlDone(body, t, title, first) {
+  function dlDone(body, t, title, first) { try { localStorage.setItem('gs_dl', '1'); } catch (e) {}
     body.textContent = '';
     var r = el('div', 'stt'); r.appendChild(el('div', 'ring', '✓'));
     r.appendChild(el('h4', 'am', title)); r.appendChild(dlSteps(t, first)); body.appendChild(r);
@@ -6300,6 +6337,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
       var ot = el('div', 'am'); ot.appendChild(el('b', null, o.status === 'pending' ? 'ትዕዛዝ #' + o.id + ' በማረጋገጥ ላይ' : 'ትዕዛዝ #' + o.id + ' ተረጋግጧል')); ot.appendChild(el('small', null, o.status === 'pending' ? 'Order #' + o.id + ' is being checked · #' + (o.pos || 1) + ' in line' : 'Confirmed · tap for your code'));
       oc.appendChild(ot); oc.onclick = function () { showOrder(o); }; box.appendChild(oc);
     }
+    if (me.start) start(box, me.start);
     if (me.name) { $('whoName').textContent = me.name; $('av').textContent = me.name.charAt(0).toUpperCase(); $('who').classList.remove('hide'); }
     var lic = (me.licenses || []).filter(function (x) { return x.active; })[0] || (me.licenses || [])[0];
     var c = el('div', 'mem');
@@ -6334,6 +6372,46 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
     }
     quiet = !!(lic && lic.active && (lic.forever || !(lic.daysLeft <= 7)));
     cta();
+  }
+
+  /* ✅ get started: Paid → Download → Activate, until it works */
+  function start(box, g) {
+    var ls = ''; try { ls = localStorage.getItem('gs_dl') || ''; } catch (e) {}
+    var dl = g.dl || g.act || !!ls, act = g.act;
+    var seen = ''; try { seen = localStorage.getItem('gs_done') || ''; } catch (e) {}
+    if (dl && act && seen === String(g.id)) return;
+    var c = el('div', 'gs');
+    var n = 1 + (dl ? 1 : 0) + (act ? 1 : 0);
+    var hd = el('div', 'gsh');
+    if (dl && act) {
+      hd.appendChild(el('b', 'am', '🎉 ዝግጁ ነዎት! · You are ready!'));
+      var x = el('button', 'x', '✕'); x.setAttribute('aria-label', 'Close');
+      x.onclick = function () { buzz(); try { localStorage.setItem('gs_done', String(g.id)); } catch (e) {} c.parentNode.removeChild(c); };
+      hd.appendChild(x);
+    } else {
+      hd.appendChild(el('b', 'am', 'እንጀምር · Get started'));
+      hd.appendChild(el('span', 'gsn', n + ' / 3'));
+    }
+    c.appendChild(hd);
+    var bar = el('div', 'gsb'); var f = el('i'); f.style.width = (n / 3 * 100) + '%'; bar.appendChild(f); c.appendChild(bar);
+    var next = !dl ? 2 : (!act ? 3 : 0);
+    function step(k, ok, am, en, btns) {
+      var r = el('div', 'gss' + (ok ? ' ok' : '') + (k === next ? ' now' : ''));
+      r.appendChild(el('span', 'gsi', ok ? '✓' : String(k)));
+      var t = el('div', 'gst2 am'); t.appendChild(el('b', null, am)); t.appendChild(el('small', null, en));
+      if (k === next && btns) { var bw = el('div', 'gsbt'); btns.forEach(function (b) { bw.appendChild(b); }); t.appendChild(bw); }
+      r.appendChild(t); c.appendChild(r);
+    }
+    function btn(cls, txt, fn) { var b = el('button', 'btn ' + cls + ' am', txt); b.onclick = fn; return b; }
+    var hv = (info.videos || []).some(function (v) { return v.k === 'install'; });
+    step(1, true, 'ከፍለዋል', 'Paid and approved');
+    step(2, dl, 'ፕሮግራሙን ያውርዱና ይጫኑ', 'Download and install it on your computer',
+      [btn('p', 'ያውርዱ · Download', download)].concat(hv ? [btn('s', '▶ እንዴት እንደሚጫን · Watch how', function () { guide('install'); })] : []));
+    step(3, act, g.code ? 'ኮዱን ያስገቡ' : 'ፕሮግራሙን ይክፈቱ፣ ያግብሩ', g.code ? 'Type your code into the program (License key → Activate)' : 'Open the program: paste your key in License key → Activate',
+      [btn('p', g.code ? 'ኮዴን አሳይ · Show my code' : 'ቁልፌን አሳይ · Show my key', keys)].concat(hv ? [btn('s', '▶ እንዴት · Watch how', function () { guide('install'); })] : []));
+    if (dl && act) c.appendChild(el('div', 'gsr am', 'አሁን የመጀመሪያ ካፕሽንዎን ይስሩ፦ Premiere → Window → Extensions → Amharic Captions · Now make your first captions.'));
+    else { var h = el('button', 'gsh2 am', 'ተቸግረዋል? ያናግሩን · Stuck? Talk to us'); h.onclick = support; c.appendChild(h); }
+    box.appendChild(c);
   }
 
   /* 🆕 what's new: the newest entry of the panel's own list, until closed */
@@ -6570,6 +6648,7 @@ async function appInfo(user) {
     }
   } catch (e) {}
   try { me.order = await appOrder(user.id); } catch (e) { me.order = null; }
+  try { me.start = await appStart(user.id); } catch (e) { me.start = null; }
   out.me = me;
   return out;
 }
