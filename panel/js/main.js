@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.89';
+const APP_VERSION = '1.95.90';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -8522,6 +8522,54 @@ const STEP_NUMS = ['①', '②', '③', '④', '⑤'];
 function reviewDoubtCount() {
   return reviewCues.reduce((n, c) => n + cueMarks(c).length, 0);
 }
+// 1.95.90 (owner: "the buttons on top - remove anything unnecessary"): in
+// Premiere the top is one row - words to check, Clean silence and ⋯; Follow
+// Premiere and Files (SRT, VTT, TXT) live in the ⋯ menu.
+function revMoreOn() { return !!REV_MORE; }
+function initRevMore() {
+  const bar = $('reviewSteps');
+  const follow = $('revFollow');
+  const files = $('reviewExport');
+  if (!bar || !follow || !files || REV_MORE || !document.createElement) return;
+  const wrap = document.createElement('span');
+  wrap.className = 'row-more rev-more';
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.id = 'revMore';
+  btn.className = 'rstep rev-more-btn';
+  btn.textContent = '⋯';
+  btn.title = L('More');
+  btn.setAttribute('aria-label', L('More'));
+  btn.setAttribute('aria-haspopup', 'menu');
+  btn.setAttribute('aria-expanded', 'false');
+  const menu = document.createElement('div');
+  menu.className = 'row-menu';
+  menu.id = 'revMoreMenu';
+  menu.setAttribute('role', 'menu');
+  [follow, files].forEach((b) => {
+    b.className = 'tool';
+    b.setAttribute('role', b === follow ? 'menuitemcheckbox' : 'menuitem');
+    b.style.display = '';
+    menu.appendChild(b);
+  });
+  if (files.removeAttribute) files.removeAttribute('data-i18n');   // (its words come from syncReviewSteps)
+  files.textContent = '⬇ ' + L('Save SRT, VTT, TXT');
+  const close = () => { wrap.classList.remove('open'); btn.setAttribute('aria-expanded', 'false'); };
+  btn.addEventListener('click', (e) => {
+    if (e && e.stopPropagation) e.stopPropagation();
+    const open = !wrap.classList.contains('open');
+    wrap.classList.toggle('open', open);
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  });
+  files.addEventListener('click', close);
+  follow.addEventListener('click', () => setTimeout(syncReviewSteps, 0));
+  wrap.appendChild(btn);
+  wrap.appendChild(menu);
+  bar.appendChild(wrap);
+  REV_MORE = btn;
+  REV_MORE_CLOSE = close;
+}
+let REV_MORE = null, REV_MORE_CLOSE = null;
 function syncReviewSteps() {
   const box = $('reviewSteps');
   if (!box) return;
@@ -8543,14 +8591,28 @@ function syncReviewSteps() {
     ['revSilence', tools, '🔇 ' + L('Clean silence'), ''],
     ['revCleanup', tools && !instantCutOn(), '✂ ' + L('Edit with text') + (marked ? ' · ' + marked : '') + (CLEAN && CLEAN.done ? ' ✓' : ''), marked ? 'warn' : (CLEAN && CLEAN.done ? 'done' : '')],
     // 1.95.55 a bare 🔍 read as "search": Auto zoom was never found
-    ['revZoom', tools, '🔍 ' + L('Auto zoom'), ZOOM && ZOOM.done ? 'done' : ''],
+    // 1.95.90 (owner: "the zoom - did it really work or disappoint?"): it
+    // found one spot in a normal video and asked three settings first, so
+    // the button is gone (the code stays for a better comeback)
+    ['revZoom', false, '', ''],
     ['revFollow', tools, '👁 ' + L('Follow Premiere'), followOn() ? 'done' : ''],
     ['stepStyle', false, '', ''],
     ['stepPlace', false, '', ''],
   ];
+  if (revMoreOn()) {                      // 1.95.90: in the ⋯ menu, with its state
+    const f = $('revFollow');
+    if (f) {
+      f.textContent = '👁 ' + L('Follow Premiere') + (followOn() ? ' ✓' : '');
+      f.setAttribute('aria-checked', followOn() ? 'true' : 'false');
+    }
+    const x = $('reviewExport');
+    if (x) x.textContent = '⬇ ' + L('Save SRT, VTT, TXT');
+    const m = REV_MORE;
+    if (m) { m.title = L('More'); m.setAttribute('aria-label', L('More')); }
+  }
   steps.forEach(([id, show, text, cls]) => {
     const b = $(id);
-    if (!b) return;
+    if (!b || (revMoreOn() && (id === 'revFollow' || id === 'reviewExport'))) return;   // (the ⋯ menu's own)
     b.style.display = show ? '' : 'none';
     if (!show) return;
     b.textContent = text;
@@ -12413,13 +12475,14 @@ function initReview() {
       followBtn.addEventListener('click', toggleFollow);
     } else followBtn.style.display = 'none';                // Premiere only
   }
-  initReviewSteps();
-  initSourceLine();
   const zoomBtn = $('revZoom');
   if (zoomBtn) {
     if (cleanupAvailable()) zoomBtn.addEventListener('click', toggleZoomPanel);
-    else zoomBtn.style.display = 'none';                    // Premiere only
+    zoomBtn.style.display = 'none';                         // 1.95.90: hidden (see syncReviewSteps)
   }
+  if (cleanupAvailable()) initRevMore();                    // 1.95.90 Premiere: one row + ⋯
+  initReviewSteps();
+  initSourceLine();
 
 
 
@@ -12439,6 +12502,7 @@ function initReview() {
     if (!inside('#clientPanel, #revClient')) closeClientPanel();
     if (!inside('#cleanupPanel, #revCleanup, #revSilence')) closeCleanupPanel();
     if (!inside('#zoomPanel, #revZoom')) closeZoomPanel();
+    if (REV_MORE_CLOSE && !inside('.rev-more')) REV_MORE_CLOSE();
     if (inside('.row-more')) return;
     closeRowMenus();
   });

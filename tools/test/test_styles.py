@@ -510,7 +510,8 @@ if ff and A.supported(ff):
                            "height": 270, "fps": 25, "out": os.path.join(tmp, "f_" + fid + ".mov"), "ffmpeg": ff, "fonts": fonts})
             frames[fid] = subprocess.run([ff, "-v", "error", "-ss", "1.0", "-i", r4["out"], "-frames:v", "1", "-vf", "alphaextract",
                                           "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True).stdout
-        check(all(sum(1 for b in v if b > 200) > 100 for v in frames.values()) and len(set(frames.values())) == len(frames),
+        # (1.95.90 no dark halo any more: a thin font at 480 x 270 has ~50 solid pixels, the halo added the rest)
+        check(all(sum(1 for b in v if b > 200) > 30 for v in frames.values()) and len(set(frames.values())) == len(frames),
               "every font draws, and each one looks different")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
