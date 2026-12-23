@@ -3152,28 +3152,26 @@ console.log('\n:: support group — quiet helper');
   assert.equal(since(n).length, 0, 'the bot stays silent on normal group talk');
   ok('group: chatter, problem reports and screenshots get no bot reply (no "continue in private" spam)');
 
-  // 2. Joins: the service line goes, one welcome; the next join replaces it.
+  // 2. Joins: the service line goes and NO welcome is sent (2026-12-23, owner:
+  // one per join filled the read-only group). A welcome left from before goes.
+  await env.AMH_KV.put('grp:welcome:' + G, '4242');
   n = OUTBOUND.length;
   const join1 = msg(G, M, { new_chat_members: [{ id: 970000002, first_name: 'Hana' }] });
   await post(env, join1);
-  assert.deepEqual(dels(n), [join1.message.message_id], 'join line removed');
-  const w1 = sends(n);
-  assert.equal(w1.length, 1);
-  assert.ok(w1[0].body.text.includes('Hana') && w1[0].body.text.includes('Message us privately: @AmharicCaptionPro') && !w1[0].body.text.includes('write right here') && w1[0].body.text.includes('@AmharicCaptionsBot'));
-  // 2026-12-14: a plain group (no topics) - the welcome names no topic
-  assert.ok(!/Discussion|topic|Window guide|Macos guide/i.test(w1[0].body.text), 'no topic names in a plain group: ' + w1[0].body.text);
-  assert.ok(!/\d{10,}/.test(w1[0].body.text), 'no bank account numbers in the group');
-  const w1id = w1[0].id;
+  assert.deepEqual(dels(n).sort(), [join1.message.message_id, 4242].sort(), 'join line and the old welcome removed');
+  assert.equal(sends(n).length, 0, 'no welcome message');
+  assert.equal(await env.AMH_KV.get('grp:welcome:' + G), null, 'old welcome forgotten');
   n = OUTBOUND.length;
-  await post(env, msg(G, M, { new_chat_members: [{ id: 970000003, first_name: '<Dawit>' }] }));
-  assert.ok(dels(n).includes(w1id), 'previous welcome removed');
-  assert.ok(sends(n)[0].body.text.includes('&lt;Dawit&gt;'), 'names are escaped');
+  const join2 = msg(G, M, { new_chat_members: [{ id: 970000003, first_name: '<Dawit>' }, { id: 970000004, first_name: 'Lia' }] });
+  await post(env, join2);
+  assert.deepEqual(dels(n), [join2.message.message_id], 'only the join line removed');
+  assert.equal(sends(n).length, 0, 'still no welcome');
   n = OUTBOUND.length;
   const left = msg(G, M, { left_chat_member: { id: 970000003, first_name: 'Dawit' } });
   await post(env, left);
   assert.deepEqual(dels(n), [left.message.message_id]);
   assert.equal(sends(n).length, 0);
-  ok('group: joins/leaves lines removed; one welcome on screen at a time; names escaped; no account numbers');
+  ok('group: joins/leaves lines removed; no welcome message; a welcome left from before is taken down');
 
   // 3. Secrets: key, Machine ID, activation code (also in a photo caption) are taken down.
   for (const [t, kind] of [
@@ -3234,20 +3232,20 @@ console.log('\n:: support group — quiet helper');
   const { env } = fresh({ AMH_GROUP_TOPICS: 'discussion:164,windows:75,mac:80,payment:41' });
   const G = Number(GROUP);
   let n = OUTBOUND.length;
-  await post(env, msg(G, { id: 970000101, first_name: 'Abel' }, { new_chat_members: [{ id: 970000102, first_name: 'Hana' }] }));
+  await post(env, msg(G, { id: 970000101, first_name: 'Abel' }, { text: '/start@AmharicCaptionsBot' }));
   const w = OUTBOUND.slice(n).find((x) => x.method === 'sendMessage').body.text;
   for (const id of [164, 75, 80, 41]) assert.ok(w.includes(`https://t.me/c/0000000001/${id}"`), 'link to topic ' + id);
   assert.ok(w.includes('Tap a name'));
   n = OUTBOUND.length;
   await post(env, msg(G, { id: 970000103, first_name: 'Sara' }, { text: 'how do I install it?' }));
   assert.ok(OUTBOUND.slice(n).find((x) => x.method === 'sendMessage').body.text.includes('https://t.me/c/0000000001/75'), 'install answer links the guides');
-  ok('group: with AMH_GROUP_TOPICS the welcome and answers link straight into each topic');
+  ok('group: with AMH_GROUP_TOPICS the group guide and answers link straight into each topic');
 }
 {
   // A public group: topic links open for anyone, before joining (t.me/<username>/<topic>).
   const { env } = fresh({ AMH_GROUP_TOPICS: 'discussion:164,jobs:131', AMH_GROUP_USERNAME: '@EthioEditingJobs' });
   const n = OUTBOUND.length;
-  await post(env, msg(Number(GROUP), { id: 970000201, first_name: 'Abel' }, { new_chat_members: [{ id: 970000202, first_name: 'Lia' }] }));
+  await post(env, msg(Number(GROUP), { id: 970000201, first_name: 'Abel' }, { text: '/start@AmharicCaptionsBot' }));
   const w = OUTBOUND.slice(n).find((x) => x.method === 'sendMessage').body.text;
   assert.ok(w.includes('https://t.me/EthioEditingJobs/164"') && w.includes('https://t.me/EthioEditingJobs/131"'), 'public topic links');
   assert.ok(!w.includes('t.me/c/'), 'no members-only links');
