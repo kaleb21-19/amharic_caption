@@ -2445,6 +2445,11 @@ async function handleMessage(msg, env) {
   if (startArg || ['/start', '/start@amhariccaptionsbot', '/menu', 'menu'].includes(lower)) {
     // The panel's free-minutes button (1.10.7): t_<nonce>.
     if (privateChat && startArg && startArg[1] === 'dl') { await showTgDownload(chatId, null); return; }
+    const appStart = privateChat && startArg && /^app_(buy|gift|dl|mykey)(?:_(y1|m3|m1))?$/.exec(startArg[1]);
+    if (appStart) {
+      await appAct({ id: uid, first_name: user.first_name || '', username: user.username || '' }, appStart[1], appStart[2] || MAIN);
+      return;
+    }
     if (privateChat && startArg && startArg[1] === 'gift') { await startGift(uid, chatId, null, msg.from); return; }
     const trialLink = privateChat && startArg && /^t_([a-z0-9]{16})$/.exec(startArg[1]);
     if (trialLink) {
@@ -3162,6 +3167,7 @@ function groupWelcomeNew(names, chatId) {
 // is posted with their first name. Polls need no code: Telegram's own (📎 →
 // Poll) in the group.
 const GROUP_POST_KB = () => [
+  [{ text: '📱 አፑን ይክፈቱ · Open the app', url: BOT_LINK + '?startapp' }],
   [{ text: '📥 ነጻ ይሞክሩ · Try it free', url: BOT_LINK + '?start=dl' }],
   [{ text: '💬 ጥያቄ ካለዎት · Ask us', url: SUPPORT_URL }],
 ];
@@ -4888,6 +4894,7 @@ h2{font-size:16px;margin:22px 2px 10px}
       .then(function (r) { return r.json(); })
       .then(function (j) {
         if (j && j.ok) { try { tg.HapticFeedback.notificationOccurred('success'); } catch (e) {} tg.close(); }
+        else if (j && j.error === 'nochat') { openTg(info.bot + '?start=app_' + a + (plan ? '_' + plan : '')); try { tg.close(); } catch (e) {} }
         else toast('⚠️ እንደገና ይሞክሩ · Please try again');
       })
       .catch(function () { toast('⚠️ ኢንተርኔት ይፈትሹ · Check your connection'); });
@@ -4963,6 +4970,8 @@ h2{font-size:16px;margin:22px 2px 10px}
       if (j.freeMinutes) $('freeLine').firstChild.textContent = j.freeMinutes + ' ደቂቃ በነጻ ይሞክሩ';
       renderMine(j.me);
       renderReviews(j.rating, j.reviews);
+      var sp = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || '';
+      if (sp === 'gift') { var g = $('giftBox'); g.scrollIntoView({ behavior: 'smooth', block: 'center' }); g.style.boxShadow = '0 0 0 2px #3ddc8a'; }
     })
     .catch(function () { toast('⚠️ ኢንተርኔት ይፈትሹ · Check your connection'); });
 })();
@@ -5025,9 +5034,16 @@ async function sendPayScreen(uid, plan, gift = false) {
   if (offer && price === shown.price) await quoteOffer(uid, offer);
   await sendText(uid, payText(shown, plan, price, gift), payKeyboard(!!nonce, plan));
 }
+const APP_ACTS = new Set(['buy', 'gift', 'dl', 'mykey']);
 async function appAct(user, act, plan) {
   const uid = user.id;
   const pl = plan === 'm1' || plan === 'm3' ? plan : MAIN;
+  if (!APP_ACTS.has(act)) return false;
+  // Opened from a link (t.me/<bot>?startapp) without ever pressing START:
+  // the bot cannot write first. The app then opens the chat with
+  // /start app_<act>_<plan>, which does the same thing (see handleMessage).
+  const can = await tg(TOKEN, 'sendChatAction', { chat_id: uid, action: 'typing' });
+  if (!can || !can.ok) return 'nochat';
   await addFunnel(uid, 'app_' + act);
   if (act === 'buy') { await kvDel('gift:on:' + uid); await sendPayScreen(uid, pl, false); return true; }
   if (act === 'gift') {
@@ -8282,6 +8298,7 @@ export default {
       if (!user) return json({ ok: false, error: 'auth' }, 401);
       if (await rlHit('rl:appact:' + user.id, 8, 60)) return json({ ok: false, error: 'throttled' }, 429);
       const done = await appAct(user, String((body && body.act) || ''), String((body && body.plan) || ''));
+      if (done === 'nochat') return json({ ok: false, error: 'nochat' });
       return json({ ok: done }, done ? 200 : 400);
     }
     if (request.method === 'OPTIONS') {
