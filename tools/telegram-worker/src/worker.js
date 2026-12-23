@@ -5270,6 +5270,9 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
 .lnk input{width:100%;margin-top:12px;padding:13px 14px;border-radius:12px;border:1px solid var(--line2);background:var(--card2);color:var(--ink);font:15px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.03em;outline:none}
 .lnk input:focus{border-color:var(--brand)}
 .lnk .err{color:#ff9b9b;font-size:12.5px;margin-top:8px}
+.rnw{margin-top:14px;padding:12px 14px;border-radius:14px;background:rgba(61,220,138,.08);border:1px solid var(--bl)}
+.rnw b{display:block;font-size:13.5px}.rnw span{display:block;font-size:12.5px;color:var(--dim);margin-top:3px;line-height:1.5}
+.lk{background:none;border:0;padding:0;margin-top:8px;color:var(--brand);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .hide{display:none!important}
 .rv-in{opacity:0;transform:translateY(12px);transition:opacity .5s,transform .5s}.rv-in.vis{opacity:1;transform:none}
@@ -5454,18 +5457,29 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
   function toChat(a, plan) { openTg(info.bot + '?start=app_' + a + (plan ? '_' + plan : '')); try { tg.close(); } catch (e) {} }
 
   /* checkout: pay by bank transfer, upload the screenshot, follow the order */
-  function checkout(plan, gift) {
+  function checkout(plan, gift, other) {
     if (!initData) { act(gift ? 'gift' : 'buy', plan); return; }
     buzz('medium');
     var body = sheet(gift ? 'በስጦታ ይስጡ · Give as a gift' : 'ይግዙ · Checkout');
     loading(body);
-    api('/api/app/quote', { plan: plan, gift: gift ? 1 : 0 }).then(function (q) {
+    api('/api/app/quote', { plan: plan, gift: gift ? 1 : 0, other: other ? 1 : 0 }).then(function (q) {
       if (!q || !q.ok) { failed(body, q); return; }
       body.textContent = '';
       var sm = el('div', 'sum');
       sm.appendChild(el('div', 'k', (gift ? 'Gift · ' : 'Plan · ') + q.label.en));
       var a = el('div', 'amt', money(q.amount)); a.appendChild(el('small', null, 'ETB')); sm.appendChild(a);
-      sm.appendChild(el('div', 'ln am', gift ? q.days + ' ቀን — ጓደኛዎ ካነቃው ቀን ጀምሮ · ' + q.days + ' days from the day your friend activates it' : q.days + ' ቀን — ካረጋገጥን ቀን ጀምሮ · ' + q.days + ' days from confirmation'));
+      sm.appendChild(el('div', 'ln am', gift ? q.days + ' ቀን — ጓደኛዎ ካነቃው ቀን ጀምሮ · ' + q.days + ' days from the day your friend activates it'
+        : q.renew && !q.renew.ended ? '+' + q.days + ' ቀን ይጨመራል · ' + q.days + ' days added to the days you have'
+        : q.days + ' ቀን — ካረጋገጥን ቀን ጀምሮ · ' + q.days + ' days from confirmation'));
+      if (q.renew) {
+        var rn = el('div', 'rnw am');
+        rn.appendChild(el('b', null, (q.renew.ended ? '🔁 ፈቃድዎን ያድሳል · Renews' : '🔁 ፈቃድዎን ያራዝማል · Extends') + ' your license'));
+        rn.appendChild(el('span', null, 'Computer ' + q.renew.mid8 + ' · ' + (q.renew.ended ? 'ended ' : 'until ') + q.renew.until + '. ምንም ኮድ አይጻፉም፤ ፓነሉ በራሱ ይታደሳል · Nothing to type: the panel updates by itself.'));
+        var oth = el('button', 'lk am', 'ለሌላ ኮምፒውተር ነው? · It is for another computer'); oth.onclick = function () { checkout(plan, false, true); }; rn.appendChild(oth);
+        sm.appendChild(rn);
+      } else if (q.other) {
+        sm.appendChild(el('div', 'ln am', '💻 ለአዲስ ኮምፒውተር — የማግበሪያ ኮድ ያገኛሉ · For a new computer: you get an activation code'));
+      }
       if (q.discount) sm.appendChild(el('div', 'ln am', q.discount === 'friend' ? 'የጓደኛ ቅናሽ · friend discount (was ETB ' + money(q.full) + ')' : 'የከፈሉት ተቀንሷል · what you already paid is deducted'));
       body.appendChild(sm);
       var s1 = el('div', 'step am'); s1.appendChild(el('i', null, '1')); var t1 = el('div', null, 'በባንክ ዝውውር ይክፈሉ'); t1.appendChild(el('span', null, 'Bank transfer to ' + q.name)); s1.appendChild(t1); body.appendChild(s1);
@@ -5499,7 +5513,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
           var bar = el('div', 'pbar'); var fill = el('i'); bar.appendChild(fill);
           var row = el('div', 'pst am'); var lab = el('b', null, 'ስክሪንሾቱን በመላክ ላይ · Sending'); var pct = el('span', null, '0%'); row.appendChild(lab); row.appendChild(pct);
           prog.appendChild(bar); prog.appendChild(row); var hint = el('div', 'phint am', 'አፑን አይዝጉ፤ ጥቂት ሰከንዶች ብቻ ነው · Keep the app open, it takes a few seconds'); prog.appendChild(hint);
-          upload('/api/app/pay', { image: data, plan: q.plan, gift: gift ? 1 : 0 }, function (f) {
+          upload('/api/app/pay', { image: data, plan: q.plan, gift: gift ? 1 : 0, other: q.other ? 1 : 0 }, function (f) {
             var n = Math.round(f * 100); fill.style.width = n + '%'; pct.textContent = n + '%';
             if (n >= 100) { bar.className = 'pbar wait'; lab.textContent = 'ደርሷል፤ ትዕዛዝዎን በመመዝገብ ላይ · Booking your order'; pct.textContent = ''; }
           }).then(function (j) {
@@ -5560,7 +5574,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
         r.appendChild(el('p', 'am', o.gift ? 'የስጦታ ኮዱ፦ ለጓደኛዎ ይላኩ (ካርዱም በቻቱ ውስጥ አለ)። Send this gift code to your friend; the gift card is in your chat too.' : 'ኮዱን በፓነሉ «የፈቃድ ቁልፍ» ላይ ይጻፉና «አግብር» ይጫኑ። Type the code into License key in the panel and press Activate.'));
         var cb = el('div', 'codebox'); cb.appendChild(el('code', null, o.code)); cb.appendChild(copyBtn(o.code)); r.appendChild(cb);
       } else {
-        r.appendChild(el('p', 'am', o.code ? 'ኮዱ ነቅቷል። The code is activated.' : 'ፓነሉ በራሱ ይነቃል። Your panel activates by itself.'));
+        r.appendChild(el('p', 'am', o.code ? 'ኮዱ ነቅቷል። The code is activated.' : 'ፓነሉን ይክፈቱ፤ በራሱ ይታደሳል። Open the panel: it updates by itself.'));
       }
       r.appendChild(facts);
       if (!o.gift) { var dl = el('button', 'btn p am', 'ፕሮግራሙን ያውርዱ · Get the app'); dl.style.marginTop = '16px'; dl.onclick = download; r.appendChild(dl); }
@@ -5590,6 +5604,12 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
         var k = el('div', 'kc'); var t = el('div', 'top'); t.appendChild(el('b', null, 'Activation code')); t.appendChild(el('span', null, 'not used yet')); k.appendChild(t);
         var kv = el('div', 'kv'); kv.appendChild(el('code', null, c)); kv.appendChild(copyBtn(c)); k.appendChild(kv);
         k.appendChild(el('div', 'note am', 'ፓነሉ ወይም Studio ላይ «የፈቃድ ቁልፍ» → «አግብር» · type it into License key, then Activate'));
+        body.appendChild(k);
+      });
+      (j.gifts || []).forEach(function (c) {
+        var k = el('div', 'kc'); var t = el('div', 'top'); t.appendChild(el('b', null, '🎁 Gift code for a friend')); t.appendChild(el('span', null, 'not used yet')); k.appendChild(t);
+        var kv = el('div', 'kv'); kv.appendChild(el('code', null, c)); kv.appendChild(copyBtn(c)); k.appendChild(kv);
+        k.appendChild(el('div', 'note am', 'ለጓደኛዎ ይላኩ፤ በኮምፒውተሩ ላይ ይጽፈዋል · send it to your friend, they type it into their panel'));
         body.appendChild(k);
       });
       (j.licenses || []).forEach(function (l) {
@@ -6003,8 +6023,9 @@ async function appInfo(user) {
     }
   } catch (e) {}
   try {
-    const r = await DB.prepare('SELECT COUNT(*) AS n FROM activation_codes WHERE uid = ? AND redeemed_mid IS NULL AND revoked = 0').bind(user.id).first();
-    me.codes = (r && r.n) || 0;
+    const rs = (await DB.prepare('SELECT order_id FROM activation_codes WHERE uid = ? AND redeemed_mid IS NULL AND revoked = 0 LIMIT 20').bind(user.id).all()).results || [];
+    let n = 0; for (const r of rs) if (!(await giftOf(r.order_id))) n++;
+    me.codes = n;   // gift codes are for a friend: My key shows them apart
   } catch (e) {}
   try {
     const g = await DB.prepare("SELECT seconds_total, seconds_used, expires_at, status FROM trial_grants WHERE uid = ?").bind(user.id).first();
@@ -6042,10 +6063,12 @@ function bankAccounts() {
 }
 // The purchase state the chat's pay screen sets, without sending it.
 // gift: null, or { from } for a gift.
-async function payState(uid, plan, gift) {
+async function payState(uid, plan, gift, target) {
   const known = await getFsm(uid);
-  const mid = gift ? null : known && known.mid;
-  const nonce = gift ? null : known && known.nonce;
+  let mid = gift ? null : known && known.mid;
+  let nonce = gift ? null : known && known.nonce;
+  // the app: not opened from the panel's QR, so the app decides the computer
+  if (!gift && target !== undefined && !nonce) { mid = target ? target.mid : null; nonce = null; }
   if (!(known && known.step === 'payout')) await setFsm(uid, { step: 'photo', mid, nonce, hint: 1 });
   await setPlan(uid, plan);
   if (gift) await kvPut('gift:on:' + uid, JSON.stringify(gift), 3 * 86400);
@@ -6056,9 +6079,23 @@ async function payState(uid, plan, gift) {
   if (offer && price === shown.price) await quoteOffer(uid, offer);
   return { price, shown, mid, nonce };
 }
-async function appQuote(user, plan, gift) {
+// What a purchase in the app is for: the computer of the license this account
+// already has (the one that ends first). Approving it extends that license and
+// the panel picks the new key up by itself (validate, 1.94.44): nothing to
+// type. No license, a forever one, or "for another computer": a code.
+async function appRenewTarget(uid) {
+  try {
+    const rows = (await appLicRows(uid)).filter((r) => !r.revoked && r.expiry && r.expiry !== '00000000' && isValidMid(r.machine_id));
+    rows.sort((a, b) => String(a.expiry).localeCompare(String(b.expiry)));
+    const r = rows[0];
+    if (!r) return null;
+    return { mid: String(r.machine_id).toLowerCase(), until: lastDay(r.expiry), ended: parseYmd(r.expiry) <= todayEatDate() };
+  } catch (e) { return null; }
+}
+async function appQuote(user, plan, gift, other) {
   const pl = plan === 'm1' || plan === 'm3' ? plan : MAIN;
-  const st = await payState(user.id, pl, gift ? { from: giftName(user) } : null);
+  const target = gift || other ? null : await appRenewTarget(user.id);
+  const st = await payState(user.id, pl, gift ? { from: giftName(user) } : null, gift ? undefined : target);
   const p = PLANS[pl];
   const full = p ? p.etb : PRICE_ETB;
   await addFunnel(user.id, gift ? 'app_gift' : 'app_buy');
@@ -6068,6 +6105,8 @@ async function appQuote(user, plan, gift) {
     days: p ? p.days : MAIN_DAYS, amount: st.price, full,
     discount: st.price < full ? (st.shown && st.shown.discount > 0 && st.price === st.shown.price ? 'friend' : 'deducted') : null,
     name: ACCT_NAME, accounts: bankAccounts(), panel: !!st.nonce,
+    renew: target && st.mid === target.mid ? { mid8: target.mid.slice(0, 8), until: target.until, ended: target.ended } : null,
+    other: !gift && !!other,
   };
 }
 // The order the app follows: the newest one, if it is waiting or recent.
@@ -6119,7 +6158,8 @@ async function appPay(user, body) {
   if (pend) {
     await replaceProof(pend, ph.file_id, uid, meta);
   } else {
-    const st = await payState(uid, pl, gift ? { from: giftName(user) } : null);
+    const target = gift || body.other ? null : await appRenewTarget(uid);
+    const st = await payState(uid, pl, gift ? { from: giftName(user) } : null, gift ? undefined : target);
     await addFunnel(uid, 'screenshot_sent');
     await placeOrder(uid, uid, user.username || user.first_name || '', true,
       { step: 'photo', mid: st.mid, nonce: st.nonce, photo_key: ph.file_id, meta });
@@ -6172,11 +6212,12 @@ async function appKeys(uid) {
       lic.push({ mid: c.machine_id, key: c.revoked ? null : c.key, forever, until: forever ? null : lastDay(exp), daysLeft, active: !c.revoked && (forever || daysLeft > 0) });
     }
   } catch (e) {}
-  let codes = [];
+  const codes = [], gifts = [];
   try {
-    codes = ((await DB.prepare('SELECT code FROM activation_codes WHERE uid = ? AND redeemed_mid IS NULL AND revoked = 0 ORDER BY created_at LIMIT 20').bind(String(uid)).all()).results || []).map((r) => r.code);
+    const rs = (await DB.prepare('SELECT code, order_id FROM activation_codes WHERE uid = ? AND redeemed_mid IS NULL AND revoked = 0 ORDER BY created_at LIMIT 20').bind(String(uid)).all()).results || [];
+    for (const r of rs) ((await giftOf(r.order_id)) ? gifts : codes).push(r.code);
   } catch (e) {}
-  return { ok: true, licenses: lic, codes, genna: gennaView(await gennaRow(uid)) };
+  return { ok: true, licenses: lic, codes, gifts, genna: gennaView(await gennaRow(uid)) };
 }
 // The questions, for the app (the same answers the chat shows).
 async function appFaq() {
@@ -9553,7 +9594,7 @@ export default {
       }
       if (url.pathname === '/api/app/quote') {
         if (await rlHit('rl:appquote:' + user.id, 20, 60)) return json({ ok: false, error: 'throttled' }, 429);
-        return json(await appQuote(user, String((body && body.plan) || ''), !!(body && body.gift)));
+        return json(await appQuote(user, String((body && body.plan) || ''), !!(body && body.gift), !!(body && body.other)));
       }
       if (url.pathname === '/api/app/pay') {
         if (await rlHit('rl:apppay:' + user.id, 5, 600)) return json({ ok: false, error: 'throttled' }, 429);
@@ -10067,14 +10108,18 @@ export default {
         if (c && !c.revoked) return json({ ok: true, key: c.key });
         return json({ ok: false, reason: c ? 'revoked' : 'not_found' });
       }
-      const have = await DB.prepare('SELECT revoked FROM customers WHERE machine_id=?').bind(mid).first();
-      if (have && !have.revoked) return json({ ok: false, reason: 'already_licensed' });
+      const have = await DB.prepare('SELECT revoked, expiry FROM customers WHERE machine_id=?').bind(mid).first();
+      // 2026-12-23: a computer whose license is timed (ended or ending) takes
+      // the code as a RENEWAL: the paid days are added on top. Before, a
+      // customer who renewed from the phone was told "already has a license".
+      const extend = !!(have && !have.revoked && have.expiry && have.expiry !== '00000000');
+      if (have && !have.revoked && !extend) return json({ ok: false, reason: 'already_licensed' });
       const gift = await giftOf(ac.order_id);
       let acExpiry = ac.expiry || '00000000';
-      if (gift) {
+      if (gift || extend) {
         const go = await DB.prepare('SELECT plan FROM orders WHERE id=?').bind(ac.order_id).first();
         const gp = go && go.plan;
-        acExpiry = gp === 'forever' ? '00000000' : planExpiry(PLANS[gp] ? PLANS[gp].days : MAIN_DAYS, null);
+        acExpiry = gp === 'forever' ? '00000000' : planExpiry(PLANS[gp] ? PLANS[gp].days : MAIN_DAYS, extend ? have.expiry : null);
       }
       const key = await keyFor(mid, acExpiry);
       // Claim the code first (race-safe: two panels typing it at once).
@@ -10085,9 +10130,11 @@ export default {
       const ord = await DB.prepare('SELECT username FROM orders WHERE id=?').bind(ac.order_id).first();
       await DB.prepare(`INSERT INTO customers (machine_id, name, expiry, key, status, uid)
         VALUES (?,?,?,?, 'sold', ?) ON CONFLICT(machine_id) DO UPDATE SET
-          key=excluded.key, name=excluded.name, expiry=excluded.expiry, status='sold', uid=excluded.uid, revoked=0`)
+          key=excluded.key, name=excluded.name, expiry=excluded.expiry, status='sold',
+          uid=CASE WHEN excluded.uid = '' THEN customers.uid ELSE excluded.uid END, revoked=0`)
         .bind(mid, gift ? '🎁 gift from @' + ((ord && ord.username) || 'buyer') : '@' + ((ord && ord.username) || 'buyer'), acExpiry, key, gift ? '' : (ac.uid || '')).run();
-      if (gift) await DB.prepare('UPDATE activation_codes SET expiry=? WHERE code=?').bind(acExpiry, code).run();
+      if (gift || extend) await DB.prepare('UPDATE activation_codes SET expiry=? WHERE code=?').bind(acExpiry, code).run();
+      if (extend) { try { await DB.prepare('UPDATE customers SET renew_nudged=NULL WHERE machine_id=?').bind(mid).run(); } catch (e) {} }
       // From now on this is an ordinary sale of this computer: orders, the
       // sales ledger and referral rewards carry the real Machine ID.
       const ph = 'code-' + code.replace('-', '').toLowerCase();
