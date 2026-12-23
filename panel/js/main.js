@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.76';
+const APP_VERSION = '1.95.77';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -10625,7 +10625,10 @@ async function lcEnsureCanvas(stage, fr) {
   const ratio = fr.height / fr.width;
   stage.style.aspectRatio = fr.width + ' / ' + fr.height;
   const page = $('review') && $('review').classList.contains('customizing');
-  const maxH = page ? Math.max(150, Math.min(360, Math.round((window.innerHeight || 800) * 0.36))) : 220;   // 1.94.54: a third of the panel
+  // 1.94.54: a third of the panel; 1.95.77: under 680 px high 30 % (a 560 px panel:
+  // 168 px, was 202) so the settings under the pinned preview have room
+  const winH = window.innerHeight || 800;
+  const maxH = page ? Math.max(140, Math.min(360, Math.round(winH * (winH <= 680 ? 0.30 : 0.36)))) : 220;
   stage.style.maxHeight = maxH + 'px';
   stage.style.maxWidth = ratio > 1 ? Math.round(maxH / ratio) + 'px' : '';
 }
@@ -11940,7 +11943,9 @@ async function placeReview() {
             (st.replaced ? ' — replaced the earlier styled captions' : '') + ': ' + st.file);
         }
         if (!LICENSED) log('Free version: a small "Amharic Captions Pro" tag is in the corner — a license removes it.');
-        setSuccess('✓ Styled captions on timeline');
+        // 1.95.77 (Premiere audit: after Place nothing said what comes next) the
+        // pill names the next step: a caption clicked on the timeline opens its card
+        setSuccess(IS_AE ? '✓ Styled captions on timeline' : '✓ Placed — click a caption on the timeline to edit');
         selCapPollStart();                                       // 1.95.59 ✎ shows when a caption is selected
         track('placed');
         saveHistory(dest);
