@@ -5237,6 +5237,43 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
   ok('in-app: questions and downloads in the app data; checkout with bank accounts; the screenshot uploads from the app and books the same order (admin card, chat copy); a new picture replaces the proof; status and the code after approval; My key; gifts; nochat fallback; download sends the file while the app stays open');
 }
 
+{
+  // 🔗 A gift key has no Telegram account: its holder adds it in the app, and My key shows it.
+  const { env } = fresh();
+  const sign = (user) => {
+    const p = new URLSearchParams({ auth_date: String(Math.floor(Date.now() / 1000) - 10), query_id: 'AAE1', user: JSON.stringify(user) });
+    const dcs = [...p.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}=${v}`).join('\n');
+    const secret = createHmac('sha256', 'WebAppData').update(TG).digest();
+    p.set('hash', createHmac('sha256', secret).update(dcs).digest('hex'));
+    return p.toString();
+  };
+  const call = async (path, body) => { const r = await api(env, path, { method: 'POST', body, headers: { 'CF-Connecting-IP': '203.0.113.141' } }); return { status: r.status, ...(await r.json()) }; };
+  const F = 880000501, X = 880000502;
+  const MID = 'c0ffee12ab34cd56', EXP = '20271231', KEY = keyFor(MID, EXP);
+  await env.DB.prepare("INSERT INTO customers (machine_id, name, expiry, key, status, uid) VALUES (?, '🎁 gift', ?, ?, 'gift', '')").bind(MID, EXP, KEY).run();
+  let j = await call('/api/app/me', { initData: sign({ id: F, first_name: 'Dawit' }) });
+  assert.equal(j.me.licenses.length, 0, 'a gift key is not linked to anyone yet');
+  assert.equal((await call('/api/app/claim', { initData: sign({ id: F, first_name: 'Dawit' }), key: 'hello' })).error, 'format', 'not a key');
+  assert.equal((await call('/api/app/claim', { initData: sign({ id: F, first_name: 'Dawit' }), key: KEY.slice(0, -1) + (KEY.endsWith('0') ? '1' : '0') })).error, 'unknown', 'a wrong key is not found');
+  const pasted = ' ' + KEY.toLowerCase().replace(/-/g, ' ') + ' ';   // pasted any which way
+  assert.ok((await call('/api/app/claim', { initData: sign({ id: F, first_name: 'Dawit' }), key: pasted })).ok, 'the key links');
+  assert.equal(row(env, 'SELECT uid FROM customers WHERE machine_id=?', MID).uid, String(F), 'linked to this account');
+  j = await call('/api/app/me', { initData: sign({ id: F, first_name: 'Dawit' }) });
+  assert.ok(j.me.licenses.length === 1 && j.me.licenses[0].active && j.me.licenses[0].until, 'home shows the license');
+  const k = await call('/api/app/keys', { initData: sign({ id: F, first_name: 'Dawit' }) });
+  assert.ok(k.licenses.length === 1 && k.licenses[0].key === KEY, 'My key shows it');
+  assert.equal((await call('/api/app/claim', { initData: sign({ id: X, first_name: 'X' }), key: KEY })).error, 'taken', 'someone else cannot take it over');
+  assert.equal(row(env, 'SELECT uid FROM customers WHERE machine_id=?', MID).uid, String(F), 'still the first holder');
+  assert.equal((await call('/api/app/claim', { initData: '', key: KEY })).status, 401, 'needs the Telegram login');
+  // the Genna gift a person opened shows as their license
+  const G = 880000503, GM = 'abcdef0123456789', GE = '20270115';
+  await env.DB.prepare("INSERT INTO customers (machine_id, name, expiry, key, status, uid) VALUES (?, 'genna', ?, ?, 'genna', '')").bind(GM, GE, keyFor(GM, GE)).run();
+  await env.DB.prepare("INSERT INTO genna_boxes (uid, days, code, created_at, redeemed_mid) VALUES (?, 7, 'GN7-TEST', 0, ?)").bind(String(G), GM).run();
+  j = await call('/api/app/me', { initData: sign({ id: G, first_name: 'G' }) });
+  assert.ok(j.me.licenses.length === 1 && j.me.licenses[0].until, 'the Genna license shows');
+  ok('app: a gift key links to its holder with "Add my key" (any paste format; wrong / taken keys refused); the opened Genna gift shows as a license');
+}
+
 // Across EVERY scenario: nothing may be silently refused by Telegram (a refused
 // call is a screen the user never sees). Only the recovered photo→file case.
 {
