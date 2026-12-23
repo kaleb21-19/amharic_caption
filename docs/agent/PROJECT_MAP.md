@@ -99,7 +99,7 @@ the same PR that moves or renames the code. Keep this file under ~120 lines.
 - `tools/telegram-worker/wrangler.toml` :: `AMH_PRICE_ETB` — Forever price
 
 ## Build, CI, release
-- `.github/workflows/build.yml` :: `test_host_pick.js` — all tests, builds, mac-smoke, publish (on main)
+- `.github/workflows/build.yml` :: `test_host_pick.js` — all tests, builds, mac-smoke, publish on main: Windows first (publish-ready), the Mac files added to the same release when the Mac builds pass (publish-mac)
 - `tools/build_win.ps1` :: `metrics.json` — Windows zip (copies fonts, amh_styles.py)
 - `tools/build.sh` :: `metrics.json` — Mac zips
 - `tools/check_versions.sh` :: — the 5 version places agree

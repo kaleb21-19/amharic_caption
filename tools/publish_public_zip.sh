@@ -8,6 +8,10 @@
 # Usage: bash tools/publish_public_zip.sh <path-to-zip>
 # Env:   GH_TOKEN, GITHUB_REPOSITORY, GITHUB_SHA; RELEASE_TAG is optional but
 #        must match the manifest version when supplied.
+#        AMH_ADD_TO_PUBLISHED=1 (2026-12-23 Windows first, the publish-mac job
+#        only): add a Mac file to the release already PUBLISHED from this same
+#        commit with the Windows files. Mac files only, never a new release,
+#        never an overwrite (an existing file is verified, as always).
 set -euo pipefail
 
 fail() {
@@ -31,6 +35,13 @@ if [ -n "${RELEASE_TAG:-}" ] && [ "$RELEASE_TAG" != "$TAG" ]; then
   exit 1
 fi
 BASE="$(basename "$ZIP")"
+ADD_LATE="${AMH_ADD_TO_PUBLISHED:-0}"
+if [ "$ADD_LATE" = "1" ]; then
+  case "$BASE" in
+    amharic-captions-mac-*.zip|amharic-captions-update-mac-*.zip) ;;
+    *) fail "AMH_ADD_TO_PUBLISHED is for the Mac files only, not $BASE" ;;
+  esac
+fi
 CASE_SUM_NAME="${BASE}.sha256"
 CASE_SUM_PATH="${ZIP}.sha256"
 
@@ -79,6 +90,9 @@ test -n "$LOCAL_HASH" || { echo "could not calculate SHA-256" >&2; exit 1; }
 # This must run before `gh release create`: GitHub ignores target_commitish
 # once the tag exists, which is what we want, since we just pinned it.
 TAG_SHA="$(lookup_tag_sha)"
+if [ "$ADD_LATE" = "1" ] && [ -z "$TAG_SHA" ]; then
+  fail "release tag $TAG does not exist; the Mac files are only added to a published release"
+fi
 if [ -n "$TAG_SHA" ] && [ "$TAG_SHA" != "$GITHUB_SHA" ]; then
   fail "release tag $TAG already points at $TAG_SHA, expected $GITHUB_SHA; a released version must map to exactly one tested commit -- bump ExtensionBundleVersion in panel/CSXS/manifest.xml"
 fi
@@ -105,7 +119,12 @@ test "$TAG_SHA" = "$GITHUB_SHA" || fail "release tag $TAG points at $TAG_SHA, ex
 # unavailability/ eventual-consistency window. Do not let a transient release
 # API failure abort an otherwise fully verified build.
 release_ready=0
+if [ "$ADD_LATE" = "1" ]; then
+  gh release view "$TAG" --repo "$PUB" >/dev/null 2>&1 || fail "release $TAG not found; the Mac files are only added to a published release"
+  release_ready=1
+fi
 for _attempt in 1 2 3 4 5 6 7 8 9 10; do
+  [ "$release_ready" = "1" ] && break
   if gh release view "$TAG" --repo "$PUB" >/dev/null 2>&1; then
     release_ready=1
     break
@@ -123,7 +142,11 @@ done
 test "$release_ready" = "1" || fail "could not create or find draft release $TAG after retries"
 
 DRAFT="$(gh release view "$TAG" --repo "$PUB" --json isDraft --jq '.isDraft')"
-test "$DRAFT" = "true" || fail "release $TAG is not a draft (isDraft=$DRAFT)"
+if [ "$ADD_LATE" = "1" ]; then
+  test "$DRAFT" = "false" || fail "release $TAG is still a draft; publish-ready publishes it first (isDraft=$DRAFT)"
+else
+  test "$DRAFT" = "true" || fail "release $TAG is not a draft (isDraft=$DRAFT)"
+fi
 
 assets="$(gh release view "$TAG" --repo "$PUB" --json assets --jq '.assets[].name')"
 if echo "$assets" | grep -Fxq "$BASE"; then
@@ -172,4 +195,8 @@ for required in "$BASE" "$CASE_SUM_NAME"; do
   }
 done
 
-echo "staged $BASE -> $PUB $TAG (draft; not public)"
+if [ "$ADD_LATE" = "1" ]; then
+  echo "added $BASE -> $PUB $TAG (public release of $GITHUB_SHA)"
+else
+  echo "staged $BASE -> $PUB $TAG (draft; not public)"
+fi

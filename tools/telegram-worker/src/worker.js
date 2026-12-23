@@ -225,7 +225,7 @@ function dlSource(pathname) {
   if (m) return DL_MODEL_FILES.has(m[1]) ? { url: DL_MODEL_ORIGIN + m[1], name: m[1] } : null;
   m = /^\/dl\/(?:(v\d{1,4}\.\d{1,4}\.\d{1,4})\/)?([A-Za-z0-9_.-]{1,80})$/.exec(pathname);
   if (m && DL_RELEASE_RE.test(m[2])) {
-    return { url: DL_RELEASE_ORIGIN + (m[1] ? 'download/' + m[1] + '/' : 'latest/download/') + m[2], name: m[2] };
+    return { url: DL_RELEASE_ORIGIN + (m[1] ? 'download/' + m[1] + '/' : 'latest/download/') + m[2], name: m[2], latest: !m[1] };
   }
   return null;
 }
@@ -280,7 +280,7 @@ async function saveTgDlFile(chatId, uid, doc) {
   if (!m) return false;
   const t = m[1].toLowerCase();
   let ver = '';
-  try { const lr = await latestRelease(); ver = (lr && lr.version) || ''; } catch (e) {}
+  try { const lr = await latestRelease(); ver = (lr && (/^mac-/.test(t) && lr.mac ? lr.mac.version : lr.version)) || ''; } catch (e) {}   // Windows first: a Mac file is the Mac version
   const v = { file_id: doc.file_id, name: doc.file_name, size: doc.file_size || 0, lite: !!m[2], at: new Date().toISOString().slice(0, 10), version: ver };
   await setSetting(tgDlKey(t), JSON.stringify(v));
   await audit(uid, 'tg_download_file', t + ' ' + v.name);
@@ -306,14 +306,19 @@ async function remindTgDownload() {
     const lr = await latestRelease();
     const latest = lr && lr.version;
     if (!latest) return;
+    // Windows first: while the newest release has no Mac files, a Mac file is
+    // only "old" against the newest release that has them
+    const macV = (lr.mac && lr.mac.version) || latest;
+    const want = (t) => (/^mac-/.test(t) ? macV : latest);
+    const key = macV === latest ? latest : latest + '/' + macV;
     const s = await getSettings();
-    if (s.tg_dl_reminded === latest) return;
+    if (s.tg_dl_reminded === key) return;
     const vnum = (x) => String(x || '0').split('.').map((n) => Number(n) || 0);
     const older = (a, b) => { const x = vnum(a), y = vnum(b); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
-    const stale = ts.filter((t) => !files[t].version || older(files[t].version, latest));
+    const stale = ts.filter((t) => !files[t].version || older(files[t].version, want(t)));
     if (!stale.length) return;
-    await setSetting('tg_dl_reminded', latest);
-    const lines = stale.map((t) => `• ${esc(TG_DL_TARGETS.find((x) => x[0] === t)[1])}: ${files[t].version ? 'v' + esc(files[t].version) : 'uploaded ' + esc(files[t].at || '?')} → send <code>amharic-captions-${t}.zip</code> of v${esc(latest)}`);
+    await setSetting('tg_dl_reminded', key);
+    const lines = stale.map((t) => `• ${esc(TG_DL_TARGETS.find((x) => x[0] === t)[1])}: ${files[t].version ? 'v' + esc(files[t].version) : 'uploaded ' + esc(files[t].at || '?')} → send <code>amharic-captions-${t}.zip</code> of v${esc(want(t))}`);
     for (const adm of adminUids()) {
       await sendText(adm,
         `📥 <b>The Telegram download is older than v${esc(latest)}</b>\n\n` + lines.join('\n') +
@@ -8620,6 +8625,53 @@ async function releaseFromPage() {
   }
   return { tag_name: tag, assets };
 }
+// 2026-12-23 Windows first: GitHub's Apple Silicon Macs did not start for a
+// day and every release waited on them. A release can now be published with
+// the Windows files first and the Mac files added to it later. Until they are
+// there, a Mac is answered with the newest version that HAS its files (kept in
+// 'latest:mac', no expiry): its update package, its download links - never a
+// "new version" it cannot install. Windows always gets the newest.
+const MAC_TARGETS = ['mac-arm64', 'mac-x64'];
+const hasMacFiles = (update) => !!update && MAC_TARGETS.every((t) => update[t] && typeof update[t] === 'object');
+const verNum = (v) => String(v || '').split('.').map(Number);
+function verNewer(a, b) {
+  const x = verNum(a), y = verNum(b);
+  for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); }
+  return false;
+}
+async function withMacFallback(out) {
+  const pick = (o) => ({ version: o.version, update: Object.fromEntries(MAC_TARGETS.map((t) => [t, o.update[t]])) });
+  if (hasMacFiles(out.update)) {
+    await kvPut('latest:mac', JSON.stringify(pick(out)));
+    delete out.mac;
+    return out;
+  }
+  let mac = null;
+  try { mac = JSON.parse((await kvGet('latest:mac')) || 'null'); } catch (e) {}
+  if (!mac) {                       // the first answer after this change: the last good one may have them
+    try {
+      const last = JSON.parse((await kvGet('latest:last')) || 'null');
+      if (last && hasMacFiles(last.update)) { mac = pick(last); await kvPut('latest:mac', JSON.stringify(mac)); }
+    } catch (e) {}
+  }
+  if (mac && hasMacFiles(mac.update) && /^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(String(mac.version)) && verNewer(out.version, mac.version)) out.mac = mac;
+  else delete out.mac;
+  return out;
+}
+// What one computer is told: a Mac (its panel says so in the User-Agent) gets
+// the Mac version while the newest release has no Mac files yet.
+function isMacClient(request) {
+  return /Macintosh|Mac OS X/i.test(String(request.headers.get('User-Agent') || ''));
+}
+function latestFor(out, request) {
+  if (!out) return out;
+  const r = { version: out.version, url: out.url };
+  if (out.mac && isMacClient(request)) {
+    r.version = out.mac.version;
+    r.update = out.mac.update;
+  } else if (out.update) r.update = out.update;
+  return r;
+}
 async function latestRelease() {
   const cached = await kvGet('latest:release');
   if (cached) { try { return JSON.parse(cached); } catch (e) {} }
@@ -8649,6 +8701,7 @@ async function latestRelease() {
       log('warn', 'latest_release_fetch_failed', { err: String((e && e.message) || e) });
     }
   }
+  if (out) out = await withMacFallback(out);
   if (out) {
     await kvPut('latest:release', JSON.stringify(out), 3600);
     await kvPut('latest:last', JSON.stringify(out));
@@ -8855,8 +8908,14 @@ export default {
     }
     // GET/HEAD /dl/<file> — fast downloads through Cloudflare (1.80.1)
     if ((request.method === 'GET' || request.method === 'HEAD') && url.pathname.startsWith('/dl/')) {
-      const src = dlSource(url.pathname);
+      let src = dlSource(url.pathname);
       if (!src) return new Response('not found', { status: 404 });
+      // Windows first: a Mac file of the newest release that has none yet
+      // comes from the newest release that has it
+      if (src.latest && /-mac-(?:arm64|x64)/.test(src.name)) {
+        const lr = await latestRelease();
+        if (lr && lr.mac && lr.mac.version) src = dlSource('/dl/v' + lr.mac.version + '/' + src.name) || src;
+      }
       // a download resumes with many Range requests; this only stops a flood
       if (await rlHit('rl:ip:' + clientIp() + ':dl', 900, 3600)) return new Response('too many requests', { status: 429 });
       return serveDownload(request, src);
@@ -8959,7 +9018,7 @@ export default {
     // panel's and SRT maker's "update available" notice. Answered from KV, so
     // GitHub is asked at most about once an hour for ALL customers together.
     if (request.method === 'GET' && url.pathname === '/api/latest') {
-      const out = await latestRelease();
+      const out = latestFor(await latestRelease(), request);
       return out ? json(out) : json({ error: 'unavailable' }, 503);
     }
 

@@ -651,66 +651,85 @@ jobs:
         if: always()
         run: cat "${TMPDIR:-/tmp}/amharic-captions-app.log" 2>/dev/null || echo "(no app log)"
 
-  # ---- 3. publish gate -------------------------------------------------------
-  # Build jobs only upload short-lived Actions artifacts. Only this protected
-  # main-branch job has release write permission, and it runs after every gate.
+  # ---- 3. publish gates ------------------------------------------------------
+  # Build jobs only upload short-lived Actions artifacts. Only these protected
+  # main-branch jobs have release write permission.
+  #
+  # 2026-12-23 Windows first: GitHub's Apple Silicon Macs did not start for a
+  # whole day, and every release (Windows included) waited on them. Now:
+  #   publish-ready  - Windows + every gate (tests, accuracy, website, version):
+  #                    the release is published with the Windows files.
+  #   publish-mac    - when the Mac builds and the Mac smoke test pass (in the
+  #                    same run, or after "Re-run failed jobs"): the Mac files
+  #                    are added to that same release, bound to the same commit.
+  # Until the Mac files are there the bot (tools/telegram-worker, "Windows
+  # first") gives a Mac the newest version that has them: its update, its
+  # download buttons - never a version it cannot install.
   publish-ready:
-    needs: [build-ar, build-win, build-x64, check-version, test, website, accuracy-gate, mac-smoke]
+    needs: [build-win, check-version, test, website, accuracy-gate]
     runs-on: ubuntu-latest
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.ref_protected == true && needs.build-ar.result == 'success' && needs.build-win.result == 'success' && needs.build-x64.result == 'success' && needs.check-version.result == 'success' && needs.test.result == 'success' && needs.website.result == 'success' && needs.accuracy-gate.result == 'success' && needs.mac-smoke.result == 'success' }}
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.ref_protected == true && needs.build-win.result == 'success' && needs.check-version.result == 'success' && needs.test.result == 'success' && needs.website.result == 'success' && needs.accuracy-gate.result == 'success' }}
     permissions:
       contents: write
+    env:
+      WIN_ZIPS: amharic-captions-win-x64.zip amharic-captions-win-x64-lite.zip amharic-captions-update-win-x64.zip
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
 
-      - name: Download gated package artifacts
-        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
-        with:
-          pattern: package-*
-          path: release-assets
-          merge-multiple: true
-
-      - name: Generate and verify package checksums
-        run: |
-          set -euo pipefail
-          for z in amharic-captions-win-x64.zip \
-                   amharic-captions-win-x64-lite.zip \
-                   amharic-captions-mac-arm64.zip \
-                   amharic-captions-mac-arm64-lite.zip \
-                   amharic-captions-mac-x64.zip \
-                   amharic-captions-mac-x64-lite.zip \
-                   amharic-captions-update-win-x64.zip \
-                   amharic-captions-update-mac-arm64.zip \
-                   amharic-captions-update-mac-x64.zip; do
-            test -f "release-assets/$z"
-            (cd release-assets && sha256sum "$z" > "$z.sha256" && sha256sum -c "$z.sha256")
-          done
-
-      - name: Stage verified packages in a commit-bound draft
+      - name: Already published from this commit?
+        id: state
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           VER="$(grep -o 'ExtensionBundleVersion="[^"]*"' panel/CSXS/manifest.xml | head -1 | sed 's/[^"]*"//;s/"//')"
           TAG="v${VER}"
+          DRAFT="$(gh release view "$TAG" --repo "${{ github.repository }}" --json isDraft --jq '.isDraft' 2>/dev/null || true)"
+          if [ "$DRAFT" = "false" ]; then
+            # a re-run after the release went public (e.g. to add the Mac files):
+            # the Windows files are already out; only the commit is checked
+            TAG_SHA="$(gh api "repos/${{ github.repository }}/commits/$TAG" --jq .sha)"
+            test "$TAG_SHA" = "$GITHUB_SHA" || { echo "release $TAG is public from $TAG_SHA, not $GITHUB_SHA - bump the version" >&2; exit 1; }
+            echo "done=1" >> "$GITHUB_OUTPUT"
+            echo "$TAG is already public from this commit - nothing to do"
+          else
+            echo "done=0" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download the Windows package
+        if: steps.state.outputs.done != '1'
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: package-win-x64
+          path: release-assets
+
+      - name: Generate and verify package checksums
+        if: steps.state.outputs.done != '1'
+        run: |
+          set -euo pipefail
+          for z in $WIN_ZIPS; do
+            test -f "release-assets/$z"
+            (cd release-assets && sha256sum "$z" > "$z.sha256" && sha256sum -c "$z.sha256")
+          done
+
+      - name: Stage verified packages in a commit-bound draft
+        if: steps.state.outputs.done != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VER="$(grep -o 'ExtensionBundleVersion="[^"]*"' panel/CSXS/manifest.xml | head -1 | sed 's/[^"]*"//;s/"//')"
           export GITHUB_REPOSITORY="${{ github.repository }}"
           export GITHUB_SHA="${GITHUB_SHA}"
-          export RELEASE_TAG="$TAG"
-          for z in amharic-captions-win-x64.zip \
-                   amharic-captions-win-x64-lite.zip \
-                   amharic-captions-mac-arm64.zip \
-                   amharic-captions-mac-arm64-lite.zip \
-                   amharic-captions-mac-x64.zip \
-                   amharic-captions-mac-x64-lite.zip \
-                   amharic-captions-update-win-x64.zip \
-                   amharic-captions-update-mac-arm64.zip \
-                   amharic-captions-update-mac-x64.zip; do
+          export RELEASE_TAG="v${VER}"
+          for z in $WIN_ZIPS; do
             bash tools/publish_public_zip.sh "release-assets/$z"
           done
 
       - name: Verify draft provenance and exact asset set
+        if: steps.state.outputs.done != '1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -722,37 +741,11 @@ jobs:
           TAG_SHA="$(gh api "repos/${{ github.repository }}/commits/$TAG" --jq .sha)"
           test "$TAG_SHA" = "$GITHUB_SHA" || { echo "release tag $TAG points at $TAG_SHA, expected $GITHUB_SHA" >&2; exit 1; }
           ASSETS="$(gh release view "$TAG" --repo "${{ github.repository }}" --json assets --jq '.assets[].name' | sort)"
-          EXPECTED="$(printf '%s\n' \
-            amharic-captions-win-x64.zip \
-            amharic-captions-win-x64.zip.sha256 \
-            amharic-captions-win-x64-lite.zip \
-            amharic-captions-win-x64-lite.zip.sha256 \
-            amharic-captions-mac-arm64.zip \
-            amharic-captions-mac-arm64.zip.sha256 \
-            amharic-captions-mac-arm64-lite.zip \
-            amharic-captions-mac-arm64-lite.zip.sha256 \
-            amharic-captions-mac-x64.zip \
-            amharic-captions-mac-x64.zip.sha256 \
-            amharic-captions-mac-x64-lite.zip \
-            amharic-captions-mac-x64-lite.zip.sha256 \
-            amharic-captions-update-win-x64.zip \
-            amharic-captions-update-win-x64.zip.sha256 \
-            amharic-captions-update-mac-arm64.zip \
-            amharic-captions-update-mac-arm64.zip.sha256 \
-            amharic-captions-update-mac-x64.zip \
-            amharic-captions-update-mac-x64.zip.sha256 | sort)"
+          EXPECTED="$(for z in $WIN_ZIPS; do printf '%s\n%s.sha256\n' "$z" "$z"; done | sort)"
           diff -u <(printf '%s\n' "$EXPECTED") <(printf '%s\n' "$ASSETS")
           SUMDIR="$(mktemp -d)"
           trap 'rm -rf "$SUMDIR"' EXIT
-          for z in amharic-captions-win-x64.zip \
-                   amharic-captions-win-x64-lite.zip \
-                   amharic-captions-mac-arm64.zip \
-                   amharic-captions-mac-arm64-lite.zip \
-                   amharic-captions-mac-x64.zip \
-                   amharic-captions-mac-x64-lite.zip \
-                   amharic-captions-update-win-x64.zip \
-                   amharic-captions-update-mac-arm64.zip \
-                   amharic-captions-update-mac-x64.zip; do
+          for z in $WIN_ZIPS; do
             gh release download "$TAG" --repo "${{ github.repository }}" --pattern "$z.sha256" --dir "$SUMDIR" >/dev/null
             RECORDED="$(awk 'length($1) == 64 && $1 ~ /^[0-9a-f]+$/ { print $1; exit }' "$SUMDIR/$z.sha256")"
             test -n "$RECORDED"
@@ -762,6 +755,7 @@ jobs:
           done
 
       - name: Publish the verified draft
+        if: steps.state.outputs.done != '1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -773,23 +767,16 @@ jobs:
             HIGHEST="$(printf '%s\n%s\n' "${LATEST#v}" "$VER" | sort -V | tail -1)"
             test "$HIGHEST" = "$VER" || { echo "refusing to make $TAG latest over $LATEST" >&2; exit 1; }
           fi
-          gh release edit "$TAG" --repo "${{ github.repository }}" --draft=false --latest
+          gh release edit "$TAG" --repo "${{ github.repository }}" --draft=false --latest \
+            --title "Amharic Captions v${VER}" \
+            --notes "Amharic Captions v${VER}, commit ${GITHUB_SHA}. Windows files first; the Mac files are added to this release when the Mac builds pass (until then Macs are offered the previous version)."
 
       - name: Verify public download URLs
-        env:
-          GH_TOKEN: ${{ github.token }}
+        if: steps.state.outputs.done != '1'
         run: |
           set -euo pipefail
           failed=0
-          for z in amharic-captions-win-x64.zip \
-                   amharic-captions-win-x64-lite.zip \
-                   amharic-captions-mac-arm64.zip \
-                   amharic-captions-mac-arm64-lite.zip \
-                   amharic-captions-mac-x64.zip \
-                   amharic-captions-mac-x64-lite.zip \
-                   amharic-captions-update-win-x64.zip \
-                   amharic-captions-update-mac-arm64.zip \
-                   amharic-captions-update-mac-x64.zip; do
+          for z in $WIN_ZIPS; do
             url="https://github.com/${{ github.repository }}/releases/latest/download/$z"
             code="$(curl -s -o /dev/null -I -L -w '%{http_code}' "$url" || true)"
             echo "  $code  $url"
@@ -799,5 +786,84 @@ jobs:
             echo "Release is public but URL verification failed; manual remediation is required" >&2
             exit 1
           fi
-
           echo "Customers install from https://amharic-caption-pro.vercel.app/install"
+
+  publish-mac:
+    needs: [publish-ready, build-ar, build-x64, mac-smoke]
+    runs-on: ubuntu-latest
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.ref_protected == true && needs.publish-ready.result == 'success' && needs.build-ar.result == 'success' && needs.build-x64.result == 'success' && needs.mac-smoke.result == 'success' }}
+    permissions:
+      contents: write
+    env:
+      MAC_ZIPS: amharic-captions-mac-arm64.zip amharic-captions-mac-arm64-lite.zip amharic-captions-mac-x64.zip amharic-captions-mac-x64-lite.zip amharic-captions-update-mac-arm64.zip amharic-captions-update-mac-x64.zip
+      ALL_ZIPS: amharic-captions-win-x64.zip amharic-captions-win-x64-lite.zip amharic-captions-update-win-x64.zip amharic-captions-mac-arm64.zip amharic-captions-mac-arm64-lite.zip amharic-captions-mac-x64.zip amharic-captions-mac-x64-lite.zip amharic-captions-update-mac-arm64.zip amharic-captions-update-mac-x64.zip
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Download the Mac packages
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          pattern: package-mac-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate and verify package checksums
+        run: |
+          set -euo pipefail
+          for z in $MAC_ZIPS; do
+            test -f "release-assets/$z"
+            (cd release-assets && sha256sum "$z" > "$z.sha256" && sha256sum -c "$z.sha256")
+          done
+
+      - name: Add the Mac files to the public release of this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VER="$(grep -o 'ExtensionBundleVersion="[^"]*"' panel/CSXS/manifest.xml | head -1 | sed 's/[^"]*"//;s/"//')"
+          export GITHUB_REPOSITORY="${{ github.repository }}"
+          export GITHUB_SHA="${GITHUB_SHA}"
+          export RELEASE_TAG="v${VER}"
+          export AMH_ADD_TO_PUBLISHED=1
+          for z in $MAC_ZIPS; do
+            bash tools/publish_public_zip.sh "release-assets/$z"
+          done
+
+      - name: Verify the complete asset set and every digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VER="$(grep -o 'ExtensionBundleVersion="[^"]*"' panel/CSXS/manifest.xml | head -1 | sed 's/[^"]*"//;s/"//')"
+          TAG="v${VER}"
+          TAG_SHA="$(gh api "repos/${{ github.repository }}/commits/$TAG" --jq .sha)"
+          test "$TAG_SHA" = "$GITHUB_SHA" || { echo "release tag $TAG points at $TAG_SHA, expected $GITHUB_SHA" >&2; exit 1; }
+          ASSETS="$(gh release view "$TAG" --repo "${{ github.repository }}" --json assets --jq '.assets[].name' | sort)"
+          EXPECTED="$(for z in $ALL_ZIPS; do printf '%s\n%s.sha256\n' "$z" "$z"; done | sort)"
+          diff -u <(printf '%s\n' "$EXPECTED") <(printf '%s\n' "$ASSETS")
+          SUMDIR="$(mktemp -d)"
+          trap 'rm -rf "$SUMDIR"' EXIT
+          for z in $MAC_ZIPS; do
+            gh release download "$TAG" --repo "${{ github.repository }}" --pattern "$z.sha256" --dir "$SUMDIR" >/dev/null
+            RECORDED="$(awk 'length($1) == 64 && $1 ~ /^[0-9a-f]+$/ { print $1; exit }' "$SUMDIR/$z.sha256")"
+            test -n "$RECORDED"
+            gh release download "$TAG" --repo "${{ github.repository }}" --pattern "$z" --dir "$SUMDIR" >/dev/null
+            ACTUAL="$(sha256sum "$SUMDIR/$z" | awk '{print $1; exit}')"
+            test "$RECORDED" = "$ACTUAL"
+          done
+          gh release edit "$TAG" --repo "${{ github.repository }}" --notes "Amharic Captions v${VER}, commit ${GITHUB_SHA}. Windows and Mac."
+
+      - name: Verify public download URLs
+        run: |
+          set -euo pipefail
+          failed=0
+          VER="$(grep -o 'ExtensionBundleVersion="[^"]*"' panel/CSXS/manifest.xml | head -1 | sed 's/[^"]*"//;s/"//')"
+          for z in $MAC_ZIPS; do
+            url="https://github.com/${{ github.repository }}/releases/download/v${VER}/$z"
+            code="$(curl -s -o /dev/null -I -L -w '%{http_code}' "$url" || true)"
+            echo "  $code  $url"
+            [ "$code" = "200" ] || failed=1
+          done
+          [ "$failed" -eq 0 ] || { echo "Mac files added but URL verification failed; manual remediation is required" >&2; exit 1; }

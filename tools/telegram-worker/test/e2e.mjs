@@ -1393,6 +1393,74 @@ console.log('\n:: scenario 9 — extension API: trial, rate limits, API key togg
   }
   ok('/dl 1.80.1: our release files and the model through Cloudflare, Range resumes, nothing else ever fetched');
 
+  // 2026-12-23 Windows first: a release published before its Mac files - a Mac
+  // is told (and downloads) the newest version that HAS its files; Windows gets the newest
+  {
+    const REL = 'https://github.com/kaleb21-19/amharic_caption/releases/';
+    const SHA = 'cd'.repeat(32);
+    const rel = (v, targets) => {
+      const D = REL + 'download/v' + v + '/';
+      const assets = [];
+      for (const t of targets) {
+        const n = 'amharic-captions-update-' + t + '.zip';
+        assets.push({ name: n, size: 15000000, browser_download_url: D + n }, { name: n + '.sha256', size: 90, browser_download_url: D + n + '.sha256' });
+        GH.files[D + n + '.sha256'] = SHA + '  ' + n + '\n';
+      }
+      return { tag_name: 'v' + v, assets };
+    };
+    const MAC_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/99.0 Safari/537.36 CEP/11';
+    const WIN_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/99.0 Safari/537.36 CEP/11';
+    const envM = fresh();
+    const latest = async (ua, ip) => (await api(envM.env, '/api/latest', { headers: Object.assign({ 'CF-Connecting-IP': ip }, ua ? { 'User-Agent': ua } : {}) })).json();
+    GH.files = {}; GH.status = 200;
+    GH.body = rel('1.95.74', ['win-x64', 'mac-arm64', 'mac-x64']);
+    let j = await latest(MAC_UA, '203.0.113.150');
+    assert.equal(j.version, '1.95.74');
+    assert.deepEqual(Object.keys(j.update).sort(), ['mac-arm64', 'mac-x64', 'win-x64'], 'a complete release: every computer the same');
+    // the next release is published with its Windows files only
+    await envM.kv.delete('latest:release');
+    GH.body = rel('1.95.85', ['win-x64']);
+    j = await latest(WIN_UA, '203.0.113.151');
+    assert.equal(j.version, '1.95.85', 'Windows: the newest at once');
+    assert.deepEqual(Object.keys(j.update), ['win-x64']);
+    assert.ok(!('mac' in j), 'nothing internal is sent');
+    j = await latest(MAC_UA, '203.0.113.152');
+    assert.equal(j.version, '1.95.74', 'a Mac: the newest version it can install');
+    assert.deepEqual(Object.keys(j.update).sort(), ['mac-arm64', 'mac-x64']);
+    assert.equal(j.update['mac-arm64'].url, REL + 'download/v1.95.74/amharic-captions-update-mac-arm64.zip');
+    assert.ok(/^[0-9a-f]{128}$/.test(j.update['mac-arm64'].sig), 'still signed for its own version');
+    j = await latest('', '203.0.113.153');
+    assert.equal(j.version, '1.95.85', 'no User-Agent (the bot, the website): the newest');
+    // the website's Mac download button: the Mac version's file, not a 404
+    GH.files[REL + 'download/v1.95.74/amharic-captions-mac-arm64-lite.zip'] = 'MAC-1.95.74';
+    GH.files[REL + 'latest/download/amharic-captions-win-x64-lite.zip'] = 'WIN-1.95.85';
+    const get = (p) => worker.fetch(new Request('https://w.example' + p, { headers: { 'CF-Connecting-IP': '196.188.80.2' } }), envM.env);
+    let r = await get('/dl/amharic-captions-mac-arm64-lite.zip');
+    assert.equal(r.status, 200, 'the Mac download still works');
+    assert.equal(await r.text(), 'MAC-1.95.74');
+    r = await get('/dl/amharic-captions-win-x64-lite.zip');
+    assert.equal(await r.text(), 'WIN-1.95.85', 'Windows downloads the newest');
+    // the Mac files are added to the same release later: every computer the newest again
+    await envM.kv.delete('latest:release');
+    GH.body = rel('1.95.85', ['win-x64', 'mac-arm64', 'mac-x64']);
+    j = await latest(MAC_UA, '203.0.113.154');
+    assert.equal(j.version, '1.95.85', 'Mac files there: the Mac gets the newest');
+    GH.files[REL + 'latest/download/amharic-captions-mac-arm64-lite.zip'] = 'MAC-1.95.85';
+    r = await get('/dl/amharic-captions-mac-arm64-lite.zip');
+    assert.equal(await r.text(), 'MAC-1.95.85');
+    // a bot that never saw a complete release since this change: the last good answer has the Mac files
+    const envS = fresh();
+    GH.body = rel('1.95.74', ['win-x64', 'mac-arm64', 'mac-x64']);
+    await api(envS.env, '/api/latest', { headers: { 'CF-Connecting-IP': '203.0.113.155' } });
+    await envS.kv.delete('latest:mac');
+    await envS.kv.delete('latest:release');
+    GH.body = rel('1.95.85', ['win-x64']);
+    j = await (await api(envS.env, '/api/latest', { headers: { 'CF-Connecting-IP': '203.0.113.156', 'User-Agent': MAC_UA } })).json();
+    assert.equal(j.version, '1.95.74', 'the Mac version comes from the last good answer');
+    GH.files = {}; GH.body = { tag_name: 'v1.8.0' };
+  }
+  ok('Windows first: a release without its Mac files - Macs get the newest version that has them (updates and downloads), Windows the newest');
+
   // CORS lock: whitelisted origins echoed, anything else gets no allow header
   const envL = fresh({ AMH_ALLOWED_ORIGIN: 'file://,null' });
   let rl = await api(envL.env, '/api/ping', { method: 'POST', body: { v: '1.4.1' }, headers: { 'CF-Connecting-IP': '203.0.113.72', 'X-Api-Key': 'sekrit', Origin: 'file://' } });
