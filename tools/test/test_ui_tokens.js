@@ -258,4 +258,13 @@ t('a short panel keeps more captions in sight (1.95.76)', () => {
   assert.ok(/setAttribute\('aria-label', full\)/.test(main), 'the compact buttons keep their full name for screen readers');
 });
 
+t('after Place the next step is named; thin scrollbars in the panel lists (1.95.77)', () => {
+  const main = fs.readFileSync(path.join(ROOT, 'panel', 'js', 'main.js'), 'utf8');
+  const i18n = fs.readFileSync(path.join(ROOT, 'panel', 'js', 'i18n.js'), 'utf8');
+  const say = '✓ Placed — click a caption on the timeline to edit';
+  assert.ok(main.indexOf("'" + say + "'") >= 0 && i18n.indexOf("'" + say + "':") >= 0, 'the Place pill names the next step, in both languages');
+  assert.ok(say.length <= 52, 'it fits the pill of a 340 px panel');
+  ['.recent-box', '.memory-panel', '.style-strip'].forEach((sel) => assert.ok(css.indexOf(sel + '::-webkit-scrollbar { width: 6px; }') >= 0 || new RegExp(sel.replace('.', '\\.') + '::-webkit-scrollbar,').test(css), sel + ' has the thin scrollbar (the wide one left a 1 px gap in Premiere)'));
+});
+
 console.log('ALL PASS  (' + passed + ' tests)');

@@ -213,6 +213,8 @@ const AM_TEXT = {
   'Choose a styled look to see it on the timeline (Plain is Premiere’s own captions).': 'በታይምላይኑ ላይ ለማየት ስታይል ያለው ይምረጡ (መደበኛው የPremiere የራሱ ካፕሽን ነው)።',
   'Showing it on the timeline…': 'በታይምላይኑ ላይ በማሳየት ላይ…',
   'On the timeline now.': 'አሁን በታይምላይኑ ላይ ነው።',
+  '✓ Styled captions on timeline': '✓ ስታይል ያላቸው ካፕሽኖች በታይምላይኑ ላይ ናቸው',
+  '✓ Placed — click a caption on the timeline to edit': '✓ ተቀምጧል — ለማስተካከል በታይምላይኑ ላይ ካፕሽን ይጫኑ',
   '✓ Place gives every caption this look.': '✓ «በታይምላይን ላይ አስቀምጥ» ለሁሉም ካፕሽኖች ይህን ስታይል ይሰጣል።',
   'Could not show it on the timeline': 'በታይምላይኑ ላይ ማሳየት አልተቻለም',
   'Captions on the timeline — click one and change its font, size and colour in Essential Graphics (Window → Essential Graphics).': 'ካፕሽኖቹ በታይምላይኑ ላይ ናቸው — አንዱን ይጫኑ፣ ፊደሉን፣ መጠኑንና ቀለሙን በEssential Graphics ውስጥ ይቀይሩ (Window → Essential Graphics)።',
