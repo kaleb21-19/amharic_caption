@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.87');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.88');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -1891,6 +1891,7 @@ await t('4f2. 1.94.35 Premiere styling: the star tip once, a labelled Customize,
     // 1.95.81: one row of six clean entrances (the others still work while in use)
     assert.deepStrictEqual(groups.map((g) => g.dataset.group), ['common'], 'one row of animations');
     assert.deepStrictEqual(groups[0].children.map((b) => b.dataset.value), ['auto', 'none', 'fade', 'slide', 'pop', 'fadeup'], 'six clean ones');
+    assert.deepStrictEqual(groups[0].children.map((b) => b.textContent), ['Auto', 'None', 'Fade', 'Slide', 'Pop', 'Fade up'], '1.95.88 (live) words only, no odd symbols');
     groups[0].children.find((b) => b.dataset.value === 'fadeup').fire('click');
     assert.strictEqual(p.evalVm('styleOpts(STYLE).anim'), 'fadeup', 'a chip picks the animation');
     p.evalVm("setStyleOpt('anim', 'bounce'); STYLE_SECTION = 'motion'; renderStyleCustom()");
@@ -3523,6 +3524,7 @@ await t('4i2. styled captions you can edit (1.27.0): one clip per caption, an ed
     assert.strictEqual(p.evalVm('reviewOpen'), true);
     assert.strictEqual(p.evalVm('TL.on && STYLE_CUSTOM_OPEN'), true, 'the look controls are open');
     assert.strictEqual(p.evalVm('reviewCues[TL.i].text'), 'ተቀይሯል', 'on the selected caption');
+    assert.strictEqual(p.evalVm('LC.i'), p.evalVm('TL.i'), '1.95.88 (live) the Customize page shows that caption, not caption 1');
     assert.ok(calls(/amharic_seekPlayhead\(/).length === 1, 'the playhead goes to it');
     const nJobs = p.evalVm('__jobs.length');
     p.evalVm('STYLE = "neon"; schedulePreview();');

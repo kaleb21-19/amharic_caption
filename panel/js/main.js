@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.87';
+const APP_VERSION = '1.95.88';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -39,6 +39,7 @@ if (typeof i18nOnChange === 'function') {
         if (pl && PROGRESS_EN) pl.textContent = L(PROGRESS_EN);
       },
       () => renderStyleStrip(),   // 1.94.4: the NEW tags follow the language
+      () => refreshSourceLine(true),   // 1.95.88: "▶ seq · 1 ክሊፕ" stayed Amharic after አማ -> EN
     ];
     steps.forEach((step) => { try { step(); } catch (e) {} });
   });
@@ -10392,6 +10393,7 @@ async function styleSelectedCaption(rec, t) {
   if (!rec || !rec.placed || (rec.placed.mode !== 'cut' && rec.placed.mode !== 'layer')) return false;
   if (!(await reopenHistory(rec))) return false;
   const i = tlCueIndex(t);
+  LC.i = i;                 // 1.95.88 (live in Premiere): "More looks" opened on caption 1, not the one selected
   Object.assign(TL, { on: true, i, busy: false, again: false, dirty: false, base: Number(rec.startSeconds) || 0, mode: rec.placed.mode,
     prefix: rec.placed.prefix, track: rec.placed.track, orig: { style: rec.placed.style, opts: rec.placed.opts } });
   STYLE_CUSTOM_OPEN = true;
@@ -11704,7 +11706,8 @@ function renderCompactCustom(wrap, opts) {
       const box = el('div', 'cc-chips');
       box.dataset.group = 'common';
       list.forEach(([v, t]) => {
-        const b = el('button', 'cc-opt' + (v === o.anim ? ' active' : ''), L(t));
+        // 1.95.88 (live in Premiere): words only - "☁ Fade up" / "↑ Slide" had odd symbols the others did not
+        const b = el('button', 'cc-opt' + (v === o.anim ? ' active' : ''), String(L(t)).replace(/^[^\p{L}\p{N}]+/u, '').trim() || L(t));
         b.type = 'button';
         b.dataset.value = v;
         b.addEventListener('click', () => setStyleOpt('anim', v));
