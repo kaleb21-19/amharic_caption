@@ -825,7 +825,7 @@ console.log('\n:: scenario 1f — buyer buttons answer, and Back always lands');
   assert.ok(!row(env, 'SELECT * FROM fsm WHERE uid=?', BUYER), 'Back clears the purchase flow');
   const showsMenu = OUTBOUND.some((o) =>
     (o.method === 'editMessageText' || o.method === 'sendMessage')
-    && JSON.stringify(o.body.reply_markup || {}).includes('menu:pay'));
+    && JSON.stringify(o.body.reply_markup || {}).includes('workers.dev/app'));
   assert.ok(showsMenu, 'Back puts the main menu back on screen');
 
   // and if the edit fails (photo message, or unchanged content — safeSend
@@ -837,7 +837,7 @@ console.log('\n:: scenario 1f — buyer buttons answer, and Back always lands');
   await cb(env, { id: Number(BUYER) }, 'proof:cancel', { chatId: Number(BUYER) });
   FAIL_NEXT = 0;
   const fellBack = OUTBOUND.some((o) => o.method === 'sendMessage'
-    && JSON.stringify(o.body.reply_markup || {}).includes('menu:pay'));
+    && JSON.stringify(o.body.reply_markup || {}).includes('workers.dev/app'));
   assert.ok(fellBack, 'a failed edit falls back to sending the menu');
 
   ok('buyer taps are acknowledged; Back always lands on the menu');
@@ -1629,7 +1629,7 @@ console.log('\n:: scenario 12 — broadcast, /setexpiry, reply-keyboard hint');
   await cb(envH.env, { id: Number(BUYER) }, 'proof:cancel', { chatId: Number(BUYER) });
   const shown = OUTBOUND.filter((o) => (o.method === 'sendMessage' || o.method === 'editMessageText'));
   assert.equal(shown.length, 1, 'Back produces exactly one visible message: ' + shown.length);
-  assert.ok(JSON.stringify(shown[0].body.reply_markup || {}).includes('menu:pay'), 'and it is the menu');
+  assert.ok(JSON.stringify(shown[0].body.reply_markup || {}).includes('workers.dev/app'), 'and it is the menu');
 
   // The waiting prompt asks for the SCREENSHOT only — never for a Machine ID —
   // and offers the bank accounts again.
@@ -3015,7 +3015,7 @@ console.log('\n:: scenario 26 — customer bot: questions answered, home screen 
 
   // 1. New customer: the offer, with a Questions button; FAQ list and answers.
   await say('/start');
-  assert.ok(txt().includes('Welcome') && kb().includes('menu:pay') && kb().includes('faq:home'), 'newcomer: offer + Pay + Questions');
+  assert.ok(txt().includes('Welcome') && kb().includes('workers.dev/app') && kb().includes('dl:menu') && (kb().match(/"text"/g) || []).length <= 4, 'newcomer: a short welcome, the app, Try free, a person (no more than 4 buttons)');
   await tap('faq:home');
   for (const k of ['price', 'trial', 'need', 'install', 'when', 'newpc', 'key']) assert.ok(kb().includes('faq:' + k), 'FAQ lists ' + k);
   await tap('faq:need');
@@ -3836,9 +3836,10 @@ console.log('\n:: the "/" command menu and /support');
   await tick();
   let sc = setCmds(n);
   assert.equal(sc.length, 1, 'the bot sets its own command list');
-  assert.deepEqual(sc[0].body.commands.map((c) => c.command), ['start', 'download', 'buy', 'share', 'mykey', 'help', 'support'],
-    'menu, download, pay, share, key, help, support — no invite while referrals are off');
-  assert.ok(OUTBOUND.slice(n).some((x) => x.method === 'setChatMenuButton'), 'Menu button shows the commands');
+  assert.deepEqual(sc[0].body.commands.map((c) => c.command), ['start', 'mykey', 'help'],
+    'a short list: home, key, questions — no invite while referrals are off');
+  const mb = OUTBOUND.slice(n).find((x) => x.method === 'setChatMenuButton');
+  assert.ok(mb && mb.body.menu_button.type === 'web_app' && /workers\.dev\/app$/.test(mb.body.menu_button.web_app.url), 'the Menu button opens the app');
   // 2026-12-23: the first look before START, and the profile line
   const desc = OUTBOUND.slice(n).find((x) => x.method === 'setMyDescription');
   const short = OUTBOUND.slice(n).find((x) => x.method === 'setMyShortDescription');
@@ -3867,7 +3868,7 @@ console.log('\n:: the "/" command menu and /support');
   const reply = OUTBOUND.slice(n).find((x) => x.method === 'sendMessage');
   const kb = JSON.stringify(reply.body.reply_markup);
   assert.ok(reply.body.text.includes('Support') && kb.includes('t.me/+') && kb.includes('t.me/AmharicCaptionPro'), '/support: group + person');
-  ok('"/" menu: the bot keeps its own command list (start, buy, mykey, help, support; invite only with referrals ON); /support offers the group and a person');
+  ok('"/" menu: one menu — the Menu button opens the app; a short command list (start, mykey, help; invite only with referrals ON); /support offers the group and a person');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -4699,7 +4700,7 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
   const kbOf = (x) => JSON.stringify(x.body.reply_markup || {});
   let n = OUTBOUND.length;
   await post(env, msg(U, { id: U, first_name: 'Hana' }, { text: '/start' }));
-  assert.ok(to(n, U).some((x) => kbOf(x).includes('share:start')), 'Share your video in the menu');
+  assert.ok(to(n, U).some((x) => kbOf(x).includes('workers.dev/app')), 'the menu opens the app (Share your video is in it)');
   await cb(env, { id: U }, 'share:start');
   n = OUTBOUND.length;
   const v = msg(U, { id: U, first_name: '<Hana>', username: 'hana_e' }, { video: { file_id: 'BAACvid', duration: 20 } });
@@ -4870,7 +4871,7 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
   const apiJ = async (path, body) => { const r = await api(env, path, { method: 'POST', body, headers: { 'CF-Connecting-IP': '203.0.113.90' } }); return r.json(); };
   OUTBOUND.length = 0;
   await post(env, msg(Number(G), { id: Number(G), username: 'giver', first_name: 'Hanna' }, { text: '/start' }));
-  assert.ok(JSON.stringify(toG().at(-1).body.reply_markup).includes('gift:start'), 'the menu has Give as a gift');
+  assert.ok(JSON.stringify(toG().at(-1).body.reply_markup).includes('workers.dev/app'), 'the menu opens the app (gift is in it)');
   await tap('gift:start');
   assert.ok(/Give it as a gift/.test(toG().at(-1).body.text) && JSON.stringify(toG().at(-1).body.reply_markup).includes('plan:m1'), 'gift screen with the plans');
   await tap('plan:m1');
