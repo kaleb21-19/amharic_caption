@@ -576,12 +576,30 @@ async function refDaysTarget(uid) {
   const act = rows.filter((r) => String(r.expiry) > today).sort((a, b) => (a.expiry < b.expiry ? -1 : 1));
   return act[0] || rows.sort((a, b) => (a.expiry < b.expiry ? 1 : -1))[0];
 }
+// An inviter with no timed license (forever): free days to GIVE instead — a
+// gift code for that many days (owner, 2026-12-24), redeemed like any gift.
+async function refGiveCode(o, days) {
+  const claim = await DB.prepare("UPDATE referral_rewards SET status = 'gift', days = ?, paid_at = datetime('now') WHERE order_id = ? AND status = 'earned'").bind(days, o.id).run();
+  if (!claim || !claim.meta || !claim.meta.changes) return null;
+  for (let i = 0; i < 5; i++) {
+    const code = newActivationCode();
+    try {
+      await DB.prepare("INSERT INTO activation_codes (code, order_id, uid, expiry) VALUES (?, ?, ?, '00000000')").bind(code, -o.id, String(o.referrer_uid)).run();
+      await audit(String(o.referrer_uid), 'ref_gift', `${code} · ${days} days (order #${o.id})`);
+      return { days, code };
+    } catch (e) { if (/UNIQUE/i.test(String(e && e.message)) && i < 4) continue; break; }
+  }
+  await DB.prepare("UPDATE referral_rewards SET status = 'earned', days = NULL, paid_at = NULL WHERE order_id = ?").bind(o.id).run();
+  return null;
+}
 async function refGiveDays(o) {
   if (!o || !o.referrer_uid || isPartnerKey(o.referrer_uid)) return null;
+  // settings referral_reward_kind = 'cash': the old cash rewards for everyone (kept for the owner)
+  if ((await getSettings()).referral_reward_kind === 'cash') return null;
   const days = REF_DAYS[o.plan] || 0;
   if (!days) return null;
   const c = await refDaysTarget(o.referrer_uid);
-  if (!c) return null;
+  if (!c) return isBuyer(o.referrer_uid).then((b) => (b ? refGiveCode(o, days) : null));
   const claim = await DB.prepare("UPDATE referral_rewards SET status = 'days', days = ?, paid_at = datetime('now') WHERE order_id = ? AND status = 'earned'").bind(days, o.id).run();
   if (!claim || !claim.meta || !claim.meta.changes) return null;
   try {
@@ -616,14 +634,14 @@ async function appInvite(user) {
     `SELECT r.friend_name, r.created_at, w.status, w.days, w.amount_etb FROM referrals r
      LEFT JOIN referral_rewards w ON w.friend_uid = r.friend_uid AND w.referrer_uid = r.referrer_uid
      WHERE r.referrer_uid = ? ORDER BY r.created_at DESC LIMIT 30`).bind(uid).all()).results) || [];
-  const friends = rows.map((r) => ({ name: r.friend_name || '', bought: !!r.status, days: r.status === 'days' ? (r.days || 0) : 0, etb: r.status === 'earned' || r.status === 'paid' ? (r.amount_etb || 0) : 0 }));
+  const friends = rows.map((r) => ({ name: r.friend_name || '', bought: !!r.status, days: r.status === 'days' ? (r.days || 0) : 0, gift: r.status === 'gift' ? (r.days || 0) : 0, etb: r.status === 'earned' || r.status === 'paid' ? (r.amount_etb || 0) : 0 }));
   const link = refAppLink(code);
   return {
     link, share: shareUrl(link, t), discount: t.discount,
     days: { y1: REF_DAYS.y1, m3: REF_DAYS.m3, m1: REF_DAYS.m1 },
-    cash: target ? 0 : t.reward,
+    cash: 0, gift: !target,
     friends, bought: friends.filter((f) => f.bought).length,
-    totalDays: friends.reduce((a, f) => a + f.days, 0), totalEtb: friends.reduce((a, f) => a + f.etb, 0),
+    totalDays: friends.reduce((a, f) => a + f.days, 0), totalEtb: friends.reduce((a, f) => a + f.etb, 0), gifts: friends.filter((f) => f.gift).length,
   };
 }
 // A friend opened the app from an invite link: who invited them, the discount.
@@ -1612,16 +1630,16 @@ async function showInvite(uid, chatId, messageId) {
   const link = refLink(await refCodeFor(uid));
   let target = null;
   try { target = await refDaysTarget(uid); } catch (e) { target = null; }
-  if (target) {
+  if (target || (await getSettings()).referral_reward_kind !== 'cash') {
     let dn = 0;
-    try { const d = await DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(days), 0) AS d FROM referral_rewards WHERE referrer_uid = ? AND status = 'days'").bind(String(uid)).first(); dn = d || { n: 0, d: 0 }; } catch (e) { dn = { n: 0, d: 0 }; }
+    try { const d = await DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(days), 0) AS d FROM referral_rewards WHERE referrer_uid = ? AND status IN ('days', 'gift')").bind(String(uid)).first(); dn = d || { n: 0, d: 0 }; } catch (e) { dn = { n: 0, d: 0 }; }
     await show('🎁 <b>ጓደኛ ይጋብዙ · Invite friends</b>\n\n' +
       'ይህን ሊንክ ለጓደኞችዎ ያጋሩ፦\n' + `<code>${refAppLink(await refCodeFor(uid))}</code>\n\n` +
-      `ጓደኛዎ በሊንክዎ ሲገዛ${t.discount > 0 ? ` <b>${money(t.discount)} ብር</b> ይቀንስለታል፤ እርስዎ ደግሞ` : ''} <b>${REF_DAYS.y1} ነጻ ቀን</b> ያገኛሉ።\n` +
-      `<i>When a friend buys with your link${t.discount > 0 ? `, they save ${money(t.discount)} ETB and` : ','} you get ${REF_DAYS.y1} free days.</i>\n\n` +
+      `ጓደኛዎ በሊንክዎ ሲገዛ${t.discount > 0 ? ` <b>${money(t.discount)} ብር</b> ይቀንስለታል፤ እርስዎ ደግሞ` : ''} <b>${target ? REF_DAYS.y1 + ' ነጻ ቀን' : 'ለሌላ ሰው የሚሰጡት ' + REF_DAYS.y1 + ' ቀን ስጦታ'}</b> ያገኛሉ።\n` +
+      `<i>When a friend buys with your link${t.discount > 0 ? `, they save ${money(t.discount)} ETB and` : ','} you get ${target ? REF_DAYS.y1 + ' free days' : 'a ' + REF_DAYS.y1 + '-day gift code to give someone'}.</i>\n\n` +
       `<i>3 ወር ከገዛ ${REF_DAYS.m3} ቀን · 1 ወር ከገዛ ${REF_DAYS.m1} ቀን · if they buy 3 months: ${REF_DAYS.m3} days, 1 month: ${REF_DAYS.m1} days.</i>\n\n` +
       (dn.n ? `📊 <b>${dn.n}</b> ጓደኛ ገዝቷል · <b>${dn.d} ነጻ ቀን</b> አግኝተዋል\n<i>${dn.n} friend${dn.n > 1 ? 's' : ''} bought · you got ${dn.d} free days</i>\n\n` : '') +
-      '✅ ቀኖቹ በራሳቸው ይጨመራሉ · <i>the days are added by themselves.</i>',
+      (target ? '✅ ቀኖቹ በራሳቸው ይጨመራሉ · <i>the days are added by themselves.</i>' : '✅ ኮዱ ክፍያቸው ሲረጋገጥ ይላክልዎታል · <i>the code is sent to you when their payment is approved.</i>'),
       [[{ text: '📱 በአፑ ይክፈቱ · Open in the app', web_app: { url: APP_URL + '#invite' } }],
        [{ text: '📤 ሊንኩን ያጋሩ · Share link', url: shareUrl(refAppLink(await refCodeFor(uid)), t) }],
        back]);
@@ -5253,6 +5271,7 @@ function gennaPostDraft(s) {
 }
 
 async function giftOf(orderId) {
+  if (Number(orderId) < 0) return { from: '', ref: true };   // an invite reward code (order_id = -the friend's order)
   try { const v = await kvGet('gift:ord:' + orderId); return v ? JSON.parse(v) : null; } catch (e) { return null; }
 }
 const giftName = (from) => String((from && (from.first_name || from.username)) || '').replace(/\s+/g, ' ').trim().slice(0, 32);
@@ -6385,8 +6404,8 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
     if (me.invite) {
       var iv = el('button', 'ivc'); iv.type = 'button';
       iv.innerHTML = '<span class="ivi">🎁</span>';
-      var ivt = el('span', 'ivt am'); ivt.appendChild(el('b', null, me.invite.cash ? 'ጓደኛ ይጋብዙ፣ ' + money(me.invite.cash) + ' ብር ያግኙ' : 'ጓደኛ ይጋብዙ፣ ነጻ ቀን ያግኙ'));
-      ivt.appendChild(el('small', null, me.invite.bought ? (me.invite.totalDays ? 'You got ' + me.invite.totalDays + ' free days from ' + me.invite.bought + ' friend' + (me.invite.bought > 1 ? 's' : '') : me.invite.bought + ' friend' + (me.invite.bought > 1 ? 's' : '') + ' bought') : (me.invite.cash ? 'Invite a friend, get ETB ' + money(me.invite.cash) : 'Invite a friend, get ' + me.invite.days.y1 + ' free days')));
+      var ivt = el('span', 'ivt am'); ivt.appendChild(el('b', null, me.invite.gift ? 'ጓደኛ ይጋብዙ፣ ነጻ ወር ለስጦታ ያግኙ' : 'ጓደኛ ይጋብዙ፣ ነጻ ቀን ያግኙ'));
+      ivt.appendChild(el('small', null, me.invite.bought ? (me.invite.totalDays ? 'You got ' + me.invite.totalDays + ' free days from ' + me.invite.bought + ' friend' + (me.invite.bought > 1 ? 's' : '') : me.invite.gifts ? 'You got ' + me.invite.gifts + ' gift code' + (me.invite.gifts > 1 ? 's' : '') + ' · see My key' : me.invite.bought + ' friend' + (me.invite.bought > 1 ? 's' : '') + ' bought') : (me.invite.gift ? 'Invite a friend, get a free month to give' : 'Invite a friend, get ' + me.invite.days.y1 + ' free days')));
       iv.appendChild(ivt); iv.insertAdjacentHTML('beforeend', '<svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg>');
       iv.onclick = function () { invite(me.invite); }; box.appendChild(iv);
     }
@@ -6461,16 +6480,16 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
     buzz();
     var body = sheet('ጓደኛ ይጋብዙ · Invite friends');
     var hero = el('div', 'ivh');
-    hero.appendChild(el('div', 'ivn', v.cash ? money(v.cash) + ' ብር' : v.days.y1 + ' ቀን'));
-    hero.appendChild(el('div', 'ivu am', v.cash ? 'ለእያንዳንዱ ጓደኛ · for every friend who buys' : 'ነጻ፣ ለእያንዳንዱ ጓደኛ · free, for every friend who buys'));
+    hero.appendChild(el('div', 'ivn', v.gift ? '1 ወር' : v.days.y1 + ' ቀን'));
+    hero.appendChild(el('div', 'ivu am', v.gift ? 'ለስጦታ፣ ለእያንዳንዱ ጓደኛ · a free month to give, for every friend who buys' : 'ነጻ፣ ለእያንዳንዱ ጓደኛ · free, for every friend who buys'));
     body.appendChild(hero);
     var how = el('div', 'gst');
     [['1', 'ሊንክዎን ይላኩ · Send your link'],
      ['2', v.discount ? 'ጓደኛዎ ' + money(v.discount) + ' ብር ቀንሶ ይገዛል · They buy and save ETB ' + money(v.discount) : 'ጓደኛዎ በሊንኩ ይገዛል · They buy with it'],
-     ['3', v.cash ? 'ሽልማትዎን እንልካለን · We send your reward' : v.days.y1 + ' ቀን በራሱ ይጨመርልዎታል · You get ' + v.days.y1 + ' days, automatically']]
+     ['3', v.gift ? 'የ1 ወር የስጦታ ኮድ ይደርስዎታል፤ ለማንም ይስጡ · You get a 1-month code to give anyone' : v.days.y1 + ' ቀን በራሱ ይጨመርልዎታል · You get ' + v.days.y1 + ' days, automatically']]
       .forEach(function (x) { var r = el('div', 'am'); r.appendChild(el('i', null, x[0])); r.appendChild(el('span', null, x[1])); how.appendChild(r); });
     body.appendChild(how);
-    if (!v.cash) body.appendChild(el('div', 'ivp am', '3 ወር ከገዛ ' + v.days.m3 + ' ቀን · 1 ወር ከገዛ ' + v.days.m1 + ' ቀን'));
+    if (!v.gift) body.appendChild(el('div', 'ivp am', '3 ወር ከገዛ ' + v.days.m3 + ' ቀን · 1 ወር ከገዛ ' + v.days.m1 + ' ቀን'));
     var lk = el('div', 'code ivl', v.link.replace('https://', '')); lk.appendChild(el('small', null, 'copy'));
     lk.onclick = function () { buzz(); try { navigator.clipboard.writeText(v.link); toast('ተቀድቷል · Copied'); } catch (e) { toast(v.link); } };
     body.appendChild(lk);
@@ -6478,12 +6497,12 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
     body.appendChild(el('div', 'lbl ivs', 'Your friends'));
     if (!v.friends.length) body.appendChild(el('div', 'ive am', 'ሊንክዎን የከፈቱ ጓደኞች እዚህ ይታያሉ · Friends who open your link appear here'));
     else {
-      var tot = el('div', 'ivtt am'); tot.appendChild(el('b', null, v.bought + ' ገዝተዋል · ' + v.bought + ' bought')); tot.appendChild(el('span', null, v.totalDays ? ' · you got ' + v.totalDays + ' free days' : (v.totalEtb ? ' · ETB ' + money(v.totalEtb) + ' earned' : ''))); body.appendChild(tot);
+      var tot = el('div', 'ivtt am'); tot.appendChild(el('b', null, v.bought + ' ገዝተዋል · ' + v.bought + ' bought')); tot.appendChild(el('span', null, v.totalDays ? ' · you got ' + v.totalDays + ' free days' : (v.gifts ? ' · ' + v.gifts + ' gift code' + (v.gifts > 1 ? 's' : '') + ' in My key' : (v.totalEtb ? ' · ETB ' + money(v.totalEtb) + ' earned' : '')))); body.appendChild(tot);
       var ls = el('div', 'ivf');
       v.friends.forEach(function (f) {
         var r = el('div', 'r'); r.appendChild(el('span', 'av', (f.name || '?').charAt(0).toUpperCase()));
         r.appendChild(el('span', 'nm', f.name || 'ጓደኛ · A friend'));
-        r.appendChild(el('span', 'st' + (f.bought ? ' ok' : ''), f.bought ? (f.days ? '✓ +' + f.days + ' ቀን' : (f.etb ? '✓ ' + money(f.etb) + ' ብር' : '✓ ገዝቷል')) : 'ገና አልገዛም · not yet'));
+        r.appendChild(el('span', 'st' + (f.bought ? ' ok' : ''), f.bought ? (f.days ? '✓ +' + f.days + ' ቀን' : (f.gift ? '✓ 🎁 ' + f.gift + ' ቀን ስጦታ' : (f.etb ? '✓ ' + money(f.etb) + ' ብር' : '✓ ገዝቷል'))) : 'ገና አልገዛም · not yet'));
         ls.appendChild(r);
       });
       body.appendChild(ls);
@@ -9230,7 +9249,18 @@ async function approve(chatId, messageId, orderId, cbId) {
         `(${money(o.reward_etb)} ብር) — the partner has not connected yet. Send them the private link: /partners → 📨 Links.`);
     }
   }
-  if (gotDays && rewardTo) {
+  if (gotDays && gotDays.code && rewardTo) {
+    let fn = '';
+    try { const fr = await DB.prepare('SELECT friend_name FROM referrals WHERE friend_uid = ?').bind(String(o.uid)).first(); fn = (fr && fr.friend_name) || ''; } catch (e) { /* 0032 */ }
+    await sendText(rewardTo,
+      `🎉 <b>${fn ? esc(fn) : 'ጓደኛዎ'} በሊንክዎ ገዛ!</b>\n<i>${fn ? esc(fn) : 'Your friend'} bought with your link!</i>\n\n` +
+      `🎁 ሽልማትዎ፦ ለሌላ ሰው የሚሰጡት <b>${gotDays.days} ቀን</b> ነጻ ስጦታ።\n<i>Your reward: ${gotDays.days} free days to give to someone.</i>\n\n` +
+      `<code>${gotDays.code}</code>\n\n` +
+      `ይህን ኮድ ለጓደኛዎ ይስጡ፤ በፕሮግራሙ «የፈቃድ ቁልፍ» ላይ ጽፈው «አግብር»ን ይጫናሉ።\n` +
+      `<i>Give this code to a friend: they type it into the program (License key → Activate) and get ${gotDays.days} days.</i>`,
+      [[{ text: '🎁 ተጨማሪ ይጋብዙ · Invite more', web_app: { url: APP_URL + '#invite' } }]]);
+  }
+  if (gotDays && !gotDays.code && rewardTo) {
     let fn = '';
     try { const fr = await DB.prepare('SELECT friend_name FROM referrals WHERE friend_uid = ?').bind(String(o.uid)).first(); fn = (fr && fr.friend_name) || ''; } catch (e) { /* 0032 */ }
     await sendText(rewardTo,
@@ -10802,9 +10832,13 @@ export default {
       let acExpiry = ac.expiry || '00000000';
       if (gift || extend) {
         const go = await DB.prepare('SELECT plan FROM orders WHERE id=?').bind(ac.order_id).first();
-        const gp = go && go.plan;
+        let gp = go && go.plan;
+        if (gift && gift.ref) {
+          const rw = await DB.prepare('SELECT days FROM referral_rewards WHERE order_id = ?').bind(-ac.order_id).first();
+          gp = null; ac._days = (rw && rw.days) || REF_DAYS.y1;
+        }
         const early = extend && String(have.expiry) > ymd(todayEatDate()) ? EARLY_BONUS_DAYS : 0;
-        acExpiry = gp === 'forever' ? '00000000' : planExpiry((PLANS[gp] ? PLANS[gp].days : MAIN_DAYS) + early, extend ? have.expiry : null);
+        acExpiry = gp === 'forever' ? '00000000' : planExpiry((ac._days || (PLANS[gp] ? PLANS[gp].days : MAIN_DAYS)) + (ac._days ? 0 : early), extend ? have.expiry : null);
       }
       const key = await keyFor(mid, acExpiry);
       // Claim the code first (race-safe: two panels typing it at once).
@@ -10817,7 +10851,7 @@ export default {
         VALUES (?,?,?,?, 'sold', ?) ON CONFLICT(machine_id) DO UPDATE SET
           key=excluded.key, name=excluded.name, expiry=excluded.expiry, status='sold',
           uid=CASE WHEN excluded.uid = '' THEN customers.uid ELSE excluded.uid END, revoked=0`)
-        .bind(mid, gift ? '🎁 gift from @' + ((ord && ord.username) || 'buyer') : '@' + ((ord && ord.username) || 'buyer'), acExpiry, key, gift ? '' : (ac.uid || '')).run();
+        .bind(mid, gift ? (gift.ref ? '🎁 invite gift' : '🎁 gift from @' + ((ord && ord.username) || 'buyer')) : '@' + ((ord && ord.username) || 'buyer'), acExpiry, key, gift ? '' : (ac.uid || '')).run();
       if (gift || extend) await DB.prepare('UPDATE activation_codes SET expiry=? WHERE code=?').bind(acExpiry, code).run();
       if (extend) { try { await DB.prepare('UPDATE customers SET renew_nudged=NULL WHERE machine_id=?').bind(mid).run(); } catch (e) {} }
       // From now on this is an ordinary sale of this computer: orders, the

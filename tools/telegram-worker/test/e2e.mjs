@@ -1952,6 +1952,8 @@ console.log('\n:: scenario 17 — referral programme (owner-controlled, OFF by d
   // The referrer is an existing buyer.
   env.DB.prepare("INSERT INTO customers (machine_id, name, expiry, key, status, uid) VALUES ('aa11aa11aa11aa11', '@referrer', '00000000', 'k', 'sold', ?)")
     .bind(REFERRER).run();
+  // these checks are the CASH rewards (partners, and referral_reward_kind = cash)
+  env.DB.prepare("INSERT INTO settings (key, value, updated_at) VALUES ('referral_reward_kind', 'cash', datetime('now'))").run();
 
   // 1. OFF by default: nothing changes for anyone.
   OUTBOUND.length = 0;
@@ -5587,6 +5589,41 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
   env.DB.prepare("UPDATE activation_codes SET redeemed_mid = 'ef78ef78ef78ef78', redeemed_at = datetime('now') WHERE order_id = ?").bind(oid).run();
   g = await st(C); assert.ok(g.code && g.act && g.dl, 'code redeemed: activated (and so downloaded)');
   ok('get started: approved order → Paid; the bot download → Downloaded; the key used / the code redeemed → Activated; no checklist for renewals of a computer in use');
+}
+
+{
+  // 🎁 A forever inviter gets a gift code (N days for someone else) instead of cash.
+  const { env } = fresh();
+  const A = Number(ADMIN_ID);
+  const INV = 880001101, FR = 880001102, MID = 'aa77aa77aa77aa77';
+  env.DB.prepare("INSERT INTO customers (machine_id, name, expiry, key, status, uid) VALUES (?, '@old', '00000000', 'k', 'sold', ?)").bind(MID, String(INV)).run();
+  await cb(env, { id: A }, 'admin:ref-toggle', { chatId: A });
+  env.DB.prepare("INSERT INTO referral_codes (uid, code) VALUES (?, 'GIFTME7')").bind(String(INV)).run();
+  env.DB.prepare("INSERT INTO referrals (friend_uid, referrer_uid, code) VALUES (?, ?, 'GIFTME7')").bind(String(FR), String(INV)).run();
+  env.DB.prepare("INSERT INTO orders (uid, username, machine_id, ref, photo_key, chat_id, status, amount_etb, referrer_uid, discount_etb, reward_etb, plan) VALUES (?, 'f', 'bb88bb88bb88bb88', '', '', ?, 'pending', 2300, ?, 200, 300, 'y1')").bind(String(FR), String(FR), String(INV)).run();
+  const oid = row(env, 'SELECT id FROM orders WHERE uid=?', String(FR)).id;
+  const n = OUTBOUND.length;
+  await cb(env, { id: A }, `approve:${oid}`, { chatId: A });
+  const rw = row(env, 'SELECT status, days FROM referral_rewards WHERE order_id=?', oid);
+  assert.deepEqual([rw.status, rw.days], ['gift', 30], 'reward = a 30-day gift, not cash');
+  const ac = row(env, 'SELECT * FROM activation_codes WHERE order_id=?', -oid);
+  assert.ok(ac && ac.uid === String(INV), 'a gift code for the inviter');
+  const note = OUTBOUND.slice(n).find((x) => String(x.body.chat_id) === String(INV) && (x.body.text || '').includes(ac.code));
+  assert.ok(note && /30 free days to give/.test(note.body.text), 'the inviter gets the code');
+  await cb(env, { id: A }, `approve:${oid}`, { chatId: A });
+  assert.equal(row(env, 'SELECT COUNT(*) AS n FROM activation_codes WHERE order_id=?', -oid).n, 1, 'once');
+  // the inviter's own (forever) computer cannot use it; a friend's new computer gets 30 days from today
+  let r = await (await api(env, '/api/redeem', { method: 'POST', body: { code: ac.code, mid: MID }, headers: { 'CF-Connecting-IP': '203.0.113.210' } })).json();
+  assert.equal(r.reason, 'already_licensed', 'not for a forever computer');
+  const NEW = 'cc99cc99cc99cc99';
+  r = await (await api(env, '/api/redeem', { method: 'POST', body: { code: ac.code, mid: NEW }, headers: { 'CF-Connecting-IP': '203.0.113.211' } })).json();
+  const want = yearEnd(30);
+  const c = row(env, 'SELECT expiry, uid, name FROM customers WHERE machine_id=?', NEW);
+  assert.ok(r.ok && c.expiry === want && c.uid === '' && c.name === '🎁 invite gift', '30 days from activation for the friend: ' + JSON.stringify([r, c, want]));
+  // nothing to pay in cash
+  await cb(env, { id: A }, 'admin:ref-pay', { chatId: A });
+  assert.ok(!OUTBOUND.at(-1).body.text.includes(String(INV)), 'no cash payout');
+  ok('invite friends: a forever inviter gets a 30-day gift code (once) instead of cash; it gives a new computer 30 days from activation, never their own forever computer');
 }
 
 // Across EVERY scenario: nothing may be silently refused by Telegram (a refused
