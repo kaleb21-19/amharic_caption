@@ -1,0 +1,234 @@
+/* ===========================================================================
+   Home page, 2026-12-24 rebuild.
+   The same rules as the panel's design: calm layout, few boxes, more air,
+   pill buttons, corners 8/12, and the brand green ONLY on the main action and
+   the chosen item. One bold thing: the caption player in the hero.
+   Everything is scoped under .home so the install and legal pages keep
+   globals.css as it is.
+   ========================================================================= */
+
+.home {
+  --h-ink: #080d0c;
+  --h-raised: #0e1614;
+  --h-line: #1c2925;
+  --h-paper: #eef4f0;
+  --h-sage: #98ab9f;
+  --h-green: #3ddc8a;
+  --h-on-green: #04150d;
+  --h-wrap: 1120px;
+  --h-gap: clamp(72px, 9vw, 128px);
+  color: var(--h-sage);
+}
+
+.home section { position: relative; z-index: 2; }
+.home .h-wrap { max-width: var(--h-wrap); margin: 0 auto; padding: 0 clamp(20px, 4vw, 40px); }
+
+/* type: Inter for Latin, Noto Sans Ethiopic for Ge'ez; no serif here */
+.home :is(h1, h2, h3) { font-family: var(--font-inter), system-ui, sans-serif; color: var(--h-paper); margin: 0; letter-spacing: -0.015em; }
+.home :is(h1, h2, h3) .l-am { font-family: var(--font-ethiopic), "Nyala", "Ebrima", "Kefa", sans-serif; letter-spacing: 0; }
+.home p { margin: 0; }
+
+.home .h-h2 { font-size: clamp(1.6rem, 1.2rem + 1.6vw, 2.35rem); line-height: 1.2; font-weight: 700; max-width: 22ch; }
+.home .h-h2 .l-am { line-height: 1.4; }
+.home .h-sub { margin-top: 12px; font-size: 1.02rem; line-height: 1.7; max-width: 46ch; }
+.home .h-sec { padding: var(--h-gap) 0 0; }
+
+/* ------------------------------------------------------------- buttons */
+.home .h-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 50px; padding: 0 26px; border-radius: 999px;
+  font-weight: 600; font-size: 1rem; text-decoration: none; white-space: nowrap;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+.home .h-btn-main { background: var(--h-green); color: var(--h-on-green); }
+.home .h-btn-main:hover { background: #5ae49c; text-decoration: none; }
+.home .h-btn-quiet { color: var(--h-paper); border: 1px solid var(--h-line); background: transparent; }
+.home .h-btn-quiet:hover { border-color: #33473f; background: rgba(255, 255, 255, .03); text-decoration: none; }
+.home .h-btn:focus-visible, .home .lp-pick:focus-visible, .home summary:focus-visible {
+  outline: 2px solid var(--h-green); outline-offset: 3px;
+}
+.home .h-ctas { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+
+/* ---------------------------------------------------------------- hero */
+.home .h-hero { padding: clamp(40px, 7vw, 96px) 0 0; }
+.home .h-hero-in { display: grid; gap: 48px; align-items: center; }
+.home .h-title { font-size: clamp(2.3rem, 1.5rem + 3.6vw, 4.1rem); line-height: 1.06; font-weight: 800; letter-spacing: -0.03em; max-width: 13ch; }
+.home .h-title .l-am { display: block; line-height: 1.3; font-weight: 800; font-size: .84em; }
+.home .h-lead { margin-top: 22px; font-size: clamp(1.05rem, 1rem + .3vw, 1.2rem); line-height: 1.7; color: #c3d2c9; max-width: 44ch; }
+.home .h-note { margin-top: 18px; font-size: .9rem; color: var(--h-sage); }
+.home .h-play-note { margin-top: 12px; font-size: .85rem; color: var(--h-sage); }
+
+@media (min-width: 960px) {
+  .home .h-hero-in { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 56px; }
+}
+
+/* ------------------------------------------------- the caption player */
+.home .lp-frame {
+  position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden;
+  background: #1b1418; box-shadow: 0 0 0 1px var(--h-line), 0 30px 80px rgba(0, 0, 0, .5);
+  isolation: isolate;
+}
+/* the "footage": an out-of-focus room, like the program's own look pictures */
+.home .lp-scene { position: absolute; inset: 0; z-index: -1;
+  background: radial-gradient(120% 90% at 30% 20%, #3a2a30 0%, #241a22 45%, #140f14 100%); }
+.home .lp-scene i { position: absolute; border-radius: 50%; filter: blur(28px); opacity: .55; }
+.home .lp-scene i:nth-child(1) { width: 34%; aspect-ratio: 1; left: 6%; top: 4%; background: #c48a55; }
+.home .lp-scene i:nth-child(2) { width: 28%; aspect-ratio: 1; left: 44%; top: 18%; background: #4f86a8; opacity: .45; }
+.home .lp-scene i:nth-child(3) { width: 22%; aspect-ratio: 1; right: 4%; top: 2%; background: #d8a76a; opacity: .4; }
+.home .lp-scene i:nth-child(4) { width: 60%; height: 40%; left: 20%; bottom: -14%; background: #0c080b; opacity: .8; }
+
+.home .lp-cap {
+  position: absolute; left: 6%; right: 6%; bottom: 17%;
+  display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .1em .32em;
+  font-family: var(--font-ethiopic), "Nyala", "Ebrima", "Kefa", sans-serif;
+  font-size: clamp(1.25rem, .8rem + 2.4vw, 2.3rem); line-height: 1.35; color: #fff; text-align: center;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, .55), 0 2px 10px rgba(0, 0, 0, .45);
+}
+
+/* 1 Clean */
+.home .look-clean .lp-cap { font-weight: 500; }
+/* 2 Bold: the spoken word turns yellow */
+.home .look-bold .lp-cap { font-weight: 800; }
+.home .look-bold .w.on { color: #ffd23f; }
+/* 3 Highlight: the spoken word on a yellow pill */
+.home .look-highlight .lp-cap { font-weight: 800; }
+.home .look-highlight .w { padding: 0 .22em; border-radius: .28em; }
+.home .look-highlight .w.on { background: #ffd23f; color: #17130a; text-shadow: none; }
+/* 4 Karaoke: what was said turns green */
+.home .look-karaoke .lp-cap { font-weight: 800; }
+.home .look-karaoke .w.said, .home .look-karaoke .w.on { color: #3ddc8a; }
+/* 5 One word: one big word at a time */
+.home .look-oneword .lp-cap { font-weight: 800; font-size: clamp(2rem, 1.2rem + 3.8vw, 3.6rem); bottom: 30%; }
+.home .look-oneword .w.on { animation: lp-pop .22s ease-out; }
+@keyframes lp-pop { from { transform: scale(.86); opacity: .3; } to { transform: none; opacity: 1; } }
+/* 6 TV box: a dark box, the spoken word warm */
+.home .look-tv .lp-cap { font-weight: 500; left: 50%; right: auto; transform: translateX(-50%); width: max-content; max-width: 88%;
+  background: rgba(10, 10, 12, .82); padding: .18em .6em; border-radius: .3em; text-shadow: none; }
+.home .look-tv .w.on { color: #ffd98a; }
+/* 7 Cinema: light, small, spaced */
+.home .look-cinema .lp-cap { font-weight: 400; font-size: clamp(1rem, .7rem + 1.6vw, 1.6rem); letter-spacing: .06em; bottom: 12%; }
+/* 8 Gold */
+.home .look-gold .lp-cap { font-weight: 700; color: #e7c779; text-shadow: 0 1px 0 #6d531d, 0 2px 12px rgba(0, 0, 0, .6); }
+.home .look-gold .w.on { color: #fbe3a1; }
+
+/* the player bar */
+.home .lp-bar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 10px;
+  padding: 10px 14px; font: 500 .72rem/1 var(--font-inter), system-ui, sans-serif; color: rgba(255, 255, 255, .7);
+  background: linear-gradient(transparent, rgba(0, 0, 0, .55)); font-variant-numeric: tabular-nums; }
+.home .lp-track { flex: 1; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, .18); overflow: hidden; }
+.home .lp-track i { display: block; height: 100%; background: rgba(255, 255, 255, .85); transition: width .5s linear; }
+
+/* the 8 looks: one row of quiet chips, a green ring on the chosen one */
+.home .lp-picks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.home .lp-pick {
+  min-height: 40px; padding: 0 14px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--h-line); background: transparent; color: #c3d2c9;
+  font: 500 .9rem/1 var(--font-inter), system-ui, sans-serif;
+  transition: border-color .15s ease, color .15s ease;
+}
+.home .lp-pick .l-am { font-family: var(--font-ethiopic), "Nyala", "Ebrima", sans-serif; line-height: 1; }
+.home .lp-pick:hover { border-color: #33473f; color: var(--h-paper); }
+.home .lp-pick.on { border-color: var(--h-green); color: var(--h-paper); box-shadow: inset 0 0 0 1px var(--h-green); }
+
+/* -------------------------------------------------------------- editors */
+.home .h-ed-list { list-style: none; margin: 40px 0 0; padding: 0; display: grid; gap: 32px; }
+.home .h-ed-list li { padding-top: 20px; border-top: 1px solid var(--h-line); }
+.home .h-ed-list h3 { margin-top: 14px; font-size: 1.05rem; font-weight: 600; }
+.home .h-ed-list p { margin-top: 6px; font-size: .95rem; line-height: 1.65; }
+.home .h-ed-ico { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 8px;
+  font: 700 .8rem/1 var(--font-inter), system-ui, sans-serif; }
+.home .h-ed-ico.pr { background: #00005b; color: #9999ff; }
+.home .h-ed-ico.ae { background: #00005b; color: #d291ff; }
+.home .h-ed-ico.cc { background: #f1f1f1; color: #111; }
+.home .h-ed-ico.dv { background: #1d1d22; color: #e8a33d; }
+@media (min-width: 720px) { .home .h-ed-list { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1040px) { .home .h-ed-list { grid-template-columns: repeat(4, 1fr); } }
+
+/* ------------------------------------------- split: heading left, body right */
+.home .h-split { display: grid; gap: 32px; }
+@media (min-width: 960px) {
+  .home .h-split { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 64px; align-items: start; }
+  .home .h-split-head { position: sticky; top: 104px; }
+}
+
+/* features: plain rows, no cards */
+.home .h-feats { margin: 0; display: grid; gap: 0; }
+.home .h-feat { padding: 20px 0; border-bottom: 1px solid var(--h-line); display: grid; gap: 6px; }
+.home .h-feat:first-child { padding-top: 0; }
+.home .h-feat dt { color: var(--h-paper); font-weight: 600; font-size: 1.05rem; }
+.home .h-feat dd { margin: 0; font-size: .97rem; line-height: 1.65; max-width: 52ch; }
+@media (min-width: 720px) {
+  .home .h-feat { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 24px; }
+}
+
+/* steps: a real sequence, so numbered */
+.home .h-steps { list-style: none; margin: 40px 0 0; padding: 0; display: grid; gap: 32px; counter-reset: none; }
+.home .h-steps h3 { margin-top: 16px; font-size: 1.1rem; font-weight: 600; }
+.home .h-steps p { margin-top: 8px; font-size: .97rem; line-height: 1.65; max-width: 36ch; }
+.home .h-step-n { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
+  border: 1px solid #2c3f37; color: var(--h-paper); font: 600 .9rem/1 var(--font-inter), system-ui, sans-serif; }
+@media (min-width: 860px) { .home .h-steps { grid-template-columns: repeat(3, 1fr); gap: 40px; } }
+
+/* audio quality: three plain columns */
+.home .h-q { display: grid; gap: 28px; }
+.home .h-q-col h3 { font-size: 1rem; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+.home .h-q-col h3::before { content: ""; width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.home .h-q-col.good h3::before { background: #3ddc8a; }
+.home .h-q-col.warn h3::before { background: #f0b429; }
+.home .h-q-col.bad h3::before { background: #f2683c; }
+.home .h-q-col ul { list-style: none; margin: 12px 0 0; padding: 0; }
+.home .h-q-col li { padding: 8px 0; border-bottom: 1px solid var(--h-line); font-size: .97rem; }
+@media (min-width: 720px) { .home .h-q { grid-template-columns: repeat(3, 1fr); } }
+
+/* ------------------------------------------------------------- pricing */
+.home .h-plans { display: grid; gap: 16px; margin-top: 40px; }
+.home .h-plan { display: flex; flex-direction: column; gap: 6px; padding: 28px; border-radius: 12px;
+  border: 1px solid var(--h-line); background: var(--h-raised); }
+.home .h-plan.best { border-color: var(--h-green); box-shadow: inset 0 0 0 1px var(--h-green); }
+.home .h-plan-term { font-size: 1rem; font-weight: 600; color: #c3d2c9; }
+.home .h-plan-price { margin-top: 6px; color: var(--h-paper); font-variant-numeric: tabular-nums; }
+.home .h-plan-price strong { font-size: clamp(2.2rem, 1.8rem + 1.4vw, 2.8rem); font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
+.home .h-plan-price span { font-size: 1rem; color: var(--h-sage); }
+.home .h-plan-sub { font-size: .9rem; min-height: 1.6em; }
+.home .h-plan .h-btn { margin-top: 18px; width: 100%; }
+.home .h-buy-how { margin-top: 20px; font-size: .95rem; line-height: 1.7; max-width: 62ch; }
+@media (min-width: 860px) { .home .h-plans { grid-template-columns: repeat(3, 1fr); } }
+
+/* ------------------------------------------------------------ buy safely */
+.home .h-safe { margin: 0; }
+.home .h-safe > div { display: grid; gap: 8px; padding: 22px 0; border-bottom: 1px solid var(--h-line); }
+.home .h-safe > div:first-child { padding-top: 0; }
+.home .h-safe dt { color: var(--h-paper); font-weight: 600; }
+.home .h-safe dd { margin: 0; display: grid; gap: 10px; font-size: .97rem; line-height: 1.65; }
+.home .h-safe dd > a:first-child { color: var(--h-green); font-weight: 600; font-size: 1.05rem; }
+.home .h-safe strong { color: var(--h-paper); }
+.home .h-accts { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-width: 420px; }
+.home .h-accts li { display: flex; justify-content: space-between; gap: 16px; padding: 10px 14px; border-radius: 8px; background: var(--h-raised); }
+.home .h-acct-n { color: var(--h-paper); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.home .h-link { color: var(--h-paper); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: #3b5249; width: max-content; }
+.home .h-link:hover { text-decoration-color: var(--h-paper); }
+@media (min-width: 720px) { .home .h-safe > div { grid-template-columns: minmax(0, 2fr) minmax(0, 5fr); gap: 24px; } }
+
+/* ------------------------------------------------------------------ faq */
+.home .h-faq details { border-bottom: 1px solid var(--h-line); }
+.home .h-faq details:first-child { border-top: 1px solid var(--h-line); }
+.home .h-faq summary { list-style: none; cursor: pointer; padding: 20px 36px 20px 0; position: relative;
+  color: var(--h-paper); font-weight: 600; font-size: 1.02rem; }
+.home .h-faq summary::-webkit-details-marker { display: none; }
+.home .h-faq summary::after { content: ""; position: absolute; right: 6px; top: 50%; width: 9px; height: 9px;
+  border-right: 1.5px solid var(--h-sage); border-bottom: 1.5px solid var(--h-sage);
+  transform: translateY(-70%) rotate(45deg); transition: transform .2s ease; }
+.home .h-faq details[open] summary::after { transform: translateY(-30%) rotate(225deg); }
+.home .h-faq details p { padding: 0 0 22px; font-size: .97rem; line-height: 1.75; max-width: 62ch; }
+
+/* --------------------------------------------------------------- final */
+.home .h-final { padding-bottom: var(--h-gap); text-align: left; }
+.home .h-final-title { font-size: clamp(1.9rem, 1.3rem + 2.6vw, 3.2rem); line-height: 1.12; font-weight: 800; max-width: 18ch; letter-spacing: -0.03em; }
+.home .h-final-title .l-am { line-height: 1.35; }
+
+/* Amharic reads better with more line height */
+html:not([data-lang="en"]) .home :is(.h-lead, .h-sub, .h-feat dd, .h-steps p, .h-ed-list p, .h-faq details p) { line-height: 1.85; }
+
+@media (prefers-reduced-motion: reduce) {
+  .home .lp-track i { transition: none; }
+}
