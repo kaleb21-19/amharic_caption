@@ -428,7 +428,10 @@ function accountLines() {
 }
 let ALLOWED_ORIGIN = ''; // comma-separated CORS allow-list ('' => * open)
 const SUPPORT_URL = 'https://t.me/AmharicCaptionPro';
-const SITE_URL = 'https://amharic-caption-pro.vercel.app';
+const SITE_URL = 'https://amhariccaption.com';   // what people see (2026-12-23: the company domain)
+// /api/latest keeps the old address: installed panels (main.js UPDATE_SITE)
+// only trust it and would swap any other site for their own download link.
+const APP_SITE_URL = 'https://amharic-caption-pro.vercel.app';
 let WEBHOOK_SECRET = '';
 let API_KEY = ''; // Optional deployment-level gate; never a license security boundary.
 let API_KEY_REQUIRED = false;
@@ -7473,7 +7476,7 @@ async function latestRelease() {
       if (rel) {
         const v = String((rel && rel.tag_name) || '').replace(/^v/, '');
         if (/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(v)) {
-          out = { version: v, url: SITE_URL + '/install/' };
+          out = { version: v, url: APP_SITE_URL + '/install/' };
           const update = await releaseUpdates(rel, v);
           if (update) out.update = update;
         }
@@ -7550,7 +7553,7 @@ function botProfile(settings) {
     '\n👇 START ን ይጫኑ\n\n' +
     'Amharic captions in minutes, offline.' + (t.on ? ` Try ${t.minutes} minutes free.` : '');
   const short = 'የአማርኛ ካፕሽን በደቂቃዎች · Premiere · CapCut · DaVinci' +
-    (t.on ? ` · ${t.minutes} ደቂቃ በነጻ` : '') + ' · amharic-caption-pro.vercel.app';
+    (t.on ? ` · ${t.minutes} ደቂቃ በነጻ` : '') + ' · amhariccaption.com';
   return { description: description.slice(0, 512), short: short.slice(0, 120) };
 }
 async function syncBotCommands() {
