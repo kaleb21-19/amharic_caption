@@ -3103,7 +3103,7 @@ console.log('\n:: scenario 26 — customer bot: questions answered, home screen 
 
   // 1. New customer: the offer, with a Questions button; FAQ list and answers.
   await say('/start');
-  assert.ok(txt().includes('Welcome') && kb().includes('workers.dev/app') && kb().includes('dl:menu') && (kb().match(/"text"/g) || []).length <= 4, 'newcomer: a short welcome, the app, Try free, a person (no more than 4 buttons)');
+  assert.ok(txt().includes('Welcome') && kb().includes('workers.dev/app') && (kb().match(/"text"/g) || []).length === 1, 'newcomer: a short welcome and one button: Open the app');
   await tap('faq:home');
   for (const k of ['price', 'trial', 'need', 'install', 'when', 'newpc', 'key']) assert.ok(kb().includes('faq:' + k), 'FAQ lists ' + k);
   await tap('faq:need');
@@ -3142,7 +3142,7 @@ console.log('\n:: scenario 26 — customer bot: questions answered, home screen 
   // 5. Owner: no sales pitch any more.
   await cb(env, { id: Number(ADMIN_ID) }, 'approve:' + o.id, { chatId: Number(ADMIN_ID) });
   await say('/start');
-  assert.ok(txt().includes('You own Amharic Captions Pro') && !kb().includes('menu:pay') && kb().includes('menu:mykey'), 'owner home');
+  assert.ok(txt().includes('You own Amharic Captions Pro') && !kb().includes('menu:pay') && kb().includes('workers.dev/app'), 'owner home: Open the app (key, renewal, gifts are there)');
   await tap('menu:home');
   assert.ok(txt().includes('You own Amharic Captions Pro'), 'Menu button shows the same owner home');
   await say('when do i get my key');
@@ -4664,7 +4664,7 @@ console.log('\n:: 📥 the program as a Telegram file');
   // a customer: the menu button, choose Windows, the file arrives with the steps
   n = OUTBOUND.length;
   await post(env, msg(U, { id: U }, { text: '/start' }));
-  assert.ok(JSON.stringify(said(n, U).map((x) => x.body.reply_markup)).includes('dl:menu'), '📥 in the menu');
+  assert.ok(JSON.stringify(said(n, U).map((x) => x.body.reply_markup)).includes('workers.dev/app'), 'the menu opens the app (Download is in it; /download and the old button still work)');
   n = OUTBOUND.length;
   await cb(env, { id: U }, 'dl:menu');
   const menu = said(n, U).map((x) => JSON.stringify(x.body.reply_markup || {})).join(' ');
