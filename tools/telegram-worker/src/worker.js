@@ -7523,7 +7523,9 @@ function corsFor(request) {
 async function botCommands() {
   const cmds = [
     { command: 'start', description: 'ዋና ገጽ · Menu' },
+    { command: 'download', description: 'ፕሮግራሙን ያውርዱ · Download' },
     { command: 'buy', description: 'ፈቃድ ይግዙ · Buy a license' },
+    { command: 'share', description: 'ቪዲዮዎን ያጋሩ · Share your video' },
     { command: 'mykey', description: 'ቁልፌ · My key' },
     { command: 'help', description: 'እገዛ · Help' },
     { command: 'support', description: 'ድጋፍ · Support' },
@@ -7533,15 +7535,41 @@ async function botCommands() {
   } catch (e) { /* settings unavailable: base list */ }
   return cmds;
 }
+// The bot's first look (2026-12-23, owner: "very professional"): the text in an
+// empty chat before START (description, 512 max) and on the profile / when the
+// bot is shared (short description, 120 max). Kept here, synced with the
+// commands, so the free minutes it promises are always the live setting.
+function botProfile(settings) {
+  const t = trialTerms(settings || {});
+  const free = t.on ? `🎁 ${t.minutes} ደቂቃ በነጻ ይሞክሩ\n` : '';
+  const description =
+    '🎬 አማርኛ ካፕሽን ፕሮ — የአማርኛ ካፕሽን በደቂቃዎች\n\n' +
+    'ንግግሩ በራሱ ወደ አማርኛ ጽሑፍ ይቀየራል።\n' +
+    '✅ Premiere Pro · After Effects · CapCut · DaVinci Resolve\n' +
+    '✅ ያለ ኢንተርኔት ይሠራል\n' + free +
+    '\n👇 START ን ይጫኑ\n\n' +
+    'Amharic captions in minutes, offline.' + (t.on ? ` Try ${t.minutes} minutes free.` : '');
+  const short = 'የአማርኛ ካፕሽን በደቂቃዎች · Premiere · CapCut · DaVinci' +
+    (t.on ? ` · ${t.minutes} ደቂቃ በነጻ` : '') + ' · amharic-caption-pro.vercel.app';
+  return { description: description.slice(0, 512), short: short.slice(0, 120) };
+}
 async function syncBotCommands() {
   const cmds = await botCommands();
-  const sig = cmds.map((c) => c.command + '=' + c.description).join('|');
+  let prof = null;
+  try { prof = botProfile(await getSettings()); } catch (e) { /* base */ }
+  const sig = cmds.map((c) => c.command + '=' + c.description).join('|') +
+    (prof ? '#' + prof.description + '#' + prof.short : '');
   let have = '';
   try { have = (await getSettings()).bot_commands || ''; } catch (e) { return; }
   if (have === sig) return;
   const r = await safeSend(tg(TOKEN, 'setMyCommands', { commands: cmds }));
   if (!(r && r.ok)) { log('warn', 'set_commands_failed', { err: r && r.description }); return; }
   await safeSend(tg(TOKEN, 'setChatMenuButton', { menu_button: { type: 'commands' } }));
+  if (prof) {
+    const d = await safeSend(tg(TOKEN, 'setMyDescription', { description: prof.description }));
+    const sd = await safeSend(tg(TOKEN, 'setMyShortDescription', { short_description: prof.short }));
+    if (!(d && d.ok && sd && sd.ok)) { log('warn', 'set_profile_failed', { err: (d && d.description) || (sd && sd.description) }); return; }
+  }
   try { await setSetting('bot_commands', sig); } catch (e) { /* retried next tick */ }
   log('info', 'bot_commands_synced', { commands: cmds.map((c) => c.command).join(',') });
 }

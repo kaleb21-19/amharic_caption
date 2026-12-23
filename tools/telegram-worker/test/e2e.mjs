@@ -3835,9 +3835,22 @@ console.log('\n:: the "/" command menu and /support');
   await tick();
   let sc = setCmds(n);
   assert.equal(sc.length, 1, 'the bot sets its own command list');
-  assert.deepEqual(sc[0].body.commands.map((c) => c.command), ['start', 'buy', 'mykey', 'help', 'support'],
-    'menu, pay, key, help, support — no invite while referrals are off');
+  assert.deepEqual(sc[0].body.commands.map((c) => c.command), ['start', 'download', 'buy', 'share', 'mykey', 'help', 'support'],
+    'menu, download, pay, share, key, help, support — no invite while referrals are off');
   assert.ok(OUTBOUND.slice(n).some((x) => x.method === 'setChatMenuButton'), 'Menu button shows the commands');
+  // 2026-12-23: the first look before START, and the profile line
+  const desc = OUTBOUND.slice(n).find((x) => x.method === 'setMyDescription');
+  const short = OUTBOUND.slice(n).find((x) => x.method === 'setMyShortDescription');
+  assert.ok(desc && desc.body.description.length <= 512 && /አማርኛ ካፕሽን ፕሮ/.test(desc.body.description) &&
+    /DaVinci Resolve/.test(desc.body.description) && /START/.test(desc.body.description), 'description set: ' + (desc && desc.body.description));
+  assert.ok(short && short.body.short_description.length <= 120 && /CapCut/.test(short.body.short_description), 'short description set');
+  const freeNow = /🎁 (\d+) ደቂቃ በነጻ/.exec(desc.body.description);
+  assert.ok(freeNow, 'free minutes promised while trials are on');
+  await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('trial_free_minutes', '45') ON CONFLICT(key) DO UPDATE SET value='45'").run();
+  n = OUTBOUND.length;
+  await tick();
+  const d2 = OUTBOUND.slice(n).find((x) => x.method === 'setMyDescription');
+  assert.ok(d2 && /🎁 45 ደቂቃ በነጻ/.test(d2.body.description) && /Try 45 minutes free/.test(d2.body.description), 'follows the live free minutes');
   n = OUTBOUND.length;
   await tick();
   assert.equal(setCmds(n).length, 0, 'unchanged list is not sent again');
