@@ -574,7 +574,8 @@ _cap = [["ሰላም ውድ ተከታዮቻችን", 0.2, 1.6], ["ዛሬ ስለ �
 _ww = A.words_from_cues(_cap)
 _o = A.options({}); _o["_ends"] = A._CUE_ENDS
 _ph = [" ".join(x[0] for x in g) for g in A._phrases(_ww, 3, _o)]
-check(_ph == ["ሰላም ውድ ተከታዮቻችን", "ዛሬ ስለ", "ቢዝነስ እንነጋገራለን", "በ2018 ዓ.ም.", "500 ሺህ ብር", "ትርፍ አግኝተናል።"],
+# 1.95.80: ስለ goes with its word (ዛሬ | ስለ ቢዝነስ), not at the end of a caption
+check(_ph == ["ሰላም ውድ ተከታዮቻችን", "ዛሬ", "ስለ ቢዝነስ እንነጋገራለን", "በ2018 ዓ.ም.", "500 ሺህ ብር", "ትርፍ አግኝተናል።"],
       "phrases never run from one caption into the next; a long caption in even parts; an amount stays whole: %s" % ascii(_ph))
 _o2 = A.options({}); _o2["_ends"] = frozenset()
 check([" ".join(x[0] for x in g) for g in A._phrases(_ww, 3, _o2)][2] == "እንነጋገራለን በ2018 ዓ.ም.", "without caption ends: the old way (the mixed phrase)")
