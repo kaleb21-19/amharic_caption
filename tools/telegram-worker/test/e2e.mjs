@@ -5072,6 +5072,21 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
   ok('genna box: dates from settings; one box per account (same prize again); drawn on the server; 5 per network a day; buyers send to friends; days start at activation; one gift per computer, never on a licensed one; not a sale; waiting / last day / ended reminders once each, no discount; owner /genna, on/off, group post');
 }
 
+{
+  // 🎵 TikTok @amhariccaptions: the app, group posts, the bot profile; ?start=tiktok is counted.
+  const { env } = fresh();
+  const html = await (await api(env, '/app')).text();
+  assert.ok(/id="bTik"/.test(html) && html.includes('tiktok.com/@amhariccaptions'), 'the app: Follow on TikTok');
+  assert.ok(/const GROUP_POST_KB = \(\) => \[[\s\S]*?TikTok · @amhariccaptions', url: TIKTOK_URL/.test(WORKER_SRC), 'group posts: a TikTok button');
+  await worker.scheduled({ cron: '* * * * *' }, env);
+  const d = OUTBOUND.find((x) => x.method === 'setMyDescription');
+  assert.ok(d && /@amhariccaptions/.test(d.body.description) && d.body.description.length <= 512, 'bot profile names the TikTok account');
+  await post(env, msg(880000301, { id: 880000301, first_name: 'T' }, { text: '/start tiktok' }));
+  assert.ok(row(env, "SELECT 1 AS x FROM funnel WHERE uid=? AND event='src_tiktok'", '880000301'), '?start=tiktok is counted');
+  assert.ok(/Welcome to Amharic Captions Pro/.test(OUTBOUND.filter((x) => x.method === 'sendMessage').at(-1).body.text), 'and shows the usual home');
+  ok('tiktok: @amhariccaptions in the app, group posts and bot profile; ?start=tiktok counted, then the usual home');
+}
+
 // Across EVERY scenario: nothing may be silently refused by Telegram (a refused
 // call is a screen the user never sees). Only the recovered photo→file case.
 {

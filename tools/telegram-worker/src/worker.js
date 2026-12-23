@@ -2450,6 +2450,8 @@ async function handleMessage(msg, env) {
       await appAct({ id: uid, first_name: user.first_name || '', username: user.username || '' }, appStart[1], appStart[2] || MAIN);
       return;
     }
+    // ?start=tiktok (the link in the TikTok bio): count where people came from, then the usual home.
+    if (privateChat && startArg && startArg[1] === 'tiktok') { try { await addFunnel(uid, 'src_tiktok'); } catch (e) {} }
     if (privateChat && startArg && startArg[1] === 'genna') {
       await sendText(chatId, '🎄 <b>የገና ስጦታ ሳጥን · The Genna gift box</b>\n\nሳጥንዎን በአፑ ውስጥ ይክፈቱ። · <i>Open your box in the app.</i>',
         [[{ text: '🎁 ሳጥኑን ይክፈቱ · Open the box', web_app: { url: APP_URL + '#genna' } }]]);
@@ -3181,10 +3183,12 @@ function groupWelcomeNew(names, chatId) {
 // and customers can send a video they captioned — the owner approves it and it
 // is posted with their first name. Polls need no code: Telegram's own (📎 →
 // Poll) in the group.
+const TIKTOK_URL = 'https://www.tiktok.com/@amhariccaptions';
 const GROUP_POST_KB = () => [
   [{ text: '📱 አፑን ይክፈቱ · Open the app', url: BOT_LINK + '?startapp' }],
   [{ text: '📥 ነጻ ይሞክሩ · Try it free', url: BOT_LINK + '?start=dl' }],
   [{ text: '💬 ጥያቄ ካለዎት · Ask us', url: SUPPORT_URL }],
+  [{ text: '🎵 TikTok · @amhariccaptions', url: TIKTOK_URL }],
 ];
 function groupPostUrl(messageId) {
   if (GROUP_USERNAME) return `https://t.me/${GROUP_USERNAME}/${Number(messageId)}`;
@@ -5132,6 +5136,9 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
 .btn.p{background:var(--brand);color:var(--on);box-shadow:0 8px 24px rgba(61,220,138,.25)}
 .dock{position:fixed;left:0;right:0;bottom:0;padding:14px 18px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(rgba(8,13,12,0),var(--bg) 35%)}
 .dock .btn{max-width:444px;margin:0 auto}
+.soc{display:flex;justify-content:center;margin-top:26px}
+.soc a{display:inline-flex;align-items:center;gap:10px;padding:11px 18px;border-radius:99px;background:var(--card);border:1px solid var(--line2);color:var(--ink);font-size:14px;font-weight:600;text-decoration:none;cursor:pointer}
+.soc a small{color:var(--muted);font-weight:400}
 .foot{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:30px;color:var(--muted2);font-size:12px}
 .foot .lgo{width:18px;height:18px;opacity:.85}
 .toast{position:fixed;left:50%;bottom:96px;transform:translate(-50%,10px);background:#1c2a25;border:1px solid var(--line2);color:var(--ink);padding:10px 16px;border-radius:12px;font-size:13.5px;opacity:0;transition:all .2s;pointer-events:none;white-space:nowrap}
@@ -5266,6 +5273,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
     </div>
   </section>
 
+  <div class="soc"><a id="bTik" href="https://www.tiktok.com/@amhariccaptions"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.6 5.82A4.28 4.28 0 0 1 15.54 3h-3.09v12.4a2.59 2.59 0 0 1-2.59 2.5c-1.42 0-2.6-1.16-2.6-2.6 0-1.72 1.66-3.01 3.37-2.48V9.66c-3.45-.46-6.47 2.22-6.47 5.64 0 3.33 2.76 5.7 5.69 5.7 3.14 0 5.69-2.55 5.69-5.7V9.01a7.35 7.35 0 0 0 4.3 1.38V7.3s-1.88.09-3.24-1.48z"/></svg>@amhariccaptions <small>· TikTok</small></a></div>
   <div class="foot"><svg class="lgo" viewBox="0 0 260 260"><use href="#lg"/></svg>amhariccaption.com</div>
 </main>
 <div class="dock hide" id="dock"><button class="btn p" id="dockBtn"></button></div>
@@ -5274,7 +5282,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
 (function () {
   var tg = window.Telegram && window.Telegram.WebApp;
   var initData = (tg && tg.initData) || '';
-  var info = { bot: 'https://t.me/AmharicCaptionsBot', site: 'https://amhariccaption.com', support: 'https://t.me/AmharicCaptionPro' };
+  var info = { tiktok: 'https://www.tiktok.com/@amhariccaptions', bot: 'https://t.me/AmharicCaptionsBot', site: 'https://amhariccaption.com', support: 'https://t.me/AmharicCaptionPro' };
   var plans = [], sel = 'y1', busy = false;
   if (tg) { try { tg.ready(); tg.expand(); tg.setHeaderColor('#080d0c'); tg.setBackgroundColor('#080d0c'); if (tg.setBottomBarColor) tg.setBottomBarColor('#080d0c'); } catch (e) {} }
   function $(id) { return document.getElementById(id); }
@@ -5364,6 +5372,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
   $('bInstall').onclick = function () { buzz(); openWeb(info.site + '/install'); };
   $('bHelp').onclick = function () { buzz(); openTg(info.support); };
   $('bFaq').onclick = function () { act('faq'); };
+  $('bTik').onclick = function (e) { e.preventDefault(); buzz(); openWeb(info.tiktok); };
   $('bShare').onclick = function () { act('share'); };
 
   function renderMine(me) {
@@ -5492,7 +5501,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
     .then(function (r) { return r.json(); })
     .then(function (j) {
       if (!j || !j.ok) throw 0;
-      info.bot = j.bot; info.site = j.site; info.support = j.support;
+      info.bot = j.bot; info.site = j.site; info.support = j.support; info.tiktok = j.tiktok || info.tiktok;
       plans = j.plans || []; renderPlans(); cta();
       if (j.freeMinutes) $('freeN').textContent = j.freeMinutes;
       renderMine(j.me);
@@ -5522,7 +5531,7 @@ async function appInfo(user) {
     ],
     freeMinutes: trialTerms(s).minutes,
     rating, reviews,
-    support: SUPPORT_URL, site: SITE_URL, bot: BOT_LINK,
+    support: SUPPORT_URL, site: SITE_URL, bot: BOT_LINK, tiktok: TIKTOK_URL,
     me: null,
     genna: null,
   };
@@ -8713,6 +8722,7 @@ function botProfile(settings) {
     'ንግግሩ በራሱ ወደ አማርኛ ጽሑፍ ይቀየራል።\n' +
     '✅ Premiere Pro · After Effects · CapCut · DaVinci Resolve\n' +
     '✅ ያለ ኢንተርኔት ይሠራል\n' + free +
+    '🎵 TikTok: @amhariccaptions\n' +
     '\n👇 START ን ይጫኑ\n\n' +
     'Amharic captions in minutes, offline.' + (t.on ? ` Try ${t.minutes} minutes free.` : '');
   const short = 'የአማርኛ ካፕሽን በደቂቃዎች · Premiere · CapCut · DaVinci' +
