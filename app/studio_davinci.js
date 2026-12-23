@@ -55,6 +55,8 @@
     if (!home || !fs.existsSync(home)) {
       say(tx('DaVinci Resolve በዚህ ኮምፒውተር ላይ አልተገኘም። ከጫኑት በኋላ አንድ ጊዜ ይክፈቱትና እንደገና ይሞክሩ።',
         'DaVinci Resolve was not found on this PC. After installing it, open it once, then try again.'), 'st-warn');
+      // 1.95.99: a Try again here too, like the CapCut card
+      out.appendChild(btn('st-btn', '↻ ' + tx('እንደገና ይሞክሩ', 'Try again'), '', () => send(videoPath, out)));
       return;
     }
     const style = typeof STYLE !== 'undefined' ? STYLE : 'plain';
@@ -107,9 +109,16 @@
       return;
     }
     wait.remove();
+    // 1.95.99 (CapCut / DaVinci users' path, checked by hand): the timeline's
+    // own mark (" · Studio w3qb") read like a fault here; "1 clips"; and the
+    // Send button stayed a second green button beside Open DaVinci
+    const sendB = out.parentNode && out.parentNode.querySelector ? out.parentNode.querySelector('.st-dv-send') : null;
+    if (sendB) sendB.classList.remove('primary');
     if (edit) {
-      say('✓ ' + tx('«' + edit.name + '» ለDaVinci ዝግጁ ነው — ' + st.fmt + '፣ ' + plan.segs.length + ' ክፍሎች፣ ' + data.cues + ' ካፕሽኖች።',
-        '«' + edit.name + '» is ready for DaVinci — ' + st.fmt + ', ' + plan.segs.length + ' clips, ' + data.cues + ' captions.'), 'st-ok');
+      const shown = edit.name.replace(/ · Studio \S+$/, '');
+      const nClips = plan.segs.length;
+      say('✓ ' + tx('«' + shown + '» ለDaVinci ዝግጁ ነው — ' + st.fmt + '፣ ' + nClips + ' ክፍሎች፣ ' + data.cues + ' ካፕሽኖች።',
+        '«' + shown + '» is ready for DaVinci — ' + st.fmt + ', ' + nClips + (nClips === 1 ? ' clip, ' : ' clips, ') + data.cues + ' captions.'), 'st-ok');
       const more = E.sendNote ? E.sendNote(plan, st, tx('am', 'en') === 'am', V.dvBox) : null;
       if (more && more.came) say('🖼 ' + more.came);
       if (more && more.left) say('ℹ ' + more.left);
@@ -121,11 +130,16 @@
     try { here = (window.__amhAppExport && window.__amhAppExport.editors && window.__amhAppExport.editors()) || {}; } catch (e) {}
     // 1.80.2: the owner opened DaVinci, saw an empty project and stopped — the
     // script step was a line in a list. Now it is the big last thing said.
-    const next = el('div', 'st-ok st-dv-next', '👉 ' + (edit
-      ? tx('በDaVinci ውስጥ፦ Project ይክፈቱ (ወይም New Project)፣ ከዚያ ከላይ ሜኑ Workspace → Scripts → Amharic Captions ይጫኑ — ኤዲቱ እንደ አዲስ Timeline፣ ካፕሽኖቹም ከላዩ በራሳቸው ይገባሉ።',
-        'In DaVinci: open a project (or New Project), then in the top menu click Workspace → Scripts → Amharic Captions — the edit comes in as a new timeline, with the captions on top.')
-      : tx('በDaVinci ውስጥ፦ Project ይክፈቱ፣ ከዚያ ከላይ ሜኑ Workspace → Scripts → Amharic Captions ይጫኑ — ቪዲዮውና ካፕሽኖቹ በራሳቸው ይገባሉ።',
-        'In DaVinci: open a project, then in the top menu click Workspace → Scripts → Amharic Captions — the video and the captions come in by themselves.')));
+    // 1.95.99: the same words as three numbered steps (one long bold paragraph before)
+    const next = el('div', 'st-dv-next');
+    next.appendChild(el('b', 'st-dv-h', tx('በDaVinci ውስጥ፦', 'In DaVinci:')));
+    const ol = el('ol', 'st-dv-steps');
+    [tx('DaVinci Resolveን ይክፈቱ', 'Open DaVinci Resolve'),
+      edit ? tx('Project ይክፈቱ (ወይም New Project)', 'Open a project (or New Project)') : tx('Project ይክፈቱ', 'Open a project'),
+      tx('ከላይ ሜኑ፦ Workspace → Scripts → Amharic Captions', 'In the top menu: Workspace → Scripts → Amharic Captions')].forEach((t) => ol.appendChild(el('li', '', t)));
+    next.appendChild(ol);
+    next.appendChild(el('div', 'st-sub', edit ? tx('ኤዲቱ እንደ አዲስ Timeline፣ ካፕሽኖቹም ከላዩ በራሳቸው ይገባሉ።', 'The edit comes in as a new timeline, with the captions on top.')
+      : tx('ቪዲዮውና ካፕሽኖቹ በራሳቸው ይገባሉ።', 'The video and the captions come in by themselves.')));
     if (here.davinci) {
       out.appendChild(btn('st-btn primary', '🎞️ ' + tx('DaVinciን ክፈት', 'Open DaVinci'), '', () => {
         try { APP.call('openEditor', ['davinci']); } catch (e) {}
@@ -142,7 +156,7 @@
     const k = card('🎞️', 'DaVinci Resolve — ' + tx('ኤዲቱና ካፕሽኖቹ', 'the edit + captions'),
       tx('ኤዲትዎ እንደ DaVinci Timeline፣ ካፕሽኖቹም እንደ Text+ — እያንዳንዱ ይታረማል። ነፃው DaVinciም ይሰራል።',
         'Your edit as a DaVinci timeline, the captions as Text+ — each one editable. The free DaVinci works too.'));
-    k.h.appendChild(btn('st-btn primary', tx('ወደ DaVinci ላክ', 'Send to DaVinci'), '', () => send(c.path, k.out)));
+    k.h.appendChild(btn('st-btn primary st-dv-send', tx('ወደ DaVinci ላክ', 'Send to DaVinci'), '', () => send(c.path, k.out)));
     k.run = () => send(c.path, k.out);
     return k;
   };
