@@ -5110,6 +5110,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
 .bar{position:relative;height:6px;border-radius:9px;background:rgba(255,255,255,.08);margin:14px 0 2px;overflow:hidden}.bar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--b6),#b8fbd7)}
 .mem.warn{border-color:rgba(240,180,41,.4)}.mem.warn .lbl{color:var(--warn)}.mem.warn .bar i{background:linear-gradient(90deg,#c98a12,var(--warn))}
 .mem .btn{position:relative;margin-top:14px}
+#mine{margin-bottom:28px}#mine:empty{display:none}#mine>:first-child{margin-top:0}#mine .ord+.mem{margin-top:12px}
 .plans{display:grid;gap:10px}
 .pl{position:relative;display:flex;align-items:center;gap:14px;padding:16px;border-radius:18px;background:var(--card);border:1px solid var(--line);cursor:pointer;transition:border-color .15s,background .15s}
 .pl .rd{width:22px;height:22px;flex:0 0 22px;border-radius:50%;border:2px solid var(--line2);display:grid;place-items:center}
@@ -5206,7 +5207,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
 .acc .bk{flex:1;min-width:0}.acc .bk b{display:block;font-size:14px}.acc .bk code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15.5px;letter-spacing:.03em;color:var(--ink)}
 .cp{border:1px solid var(--line2);background:var(--card2);color:var(--brand);border-radius:10px;padding:7px 12px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;flex:0 0 auto}
 .cp.ok{color:var(--on);background:var(--brand);border-color:var(--brand)}
-.warn{display:flex;gap:9px;font-size:12.5px;color:var(--dim);margin:10px 2px 0}
+.note{display:flex;gap:9px;font-size:12.5px;color:var(--dim);margin:10px 2px 0}
 .drop{display:flex;flex-direction:column;align-items:center;gap:8px;padding:26px 16px;border-radius:18px;border:1.5px dashed var(--line2);background:rgba(17,27,24,.6);text-align:center;cursor:pointer;color:var(--dim);font-size:13.5px}
 .drop b{color:var(--ink);font-size:15px}
 .drop input{display:none}
@@ -5214,7 +5215,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
 .btn.s{background:var(--card);color:var(--ink);border:1px solid var(--line2);margin-top:10px}
 .btn[disabled]{opacity:.6}
 .stt{text-align:center;padding:16px 4px 4px}
-.ring{width:84px;height:84px;margin:6px auto 14px;border-radius:50%;display:grid;place-items:center;background:rgba(61,220,138,.08);border:1px solid var(--bl);position:relative}
+.ring{font-size:30px;color:var(--brand);width:84px;height:84px;margin:6px auto 14px;border-radius:50%;display:grid;place-items:center;background:rgba(61,220,138,.08);border:1px solid var(--bl);position:relative}
 .ring.spin:after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid transparent;border-top-color:var(--brand);animation:rot 1.2s linear infinite}
 @keyframes rot{to{transform:rotate(360deg)}}
 .ring.bad{background:rgba(240,90,90,.08);border-color:rgba(240,90,90,.4);color:#ff8a8a}
@@ -5312,7 +5313,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
   <section class="sec rv-in" id="plansSec">
     <div class="sh"><h2 class="am">ፕላን ይምረጡ</h2><span>Every plan is the full program</span></div>
     <div class="plans" id="plans"></div>
-    <div class="trust"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3ddc8a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg><span class="am">በባንክ ዝውውር · በራሱ አይታደስም · ፈቃዱ እዚሁ ይደርሳል<span class="en">Bank transfer · never renews by itself · your license arrives in this chat</span></span></div>
+    <div class="trust"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3ddc8a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg><span class="am">በባንክ ዝውውር · በራሱ አይታደስም · ኮዱ እዚሁ በአፑ ይታያል<span class="en">Bank transfer · never renews by itself · your code appears right here</span></span></div>
     <div class="gift" id="giftBox">
       <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg></div>
       <div><b class="am">በስጦታ ይስጡ</b><span class="en">Give the selected plan as a gift</span></div>
@@ -5434,7 +5435,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
       q.accounts.forEach(function (ac) {
         var r = el('div', 'acc'); var bk = el('div', 'bk'); bk.appendChild(el('b', null, ac.bank)); bk.appendChild(el('code', null, ac.number)); r.appendChild(bk); r.appendChild(copyBtn(ac.number)); body.appendChild(r);
       });
-      var w = el('div', 'warn am'); w.appendChild(el('span', null, '⚠️')); w.appendChild(el('span', null, 'ለ ' + q.name + ' ብቻ ይክፈሉ · Pay only this name. Anyone asking for another account is not us.')); body.appendChild(w);
+      var w = el('div', 'note am'); w.appendChild(el('span', null, '⚠️')); w.appendChild(el('span', null, 'ለ ' + q.name + ' ብቻ ይክፈሉ · Pay only this name. Anyone asking for another account is not us.')); body.appendChild(w);
       var s2 = el('div', 'step am'); s2.appendChild(el('i', null, '2')); var t2 = el('div', null, 'የክፍያውን ስክሪንሾት ይላኩ'); t2.appendChild(el('span', null, 'Upload the payment screenshot')); s2.appendChild(t2); body.appendChild(s2);
       var zone = el('div'); body.appendChild(zone);
       function pick() {
@@ -5495,7 +5496,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
     if (o.amount) facts.appendChild(fact('Amount', 'ETB ' + money(o.amount)));
     if (o.status === 'pending') {
       r.appendChild(el('div', 'ring spin', '⏳'));
-      r.appendChild(el('h4', 'am', 'ክፍያዎ ደርሶናል'));
+      r.appendChild(el('h4', 'am', 'ክፍያዎ ደርሶናል · Received'));
       r.appendChild(el('p', 'am', 'በማረጋገጥ ላይ ነው — ብዙ ጊዜ በጥቂት ሰዓታት ውስጥ። Being checked, usually within a few hours. You can close the app: we tell you in the chat too.'));
       facts.appendChild(fact('In line', '#' + (o.pos || 1)));
       r.appendChild(facts);
@@ -5512,7 +5513,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
       if (!o.gift) { var dl = el('button', 'btn p am', 'ፕሮግራሙን ያውርዱ · Get the app'); dl.style.marginTop = '16px'; dl.onclick = download; r.appendChild(dl); }
     } else {
       r.appendChild(el('div', 'ring bad', '!'));
-      r.appendChild(el('h4', 'am', 'ክፍያውን ማረጋገጥ አልቻልንም'));
+      r.appendChild(el('h4', 'am', 'ክፍያውን ማረጋገጥ አልቻልንም · Not confirmed'));
       r.appendChild(el('p', null, 'We could not confirm this payment. Talk to us and we will sort it out.'));
       r.appendChild(facts);
       var h = el('button', 'btn p am', 'ሰው ያናግሩ · Talk to a person'); h.style.marginTop = '16px'; h.onclick = function () { openTg(info.support); }; r.appendChild(h);
@@ -5535,7 +5536,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
         any = true;
         var k = el('div', 'kc'); var t = el('div', 'top'); t.appendChild(el('b', null, 'Activation code')); t.appendChild(el('span', null, 'not used yet')); k.appendChild(t);
         var kv = el('div', 'kv'); kv.appendChild(el('code', null, c)); kv.appendChild(copyBtn(c)); k.appendChild(kv);
-        k.appendChild(el('div', 'warn am', 'ፓነሉ ወይም Studio ላይ «የፈቃድ ቁልፍ» → «አግብር» · type it into License key, then Activate'));
+        k.appendChild(el('div', 'note am', 'ፓነሉ ወይም Studio ላይ «የፈቃድ ቁልፍ» → «አግብር» · type it into License key, then Activate'));
         body.appendChild(k);
       });
       (j.licenses || []).forEach(function (l) {
@@ -5553,7 +5554,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
         var gv = el('div', 'kv'); gv.appendChild(el('code', null, j.genna.code)); gv.appendChild(copyBtn(j.genna.code)); g.appendChild(gv); body.appendChild(g);
       }
       if (!any) {
-        var e = el('div', 'empty am'); e.appendChild(el('div', null, 'እስካሁን ቁልፍ የለም።')); e.appendChild(el('div', null, 'No key yet. It appears here once your payment is confirmed.')); body.appendChild(e);
+        var e = el('div', 'stt am'); e.appendChild(el('div', 'ring', '🔑')); e.appendChild(el('h4', null, 'እስካሁን ቁልፍ የለም · No key yet')); e.appendChild(el('p', null, 'Your code appears here as soon as your payment is confirmed.')); body.appendChild(e); e.style.marginBottom = '20px';
         var b = el('button', 'btn p am', 'ፈቃድ ይግዙ · Buy a license'); b.onclick = function () { checkout(sel, false); }; body.appendChild(b);
       }
     }).catch(function () { failed(body, null); });
@@ -5641,8 +5642,10 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
 
   /* plans: choose one, one button buys it (Telegram's own button inside Telegram) */
   function current() { for (var i = 0; i < plans.length; i++) if (plans[i].k === sel) return plans[i]; return plans[0]; }
+  var quiet = false;   /* an active owner is not pushed to buy; choosing a plan brings the button back */
   function cta() {
     var p = current(); if (!p) return;
+    if (quiet) { try { tg.MainButton.hide(); } catch (e) {} $('dock').classList.add('hide'); return; }
     var t = 'ይግዙ · ' + p.en + ' — ETB ' + money(p.etb);
     if (tg && tg.MainButton && initData) tg.MainButton.setParams({ text: t, color: '#3ddc8a', text_color: '#04150d', is_visible: true });
     else { $('dockBtn').textContent = t; $('dock').classList.remove('hide'); }
@@ -5655,10 +5658,10 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
       if (p.best && month) c.appendChild(el('span', 'save', 'ምርጥ ዋጋ · save ' + Math.round((1 - p.etb / (month * 12)) * 100) + '%'));
       c.appendChild(el('span', 'rd'));
       var l = el('div'); var nm = el('div', 'nm am', p.am); nm.appendChild(el('small', null, p.en)); l.appendChild(nm);
-      l.appendChild(el('div', 'ds', p.best ? 'ETB ' + money(Math.round(p.etb / 12)) + ' በወር · per month' : p.days + ' ቀን · ' + p.days + ' days'));
+      l.appendChild(el('div', 'ds', p.days > 31 ? 'ETB ' + money(Math.round(p.etb / Math.round(p.days / 30))) + ' በወር · per month' : p.days + ' ቀን · ' + p.days + ' days'));
       var r = el('div', 'pr2'); r.appendChild(el('b', null, money(p.etb))); r.appendChild(el('small', null, 'ETB'));
       c.appendChild(l); c.appendChild(r);
-      c.onclick = function () { if (sel !== p.k) { sel = p.k; try { tg.HapticFeedback.selectionChanged(); } catch (e) {} renderPlans(); cta(); } };
+      c.onclick = function () { quiet = false; sel = p.k; try { tg.HapticFeedback.selectionChanged(); } catch (e) {} renderPlans(); cta(); };
       box.appendChild(c);
     });
   }
@@ -5676,6 +5679,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
   function renderMine(me) {
     var box = $('mine'); box.textContent = '';
     if (!me) return;
+    var top = $('gn'); top.parentNode.insertBefore(box, top.nextSibling);
     if (me.order && (me.order.status === 'pending' || (me.order.status === 'approved' && me.order.code && !me.order.used))) {
       var o = me.order, oc = el('div', 'ord' + (o.status === 'approved' ? ' ok' : '')); oc.appendChild(el('span', 'dot'));
       var ot = el('div', 'am'); ot.appendChild(el('b', null, o.status === 'pending' ? 'ትዕዛዝ #' + o.id + ' በማረጋገጥ ላይ' : 'ትዕዛዝ #' + o.id + ' ተረጋግጧል')); ot.appendChild(el('small', null, o.status === 'pending' ? 'Order #' + o.id + ' is being checked · #' + (o.pos || 1) + ' in line' : 'Confirmed · tap for your code'));
@@ -5691,19 +5695,21 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
       c.appendChild(el('div', 'lbl', lic.active ? (soon ? 'Pro · ends soon' : 'Pro · active') : 'Pro · ended'));
       c.appendChild(el('div', 'big', lic.forever ? 'ለዘለቄታው' : (lic.active ? lic.daysLeft + ' ቀን ቀርቷል' : 'አብቅቷል')));
       c.appendChild(el('div', 'sub', lic.forever ? 'Forever license' : (lic.active ? 'until ' + lic.until + ' · ' + lic.daysLeft + ' days left' : 'ended ' + lic.until)));
-      if (!lic.forever) { var bar = el('div', 'bar'); var f = el('i'); f.style.width = Math.max(4, Math.min(100, (lic.daysLeft || 0) / 365 * 100)) + '%'; bar.appendChild(f); c.appendChild(bar); }
+      if (!lic.forever && lic.active) { var bar = el('div', 'bar'); var f = el('i'); f.style.width = Math.max(4, Math.min(100, (lic.daysLeft || 0) / 365 * 100)) + '%'; bar.appendChild(f); c.appendChild(bar); }
       if (!lic.forever && (soon || !lic.active)) { var b = el('button', 'btn p', 'ያድሱ · Renew'); b.onclick = function () { checkout('y1', false); }; c.appendChild(b); }
     } else if (me.codes) {
       c.appendChild(el('div', 'lbl', 'Pro · code ready'));
       c.appendChild(el('div', 'big', 'ኮድዎ ዝግጁ ነው'));
       c.appendChild(el('div', 'sub', 'Type it into the panel to activate'));
       var b2 = el('button', 'btn p', 'ኮዴን አሳይ · Show my code'); b2.onclick = keys; c.appendChild(b2);
-    } else if (me.trial) {
+    } else if (me.trial && !(me.order && me.order.status === 'pending')) {   /* paid and waiting: the order card says it all */
       c.appendChild(el('div', 'lbl', 'Free trial'));
       c.appendChild(el('div', 'big', me.trial.ended ? 'አብቅቷል' : me.trial.left + ' ደቂቃ ቀርቷል'));
       c.appendChild(el('div', 'sub', me.trial.ended ? 'Your free trial has ended' : 'free minutes left' + (me.trial.until ? ' · until ' + me.trial.until : '')));
     } else return;
     box.appendChild(c);
+    quiet = !!(lic && lic.active && (lic.forever || !(lic.daysLeft <= 7)));
+    cta();
   }
 
   /* the Genna gift box */
@@ -6000,7 +6006,7 @@ async function appKeys(uid) {
 async function appFaq() {
   const out = [];
   for (const [k, f] of Object.entries(FAQ)) {
-    try { out.push({ k, q: f.btn, a: String(await f.text()) }); } catch (e) { /* skip */ }
+    try { out.push({ k, q: f.btn, a: String(await f.text()).replace(/^[^\n]{0,90}<\/b>[^\n]*\n+/, '') }); } catch (e) { /* skip */ }
   }
   return out;
 }
