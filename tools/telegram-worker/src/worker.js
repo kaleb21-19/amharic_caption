@@ -1586,11 +1586,11 @@ async function showInvite(uid, chatId, messageId) {
     try { const d = await DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(days), 0) AS d FROM referral_rewards WHERE referrer_uid = ? AND status = 'days'").bind(String(uid)).first(); dn = d || { n: 0, d: 0 }; } catch (e) { dn = { n: 0, d: 0 }; }
     await show('🎁 <b>ጓደኛ ይጋብዙ · Invite friends</b>\n\n' +
       'ይህን ሊንክ ለጓደኞችዎ ያጋሩ፦\n' + `<code>${refAppLink(await refCodeFor(uid))}</code>\n\n` +
-      `👥 ጓደኛዎ በሊንክዎ ሲገዛ ፈቃድዎ ላይ በነጻ ይጨመራል፦ 1 ዓመት <b>+${REF_DAYS.y1} ቀን</b> · 3 ወር <b>+${REF_DAYS.m3}</b> · 1 ወር <b>+${REF_DAYS.m1}</b>` +
-      (t.discount > 0 ? `፤ ጓደኛዎም <b>${money(t.discount)} ብር ቅናሽ</b> ያገኛል።` : '።') + '\n' +
-      `<i>Each friend who buys adds free days to your license: a year +${REF_DAYS.y1}, 3 months +${REF_DAYS.m3}, 1 month +${REF_DAYS.m1}` + (t.discount > 0 ? `; your friend gets ${money(t.discount)} ብር off.` : '.') + '</i>\n\n' +
-      (dn.n ? `📊 በሊንክዎ የገዙ፦ <b>${dn.n}</b> · የተጨመረ፦ <b>+${dn.d} ቀን</b>\n<i>Friends who bought: ${dn.n} · added: +${dn.d} days</i>\n\n` : '') +
-      '<i>ቀኖቹ ክፍያቸው ሲረጋገጥ ወዲያው ይጨመራሉ · the days are added as soon as their payment is approved.</i>',
+      `ጓደኛዎ በሊንክዎ ሲገዛ${t.discount > 0 ? ` <b>${money(t.discount)} ብር</b> ይቀንስለታል፤ እርስዎ ደግሞ` : ''} <b>${REF_DAYS.y1} ነጻ ቀን</b> ያገኛሉ።\n` +
+      `<i>When a friend buys with your link${t.discount > 0 ? `, they save ${money(t.discount)} ETB and` : ','} you get ${REF_DAYS.y1} free days.</i>\n\n` +
+      `<i>3 ወር ከገዛ ${REF_DAYS.m3} ቀን · 1 ወር ከገዛ ${REF_DAYS.m1} ቀን · if they buy 3 months: ${REF_DAYS.m3} days, 1 month: ${REF_DAYS.m1} days.</i>\n\n` +
+      (dn.n ? `📊 <b>${dn.n}</b> ጓደኛ ገዝቷል · <b>${dn.d} ነጻ ቀን</b> አግኝተዋል\n<i>${dn.n} friend${dn.n > 1 ? 's' : ''} bought · you got ${dn.d} free days</i>\n\n` : '') +
+      '✅ ቀኖቹ በራሳቸው ይጨመራሉ · <i>the days are added by themselves.</i>',
       [[{ text: '📱 በአፑ ይክፈቱ · Open in the app', web_app: { url: APP_URL + '#invite' } }],
        [{ text: '📤 ሊንኩን ያጋሩ · Share link', url: shareUrl(refAppLink(await refCodeFor(uid)), t) }],
        back]);
@@ -6327,8 +6327,8 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
     if (me.invite) {
       var iv = el('button', 'ivc'); iv.type = 'button';
       iv.innerHTML = '<span class="ivi">🎁</span>';
-      var ivt = el('span', 'ivt am'); ivt.appendChild(el('b', null, 'ጓደኛ ይጋብዙ · +' + me.invite.days.y1 + ' ቀን በነጻ'));
-      ivt.appendChild(el('small', null, me.invite.bought ? me.invite.bought + ' friend' + (me.invite.bought > 1 ? 's' : '') + ' bought · +' + me.invite.totalDays + ' days added' : (me.invite.cash ? 'Earn ETB ' + money(me.invite.cash) + ' for each friend who buys' : 'Invite friends: +' + me.invite.days.y1 + ' free days for each one who buys')));
+      var ivt = el('span', 'ivt am'); ivt.appendChild(el('b', null, me.invite.cash ? 'ጓደኛ ይጋብዙ፣ ' + money(me.invite.cash) + ' ብር ያግኙ' : 'ጓደኛ ይጋብዙ፣ ነጻ ቀን ያግኙ'));
+      ivt.appendChild(el('small', null, me.invite.bought ? (me.invite.totalDays ? 'You got ' + me.invite.totalDays + ' free days from ' + me.invite.bought + ' friend' + (me.invite.bought > 1 ? 's' : '') : me.invite.bought + ' friend' + (me.invite.bought > 1 ? 's' : '') + ' bought') : (me.invite.cash ? 'Invite a friend, get ETB ' + money(me.invite.cash) : 'Invite a friend, get ' + me.invite.days.y1 + ' free days')));
       iv.appendChild(ivt); iv.insertAdjacentHTML('beforeend', '<svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg>');
       iv.onclick = function () { invite(me.invite); }; box.appendChild(iv);
     }
@@ -6363,29 +6363,29 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
     buzz();
     var body = sheet('ጓደኛ ይጋብዙ · Invite friends');
     var hero = el('div', 'ivh');
-    hero.appendChild(el('div', 'ivn', '+' + (v.cash ? 'ETB ' + money(v.cash) : v.days.y1)));
-    hero.appendChild(el('div', 'ivu am', v.cash ? 'ለእያንዳንዱ ጓደኛ · for each friend who buys' : 'ቀን በነጻ ለእያንዳንዱ ጓደኛ · free days for each friend who buys a year'));
+    hero.appendChild(el('div', 'ivn', v.cash ? money(v.cash) + ' ብር' : v.days.y1 + ' ቀን'));
+    hero.appendChild(el('div', 'ivu am', v.cash ? 'ለእያንዳንዱ ጓደኛ · for every friend who buys' : 'ነጻ፣ ለእያንዳንዱ ጓደኛ · free, for every friend who buys'));
     body.appendChild(hero);
     var how = el('div', 'gst');
-    [['1', 'ሊንክዎን ለጓደኞችዎ ያጋሩ · share your link'],
-     ['2', v.discount ? 'ጓደኛዎ ' + money(v.discount) + ' ብር ቅናሽ ያገኛል · your friend gets ETB ' + money(v.discount) + ' off' : 'ጓደኛዎ በሊንኩ ይገዛል · your friend buys with it'],
-     ['3', v.cash ? 'ሽልማቱ በወር አንድ ጊዜ ይላካል · we send your reward monthly' : 'ክፍያው ሲረጋገጥ ቀኖቹ በራሳቸው ይጨመራሉ · the days are added by themselves']]
+    [['1', 'ሊንክዎን ይላኩ · Send your link'],
+     ['2', v.discount ? 'ጓደኛዎ ' + money(v.discount) + ' ብር ቀንሶ ይገዛል · They buy and save ETB ' + money(v.discount) : 'ጓደኛዎ በሊንኩ ይገዛል · They buy with it'],
+     ['3', v.cash ? 'ሽልማትዎን እንልካለን · We send your reward' : v.days.y1 + ' ቀን በራሱ ይጨመርልዎታል · You get ' + v.days.y1 + ' days, automatically']]
       .forEach(function (x) { var r = el('div', 'am'); r.appendChild(el('i', null, x[0])); r.appendChild(el('span', null, x[1])); how.appendChild(r); });
     body.appendChild(how);
-    if (!v.cash) body.appendChild(el('div', 'ivp am', '3 ወር +' + v.days.m3 + ' ቀን · 1 ወር +' + v.days.m1 + ' ቀን'));
+    if (!v.cash) body.appendChild(el('div', 'ivp am', '3 ወር ከገዛ ' + v.days.m3 + ' ቀን · 1 ወር ከገዛ ' + v.days.m1 + ' ቀን'));
     var lk = el('div', 'code ivl', v.link.replace('https://', '')); lk.appendChild(el('small', null, 'copy'));
     lk.onclick = function () { buzz(); try { navigator.clipboard.writeText(v.link); toast('ተቀድቷል · Copied'); } catch (e) { toast(v.link); } };
     body.appendChild(lk);
     var sh = el('button', 'btn p am', 'ሊንኩን ያጋሩ · Share my link'); sh.onclick = function () { buzz('medium'); openTg(v.share); }; body.appendChild(sh);
     body.appendChild(el('div', 'lbl ivs', 'Your friends'));
-    if (!v.friends.length) body.appendChild(el('div', 'ive am', 'ገና ማንም የለም፤ ሊንኩን የከፈቱ ጓደኞች እዚህ ይታያሉ · Nobody yet: friends who open your link show here.'));
+    if (!v.friends.length) body.appendChild(el('div', 'ive am', 'ሊንክዎን የከፈቱ ጓደኞች እዚህ ይታያሉ · Friends who open your link appear here'));
     else {
-      var tot = el('div', 'ivtt am'); tot.appendChild(el('b', null, v.bought + ' ገዝተዋል')); tot.appendChild(el('span', null, v.totalDays ? ' · +' + v.totalDays + ' days added' : (v.totalEtb ? ' · ETB ' + money(v.totalEtb) + ' earned' : ''))); body.appendChild(tot);
+      var tot = el('div', 'ivtt am'); tot.appendChild(el('b', null, v.bought + ' ገዝተዋል · ' + v.bought + ' bought')); tot.appendChild(el('span', null, v.totalDays ? ' · you got ' + v.totalDays + ' free days' : (v.totalEtb ? ' · ETB ' + money(v.totalEtb) + ' earned' : ''))); body.appendChild(tot);
       var ls = el('div', 'ivf');
       v.friends.forEach(function (f) {
         var r = el('div', 'r'); r.appendChild(el('span', 'av', (f.name || '?').charAt(0).toUpperCase()));
         r.appendChild(el('span', 'nm', f.name || 'ጓደኛ · A friend'));
-        r.appendChild(el('span', 'st' + (f.bought ? ' ok' : ''), f.bought ? (f.days ? '+' + f.days + ' days' : (f.etb ? 'ETB ' + money(f.etb) : 'bought')) : 'opened'));
+        r.appendChild(el('span', 'st' + (f.bought ? ' ok' : ''), f.bought ? (f.days ? '✓ +' + f.days + ' ቀን' : (f.etb ? '✓ ' + money(f.etb) + ' ብር' : '✓ ገዝቷል')) : 'ገና አልገዛም · not yet'));
         ls.appendChild(r);
       });
       body.appendChild(ls);
@@ -6395,8 +6395,8 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
     if (!v || !v.discount) return;
     var b = el('div', 'ivb am');
     b.appendChild(el('span', 'ivi', '🎁'));
-    var t = el('span'); t.appendChild(el('b', null, (v.name ? v.name + ' ጋበዝዎት' : 'ጓደኛዎ ጋበዝዎት') + ' · ' + money(v.discount) + ' ብር ቅናሽ'));
-    t.appendChild(el('small', null, (v.name || 'A friend') + ' invited you: ETB ' + money(v.discount) + ' off your first license, already in the price.'));
+    var t = el('span'); t.appendChild(el('b', null, (v.name || 'ጓደኛዎ') + ' ጋብዘዎታል፤ ' + money(v.discount) + ' ብር ይቀንስልዎታል'));
+    t.appendChild(el('small', null, (v.name || 'A friend') + ' invited you: you save ETB ' + money(v.discount) + '. It is already in the price.'));
     b.appendChild(t);
     var top = $('gn'); top.parentNode.insertBefore(b, top);
   }
@@ -9125,10 +9125,10 @@ async function approve(chatId, messageId, orderId, cbId) {
     let fn = '';
     try { const fr = await DB.prepare('SELECT friend_name FROM referrals WHERE friend_uid = ?').bind(String(o.uid)).first(); fn = (fr && fr.friend_name) || ''; } catch (e) { /* 0032 */ }
     await sendText(rewardTo,
-      `🎉 <b>${fn ? esc(fn) + ' ' : 'ጓደኛዎ '}በሊንክዎ ገዝቷል!</b> ፈቃድዎ ላይ <b>+${gotDays.days} ቀን</b> ተጨምሯል።\n` +
-      `<i>${fn ? esc(fn) : 'A friend'} bought with your link: +${gotDays.days} days added to your license.</i>\n\n` +
-      `📅 አሁን እስከ <b>${lastDay(gotDays.expiry)}</b> ይሰራል · <i>now works until ${lastDay(gotDays.expiry)}</i>\n` +
-      `<i>ፓኔሉ አዲሱን ቀን በራሱ ይወስዳል · the panel picks it up by itself.</i>`,
+      `🎉 <b>${fn ? esc(fn) : 'ጓደኛዎ'} በሊንክዎ ገዛ!</b>\n<i>${fn ? esc(fn) : 'Your friend'} bought with your link!</i>\n\n` +
+      `🎁 <b>${gotDays.days} ነጻ ቀን</b> ተጨመረልዎ።\n<i>You got ${gotDays.days} free days.</i>\n\n` +
+      `📅 ፈቃድዎ እስከ <b>${lastDay(gotDays.expiry)}</b> ይሰራል።\n<i>Your license now works until ${lastDay(gotDays.expiry)}.</i>\n\n` +
+      `✅ ምንም ማድረግ የለብዎትም፤ ፕሮግራሙ በራሱ ይቀበለዋል።\n<i>Nothing to do: the program updates by itself.</i>`,
       [[{ text: '🎁 ተጨማሪ ይጋብዙ · Invite more', web_app: { url: APP_URL + '#invite' } }]]);
   }
   if (rewardNew && rewardTo && !gotDays) {
@@ -9146,8 +9146,9 @@ async function approve(chatId, messageId, orderId, cbId) {
     const t = refTerms(await getSettings());
     if (t.on && t.reward > 0) {
       await sendText(o.uid,
-        `🎁 ጓደኛ ይጋብዙ፦ ጓደኛዎ በሊንክዎ ሲገዛ ፈቃድዎ ላይ <b>+${REF_DAYS.y1} ቀን በነጻ</b> ይጨመራል${t.discount > 0 ? `፤ ጓደኛዎም <b>${money(t.discount)} ብር ቅናሽ</b> ያገኛል` : ''}።\n` +
-        `<i>Invite friends: +${REF_DAYS.y1} free days on your license for each friend who buys a year${t.discount > 0 ? `, and they get ${money(t.discount)} ብር off` : ''}.</i>`,
+        `🎁 <b>ጓደኛ ይጋብዙ፣ ነጻ ቀን ያግኙ!</b>\n<i>Invite a friend, get free days!</i>\n\n` +
+        `ጓደኛዎ በሊንክዎ ሲገዛ${t.discount > 0 ? ` <b>${money(t.discount)} ብር</b> ይቀንስለታል፤ እርስዎ ደግሞ` : ''} <b>${REF_DAYS.y1} ነጻ ቀን</b> ያገኛሉ።\n` +
+        `<i>When a friend buys with your link${t.discount > 0 ? `, they save ${money(t.discount)} ETB and` : ','} you get ${REF_DAYS.y1} free days.</i>`,
         [[{ text: '🎁 ጓደኛ ይጋብዙ · Invite friends', web_app: { url: APP_URL + '#invite' } }]]);
     }
   }
