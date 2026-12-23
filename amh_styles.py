@@ -735,7 +735,8 @@ def _phrases(words, size, o=None):
         # 1.94.45: a full group still takes the next word (up to 3 more) when the
         # break would split a date / time / amount (መስከረም | 17, 500 | ብር).
         # Not for one word at a time: those styles draw exactly one word.
-        full = len(cur) >= size and not (size >= 2 and len(cur) < size + 3 and _keep_together(cur[-1][0], w[0]))
+        full = len(cur) >= size and not (size >= 2 and len(cur) < size + 3 and (
+            _keep_together(cur[-1][0], w[0]) or cur[-1][0].lstrip(EM) in _L_NO_END))
         # 1.95.60 a sentence's end ends the group too (no "ለት። ነገር" on one screen)
         if cur and (full or w[1] - cur[-1][2] > GAP_HOLD or (size >= 2 and _SENT_END.search(cur[-1][0]))):
             out.append(cur)
@@ -759,6 +760,8 @@ def _even_chunks(g, size):
             if len(rem) - i < 1:
                 break
             cost = (100 if _keep_together(rem[i - 1][0], rem[i][0]) else 0) + abs(i - target)
+            if rem[i - 1][0].lstrip(EM) in _L_NO_END:
+                cost += 3                     # 1.95.80 "ዛሬ ስለ | ህይወታችን": ስለ goes with its word
             if best is None or cost < best[0]:
                 best = (cost, i)
         i = best[1]
@@ -2142,7 +2145,7 @@ TEMPLATES = {
     # stroke), one line in the same safe place, their own size on wide video.
     "proclean": {"name": "Clean", "look": {"font": "sansmedium", "size": 0.92, "bold": False, "text": "#FFFFFF", "accent": "#FFFFFF", "outline": "#000000", "outline_w": 0.03, "shadow_w": 0.07, "hl": "none", "mode": "line", "words": 4, "wrap": 0.8, "anim": "fade", "size_wide": 1.05}},
     "probold": {"name": "Bold", "look": {"font": "sansblack", "size": 1.08, "bold": False, "text": "#FFFFFF", "accent": "#FFD23F", "outline": "#000000", "outline_w": 0.03, "shadow_w": 0.07, "hl": "colour", "mode": "line", "words": 3, "wrap": 0.8, "anim": "pop", "size_wide": 1.45}},
-    "prohighlight": {"name": "Highlight", "look": {"font": "sansblack", "size": 1.04, "bold": False, "text": "#FFFFFF", "accent": "#FFD23F", "pill_text": "#111111", "outline": "#000000", "outline_w": 0.03, "shadow_w": 0.07, "box_pad": 0.18, "hl": "colour", "mode": "chip", "words": 3, "wrap": 0.8, "anim": "pop", "size_wide": 1.4}},
+    "prohighlight": {"name": "Highlight", "look": {"font": "sansblack", "size": 1.04, "bold": False, "text": "#FFFFFF", "accent": "#FFD23F", "pill_text": "#111111", "outline": "#000000", "outline_w": 0.03, "shadow_w": 0.07, "box_pad": 0.18, "hl": "colour", "mode": "chip", "words": 3, "wrap": 0.8, "anim": "slide", "size_wide": 1.4}},
     "prokaraoke": {"name": "Karaoke", "look": {"font": "sansblack", "size": 1.04, "bold": False, "text": "#FFFFFF", "accent": "#5CE1A0", "outline": "#000000", "outline_w": 0.03, "shadow_w": 0.07, "hl": "fill", "mode": "line", "words": 3, "wrap": 0.8, "anim": "fade", "size_wide": 1.4}},
     "prooneword": {"name": "One word", "look": {"font": "sansblack", "size": 1.5, "bold": False, "text": "#FFFFFF", "accent": "#FFD23F", "outline": "#000000", "outline_w": 0.035, "shadow_w": 0.07, "hl": "none", "mode": "word", "words": 1, "anim": "pop", "size_wide": 1.9}},
     "protv": {"name": "TV box", "look": {"font": "sansmedium", "size": 0.9, "bold": False, "text": "#FFFFFF", "accent": "#FFD27A", "box": "#0B0D12", "box_a": 0.72, "box_r": 0.28, "box_pad": 0.26, "hl": "colour", "mode": "line", "words": 4, "wrap": 0.8, "anim": "fade", "size_wide": 1.05}},
@@ -2648,8 +2651,11 @@ def _tpl_script(words, look, width, height, o):
                     parts.append("{\\kf%d}%s " % (max(1, round((w[2] - w[1]) * 100)), x.lstrip(EM)))
                     t = w[2]
                 body = "".join(parts).strip()
-                lines.append("Dialogue: 0,%s,%s,S,,0,0,0,,%s{\\an5\\pos(%d,%d)}%s" % (
-                    _ts(s0), _ts(e), IN, round(cx), round(cy), body))
+                # 1.95.80: \kf turns the secondary colour into the primary one -
+                # said words in the accent, the words still to come in the text
+                # colour (the other way round coloured the coming words)
+                lines.append("Dialogue: 0,%s,%s,S,,0,0,0,,%s{\\an5\\pos(%d,%d)\\1c%s&\\2c%s&}%s" % (
+                    _ts(s0), _ts(e), IN, round(cx), round(cy), acol_a, tcol_a, body))
                 continue
             pieces = _tpl_words(txts, look, tcol_a, acol_a)
             for r, row in enumerate(rows):

@@ -411,5 +411,17 @@ check(A.LATIN_PARTNER["Noto Sans Ethiopic"] == ("Lato", 1.0), "the regular weigh
 check("'proclean', 'probold'" in _js and "const STUDIO_TOP_STYLES = PRO_LOOKS" in _js, "the panel shows the Pro looks first")
 check(all(os.path.isfile(os.path.join(REPO, "panel", "img", "styles", t + ".jpg")) for t in PRO), "every Pro look has its picture")
 
+# ── 1.95.80 the Pro looks in motion (checked frame by frame on real footage) ──
+_k = A.build([("ዛሬ", 0.2, 0.55), ("ስለ", 0.55, 0.8), ("ህይወታችን", 0.8, 1.45)], "prokaraoke", 1080, 1920)
+_ka = A._ass_color(A.template("prokaraoke")["accent"], "")
+check(("\\1c%s&" % _ka) in _k and "\\2c&H00FFFFFF&" in _k,
+      "karaoke: the said words fill in the accent, the coming words stay white (was the other way round)")
+check(A.template("prohighlight")["anim"] not in ("pop", "zoom", "snap", "blurzoom"),
+      "highlight: its pills and words enter as one piece (a scale grew every word around its own centre)")
+_g = A._phrases([("ዛሬ", 0, 1), ("ስለ", 1, 2), ("ህይወታችን", 2, 3), ("እንነጋገራለን።", 3, 4)], 2)
+check(all(g[-1][0] not in A._L_NO_END for g in _g[:-1]), "a caption never ends on ስለ / ለ / ወደ ...: %s" % [[w[0] for w in g] for g in _g])
+_c = A._even_chunks([("ዛሬ", 0, 1), ("ስለ", 1, 2), ("ህይወታችን", 2, 3), ("እንነጋገራለን።", 3, 4)], 3)
+check([w[0] for w in _c[0]] != ["ዛሬ", "ስለ"], "a long caption is not cut after ስለ: %s" % [[w[0] for w in g] for g in _c])
+
 print("ALL PASS" if not fails else "FAILURES: %d" % fails)
 sys.exit(1 if fails else 0)
