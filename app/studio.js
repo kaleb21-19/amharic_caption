@@ -251,6 +251,9 @@
     if (typeof reviewOpen === 'undefined' || !reviewOpen) return;
     const X = window.__amhAppExport;
     hideReadyCard();
+    // 1.95.95 (seen in the Studio): the first-time Welcome card stayed on top
+    // of Export and covered its main button - Export was its last step anyway
+    try { if (window.__amhEditor && window.__amhEditor.hideGuide) window.__amhEditor.hideGuide(); } catch (e) {}
     sheet.textContent = '';
     const box = el('div', 'st-sheet-box');
     const head = el('div', 'st-sheet-head');
