@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.88';
+const APP_VERSION = '1.95.89';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -11162,6 +11162,25 @@ function isUserFont(id) {
   if (String(id || '').indexOf('u:') !== 0 || !USER_FONT_FILE.test(n)) return false;
   try { return fs.existsSync(path.join(USER_FONTS_DIR, n)); } catch (e) { return false; }
 }
+// 1.95.88 (owner, live in Premiere: "only the fonts"): the panel shows ONE tile
+// per family - Modern, Rounded, Classic, Strong, Traditional. The weight is
+// the look's own (Bold stays black in every family that has it); the weights
+// still work for a look, a project or a saved style that uses one.
+const FONT_FAMILIES = [
+  ['sans', 'Modern', { '': 'sans', light: 'sanslight', medium: 'sansmedium', black: 'sansblack' }],
+  ['menbere', 'Rounded', { '': 'menbere', medium: 'menberemedium' }],
+  ['serif', 'Classic', { '': 'serif', medium: 'serifmedium', black: 'serifblack' }],
+  ['washra', 'Strong', { '': 'washra' }],
+  ['abyssinica', 'Traditional', { '': 'abyssinica' }]];
+function fontWeight(id) { const m = /(light|medium|black)$/.exec(String(id || '')); return m ? m[1] : ''; }
+function fontFamilyOf(id) { return FONT_FAMILIES.find((f) => Object.keys(f[2]).some((k) => f[2][k] === id)) || null; }
+// the font a family tile gives: the look's own weight (else the one in use), the nearest the family has
+function familyFont(fam, cur, style) {
+  const w = fontWeight(TEMPLATE_FONTS[style || STYLE]) || fontWeight(cur);   // the look's weight first: it never drifts
+  const order = { black: ['black', 'medium', ''], medium: ['medium', ''], light: ['light', ''], '': [''] }[w] || [''];
+  for (const k of order) if (fam[2][k]) return fam[2][k];
+  return fam[0];
+}
 function fontChoices(cur) {
   const at = (id) => (CLEAN_FONTS.indexOf(id) + 1) || 99;     // by family, a font in use last
   return STYLE_FONTS.filter(([id]) => CLEAN_FONTS.indexOf(id) >= 0 || id === cur)
@@ -11635,22 +11654,29 @@ function renderCompactCustom(wrap, opts) {
     grid.setAttribute('role', 'listbox');
     let active = null;
     const later = [];
-    fontChoices(o.font).forEach(([v, t]) => {
-      const b = el('button', 'cc-font' + (v === o.font ? ' active' : ''));
+    // 1.95.88: one tile per family (+ a font in use that is in none of them, + the editor's own)
+    const curFam = fontFamilyOf(o.font);
+    const tiles = FONT_FAMILIES.map((f) => [f === curFam ? o.font : familyFont(f, o.font), L(f[1]), f]);
+    if (!curFam && !isUserFont(o.font)) { const n = STYLE_FONTS.find((f) => f[0] === o.font); if (n) tiles.push([o.font, L(n[1]), null]); }
+    userFonts().forEach(([v, t]) => tiles.push([v, t, null]));
+    tiles.forEach(([v, t, fam]) => {
+      const on = fam ? fam === curFam : v === o.font;
+      v = on ? o.font : v;
+      const b = el('button', 'cc-font' + (on ? ' active' : ''));
       b.type = 'button';
       b.dataset.value = v;
       b.title = t;
       b.setAttribute('role', 'option');
-      b.setAttribute('aria-selected', v === o.font ? 'true' : 'false');
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
       const sample = el('span', 'cc-fsample', 'ሰላም');
       if (FONT_LOADED[v] !== undefined) fontSample(sample, v);
-      else if (v === o.font) later.unshift([sample, v]);
+      else if (on) later.unshift([sample, v]);
       else later.push([sample, v]);
       b.appendChild(sample);
       b.appendChild(el('span', 'cc-fname', t));
-      b.addEventListener('click', () => setStyleOpt('font', v));
+      b.addEventListener('click', () => { if (!on) setStyleOpt('font', v); });
       grid.appendChild(b);
-      if (v === o.font) active = b;
+      if (on) active = b;
     });
     fr.appendChild(grid);
     addFontButton(fr);
