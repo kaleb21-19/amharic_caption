@@ -15,6 +15,12 @@ on:
     paths-ignore:
       - 'tools/telegram-worker/**'
       - 'website/**'
+      # 2026-12-24: the Mac retry and the agent notes ship nothing either (a
+      # new release run would only take a scarce Mac machine for nothing)
+      - '.github/workflows/mac-retry.yml'
+      - 'tools/mac_retry.py'
+      - 'tools/test/test_mac_retry.py'
+      - 'docs/agent/**'
   workflow_dispatch:
 
 # 1.95.86: no run-wide queue. It used to be one run at a time per branch, so a
