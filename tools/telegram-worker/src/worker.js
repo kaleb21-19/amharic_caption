@@ -1044,6 +1044,11 @@ async function currentLicense(mid) {
   try { return await DB.prepare('SELECT key, expiry, revoked, uid FROM customers WHERE machine_id = ?').bind(mid).first(); }
   catch (e) { return null; }
 }
+// ⏰ Early renewal bonus (owner, 2026-12-24): renewing a license BEFORE it
+// ends adds these free days on top (approve, and a phone code that renews).
+const EARLY_BONUS_DAYS = 7;
+// The day (YYYYMMDD, Ethiopian time) of a UTC 'YYYY-MM-DD HH:MM:SS' stamp.
+const eatYmdOf = (ts) => { const t = Date.parse(String(ts || '').replace(' ', 'T') + 'Z'); return Number.isFinite(t) ? ymd(new Date(t + 3 * 3600 * 1000)) : ymd(todayEatDate()); };
 const isTimedLicense = (c) => !!(c && c.key && !c.revoked && c.expiry && c.expiry !== '00000000');
 // The year after months (owner, 2026-12): the LATEST months payment is deducted
 // when it is at most 14 days old. Before that every month ever paid was
@@ -5646,6 +5651,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
 .gsbt{display:grid;gap:8px;margin-top:10px}.gsbt .btn{margin:0}
 .gsr{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;color:var(--dim);line-height:1.5}
 .gsh2{display:block;width:100%;margin-top:12px;padding:10px 0 0;border:0;border-top:1px solid var(--line);background:none;color:var(--muted);font:inherit;font-size:12.5px;text-align:center;cursor:pointer}
+.bon{margin-top:10px;padding:9px 12px;border-radius:12px;background:rgba(240,180,41,.1);border:1px solid rgba(240,180,41,.3);color:#f5cf6b;font-size:12.5px;font-weight:600;line-height:1.45}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .hide{display:none!important}
 .rv-in{opacity:0;transform:translateY(12px);transition:opacity .5s,transform .5s}.rv-in.vis{opacity:1;transform:none}
@@ -5849,6 +5855,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
         var rn = el('div', 'rnw am');
         rn.appendChild(el('b', null, (q.renew.ended ? '🔁 ፈቃድዎን ያድሳል · Renews' : '🔁 ፈቃድዎን ያራዝማል · Extends') + ' your license'));
         rn.appendChild(el('span', null, 'Computer ' + q.renew.mid8 + ' · ' + (q.renew.ended ? 'ended ' : 'until ') + q.renew.until + '. ምንም ኮድ አይጻፉም፤ ፓነሉ በራሱ ይታደሳል · Nothing to type: the panel updates by itself.'));
+        if (q.renew.bonus) rn.appendChild(el('div', 'bon', '🎁 +' + q.renew.bonus + ' ነጻ ቀን · +' + q.renew.bonus + ' free days for renewing before it ends'));
         var oth = el('button', 'lk am', 'ለሌላ ኮምፒውተር ነው? · It is for another computer'); oth.onclick = function () { checkout(plan, false, true); }; rn.appendChild(oth);
         sm.appendChild(rn);
       } else if (q.other) {
@@ -6339,6 +6346,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
   $('bTik').onclick = function (e) { e.preventDefault(); buzz(); openWeb(info.tiktok); };
   $('bShare').onclick = function () { act('share'); };
 
+  var EB = 7;   /* the early renewal bonus (EARLY_BONUS_DAYS) */
   function renderMine(me) {
     var box = $('mine'); box.textContent = '';
     if (!me) return;
@@ -6360,6 +6368,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
       c.appendChild(el('div', 'big', lic.forever ? 'ለዘለቄታው' : (lic.active ? lic.daysLeft + ' ቀን ቀርቷል' : 'አብቅቷል')));
       c.appendChild(el('div', 'sub', lic.forever ? 'Forever license' : (lic.active ? 'until ' + lic.until + ' · ' + lic.daysLeft + ' days left' : 'ended ' + lic.until)));
       if (!lic.forever && lic.active) { var bar = el('div', 'bar'); var f = el('i'); f.style.width = Math.max(4, Math.min(100, (lic.daysLeft || 0) / 365 * 100)) + '%'; bar.appendChild(f); c.appendChild(bar); }
+      if (soon && lic.active) c.appendChild(el('div', 'bon am', '🎁 ከማብቃቱ በፊት ካደሱ +' + EB + ' ነጻ ቀን · Renew before it ends: +' + EB + ' free days'));
       if (!lic.forever && (soon || !lic.active)) { var b = el('button', 'btn p', 'ያድሱ · Renew'); b.onclick = function () { checkout('y1', false); }; c.appendChild(b); }
     } else if (me.codes) {
       c.appendChild(el('div', 'lbl', 'Pro · code ready'));
@@ -6731,7 +6740,7 @@ async function appQuote(user, plan, gift, other) {
     days: p ? p.days : MAIN_DAYS, amount: st.price, full,
     discount: st.price < full ? (st.shown && st.shown.discount > 0 && st.price === st.shown.price ? 'friend' : 'deducted') : null,
     name: ACCT_NAME, accounts: bankAccounts(), panel: !!st.nonce,
-    renew: target && st.mid === target.mid ? { mid8: target.mid.slice(0, 8), until: target.until, ended: target.ended } : null,
+    renew: target && st.mid === target.mid ? { mid8: target.mid.slice(0, 8), until: target.until, ended: target.ended, bonus: target.ended ? 0 : EARLY_BONUS_DAYS } : null,
     other: !gift && !!other,
   };
 }
@@ -8720,7 +8729,8 @@ async function remindRenewals() {
           ? '⌛ <b>ፈቃድዎ አብቅቷል።</b>\n<i>Your license has ended.</i>\n\n'
           : `⏳ <b>ፈቃድዎ ${lastDay(r.expiry)} ያበቃል።</b>\n<i>Your license ends on ${lastDay(r.expiry)}.</i>\n\n`) +
         'ለመቀጠል ያድሱ — 1 ወር፣ 3 ወር ወይም 1 ዓመት (በወር ዝቅተኛው ዋጋ)።\n' +
-        '<i>Renew to keep going — 1 month, 3 months or 1 year (the lowest price per month).</i>',
+        '<i>Renew to keep going — 1 month, 3 months or 1 year (the lowest price per month).</i>' +
+        (ended ? '' : `\n\n🎁 ከማብቃቱ በፊት ካደሱ <b>+${EARLY_BONUS_DAYS} ነጻ ቀን</b> ያገኛሉ።\n<i>Renew before it ends and get ${EARLY_BONUS_DAYS} free days.</i>`),
         [
           [{ text: `🔁 1 ወር · ETB ${money(PLANS.m1.etb)}`, callback_data: `renew:m1:${r.machine_id}` },
            { text: `3 ወር · ETB ${money(PLANS.m3.etb)}`, callback_data: `renew:m3:${r.machine_id}` }],
@@ -9032,11 +9042,15 @@ async function approve(chatId, messageId, orderId, cbId) {
   // after the current end — a renewal). Fixed on the order at the first
   // approval, so a retry never extends it twice.
   let expiry = String(o.expiry || '00000000');
+  let earlyBonus = 0;
   if (o.status !== 'approved' && (PLANS[o.plan] || o.plan === MAIN)) {
     // the year after months with what was paid deducted starts today (the
     // deduction already paid for those months); a renewal adds to the end
     const deducted = o.plan === MAIN && !o.referrer_uid && Number(o.amount_etb || PRICE_ETB) < PRICE_ETB;
-    expiry = planExpiry(PLANS[o.plan] ? PLANS[o.plan].days : MAIN_DAYS, deducted ? null : customer && customer.expiry);
+    // ⏰ renewed while the license still worked (on the day the order was made): + bonus days
+    const cur = String((customer && customer.expiry) || '');
+    earlyBonus = !deducted && /^\d{8}$/.test(cur) && cur !== '00000000' && cur > eatYmdOf(o.created_at) ? EARLY_BONUS_DAYS : 0;
+    expiry = planExpiry((PLANS[o.plan] ? PLANS[o.plan].days : MAIN_DAYS) + earlyBonus, deducted ? null : customer && customer.expiry);
     await DB.prepare('UPDATE orders SET expiry=? WHERE id=?').bind(expiry, o.id).run();
   }
 
@@ -9202,6 +9216,11 @@ async function approve(chatId, messageId, orderId, cbId) {
        `Retry approval to send it again.`));
   await answerCb(cbId, delivered ? '✅ Approved & key sent' : '⚠️ Approved; delivery failed — retry');
 
+  if (earlyBonus && delivered) {
+    await sendText(o.uid,
+      `🎁 <b>+${earlyBonus} ነጻ ቀን!</b> ፈቃድዎ ከማብቃቱ በፊት ስላደሱ ተጨምሯል።\n<i>+${earlyBonus} free days for renewing before your license ended.</i>\n\n` +
+      `📅 አሁን እስከ <b>${lastDay(expiry)}</b> ይሰራል · <i>now works until ${lastDay(expiry)}</i>`);
+  }
   const gotDays = rewardNew ? await refGiveDays(o) : null;
   const rewardTo = rewardNew ? await recipientOf(o.referrer_uid) : null;
   if (rewardNew && !rewardTo) {
@@ -10784,7 +10803,8 @@ export default {
       if (gift || extend) {
         const go = await DB.prepare('SELECT plan FROM orders WHERE id=?').bind(ac.order_id).first();
         const gp = go && go.plan;
-        acExpiry = gp === 'forever' ? '00000000' : planExpiry(PLANS[gp] ? PLANS[gp].days : MAIN_DAYS, extend ? have.expiry : null);
+        const early = extend && String(have.expiry) > ymd(todayEatDate()) ? EARLY_BONUS_DAYS : 0;
+        acExpiry = gp === 'forever' ? '00000000' : planExpiry((PLANS[gp] ? PLANS[gp].days : MAIN_DAYS) + early, extend ? have.expiry : null);
       }
       const key = await keyFor(mid, acExpiry);
       // Claim the code first (race-safe: two panels typing it at once).

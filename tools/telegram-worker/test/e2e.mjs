@@ -4294,9 +4294,9 @@ console.log('\n:: 1.10.12 plans: 1 month · 2 months · Forever, renewal, upgrad
   assert.ok(lastTo(B).body.text.includes('ETB 1,200') && lastTo(B).body.text.includes('90 days from confirmation'));
   await photo(B, 'AgAC-plan-m3');
   o = await approveLatest();
-  const exp2 = plusDays(fromYmd(exp1), 90);
+  const exp2 = plusDays(fromYmd(exp1), 90 + 7);   // + the early renewal bonus (still active)
   c = row(env, 'SELECT * FROM customers WHERE machine_id=?', MID);
-  assert.ok(o.plan === 'm3' && o.amount_etb === 1200 && c.expiry === exp2 && c.key === keyFor(MID, exp2), 'renewal adds 90 days to the current end');
+  assert.ok(o.plan === 'm3' && o.amount_etb === 1200 && c.expiry === exp2 && c.key === keyFor(MID, exp2), 'renewal adds 90 days (+7 early bonus) to the current end');
   ok('plans: renewing adds to the current end date');
 
   // reminder 3 days before the end: once, with Renew / Forever
@@ -4348,7 +4348,7 @@ console.log('\n:: 1.10.12 plans: 1 month · 2 months · Forever, renewal, upgrad
   await photo(B, 'AgAC-plan-y2');
   o = await approveLatest();
   c = row(env, 'SELECT * FROM customers WHERE machine_id=?', MID);
-  const expY2 = plusDays(fromYmd(expY), 365);
+  const expY2 = plusDays(fromYmd(expY), 365 + 7);   // + the early renewal bonus
   assert.ok(o.plan === 'y1' && o.amount_etb === 2500 && c.expiry === expY2 && c.key === keyFor(MID, expY2), 'the renewal adds 365 days to the current end');
   ok('plans: upgrade to the year pays only the difference; renewing the year is ETB 2,500 added to the end');
 
@@ -5323,11 +5323,13 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
   const V = 880000602, VM = 'ee55ff66aa77bb88', VE = yearEnd(40);
   await env.DB.prepare("INSERT INTO customers (machine_id, name, expiry, key, status, uid) VALUES (?, 'v', ?, ?, 'sold', ?)").bind(VM, VE, keyFor(VM, VE), String(V)).run();
   const q3 = await call('/api/app/quote', { initData: sign({ id: V, first_name: 'V' }), plan: 'm3' });
-  assert.ok(q3.renew && !q3.renew.ended, 'active: extends');
+  assert.ok(q3.renew && !q3.renew.ended && q3.renew.bonus === 7, 'active: extends, +7 early bonus shown');
   await call('/api/app/pay', { initData: sign({ id: V, first_name: 'V' }), plan: 'm3', image: IMG });
   o = row(env, 'SELECT * FROM orders WHERE uid=? ORDER BY id DESC LIMIT 1', String(V));
+  const nB = OUTBOUND.length;
   await cb(env, { id: A }, `approve:${o.id}`);
-  assert.equal(row(env, 'SELECT expiry FROM customers WHERE machine_id=?', VM).expiry, plusDays(VE, 90), 'the 40 days left are kept, 90 added');
+  assert.ok(OUTBOUND.slice(nB).some((x) => String(x.body.chat_id) === String(V) && /\+7 free days for renewing/.test(x.body.text || '')), 'told: +7 free days for renewing early');
+  assert.equal(row(env, 'SELECT expiry FROM customers WHERE machine_id=?', VM).expiry, plusDays(VE, 90 + 7), 'the 40 days left are kept, 90 added (+7 early bonus)');
   // 4. a code typed on a computer whose license ENDED: the days are added (was "already licensed")
   const W = 880000603, WM = '0123abcd4567ef89', WE = '20261101';
   await env.DB.prepare("INSERT INTO customers (machine_id, name, expiry, key, status, uid) VALUES (?, 'w', ?, ?, 'sold', ?)").bind(WM, WE, keyFor(WM, WE), String(W)).run();
