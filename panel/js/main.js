@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.91';
+const APP_VERSION = '1.95.92';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -9452,7 +9452,27 @@ function syncStyleFold(head) {
   b.textContent = (folded ? name + ' ' : '') + (folded ? '▾' : '▴');
   b.title = folded ? L('Show the styles') : L('Fold the styles');
   b.setAttribute('aria-expanded', folded ? 'false' : 'true');
+  fitStyleHead();
 }
+// 1.95.92 (seen live with the styles open, in Amharic): the style line did
+// not fit, so Customize fell onto a line of its own. Then Customize goes up
+// next to the title and See all styles takes the line under it.
+function fitStyleHead() {
+  if (IS_APP_MODE()) return;
+  const run = () => {
+    const strip = $('styleStrip');
+    const head = strip && strip.querySelector ? strip.querySelector('.style-head') : null;
+    const title = head && head.querySelector('.style-title');
+    const cus = $('styleCustomToggle');
+    if (!head || !title || !cus || !head.classList || !cus.getBoundingClientRect) return;
+    head.classList.remove('st-stack');
+    const t = title.getBoundingClientRect(), c = cus.getBoundingClientRect();
+    if (c.height && t.height && c.top > t.bottom - 2) head.classList.add('st-stack');
+  };
+  if (typeof requestAnimationFrame === 'function') requestAnimationFrame(run); else run();
+}
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('resize', () => fitStyleHead());
+if (typeof i18nOnChange === 'function') i18nOnChange(() => fitStyleHead());
 function syncStyleMore(chips) {
   const more = $('styleMore');
   const studio = IS_APP_MODE();
