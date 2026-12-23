@@ -5531,8 +5531,8 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
   assert.equal(c.key, keyFor(MID, want), 'a new key for the new date');
   const rw = row(env, 'SELECT status, days FROM referral_rewards WHERE order_id=?', oid);
   assert.deepEqual([rw.status, rw.days], ['days', 30], 'reward recorded as days, not cash');
-  const note = OUTBOUND.slice(n).find((x) => String(x.body.chat_id) === String(INV) && /\+30/.test(x.body.text || ''));
-  assert.ok(note && note.body.text.includes('Selam') && !/ብር<\/b> አግኝተዋል/.test(note.body.text), 'inviter told: Selam bought, +30 days');
+  const note = OUTBOUND.slice(n).find((x) => String(x.body.chat_id) === String(INV) && /30 free days/.test(x.body.text || ''));
+  assert.ok(note && note.body.text.includes('Selam') && note.body.text.includes('30 free days'), 'inviter told: Selam bought, +30 days');
   // a second approve tap adds nothing more
   await cb(env, { id: A }, `approve:${oid}`, { chatId: A });
   assert.equal(row(env, 'SELECT expiry FROM customers WHERE machine_id=?', MID).expiry, want, 'once only');
