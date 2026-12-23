@@ -242,6 +242,9 @@ globalThis.fetch = async (url, init = {}) => {
     const page = JOB_PAGES[decodeURIComponent(url.slice('https://t.me/s/'.length))];
     return { ok: page !== undefined, status: page !== undefined ? 200 : 404, text: async () => page || '' };
   }
+  if (url.startsWith('https://api.telegram.org/file/bot')) {   // a file the bot reads (guide videos)
+    return new Response('MP4DATA', { status: (init.headers || {}).Range ? 206 : 200, headers: { 'Content-Length': '7' } });
+  }
   if (!url.startsWith('https://api.telegram.org/bot')) return realFetch(url, init);
   const m = url.match(/\/bot[^/]+\/(\w+)$/);
   const method = m ? m[1] : '';
@@ -251,6 +254,7 @@ globalThis.fetch = async (url, init = {}) => {
   } else if (init.body && typeof init.body.entries === 'function') {
     for (const [k, v] of init.body.entries()) body[k] = v; // FormData (photo uploads)
   }
+  if (method === 'getFile') return { ok: true, json: async () => ({ ok: true, result: { file_id: body.file_id, file_path: 'videos/' + body.file_id + '.mp4' } }) };
   const entry = { method, body, id: null };
   OUTBOUND.push(entry);
   if (FAIL_NEXT > 0) { FAIL_NEXT--; return { ok: false, json: async () => ({ ok: false }) }; }
@@ -5345,6 +5349,58 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
   assert.ok(k.gifts.length === 1 && k.codes.length === 0, 'the gift code is listed as a gift: ' + JSON.stringify(k));
   assert.equal((await call('/api/app/me', { initData: sign({ id: G, first_name: 'G' }) })).me.codes, 0, 'home does not say "your code is ready"');
   ok('app renewals: an ended or active license is extended on its own computer (days kept, nothing to type); "another computer" gets a code; a code typed on a timed license adds the days; forever still refuses; gift codes shown as gifts');
+}
+
+{
+  // 🎬 Guide videos: the owner sends one with a caption; the app plays it, the bot sends it after a download.
+  const { env } = fresh();
+  const A = Number(ADMIN_ID);
+  const sign = (user) => {
+    const p = new URLSearchParams({ auth_date: String(Math.floor(Date.now() / 1000) - 10), query_id: 'AAE1', user: JSON.stringify(user) });
+    const dcs = [...p.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}=${v}`).join('\n');
+    const secret = createHmac('sha256', 'WebAppData').update(TG).digest();
+    p.set('hash', createHmac('sha256', secret).update(dcs).digest('hex'));
+    return p.toString();
+  };
+  const call = async (path, body) => { const r = await api(env, path, { method: 'POST', body, headers: { 'CF-Connecting-IP': '203.0.113.170' } }); return { status: r.status, ...(await r.json()) }; };
+  const U = 880000701;
+  let j = await call('/api/app/me', { initData: sign({ id: U, first_name: 'L' }) });
+  assert.deepEqual(j.videos, [], 'no video yet');
+  // a customer's video, or the owner's without a caption, is not a guide
+  let n = OUTBOUND.length;
+  await post(env, msg(A, { id: A }, { video: { file_id: 'BAAC-nocap', file_size: 5e6, duration: 79 } }));
+  assert.ok(!row(env, "SELECT value FROM settings WHERE key='tgvid_install'"), 'no caption: not saved');
+  await post(env, msg(U, { id: U }, { video: { file_id: 'BAAC-cust', file_size: 5e6, duration: 79 }, caption: 'install' }));
+  assert.ok(!row(env, "SELECT value FROM settings WHERE key='tgvid_install'"), 'a customer cannot set it');
+  // the owner sends the install video
+  n = OUTBOUND.length;
+  await post(env, msg(A, { id: A }, { video: { file_id: 'BAAC-inst', file_size: 12 * 1048576, duration: 79 }, caption: 'Install' }));
+  assert.ok(OUTBOUND.slice(n).some((x) => String(x.body.chat_id) === String(A) && /Saved as the install video/.test(x.body.text || '') && /1:19/.test(x.body.text || '')), 'owner told');
+  j = await call('/api/app/me', { initData: sign({ id: U, first_name: 'L' }) });
+  assert.deepEqual(j.videos, [{ k: 'install', label: '📲 Install · አጫጫን', dur: 79, play: true }], 'the app lists it');
+  // the app plays it from /v/, streamed from Telegram (the token stays on the server)
+  const v = await api(env, '/v/install.mp4', { headers: { Range: 'bytes=0-' } });
+  assert.ok((v.status === 200 || v.status === 206) && v.headers.get('Content-Type') === 'video/mp4' && v.headers.get('Accept-Ranges') === 'bytes', 'plays: ' + v.status);
+  assert.equal((await v.text()), 'MP4DATA', 'the video bytes');
+  assert.equal((await api(env, '/v/premiere.mp4')).status, 404, 'a video not sent yet');
+  assert.equal((await api(env, '/v/hack.mp4')).status, 404, 'unknown name');
+  // after a download the bot sends the file, then the install video
+  await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('tgfile_win_x64', ?)").bind(JSON.stringify({ file_id: 'BQAC-win', name: 'amharic-captions-win-x64.zip', size: 700 * 1048576 })).run();
+  n = OUTBOUND.length;
+  await call('/api/app/act', { initData: sign({ id: U, first_name: 'L' }), act: 'dlf', t: 'win-x64' });
+  const sent = OUTBOUND.slice(n).filter((x) => String(x.body.chat_id) === String(U)).map((x) => x.method);
+  assert.ok(sent.indexOf('sendDocument') > -1 && sent.indexOf('sendVideo') > sent.indexOf('sendDocument'), 'file, then the video: ' + sent);
+  // "watch in the chat"
+  n = OUTBOUND.length;
+  assert.ok((await call('/api/app/act', { initData: sign({ id: U, first_name: 'L' }), act: 'vid', t: 'install' })).ok, 'sent to the chat');
+  assert.ok(OUTBOUND.slice(n).some((x) => x.method === 'sendVideo' && x.body.video === 'BAAC-inst'), 'the install video');
+  // over 20 MB: the chat only
+  await post(env, msg(A, { id: A }, { video: { file_id: 'BAAC-big', file_size: 40 * 1048576, duration: 200 }, caption: 'premiere' }));
+  j = await call('/api/app/me', { initData: sign({ id: U, first_name: 'L' }) });
+  assert.ok(j.videos.find((x) => x.k === 'premiere').play === false, 'too big to play in the app');
+  assert.equal((await api(env, '/v/premiere.mp4')).status, 404, 'not streamed');
+  assert.ok(/media-src 'self'/.test((await api(env, '/app')).headers.get('Content-Security-Policy') || ''), 'the app may play its own videos');
+  ok('guide videos: the owner sends one with a caption (customers / no caption ignored); the app lists it and plays it from /v/ (streamed, Range); a download is followed by the install video; "watch in the chat"; over 20 MB plays in the chat only');
 }
 
 // Across EVERY scenario: nothing may be silently refused by Telegram (a refused
