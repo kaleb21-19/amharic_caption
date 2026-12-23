@@ -372,6 +372,77 @@ async function sendTgDownload(chatId, uid, t) {
     return;
   }
   try { await addFunnel(String(uid), 'tg_download'); } catch (e) {}
+  try { await sendGuideVideo(chatId, 'install'); } catch (e) { /* the file is what matters */ }
+}
+
+// ── 🎬 guide videos (owner, 2026-12-23) ──────────────────────────────────
+// The owner sends a video to the bot with the caption install / premiere /
+// capcut / davinci. The bot keeps its file_id: the chat gets it as a video, and
+// the Mini App plays it from /v/<name>.mp4, streamed from Telegram by the
+// worker (the bot token never reaches a phone). A bot may read files up to
+// 20 MB, so a bigger video plays in the chat only.
+const GUIDE_VIDEOS = [['install', '📲 Install · አጫጫን'], ['premiere', 'Premiere Pro / After Effects'], ['capcut', 'CapCut'], ['davinci', 'DaVinci Resolve']];
+const GUIDE_MAX = 20 * 1048576;
+async function guideVideos() {
+  const s = await getSettings();
+  const out = {};
+  for (const [k] of GUIDE_VIDEOS) {
+    try { const v = JSON.parse(s['tgvid_' + k] || 'null'); if (v && v.file_id) out[k] = v; } catch (e) { /* not set */ }
+  }
+  return out;
+}
+function guideName(caption) {
+  const c = String(caption || '').trim().toLowerCase().replace(/^[#/]/, '');
+  return GUIDE_VIDEOS.some(([k]) => k === c) ? c : null;
+}
+async function saveGuideVideo(chatId, uid, msg) {
+  const name = guideName(msg.caption);
+  const f = msg.video || msg.document;
+  const v = { file_id: f.file_id, size: f.file_size || 0, dur: f.duration || 0, at: new Date().toISOString().slice(0, 10) };
+  await setSetting('tgvid_' + name, JSON.stringify(v));
+  await kvDel('tgvid_path:' + name);
+  await audit(uid, 'guide_video', name);
+  const info = [v.size ? Math.round(v.size / 104857.6) / 10 + ' MB' : '', v.dur ? Math.floor(v.dur / 60) + ':' + String(v.dur % 60).padStart(2, '0') : ''].filter(Boolean).join(', ');
+  await sendText(chatId,
+    `✅ <b>Saved as the ${esc(name)} video</b>${info ? ' (' + info + ')' : ''}.\n\n` +
+    (name === 'install'
+      ? 'Customers see it in the Mini App (Install guide, and while a download starts), and the bot sends it right after the program file.'
+      : 'Customers see it in the Mini App with the install video (Install guide).') +
+    (v.size > GUIDE_MAX
+      ? '\n\n⚠️ It is over 20 MB: Telegram lets a bot read only 20 MB, so the app cannot play it inside: customers get it in the chat instead. Export it under 20 MB (720p is plenty) and send it again to play it in the app.'
+      : '') +
+    '\n\n<i>To replace it, send a new video with the same caption.</i>');
+}
+async function sendGuideVideo(chatId, name) {
+  const v = (await guideVideos())[name];
+  if (!v) return false;
+  const label = (GUIDE_VIDEOS.find((x) => x[0] === name) || [])[1] || name;
+  const r = await safeSend(tg(TOKEN, 'sendVideo', { chat_id: chatId, video: v.file_id, caption: '🎬 ' + esc(label), parse_mode: 'HTML', supports_streaming: true }));
+  return !!(r && r.ok);
+}
+async function serveGuideVideo(request, name) {
+  const v = (await guideVideos())[name];
+  if (!v || v.size > GUIDE_MAX) return new Response('not found', { status: 404 });
+  let path = await kvGet('tgvid_path:' + name);
+  if (!path) {
+    const r = await tg(TOKEN, 'getFile', { file_id: v.file_id });
+    path = r && r.ok && r.result && r.result.file_path;
+    if (!path) return new Response('not found', { status: 404 });
+    await kvPut('tgvid_path:' + name, path, 3000);   // Telegram keeps a file path for an hour
+  }
+  const headers = {};
+  const range = request.headers.get('Range') || '';
+  if (/^bytes=\d*-\d*$/.test(range)) headers.Range = range;
+  let up;
+  try { up = await fetch(`https://api.telegram.org/file/bot${TOKEN}/${path}`, { method: request.method === 'HEAD' ? 'HEAD' : 'GET', headers }); }
+  catch (e) { return new Response('unavailable', { status: 502 }); }
+  if (!(up.status === 200 || up.status === 206)) { await kvDel('tgvid_path:' + name); return new Response('unavailable', { status: 502 }); }
+  const out = new Headers();
+  for (const k of ['Content-Length', 'Content-Range']) { const x = up.headers.get(k); if (x) out.set(k, x); }
+  out.set('Content-Type', 'video/mp4');
+  out.set('Accept-Ranges', 'bytes');
+  out.set('Cache-Control', 'public, max-age=3600');
+  return new Response(request.method === 'HEAD' ? null : up.body, { status: up.status, headers: out });
 }
 
 async function licenseServicesReady() {
@@ -2774,6 +2845,11 @@ async function handleMessage(msg, env) {
 
   if (msg.document && isAdmin(user.id) && TG_DL_RE.test(String(msg.document.file_name || ''))) {
     await saveTgDlFile(chatId, uid, msg.document);
+    return;
+  }
+  // 🎬 the owner's guide video: a video with the caption install / premiere / capcut / davinci
+  if (privateChat && isAdmin(user.id) && (msg.video || (msg.document && /^video\//i.test(String(msg.document.mime_type || '')))) && guideName(msg.caption)) {
+    await saveGuideVideo(chatId, uid, msg);
     return;
   }
   // photos / documents (payment screenshot)
@@ -5273,6 +5349,11 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
 .rnw{margin-top:14px;padding:12px 14px;border-radius:14px;background:rgba(61,220,138,.08);border:1px solid var(--bl)}
 .rnw b{display:block;font-size:13.5px}.rnw span{display:block;font-size:12.5px;color:var(--dim);margin-top:3px;line-height:1.5}
 .lk{background:none;border:0;padding:0;margin-top:8px;color:var(--brand);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.vbox{margin-bottom:8px}
+.vid{display:block;width:100%;aspect-ratio:16/9;border-radius:16px;background:#000;border:1px solid var(--line2)}
+.vh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:22px 2px 10px;font-size:14.5px}
+.vh span{color:var(--muted);font-size:12.5px;font-variant-numeric:tabular-nums}
+.vmore{margin:24px 2px 10px;font-weight:700;font-size:14px}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .hide{display:none!important}
 .rv-in{opacity:0;transform:translateY(12px);transition:opacity .5s,transform .5s}.rv-in.vis{opacity:1;transform:none}
@@ -5666,6 +5747,48 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
     return w;
   }
 
+  /* guide videos: played in the app; over 20 MB (or if it cannot play), sent to the chat */
+  function vidOf(k) { return (info.videos || []).filter(function (v) { return v.k === k; })[0]; }
+  function mmss(d) { return Math.floor(d / 60) + ':' + ('0' + (d % 60)).slice(-2); }
+  function vidHead(title, v) { var h = el('div', 'vh am'); h.appendChild(el('b', null, title)); if (v.dur) h.appendChild(el('span', null, mmss(v.dur))); return h; }
+  function toChatVid(box, v) {
+    box.textContent = '';
+    var b = el('button', 'btn p am', '▶ በቻቱ ይመልከቱ · Watch it in the chat');
+    b.onclick = function () {
+      buzz('medium'); b.disabled = true;
+      api('/api/app/act', { act: 'vid', t: v.k }).then(function (j) {
+        if (j && j.error === 'nochat') { openTg(info.bot); return; }
+        b.disabled = false; toast(j && j.ok ? '✓ ወደ ቻትዎ ተልኳል · Sent to your chat' : 'እንደገና ይሞክሩ · Please try again');
+      }).catch(function () { b.disabled = false; toast('ኢንተርኔት ይፈትሹ · Check your connection'); });
+    };
+    box.appendChild(b);
+  }
+  function player(v) {
+    var box = el('div', 'vbox');
+    if (!v.play) { toChatVid(box, v); return box; }
+    var vd = document.createElement('video');
+    vd.className = 'vid'; vd.controls = true; vd.preload = 'metadata'; vd.setAttribute('playsinline', ''); vd.src = '/v/' + v.k + '.mp4';
+    vd.onerror = function () { toChatVid(box, v); };
+    box.appendChild(vd);
+    return box;
+  }
+  function guide(k) {
+    var v = vidOf(k); if (!v) return;
+    var body = sheet('ቪዲዮ መመሪያ · Video guide');
+    body.appendChild(vidHead(v.label, v)); body.appendChild(player(v));
+    var more = (info.videos || []).filter(function (x) { return x.k !== k; });
+    if (more.length) {
+      body.appendChild(el('div', 'vmore am', 'ሌሎች መመሪያዎች · More guides'));
+      var g = el('div', 'osel');
+      more.forEach(function (x) {
+        var c = el('div', 'os'); var t = el('div'); t.appendChild(el('b', null, x.label)); t.appendChild(el('small', null, x.dur ? mmss(x.dur) : '')); c.appendChild(t);
+        var ar = el('span', 'go', '▶'); c.appendChild(ar);
+        c.onclick = function () { buzz(); guide(x.k); }; g.appendChild(c);
+      });
+      body.appendChild(g);
+    }
+  }
+
   /* questions */
   function faq() {
     buzz();
@@ -5699,6 +5822,8 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
     body.textContent = '';
     var r = el('div', 'stt'); r.appendChild(el('div', 'ring', '✓'));
     r.appendChild(el('h4', 'am', title)); r.appendChild(dlSteps(t, first)); body.appendChild(r);
+    var iv = vidOf('install');
+    if (iv) { body.appendChild(vidHead('▶ እንዴት እንደሚጫን ይመልከቱ · Watch how to install', iv)); body.appendChild(player(iv)); }
     var ok = el('button', 'btn s am', 'ዝጋ · Done'); ok.onclick = closeSheet; body.appendChild(ok);
   }
   function osRow(label, sub, tag) {
@@ -5833,7 +5958,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
   $('giftBox').onclick = function () { checkout(sel, true); };
   $('bDl').onclick = download;
   $('bKey').onclick = keys;
-  $('bInstall').onclick = function () { buzz(); openWeb(info.site + '/install'); };
+  $('bInstall').onclick = function () { buzz(); if (vidOf('install')) guide('install'); else openWeb(info.site + '/install'); };
   $('bHelp').onclick = function () { buzz(); openTg(info.support); };
   $('bFaq').onclick = faq;
   $('bTik').onclick = function (e) { e.preventDefault(); buzz(); openWeb(info.tiktok); };
@@ -5973,7 +6098,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
     .then(function (r) { return r.json(); })
     .then(function (j) {
       if (!j || !j.ok) throw 0;
-      info.bot = j.bot; info.site = j.site; info.support = j.support; info.faq = j.faq || []; info.downloads = j.downloads || []; info.tiktok = j.tiktok || info.tiktok;
+      info.bot = j.bot; info.site = j.site; info.support = j.support; info.faq = j.faq || []; info.downloads = j.downloads || []; info.videos = j.videos || []; info.tiktok = j.tiktok || info.tiktok;
       plans = j.plans || []; renderPlans(); cta();
       if (j.freeMinutes) $('freeN').textContent = j.freeMinutes;
       renderMine(j.me);
@@ -6010,6 +6135,10 @@ async function appInfo(user) {
   try { out.genna = await gennaInfo(user); } catch (e) { /* no box */ }
   try { out.faq = await appFaq(); } catch (e) { out.faq = []; }
   try { out.downloads = await appDownloads(); } catch (e) { out.downloads = []; }
+  try {
+    const gv = await guideVideos();
+    out.videos = GUIDE_VIDEOS.filter(([k]) => gv[k]).map(([k, label]) => ({ k, label, dur: gv[k].dur || 0, play: (gv[k].size || 0) <= GUIDE_MAX }));
+  } catch (e) { out.videos = []; }
   if (!user) return out;
   const me = { name: user.first_name, licenses: [], codes: 0, trial: null };
   try {
@@ -6231,7 +6360,7 @@ async function appDownloads() {
   const files = await tgDlFiles();
   return TG_DL_TARGETS.filter(([t]) => files[t]).map(([t, label]) => ({ t, label, mb: files[t].size ? Math.round(files[t].size / 1048576) : null }));
 }
-const APP_ACTS = new Set(['buy', 'gift', 'dl', 'mykey', 'faq', 'share', 'dlf']);
+const APP_ACTS = new Set(['buy', 'gift', 'dl', 'mykey', 'faq', 'share', 'dlf', 'vid']);
 async function appAct(user, act, plan, target = '') {
   const uid = user.id;
   const pl = plan === 'm1' || plan === 'm3' ? plan : MAIN;
@@ -6255,6 +6384,7 @@ async function appAct(user, act, plan, target = '') {
     return true;
   }
   if (act === 'faq') { await showFaq(uid, null, null); return true; }
+  if (act === 'vid') { if (!GUIDE_VIDEOS.some(([k]) => k === target)) return false; return await sendGuideVideo(uid, target); }
   if (act === 'share') { await askShareVideo(uid, uid); return true; }
   if (act === 'mykey') { await showMyKey({ chat: { id: Number(uid), type: 'private' }, from: { id: Number(uid) } }, uid, null); return true; }
   return false;
@@ -9501,7 +9631,7 @@ export default {
     if (request.method === 'GET' && (url.pathname === '/app' || url.pathname === '/app/')) {
       return new Response(APP_HTML, { headers: {
         'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300',
-        'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://amhariccaption.com data:; media-src https://amhariccaption.com; connect-src 'self'; frame-ancestors https://web.telegram.org https://*.telegram.org",
+        'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://amhariccaption.com data:; media-src 'self' https://amhariccaption.com; connect-src 'self'; frame-ancestors https://web.telegram.org https://*.telegram.org",
         'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
       } });
     }
@@ -9615,6 +9745,13 @@ export default {
     }
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: corsHeaders });
+    }
+    // GET/HEAD /v/<name>.mp4 — a guide video for the Mini App
+    if ((request.method === 'GET' || request.method === 'HEAD') && /^\/v\/[a-z]{3,12}\.mp4$/.test(url.pathname)) {
+      const name = url.pathname.slice(3, -4);
+      if (!GUIDE_VIDEOS.some(([k]) => k === name)) return new Response('not found', { status: 404 });
+      if (await rlHit('rl:ip:' + clientIp() + ':v', 600, 3600)) return new Response('too many requests', { status: 429 });
+      return serveGuideVideo(request, name);
     }
     // GET/HEAD /dl/<file> — fast downloads through Cloudflare (1.80.1)
     if ((request.method === 'GET' || request.method === 'HEAD') && url.pathname.startsWith('/dl/')) {
