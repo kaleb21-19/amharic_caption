@@ -4924,7 +4924,7 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
   // the page
   const page = await api(env, '/app');
   const html = await page.text();
-  assert.ok(page.status === 200 && /telegram-web-app\.js/.test(html) && /studio-demo\.mp4/.test(html) && /api\/app\/me/.test(html), 'the app page is served');
+  assert.ok(page.status === 200 && /telegram-web-app\.js/.test(html) && /<symbol id="lg"/.test(html) && /MainButton/.test(html) && !/<img /.test(html) && /api\/app\/me/.test(html), 'the app page is served');
   assert.ok(/frame-ancestors/.test(page.headers.get('Content-Security-Policy') || ''), 'locked down (CSP)');
   // the private menu opens it; the group never gets a web_app button (Telegram refuses it there)
   OUTBOUND.length = 0;

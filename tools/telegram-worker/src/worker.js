@@ -4770,210 +4770,359 @@ const APP_HTML = String.raw`<!DOCTYPE html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
 <title>Amharic Captions Pro</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Ethiopic:wght@400;500;600;700;800&family=Noto+Serif+Ethiopic:wght@700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#080d0c;--card:#111b18;--card2:#16211d;--line:#1e2c27;--ink:#f1f7f3;--dim:#c7d6ce;--muted:#8fa398;--brand:#3ddc8a;--brand2:#22b86c;--on:#04150d;--warn:#f0b429;--r:18px}
+:root{--bg:#080d0c;--card:#111b18;--card2:#16211d;--ink:#f1f7f3;--dim:#c7d6ce;--muted:#8fa398;--muted2:#798c81;--brand:#3ddc8a;--b6:#22b86c;--on:#04150d;--bl:rgba(61,220,138,.28);--line:#1e2c27;--line2:#2a3d35;--warn:#f0b429;
+--sans:"Inter","Noto Sans Ethiopic",system-ui,-apple-system,"Segoe UI",sans-serif;--serif:"Source Serif 4",Georgia,serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans Ethiopic",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:15px;line-height:1.45}
-main{max-width:520px;margin:0 auto;padding:14px 14px calc(28px + env(safe-area-inset-bottom))}
-.top{display:flex;align-items:center;gap:10px;margin:2px 2px 14px}
-.logo{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,var(--brand),var(--brand2));display:grid;place-items:center;color:var(--on);font-weight:800;font-size:18px}
-.top b{display:block;font-size:16px}.top span{color:var(--muted);font-size:12.5px}
-.hello{margin-left:auto;color:var(--dim);font-size:13px;text-align:right}
-.video{position:relative;border-radius:var(--r);overflow:hidden;border:1px solid var(--line);background:#000;aspect-ratio:16/9}
-.video video{width:100%;height:100%;object-fit:cover;display:block}
-.badge{position:absolute;left:10px;top:10px;background:rgba(4,21,13,.78);color:var(--brand);font-size:12px;font-weight:600;padding:4px 9px;border-radius:99px;border:1px solid rgba(61,220,138,.35)}
-h1{font-size:21px;line-height:1.3;margin:16px 2px 4px}
-.sub{color:var(--dim);margin:0 2px 14px}
-.en{color:var(--muted);font-size:12.5px;display:block}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 18px}
-.chip{background:var(--card);border:1px solid var(--line);border-radius:99px;padding:5px 11px;font-size:12.5px;color:var(--dim)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
-.mine{border-color:rgba(61,220,138,.45);background:linear-gradient(180deg,rgba(61,220,138,.10),var(--card))}
-.row{display:flex;align-items:center;gap:10px}
-.k{font-size:13px;color:var(--muted)}.v{font-weight:600}
-.status{margin-left:auto;font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;background:rgba(61,220,138,.14);color:var(--brand)}
-.status.w{background:rgba(240,180,41,.14);color:var(--warn)}
-h2{font-size:16px;margin:22px 2px 10px}
-.plan{position:relative;display:flex;align-items:center;gap:12px;cursor:pointer}
-.plan.best{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand) inset}
-.tag{position:absolute;top:-9px;left:14px;background:var(--brand);color:var(--on);font-size:11px;font-weight:800;padding:2px 9px;border-radius:99px}
-.pname{font-weight:800;font-size:16px}.pmeta{color:var(--muted);font-size:12.5px}
-.price{margin-left:auto;text-align:right}.price b{font-size:18px}.price small{display:block;color:var(--muted);font-size:11.5px}
-.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:0;border-radius:14px;padding:13px 14px;font:inherit;font-weight:800;font-size:15px;cursor:pointer;margin-top:10px}
-.btn.p{background:var(--brand);color:var(--on)}.btn.s{background:var(--card2);color:var(--ink);border:1px solid var(--line)}
-.btn:active{transform:scale(.985)}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.grid .btn{margin:0;font-size:13.5px;padding:12px 8px;flex-direction:column;gap:2px}
-.grid .btn small{font-weight:400;color:var(--muted);font-size:11.5px}
-.gift{display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,#1b2a14,#10221a);border:1px solid #2f4a22;cursor:pointer}
-.gift .ico{font-size:30px}.gift b{display:block}
-.stars{color:var(--warn);letter-spacing:1px}
-.rev{font-size:14px;color:var(--dim)}.rev .who{color:var(--muted);font-size:12.5px;margin-top:6px}
-.feat{display:grid;gap:9px}.feat div{display:flex;gap:10px;align-items:flex-start}.feat i{font-style:normal;font-size:18px;width:24px;text-align:center}
-.foot{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
-.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#22312b;color:var(--ink);padding:10px 16px;border-radius:12px;font-size:13.5px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%}
-.toast.on{opacity:1}
-.sk{opacity:.5}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(120% 55% at 50% -10%,rgba(61,220,138,.14),transparent 60%),linear-gradient(rgba(255,255,255,.02) 1px,transparent 1px) 0 0/28px 28px,linear-gradient(90deg,rgba(255,255,255,.02) 1px,transparent 1px) 0 0/28px 28px;-webkit-mask:linear-gradient(#000,transparent 60%);mask:linear-gradient(#000,transparent 60%)}
+main{position:relative;max-width:480px;margin:0 auto;padding:12px 18px calc(110px + env(safe-area-inset-bottom))}
+.am{font-family:"Noto Sans Ethiopic",var(--sans)}
+.en{display:block;color:var(--muted);font-size:12.5px;font-weight:400}
+.hd{display:flex;align-items:center;gap:10px;padding:4px 0 20px}
+.hd .lgo{width:34px;height:34px;flex:0 0 34px}
+.wm{font-size:15.5px;letter-spacing:-.01em;color:var(--dim)}.wm b{color:var(--brand);font-weight:700}
+.who{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dim)}
+.av{width:30px;height:30px;border-radius:50%;background:var(--card2);border:1px solid var(--line2);display:grid;place-items:center;font-weight:700;color:var(--brand);font-size:13px}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border:1px solid var(--bl);background:rgba(61,220,138,.06);border-radius:99px;font-size:12.5px;color:var(--dim)}
+.eyebrow i{width:7px;height:7px;border-radius:50%;background:var(--brand);box-shadow:0 0 0 4px rgba(61,220,138,.18)}
+h1{font-size:27px;line-height:1.3;letter-spacing:-.01em;margin:14px 0 8px;font-weight:800}
+h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{color:var(--dim);margin:0 0 22px;font-size:14.5px}
+.stage{position:relative;margin:0 auto;width:min(74%,280px)}
+.stage:after{content:"";position:absolute;inset:16% -14% -6%;background:radial-gradient(closest-side,rgba(61,220,138,.22),transparent);z-index:-1;filter:blur(12px)}
+.phone{position:relative;aspect-ratio:9/16;border-radius:32px;padding:7px;background:linear-gradient(160deg,#26372f,#0d1613);border:1px solid var(--line2);box-shadow:0 30px 80px rgba(0,0,0,.55)}
+.screen{position:relative;height:100%;border-radius:26px;overflow:hidden;background:radial-gradient(90% 55% at 30% 30%,#3a2a1c 0,#1a1410 45%,#090807 100%)}
+.screen:before{content:"";position:absolute;inset:0;background:radial-gradient(60% 40% at 72% 20%,rgba(240,180,41,.22),transparent 70%)}
+.bok{position:absolute;inset:0;background:radial-gradient(circle at 18% 24%,rgba(255,196,120,.55) 0 7%,transparent 8%),radial-gradient(circle at 78% 16%,rgba(255,170,90,.45) 0 9%,transparent 10%),radial-gradient(circle at 64% 40%,rgba(120,200,255,.25) 0 6%,transparent 7%),radial-gradient(circle at 30% 52%,rgba(255,140,80,.3) 0 5%,transparent 6%),radial-gradient(circle at 88% 58%,rgba(255,220,160,.35) 0 6%,transparent 7%),radial-gradient(circle at 10% 70%,rgba(61,220,138,.22) 0 8%,transparent 9%);filter:blur(7px);animation:drift 9s ease-in-out infinite alternate}
+@keyframes drift{to{transform:scale(1.08) translateY(-6px)}}
+.screen:after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 45%,rgba(0,0,0,.65))}
+.pill{position:absolute;z-index:2;top:12px;padding:3px 9px;border-radius:99px;font-size:10.5px;font-weight:600;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.12);color:#e6efe9}
+.pill.l{left:12px}.pill.r{right:12px;color:var(--brand);border-color:var(--bl)}
+.rec{display:inline-block;width:6px;height:6px;border-radius:50%;background:#ff4d4d;margin-right:5px;vertical-align:1px;animation:blink 1.2s infinite}
+@keyframes blink{50%{opacity:.25}}
+.cap{position:absolute;z-index:2;left:7%;right:7%;bottom:27%;display:flex;flex-wrap:wrap;justify-content:center;gap:2px 7px;font-family:"Noto Sans Ethiopic",sans-serif;font-weight:800;font-size:21px;line-height:1.35;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.85);animation:capin .28s ease-out}
+@keyframes capin{from{opacity:0;transform:translateY(6px)}}
+.cap .w{padding:0 4px;border-radius:6px;transition:all .15s}
+.cap.bold .w.on{color:var(--brand);transform:scale(1.07)}
+.cap.highlight .w.on{background:#ffd400;color:#111;text-shadow:none}
+.cap.glide .w.on{background:#7c3aed;color:#fff;text-shadow:none;box-shadow:0 0 0 2px rgba(124,58,237,.35)}
+.cap.gold{font-family:"Noto Serif Ethiopic",serif;color:#e9c46a;text-shadow:0 0 10px rgba(184,134,11,.8),0 2px 4px rgba(0,0,0,.8)}
+.cap.gold .w.on{color:#fff4c2;text-shadow:0 0 14px rgba(255,215,0,.95),0 2px 4px rgba(0,0,0,.8)}
+.tl{position:absolute;z-index:2;left:10px;right:10px;bottom:10px;height:46px;border-radius:12px;background:rgba(8,13,12,.82);border:1px solid rgba(255,255,255,.08);padding:7px 8px}
+.tl .caps{display:flex;gap:3px;height:8px}.tl .caps i{flex:1;border-radius:3px;background:#2a3d35;transition:background .2s}.tl .caps i.on{background:var(--brand)}
+.tl .wave{display:flex;align-items:center;gap:2px;height:22px;margin-top:5px}.tl .wave b{flex:1;border-radius:2px;background:#3c5a4d;height:var(--h)}
+.tl .head{position:absolute;top:4px;bottom:4px;width:2px;background:#ff5a5a;border-radius:2px;transition:left .45s linear}
+.eds{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:28px 0 0}
+.ed{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11px;color:var(--dim);text-align:center}
+.ed span{width:42px;height:42px;border-radius:11px;display:grid;place-items:center;font-weight:800;font-size:15px;font-family:Inter,sans-serif;border:1px solid}
+.pr{background:#00005b;color:#9999ff;border-color:#2a2aa8}.ae{background:#1f0040;color:#d291ff;border-color:#4b2a78}.cc{background:#111;color:#fff;border-color:#333}.dv{background:#1b1710;color:#e8b34b;border-color:#4a3b1e}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);margin:22px 0 0;border:1px solid var(--line);border-radius:18px;background:rgba(17,27,24,.6);overflow:hidden}
+.st{padding:14px 6px;text-align:center}.st+.st{border-left:1px solid var(--line)}
+.st b{display:block;font-family:var(--serif);font-size:26px;line-height:1.1;color:#b8fbd7;font-weight:700}
+.st small{font-size:11px;color:var(--muted);line-height:1.35;display:block;margin-top:4px}
+.sec{margin-top:32px}
+.sh{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 0 12px}
+.sh h2{margin:0;font-size:18px;letter-spacing:-.01em}
+.sh span{font-size:12px;color:var(--muted);text-align:right}
+.styles{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 18px;margin:0 -18px;padding:0 18px 4px;scrollbar-width:none}
+.styles::-webkit-scrollbar{display:none}
+.sty{flex:0 0 46%;scroll-snap-align:start;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#0c100f}
+.sv{aspect-ratio:2/1;display:grid;place-items:center;background:radial-gradient(80% 90% at 50% 40%,#1a2220,#0a0e0d);font-weight:800;font-size:22px}
+.sv span{padding:2px 8px}.sv i{font-style:normal}
+.sv.lux span{font-family:"Noto Serif Ethiopic",serif;color:#e9c46a;text-shadow:0 0 12px rgba(212,160,23,.9),0 2px 4px #000}
+.sv.hl span{color:#fff}.sv.hl i{background:#ffd400;color:#111;border-radius:6px;padding:0 5px}
+.sv.neon span{color:#eafcff;text-shadow:0 0 6px #22d3ee,0 0 14px #22d3ee,0 0 26px #ec4899}
+.sv.pop span{color:#fff;-webkit-text-stroke:1px #000;text-shadow:3px 3px 0 #000}.sv.pop i{color:#3ddc8a}
+.sv.fire span{background:linear-gradient(180deg,#ffe259,#ff7a18 55%,#e52e2e);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 8px rgba(255,90,20,.6))}
+.sv.box span{background:linear-gradient(180deg,#f7d774,#d4a017);color:#111;border-radius:8px;padding:3px 12px}
+.sn{padding:7px 10px;font-size:12px;color:var(--dim);border-top:1px solid var(--line)}
+.mem{position:relative;overflow:hidden;border-radius:22px;padding:18px;margin-top:26px;background:linear-gradient(135deg,#123526 0,#0d1f19 55%,#0a1512 100%);border:1px solid var(--bl);box-shadow:0 20px 50px rgba(0,0,0,.45)}
+.mem:before{content:"";position:absolute;right:-50px;top:-50px;width:190px;height:190px;border-radius:50%;background:radial-gradient(closest-side,rgba(61,220,138,.28),transparent)}
+.mlg{position:absolute;right:16px;top:16px}.mlg .lgo{width:32px;height:32px;display:block}
+.mem .lbl{position:relative;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--brand);font-weight:700}
+.mem .big{position:relative;font-family:"Noto Sans Ethiopic",var(--serif);font-size:28px;line-height:1.2;margin:8px 0 2px;font-weight:800}
+.mem .sub{position:relative;font-size:13px;color:var(--dim)}
+.bar{position:relative;height:6px;border-radius:9px;background:rgba(255,255,255,.08);margin:14px 0 2px;overflow:hidden}.bar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--b6),#b8fbd7)}
+.mem.warn{border-color:rgba(240,180,41,.4)}.mem.warn .lbl{color:var(--warn)}.mem.warn .bar i{background:linear-gradient(90deg,#c98a12,var(--warn))}
+.mem .btn{position:relative;margin-top:14px}
+.plans{display:grid;gap:10px}
+.pl{position:relative;display:flex;align-items:center;gap:14px;padding:16px;border-radius:18px;background:var(--card);border:1px solid var(--line);cursor:pointer;transition:border-color .15s,background .15s}
+.pl .rd{width:22px;height:22px;flex:0 0 22px;border-radius:50%;border:2px solid var(--line2);display:grid;place-items:center}
+.pl.sel{border-color:var(--brand);background:linear-gradient(180deg,rgba(61,220,138,.08),var(--card));box-shadow:0 0 0 1px var(--brand) inset}
+.pl.sel .rd{border-color:var(--brand);background:var(--brand)}.pl.sel .rd:after{content:"";width:8px;height:8px;border-radius:50%;background:var(--on)}
+.pl .nm{font-weight:700;font-size:16px}.pl .nm small{font-weight:400;color:var(--muted);font-size:12.5px;margin-left:6px;font-family:Inter,sans-serif}
+.pl .ds{font-size:12.5px;color:var(--muted);margin-top:1px}
+.pl .pr2{margin-left:auto;text-align:right}
+.pl .pr2 b{font-family:var(--serif);font-size:22px;font-weight:700;display:block;line-height:1.1}
+.pl .pr2 small{font-size:11px;color:var(--muted);letter-spacing:.08em}
+.save{position:absolute;top:-10px;right:14px;background:var(--brand);color:var(--on);font-size:11px;font-weight:800;padding:3px 10px;border-radius:99px}
+.trust{display:flex;align-items:flex-start;gap:9px;font-size:12.5px;color:var(--dim);margin:14px 2px 0}
+.trust svg{flex:0 0 16px;margin-top:3px}
+.gift{position:relative;display:flex;align-items:center;gap:14px;padding:16px;border-radius:18px;margin-top:16px;cursor:pointer;background:linear-gradient(120deg,#1d1c10,#132018 65%);border:1px solid #3d4824;overflow:hidden}
+.gift:after{content:"";position:absolute;right:-30px;top:-40px;width:140px;height:140px;background:radial-gradient(closest-side,rgba(240,180,41,.16),transparent);pointer-events:none}
+.gift .ic{width:44px;height:44px;flex:0 0 44px;border-radius:12px;display:grid;place-items:center;background:rgba(240,180,41,.12);border:1px solid rgba(240,180,41,.3);color:var(--warn)}
+.gift b{display:block;font-size:15px}.chev{margin-left:auto;flex:0 0 auto;color:var(--muted2)}
+.rv{padding:16px;border-radius:18px;background:var(--card);border:1px solid var(--line);margin-bottom:10px}
+.rv .s{color:var(--warn);letter-spacing:2px;font-size:13px}
+.rv p{margin:6px 0 8px;font-size:14.5px}
+.rv .n{font-size:12.5px;color:var(--muted)}
+.list{border-radius:18px;background:var(--card);border:1px solid var(--line);overflow:hidden}
+.li{display:flex;align-items:center;gap:12px;padding:14px 16px;cursor:pointer}
+.li+.li{border-top:1px solid var(--line)}
+.li .ic{width:34px;height:34px;flex:0 0 34px;border-radius:10px;display:grid;place-items:center;background:var(--card2);color:var(--brand);border:1px solid var(--line2)}
+.li .t{font-size:14.5px;font-weight:600}.li .t small{display:block;font-weight:400;color:var(--muted);font-size:12px;font-family:Inter,sans-serif}
+.li:active,.pl:active,.gift:active{transform:scale(.99)}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:0;border-radius:14px;padding:14px;font:inherit;font-weight:700;font-size:15px;cursor:pointer}
+.btn.p{background:var(--brand);color:var(--on);box-shadow:0 8px 24px rgba(61,220,138,.25)}
+.dock{position:fixed;left:0;right:0;bottom:0;padding:14px 18px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(rgba(8,13,12,0),var(--bg) 35%)}
+.dock .btn{max-width:444px;margin:0 auto}
+.foot{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:30px;color:var(--muted2);font-size:12px}
+.foot .lgo{width:18px;height:18px;opacity:.85}
+.toast{position:fixed;left:50%;bottom:96px;transform:translate(-50%,10px);background:#1c2a25;border:1px solid var(--line2);color:var(--ink);padding:10px 16px;border-radius:12px;font-size:13.5px;opacity:0;transition:all .2s;pointer-events:none;white-space:nowrap}
+.toast.on{opacity:1;transform:translate(-50%,0)}
 .hide{display:none!important}
+.rv-in{opacity:0;transform:translateY(12px);transition:opacity .5s,transform .5s}.rv-in.vis{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}.rv-in{opacity:1;transform:none}}
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<linearGradient id="cG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5BF0A2"/><stop offset=".55" stop-color="#2FE38A"/><stop offset="1" stop-color="#13A862"/></linearGradient>
+<linearGradient id="bG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2FE38A"/><stop offset="1" stop-color="#B8FBD7"/></linearGradient>
+<linearGradient id="tG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#16211D"/><stop offset="1" stop-color="#080E0C"/></linearGradient>
+<linearGradient id="gT" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#52EE9C"/><stop offset="1" stop-color="#10A15C"/></linearGradient>
+<radialGradient id="hl" cx=".5" cy=".38" r=".7"><stop offset="0" stop-color="#2FE38A" stop-opacity=".20"/><stop offset="1" stop-color="#2FE38A" stop-opacity="0"/></radialGradient>
+<linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".16"/><stop offset=".5" stop-color="#ffffff" stop-opacity=".03"/><stop offset="1" stop-color="#2FE38A" stop-opacity=".25"/></linearGradient>
+<symbol id="lg" viewBox="0 0 260 260"><rect x="0" y="0" width="260" height="260" rx="58.162" fill="url(#tG)"/><rect x="0" y="0" width="260" height="260" rx="58.162" fill="url(#hl)"/><rect x="1.04" y="1.04" width="257.92" height="257.92" rx="58.162" fill="none" stroke="url(#rim)" stroke-width="2.08"/><path d="M192.24 88.02 A75.08 75.08 0 1 0 192.24 171.98" fill="none" stroke="url(#cG)" stroke-width="20.48" stroke-linecap="round"/><path d="M99.29 165.83 L124.88 81.37 L150.48 165.83" fill="none" stroke="#F5F8F6" stroke-width="20.48" stroke-linecap="round" stroke-linejoin="round"/><rect x="99.91" y="119.76" width="115.40" height="20.48" rx="10.24" fill="url(#bG)"/></symbol></defs></svg>
 <main>
-  <div class="top">
-    <div class="logo">አ</div>
-    <div><b>አማርኛ ካፕሽን ፕሮ</b><span>Amharic Captions Pro</span></div>
-    <div class="hello" id="hello"></div>
+  <header class="hd">
+    <svg class="lgo" viewBox="0 0 260 260"><use href="#lg"/></svg>
+    <div class="wm">Amharic Captions <b>Pro</b></div>
+    <div class="who hide" id="who"><span id="whoName"></span><span class="av" id="av"></span></div>
+  </header>
+
+  <span class="eyebrow am"><i></i>ለአማርኛ ብቻ የተሰራ · ያለ ኢንተርኔት</span>
+  <h1 class="am">የአማርኛ ንግግር፣ ወደ <em>ፕሮ ካፕሽን</em> — በአንድ ክሊክ</h1>
+  <p class="lead am">ቪዲዮዎን ይምረጡ፣ «ካፕሽን ፍጠር»ን ይጫኑ። እያንዳንዱ ቃል በጊዜው ይቀመጣል።<span class="en">Spoken Amharic becomes timed, styled captions — on your own computer.</span></p>
+
+  <div class="stage" aria-hidden="true">
+    <div class="phone"><div class="screen">
+      <div class="bok"></div>
+      <span class="pill l"><span class="rec"></span>9:16</span>
+      <span class="pill r" id="lookName">Bold</span>
+      <div class="cap bold" id="cap"></div>
+      <div class="tl"><div class="caps" id="tlc"></div><div class="wave" id="wave"></div><span class="head" id="head"></span></div>
+    </div></div>
   </div>
 
-  <div class="video">
-    <video src="https://amhariccaption.com/demo/studio-demo.mp4" poster="https://amhariccaption.com/demo/studio-demo.jpg" autoplay muted loop playsinline></video>
-    <div class="badge">▶ እውነተኛ ውጤት · real result</div>
+  <div class="eds">
+    <div class="ed"><span class="pr">Pr</span>Premiere</div>
+    <div class="ed"><span class="ae">Ae</span>After Effects</div>
+    <div class="ed"><span class="cc"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/></svg></span>CapCut</div>
+    <div class="ed"><span class="dv"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><circle cx="8" cy="9" r="4"/><circle cx="16" cy="9" r="4" opacity=".6"/><circle cx="12" cy="16" r="4" opacity=".8"/></svg></span>DaVinci</div>
   </div>
 
-  <h1>የአማርኛ ንግግርን በራሱ ወደ ካፕሽን</h1>
-  <p class="sub">ቪዲዮዎን ይምረጡ፣ አንድ ቁልፍ ይጫኑ — ካፕሽኖቹ በጊዜያቸው ይቀመጣሉ።<span class="en">Spoken Amharic turned into timed captions — one click.</span></p>
-  <div class="chips"><span class="chip">Premiere</span><span class="chip">After Effects</span><span class="chip">CapCut</span><span class="chip">DaVinci</span><span class="chip">🔒 ያለ ኢንተርኔት · offline</span></div>
-
-  <div id="mine" class="hide"></div>
-
-  <h2>💳 ፕላን ይምረጡ <span class="en">Choose a plan — every plan is the full program</span></h2>
-  <div id="plans"><div class="card sk">…</div><div class="card sk">…</div><div class="card sk">…</div></div>
-
-  <div class="card gift" id="giftBox">
-    <div class="ico">🎁</div>
-    <div><b>በስጦታ ይስጡ</b><span class="en">Give it as a gift — the days start when they activate it</span></div>
+  <div class="stats">
+    <div class="st"><b>1</b><small class="am">ክሊክ<br>one click</small></div>
+    <div class="st"><b>0</b><small class="am">ፋይል ወደ ኢንተርኔት<br>files sent online</small></div>
+    <div class="st"><b id="freeN">30</b><small class="am">ደቂቃ በነጻ<br>free minutes</small></div>
   </div>
 
-  <div id="revWrap" class="hide">
-    <h2>⭐ ደንበኞቻችን <span class="en" id="revSum"></span></h2>
+  <div id="mine"></div>
+
+  <section class="sec rv-in">
+    <div class="sh"><h2 class="am">ዝግጁ ስታይሎች</h2><span>Ready styles →</span></div>
+    <div class="styles">
+      <div class="sty"><div class="sv lux am"><span>ካፕሽን</span></div><div class="sn">Luxury Gold</div></div>
+      <div class="sty"><div class="sv hl am"><span><i>ፕሮ</i> ካፕሽን</span></div><div class="sn">Highlight</div></div>
+      <div class="sty"><div class="sv neon am"><span>ካፕሽን</span></div><div class="sn">Neon Glow</div></div>
+      <div class="sty"><div class="sv pop am"><span>አማርኛ <i>ካፕሽን</i></span></div><div class="sn">Bold Pop</div></div>
+      <div class="sty"><div class="sv fire am"><span>ካፕሽን</span></div><div class="sn">Fire</div></div>
+      <div class="sty"><div class="sv box am"><span>ካፕሽን</span></div><div class="sn">Gold Box</div></div>
+    </div>
+  </section>
+
+  <section class="sec rv-in" id="plansSec">
+    <div class="sh"><h2 class="am">ፕላን ይምረጡ</h2><span>Every plan is the full program</span></div>
+    <div class="plans" id="plans"></div>
+    <div class="trust"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3ddc8a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg><span class="am">በባንክ ዝውውር · በራሱ አይታደስም · ፈቃዱ እዚሁ ይደርሳል<span class="en">Bank transfer · never renews by itself · your license arrives in this chat</span></span></div>
+    <div class="gift" id="giftBox">
+      <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg></div>
+      <div><b class="am">በስጦታ ይስጡ</b><span class="en">Give the selected plan as a gift</span></div>
+      <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg>
+    </div>
+  </section>
+
+  <section class="sec rv-in hide" id="revSec">
+    <div class="sh"><h2 class="am">ደንበኞቻችን</h2><span id="revSum"></span></div>
     <div id="revs"></div>
-  </div>
+  </section>
 
-  <h2>✨ ምን ያደርጋል? <span class="en">What it does</span></h2>
-  <div class="card feat">
-    <div><i>🎙</i><span>አማርኛ ንግግርን ይሰማል፣ ካፕሽን ይጽፋል<span class="en">Listens to Amharic, writes the captions</span></span></div>
-    <div><i>⏱</i><span>እያንዳንዱ ቃል በጊዜው<span class="en">Every word on time</span></span></div>
-    <div><i>🎨</i><span>ዝግጁ የሆኑ የፕሮ ስታይሎች<span class="en">Ready pro caption styles</span></span></div>
-    <div><i>🔒</i><span>በኮምፒውተርዎ ላይ ይሠራል — ቪዲዮዎ የትም አይላክም<span class="en">Runs on your computer — your video never leaves it</span></span></div>
-    <div><i>🆓</i><span id="freeLine">በነጻ ይሞክሩ<span class="en">Try it free</span></span></div>
-  </div>
+  <section class="sec rv-in">
+    <div class="list">
+      <div class="li" id="bDl"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></span><span class="t am">ፕሮግራሙን ያውርዱ<small>Download in Telegram</small></span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></div>
+      <div class="li" id="bInstall"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span><span class="t am">እንዴት እንደሚጫን<small>Install guide</small></span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></div>
+      <div class="li" id="bKey"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.2-8.2M16 7l2 2M14 9l2 2"/></svg></span><span class="t am">ቁልፌ<small>My key or code</small></span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></div>
+      <div class="li" id="bHelp"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><span class="t am">ሰው ያናግሩ<small>Talk to a person</small></span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></div>
+    </div>
+  </section>
 
-  <div class="grid">
-    <button class="btn s" id="bDl">📥 ያውርዱ<small>Download</small></button>
-    <button class="btn s" id="bInstall">📲 አጫጫን<small>Install guide</small></button>
-    <button class="btn s" id="bKey">🔑 ቁልፌ<small>My key</small></button>
-    <button class="btn s" id="bHelp">💬 ሰው ያናግሩ<small>Ask a person</small></button>
-  </div>
-
-  <div class="foot">amhariccaption.com</div>
+  <div class="foot"><svg class="lgo" viewBox="0 0 260 260"><use href="#lg"/></svg>amhariccaption.com</div>
 </main>
+<div class="dock hide" id="dock"><button class="btn p" id="dockBtn"></button></div>
 <div class="toast" id="toast"></div>
 <script>
 (function () {
   var tg = window.Telegram && window.Telegram.WebApp;
   var initData = (tg && tg.initData) || '';
   var info = { bot: 'https://t.me/AmharicCaptionsBot', site: 'https://amhariccaption.com', support: 'https://t.me/AmharicCaptionPro' };
-  if (tg) { try { tg.ready(); tg.expand(); tg.setHeaderColor('#080d0c'); tg.setBackgroundColor('#080d0c'); } catch (e) {} }
+  var plans = [], sel = 'y1', busy = false;
+  if (tg) { try { tg.ready(); tg.expand(); tg.setHeaderColor('#080d0c'); tg.setBackgroundColor('#080d0c'); if (tg.setBottomBarColor) tg.setBottomBarColor('#080d0c'); } catch (e) {} }
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function money(n) { return Number(n).toLocaleString('en-US'); }
   function toast(t) { var x = $('toast'); x.textContent = t; x.classList.add('on'); setTimeout(function () { x.classList.remove('on'); }, 2600); }
-  function buzz(k) { try { tg && tg.HapticFeedback && tg.HapticFeedback.impactOccurred(k || 'light'); } catch (e) {} }
+  function buzz(k) { try { tg.HapticFeedback.impactOccurred(k || 'light'); } catch (e) {} }
   function openTg(u) { if (tg && tg.openTelegramLink) tg.openTelegramLink(u); else location.href = u; }
   function openWeb(u) { if (tg && tg.openLink) tg.openLink(u); else location.href = u; }
   var startOf = { buy: '', gift: 'gift', dl: 'dl', mykey: '' };
+  function done() { busy = false; try { tg.MainButton.hideProgress(); } catch (e) {} }
   function act(a, plan) {
-    buzz('medium');
+    if (busy) return; buzz('medium');
     if (!initData) { openTg(info.bot + (startOf[a] ? '?start=' + startOf[a] : '')); return; }
-    toast('⏳ …');
+    busy = true; try { tg.MainButton.showProgress(); } catch (e) {}
     fetch('/api/app/act', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData: initData, act: a, plan: plan || '' }) })
       .then(function (r) { return r.json(); })
       .then(function (j) {
+        done();
         if (j && j.ok) { try { tg.HapticFeedback.notificationOccurred('success'); } catch (e) {} tg.close(); }
         else if (j && j.error === 'nochat') { openTg(info.bot + '?start=app_' + a + (plan ? '_' + plan : '')); try { tg.close(); } catch (e) {} }
-        else toast('⚠️ እንደገና ይሞክሩ · Please try again');
+        else toast('እንደገና ይሞክሩ · Please try again');
       })
-      .catch(function () { toast('⚠️ ኢንተርኔት ይፈትሹ · Check your connection'); });
+      .catch(function () { done(); toast('ኢንተርኔት ይፈትሹ · Check your connection'); });
   }
-  var giftPlan = 'y1';
-  $('giftBox').onclick = function () { act('gift', giftPlan); };
+
+  /* the Studio, drawn: words light up one by one, the style changes */
+  var PH = [['የተከበሩ', 'ታዳሚዎች'], ['ዛሬ', 'ስለ', 'ቡና', 'እናወራለን'], ['በአማርኛ', 'ካፕሽን', 'በደቂቃዎች']];
+  var LOOKS = [['bold', 'Bold'], ['highlight', 'Highlight'], ['glide', 'Glide'], ['gold', 'Luxury Gold']];
+  var i, wave = $('wave');
+  for (i = 0; i < 34; i++) { var bb = el('b'); bb.style.setProperty('--h', (26 + ((i * 37) % 66)) + '%'); wave.appendChild(bb); }
+  for (i = 0; i < PH.length; i++) $('tlc').appendChild(el('i'));
+  var total = 0; for (i = 0; i < PH.length; i++) total += PH[i].length + 1;
+  var step = 0, loop = 0;
+  function draw() {
+    var left = step, pi = 0;
+    while (pi < PH.length - 1 && left >= PH[pi].length + 1) { left -= PH[pi].length + 1; pi++; }
+    var wi = Math.min(left, PH[pi].length - 1);
+    var look = LOOKS[(loop + pi) % LOOKS.length];
+    var cap = $('cap');
+    if (cap.getAttribute('data-k') !== pi + look[0]) {
+      var n = cap.cloneNode(false); cap.parentNode.replaceChild(n, cap); cap = n;
+      cap.setAttribute('data-k', pi + look[0]);
+      cap.className = 'cap ' + look[0]; $('lookName').textContent = look[1];
+      for (var w = 0; w < PH[pi].length; w++) cap.appendChild(el('span', 'w', PH[pi][w]));
+    }
+    var ws = cap.children; for (var k = 0; k < ws.length; k++) ws[k].className = 'w' + (k === wi ? ' on' : '');
+    var cs = $('tlc').children; for (var c = 0; c < cs.length; c++) cs[c].className = c === pi ? 'on' : '';
+    $('head').style.left = (6 + ((step + 1) / total) * 88) + '%';
+  }
+  draw();
+  if (!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+    setInterval(function () { step++; if (step >= total) { step = 0; loop++; } draw(); }, 450);
+  }
+
+  var io = 'IntersectionObserver' in window ? new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('vis'); io.unobserve(e.target); } }); }, { threshold: 0.1 }) : null;
+  Array.prototype.forEach.call(document.querySelectorAll('.rv-in'), function (s) { if (io) io.observe(s); else s.classList.add('vis'); });
+
+  /* plans: choose one, one button buys it (Telegram's own button inside Telegram) */
+  function current() { for (var i = 0; i < plans.length; i++) if (plans[i].k === sel) return plans[i]; return plans[0]; }
+  function cta() {
+    var p = current(); if (!p) return;
+    var t = 'ይግዙ · ' + p.en + ' — ETB ' + money(p.etb);
+    if (tg && tg.MainButton && initData) tg.MainButton.setParams({ text: t, color: '#3ddc8a', text_color: '#04150d', is_visible: true });
+    else { $('dockBtn').textContent = t; $('dock').classList.remove('hide'); }
+  }
+  function renderPlans() {
+    var box = $('plans'); box.textContent = '';
+    var month = 0; plans.forEach(function (p) { if (p.k === 'm1') month = p.etb; });
+    plans.forEach(function (p) {
+      var c = el('div', 'pl' + (p.k === sel ? ' sel' : ''));
+      if (p.best && month) c.appendChild(el('span', 'save', 'ምርጥ ዋጋ · save ' + Math.round((1 - p.etb / (month * 12)) * 100) + '%'));
+      c.appendChild(el('span', 'rd'));
+      var l = el('div'); var nm = el('div', 'nm am', p.am); nm.appendChild(el('small', null, p.en)); l.appendChild(nm);
+      l.appendChild(el('div', 'ds', p.best ? 'ETB ' + money(Math.round(p.etb / 12)) + ' በወር · per month' : p.days + ' ቀን · ' + p.days + ' days'));
+      var r = el('div', 'pr2'); r.appendChild(el('b', null, money(p.etb))); r.appendChild(el('small', null, 'ETB'));
+      c.appendChild(l); c.appendChild(r);
+      c.onclick = function () { if (sel !== p.k) { sel = p.k; try { tg.HapticFeedback.selectionChanged(); } catch (e) {} renderPlans(); cta(); } };
+      box.appendChild(c);
+    });
+  }
+  if (tg && tg.MainButton) tg.MainButton.onClick(function () { act('buy', sel); });
+  $('dockBtn').onclick = function () { act('buy', sel); };
+  $('giftBox').onclick = function () { act('gift', sel); };
   $('bDl').onclick = function () { act('dl'); };
   $('bKey').onclick = function () { act('mykey'); };
   $('bInstall').onclick = function () { buzz(); openWeb(info.site + '/install'); };
   $('bHelp').onclick = function () { buzz(); openTg(info.support); };
 
-  function renderPlans(plans) {
-    var box = $('plans'); box.textContent = '';
-    plans.forEach(function (p) {
-      var c = el('div', 'card plan' + (p.best ? ' best' : ''));
-      if (p.best) c.appendChild(el('div', 'tag', '⭐ ምርጥ ዋጋ · BEST VALUE'));
-      var l = el('div');
-      l.appendChild(el('div', 'pname', p.am + ' · ' + p.en));
-      l.appendChild(el('div', 'pmeta', p.days + ' ቀን · ' + p.days + ' days' + (p.best ? ' · ETB ' + money(Math.round(p.etb / 12)) + ' / ወር' : '')));
-      var r = el('div', 'price'); r.appendChild(el('b', null, 'ETB ' + money(p.etb)));
-      r.appendChild(el('small', null, 'ይግዙ · Buy ›'));
-      c.appendChild(l); c.appendChild(r);
-      c.onclick = function () { act('buy', p.k); };
-      box.appendChild(c);
-    });
-  }
   function renderMine(me) {
     var box = $('mine'); box.textContent = '';
     if (!me) return;
-    if (me.name) $('hello').textContent = 'ሰላም, ' + me.name + ' 👋';
+    if (me.name) { $('whoName').textContent = me.name; $('av').textContent = me.name.charAt(0).toUpperCase(); $('who').classList.remove('hide'); }
     var lic = (me.licenses || []).filter(function (x) { return x.active; })[0] || (me.licenses || [])[0];
-    var c = el('div', 'card mine');
+    var c = el('div', 'mem');
+    var lw = el('div', 'mlg'); lw.innerHTML = '<svg class="lgo" viewBox="0 0 260 260"><use href="#lg"/></svg>'; c.appendChild(lw);
     if (lic) {
-      var r = el('div', 'row');
-      var l = el('div'); l.appendChild(el('div', 'k', '🔑 የእርስዎ ፈቃድ · Your license'));
-      l.appendChild(el('div', 'v', lic.forever ? 'ለዘለቄታው · Forever' : (lic.active ? 'እስከ ' + lic.until + ' · ' + lic.daysLeft + ' ቀን ቀርቷል' : 'አብቅቷል · ended ' + lic.until)));
-      r.appendChild(l);
       var soon = !lic.forever && lic.daysLeft != null && lic.daysLeft <= 7;
-      r.appendChild(el('span', 'status' + (lic.active && !soon ? '' : ' w'), lic.active ? (soon ? 'በቅርቡ ያበቃል' : '✓ ነቅቷል') : 'ያድሱ'));
-      c.appendChild(r);
-      if (!lic.forever && (soon || !lic.active)) {
-        var b = el('button', 'btn p', '🔁 ያድሱ · Renew'); b.onclick = function () { act('buy', 'y1'); }; c.appendChild(b);
-      }
+      if (soon || !lic.active) c.className = 'mem warn';
+      c.appendChild(el('div', 'lbl', lic.active ? (soon ? 'Pro · ends soon' : 'Pro · active') : 'Pro · ended'));
+      c.appendChild(el('div', 'big', lic.forever ? 'ለዘለቄታው' : (lic.active ? lic.daysLeft + ' ቀን ቀርቷል' : 'አብቅቷል')));
+      c.appendChild(el('div', 'sub', lic.forever ? 'Forever license' : (lic.active ? 'until ' + lic.until + ' · ' + lic.daysLeft + ' days left' : 'ended ' + lic.until)));
+      if (!lic.forever) { var bar = el('div', 'bar'); var f = el('i'); f.style.width = Math.max(4, Math.min(100, (lic.daysLeft || 0) / 365 * 100)) + '%'; bar.appendChild(f); c.appendChild(bar); }
+      if (!lic.forever && (soon || !lic.active)) { var b = el('button', 'btn p', 'ያድሱ · Renew'); b.onclick = function () { act('buy', 'y1'); }; c.appendChild(b); }
     } else if (me.codes) {
-      c.appendChild(el('div', 'k', '🔑 ያልተጠቀሙበት ኮድ · Unused activation code'));
-      c.appendChild(el('div', 'v', 'ኮዱን በፓነሉ ላይ ያስገቡ · type it into the panel'));
-      var b2 = el('button', 'btn p', '🔑 ኮዴን አሳይ · Show my code'); b2.onclick = function () { act('mykey'); }; c.appendChild(b2);
+      c.appendChild(el('div', 'lbl', 'Pro · code ready'));
+      c.appendChild(el('div', 'big', 'ኮድዎ ዝግጁ ነው'));
+      c.appendChild(el('div', 'sub', 'Type it into the panel to activate'));
+      var b2 = el('button', 'btn p', 'ኮዴን አሳይ · Show my code'); b2.onclick = function () { act('mykey'); }; c.appendChild(b2);
     } else if (me.trial) {
-      c.appendChild(el('div', 'k', '🆓 የነጻ ሙከራ · Free trial'));
-      c.appendChild(el('div', 'v', me.trial.ended ? 'አብቅቷል · ended' : me.trial.left + ' ደቂቃ ቀርቷል' + (me.trial.until ? ' · እስከ ' + me.trial.until : '')));
+      c.appendChild(el('div', 'lbl', 'Free trial'));
+      c.appendChild(el('div', 'big', me.trial.ended ? 'አብቅቷል' : me.trial.left + ' ደቂቃ ቀርቷል'));
+      c.appendChild(el('div', 'sub', me.trial.ended ? 'Your free trial has ended' : 'free minutes left' + (me.trial.until ? ' · until ' + me.trial.until : '')));
     } else return;
-    box.appendChild(c); box.classList.remove('hide');
+    box.appendChild(c);
   }
   function renderReviews(rating, reviews) {
-    if (!rating || !rating.n) return;
+    if (!rating || !rating.n || !reviews || !reviews.length) return;
     $('revSum').textContent = rating.avg + ' ★ · ' + rating.n + ' customers';
-    var box = $('revs');
-    (reviews || []).slice(0, 3).forEach(function (r) {
-      var c = el('div', 'card rev');
-      c.appendChild(el('div', 'stars', '★★★★★'.slice(0, r.stars)));
-      c.appendChild(el('div', null, '«' + r.text + '»'));
-      c.appendChild(el('div', 'who', '— ' + r.name));
-      box.appendChild(c);
+    reviews.slice(0, 3).forEach(function (r) {
+      var c = el('div', 'rv');
+      c.appendChild(el('div', 's', '★★★★★'.slice(0, r.stars)));
+      c.appendChild(el('p', 'am', '«' + r.text + '»'));
+      c.appendChild(el('div', 'n', '— ' + r.name));
+      $('revs').appendChild(c);
     });
-    $('revWrap').classList.remove('hide');
+    $('revSec').classList.remove('hide');
   }
   fetch('/api/app/me', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData: initData }) })
     .then(function (r) { return r.json(); })
     .then(function (j) {
       if (!j || !j.ok) throw 0;
       info.bot = j.bot; info.site = j.site; info.support = j.support;
-      renderPlans(j.plans);
-      if (j.freeMinutes) $('freeLine').firstChild.textContent = j.freeMinutes + ' ደቂቃ በነጻ ይሞክሩ';
+      plans = j.plans || []; renderPlans(); cta();
+      if (j.freeMinutes) $('freeN').textContent = j.freeMinutes;
       renderMine(j.me);
       renderReviews(j.rating, j.reviews);
       var sp = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || '';
-      if (sp === 'gift') { var g = $('giftBox'); g.scrollIntoView({ behavior: 'smooth', block: 'center' }); g.style.boxShadow = '0 0 0 2px #3ddc8a'; }
+      if (sp === 'gift') { var g = $('giftBox'); g.scrollIntoView({ behavior: 'smooth', block: 'center' }); g.style.boxShadow = '0 0 0 2px #f0b429'; }
     })
-    .catch(function () { toast('⚠️ ኢንተርኔት ይፈትሹ · Check your connection'); });
+    .catch(function () { toast('ኢንተርኔት ይፈትሹ · Check your connection'); });
 })();
 </script>
 </body>
