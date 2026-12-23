@@ -171,6 +171,24 @@ def _reveal(p):
         subprocess.Popen(["xdg-open", os.path.dirname(p)])
 
 
+# 1.95.98: "Play" on a finished export - only a media file that exists (the
+# page never passes a program), opened by the computer's own player
+_PLAY_EXT = (".mp4", ".mov", ".mkv", ".webm", ".m4v", ".gif", ".mp3", ".wav", ".m4a", ".aac")
+
+
+def _play(p):
+    p = os.path.normpath(str(p or ""))
+    if not p.lower().endswith(_PLAY_EXT) or not os.path.isfile(p):
+        return False
+    if IS_WIN:
+        os.startfile(p)
+    elif sys.platform == "darwin":
+        subprocess.Popen(["open", p])
+    else:
+        subprocess.Popen(["xdg-open", p])
+    return True
+
+
 # ── "Open in CapCut / DaVinci Resolve" on the done card ──────────────────────
 # Only these two names can be opened (the page never passes a program path).
 # Neither editor can be told to import a file from outside, so the app opens
@@ -407,6 +425,8 @@ def sync_op(op, a):
         return _dialog(a[0], a[1] if len(a) > 1 else "", a[2] if len(a) > 2 else None)
     if op == "reveal":
         return _reveal(a[0])
+    if op == "play":
+        return _play(a[0])
     if op == "editors":
         return editors()
     if op == "openEditor":

@@ -552,7 +552,6 @@
       top.appendChild(el('b', '', it.label));
       top.appendChild(el('span', 'st-flex'));
       if (it.status === 'run' || it.status === 'wait') top.appendChild(btn('st-ico', '✕', tx('አቁም', 'Stop'), () => editor.stopExport(it.id)));
-      if (it.status === 'done') top.appendChild(btn('st-btn', '📂 ' + tx('ፎልደሩን ክፈት', 'Show in folder'), '', () => { try { APP.call('reveal', [it.out]); } catch (e) {} }));
       row.appendChild(top);
       if (it.status === 'run') {
         const bar = el('div', 'st-busy-bar'); const i = el('i'); i.style.width = Math.round(it.p * 100) + '%'; bar.appendChild(i);
@@ -561,12 +560,26 @@
         else row.appendChild(el('div', 'st-sub', Math.round(it.p * 100) + '%' + (it.eta != null ? ' · ' + tx('የቀረው ' + mins(it.eta) + ' ገደማ', 'about ' + mins(it.eta) + ' left') : '') +
           ' · ' + (it.enc && it.enc !== 'libx264' ? '⚡ ' + editor.gpuName(it.enc) : tx('ፕሮሰሰር', 'processor'))));
       } else if (it.status === 'wait') row.appendChild(el('div', 'st-sub', tx('በተራ ይጠብቃል…', 'Waiting its turn…')));
-      else if (it.status === 'done') row.appendChild(el('div', 'st-ok', '✓ ' + APP.path.basename(it.out) + ' · ' + mins(it.secs || 0)));
+      else if (it.status === 'done') {
+        // 1.95.98 (owner: the made video is the moment - it was one small
+        // green line under a big Make video): a clear ready card with Play
+        top.firstChild.textContent = '✓ ' + tx('ቪዲዮዎ ዝግጁ ነው', 'Your video is ready') + ' · ' + it.label;
+        let mb = '';
+        try { const st = window.require('fs').statSync(it.out); if (st && st.size) mb = ' · ' + Math.max(1, Math.round(st.size / 1e6)) + ' MB'; } catch (e) {}
+        row.appendChild(el('div', 'st-sub st-qfile', APP.path.basename(it.out) + mb + ' · ' + tx('በ ' + mins(it.secs || 0) + ' ተሰራ', 'made in ' + mins(it.secs || 0))));
+        const acts = el('div', 'st-qacts');
+        acts.appendChild(btn('st-btn primary', '▶ ' + tx('አጫውት', 'Play'), '', () => { try { APP.call('play', [it.out]); } catch (e) {} }));
+        acts.appendChild(btn('st-btn', '📂 ' + tx('ፎልደሩን ክፈት', 'Show in folder'), '', () => { try { APP.call('reveal', [it.out]); } catch (e) {} }));
+        row.appendChild(acts);
+      }
       else if (it.status === 'stop') row.appendChild(el('div', 'st-sub', tx('ቆሟል', 'Stopped')));
       else row.appendChild(el('div', 'st-sub st-err', tx('አልተሰራም፦ ', 'Not made: ') + (it.err || '')));
       qList.appendChild(row);
     });
     if ((Q || []).some((x) => /done|fail|stop/.test(x.status))) qList.appendChild(btn('st-link', tx('የተጠናቀቁትን አጽዳ', 'Clear finished'), '', () => editor.clearDone()));
+    // while a video is made or ready, Make video steps back (the result is the main thing now)
+    const go = qList.parentNode;
+    if (go && go.classList) go.classList.toggle('st-qbusy', (Q || []).some((x) => x.status === 'run' || x.status === 'wait' || x.status === 'done'));
   }
   // the top bar shows the export while it works (the sheet may be closed)
   function onQueue(Q) {

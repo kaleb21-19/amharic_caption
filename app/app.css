@@ -1317,6 +1317,16 @@ html.amh-studio .whats-new .wn-list li { margin: 0 0 6px; }
 html.amh-studio #review .st-more .st-btn.primary { background: #1a2420; border-color: rgba(52,199,132,.5); color: var(--accent); }
 html.amh-studio #review .st-more .st-btn.primary:hover:not(:disabled) { background: var(--accent); color: #06110c; }
 html.amh-studio #review .st-expgo .st-queue { max-height: 150px; overflow-y: auto; margin: 0 0 8px; }
+/* 1.95.98 the made video: a clear ready card; Make video steps back to a quiet button */
+html.amh-studio #review .st-expgo .st-queue { max-height: 220px; }
+html.amh-studio #review .st-qrow.st-q-done { border: 1px solid rgba(52,199,132,.45); border-radius: 10px; background: rgba(52,199,132,.08); padding: 12px; margin: 0 0 8px; }
+html.amh-studio #review .st-qrow.st-q-done .st-qtop b { color: var(--ok); font-size: 14px; }
+html.amh-studio #review .st-qfile { margin: 4px 0 10px; overflow-wrap: anywhere; }
+html.amh-studio #review .st-qacts { display: flex; gap: 8px; }
+html.amh-studio #review .st-qacts .st-btn { flex: 1 1 0; height: 36px; justify-content: center; }
+html.amh-studio #review .st-expgo.st-qbusy .st-exp-size { display: none; }
+html.amh-studio #review .st-expgo.st-qbusy > .st-btn.primary { height: 34px; font-size: 13px; background: transparent; color: var(--text-primary); border: 1px solid #2a3833; box-shadow: none; }
+html.amh-studio #review .st-expgo.st-qbusy > .st-btn.primary:hover { background: #1a2420; }
 
 /* 1.95.68 CapCut: captions first - one button, options folded, a clear result */
 .st-ccopt, .st-ccmore { margin-top: 8px; }
