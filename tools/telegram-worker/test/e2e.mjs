@@ -4860,6 +4860,53 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
   ok('stuck free users: 2 days after taking free minutes with no caption made → one message by day (where to click, the model download, a person); never buyers, never twice');
 }
 
+{
+  // 🎁 gift a license: pay → gift card to forward → the friend activates → their days start then.
+  const { env } = fresh();
+  const A = Number(ADMIN_ID), G = '890000301', FR = 'c0ffee00c0ffee01';
+  const tap = (data, messageId) => cb(env, { id: Number(G), username: 'giver', first_name: 'Hanna' }, data, { chatId: Number(G), ...(messageId ? { messageId } : {}) });
+  const toG = () => OUTBOUND.filter((x) => x.id && ['sendMessage', 'editMessageText'].includes(x.method) && String(x.body.chat_id) === G);
+  const apiJ = async (path, body) => { const r = await api(env, path, { method: 'POST', body, headers: { 'CF-Connecting-IP': '203.0.113.90' } }); return r.json(); };
+  OUTBOUND.length = 0;
+  await post(env, msg(Number(G), { id: Number(G), username: 'giver', first_name: 'Hanna' }, { text: '/start' }));
+  assert.ok(JSON.stringify(toG().at(-1).body.reply_markup).includes('gift:start'), 'the menu has Give as a gift');
+  await tap('gift:start');
+  assert.ok(/Give it as a gift/.test(toG().at(-1).body.text) && JSON.stringify(toG().at(-1).body.reply_markup).includes('plan:m1'), 'gift screen with the plans');
+  await tap('plan:m1');
+  assert.ok(/days from the day your friend activates it/.test(toG().at(-1).body.text), 'the pay screen says the days start at activation');
+  await post(env, msg(Number(G), { id: Number(G), username: 'giver' }, { photo: [{ file_id: 'AgAC-gift' }] }));
+  const o = row(env, 'SELECT * FROM orders WHERE uid=?', G);
+  assert.ok(o && /^code-/.test(o.machine_id) && o.plan === 'm1' && o.amount_etb === 500, 'a gift is a normal phone order (1 month, ETB 500)');
+  assert.ok(toG().some((x) => /gift card with the code arrives here/.test(x.body.text || '')), 'the giver is told a gift card is coming');
+  assert.ok(OUTBOUND.some((x) => x.method === 'sendPhoto' && String(x.body.chat_id) === String(A) && /GIFT<\/b> from A/.test(x.body.caption || '')), 'the owner sees GIFT on the order card');
+  let n = OUTBOUND.length;
+  await cb(env, { id: A }, `approve:${o.id}`);
+  const out = OUTBOUND.slice(n).filter((x) => String(x.body.chat_id) === G && x.method === 'sendMessage');
+  const ready = out.find((x) => /Your gift is ready/.test(x.body.text || ''));
+  const card = out.find((x) => /You received a gift/.test(x.body.text || ''));
+  assert.ok(ready && /Forward/.test(ready.body.text) && !/Valid until/.test(ready.body.text), 'receipt + how to forward (no end date yet)');
+  assert.ok(card && /<b>A<\/b>/.test(card.body.text) && /A gave you/.test(card.body.text) && /1 month/.test(card.body.text), 'the card: from whom, which plan');
+  const CODE = (/<code>([A-Z2-9]{4}-[A-Z2-9]{4})<\/code>/.exec(card.body.text) || [])[1];
+  assert.ok(CODE && JSON.stringify(card.body.reply_markup).includes('start=dl'), 'the card has the code and Get the app');
+  assert.ok(!/AMH-/.test(card.body.text) && !/Machine ID/.test(card.body.text), 'nothing technical on the card');
+  // the friend activates 10 days later: 30 days from THEN
+  const realNow = Date.now;
+  try {
+    Date.now = () => realNow() + 10 * 86400000;
+    n = OUTBOUND.length;
+    const red = await apiJ('/api/redeem', { mid: FR, code: CODE });
+    assert.ok(red.ok && red.key === keyFor(FR, yearEnd(30)), 'the 30 days start the day the friend activates');
+    assert.ok((await apiJ('/api/validate', { mid: FR, key: red.key })).valid, 'and it works');
+  } finally { Date.now = realNow; }
+  const c = row(env, 'SELECT uid, name FROM customers WHERE machine_id=?', FR);
+  assert.ok(c && c.uid === '' && /gift/.test(c.name), "the friend's license is not tied to the giver's Telegram");
+  assert.ok(OUTBOUND.slice(n).some((x) => String(x.body.chat_id) === G && /Your gift was activated/.test(x.body.text || '')), 'the giver is told it was activated');
+  // an ordinary purchase afterwards is not a gift
+  await tap('gift:start'); await tap('menu:pay'); await tap('plan:m1');
+  assert.ok(!/your friend activates/.test(toG().at(-1).body.text), 'Buy after Gift is a normal purchase');
+  ok('gift: Give as a gift → pay → receipt + a forwardable gift card (code, Get the app) → the friend activates → their days start then; not tied to the giver; the giver is told');
+}
+
 // Across EVERY scenario: nothing may be silently refused by Telegram (a refused
 // call is a screen the user never sees). Only the recovered photo→file case.
 {
