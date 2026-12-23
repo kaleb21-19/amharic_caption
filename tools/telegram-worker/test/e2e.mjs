@@ -4742,6 +4742,81 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
   ok('members\' videos: Share your video → owner sees it → Post puts it in the group with their first name and tells them; No is quiet; payments untouched; 3 a day');
 }
 
+{
+  // ⭐ reviews: asked once, 7 days after a sale, by day; good ones posted only with both yeses.
+  const { env } = fresh({ AMH_SUPPORT_GROUP: GROUP, AMH_GROUP_USERNAME: 'AmharicCaptionsPro' });
+  const A = Number(ADMIN_ID), G1 = 978300001, B1 = 978300002, NEW = 978300003;
+  const to = (from, chat) => OUTBOUND.slice(from).filter((x) => String(x.body.chat_id) === String(chat));
+  const kbOf = (x) => JSON.stringify(x.body.reply_markup || {});
+  const buyer = async (uid, mid, days) => {
+    await env.DB.prepare("INSERT INTO customers (machine_id, key, expiry, revoked, uid) VALUES (?, 'k', '00000000', 0, ?)").bind(mid, String(uid)).run();
+    await env.DB.prepare(`INSERT INTO sales (order_id, machine_id, amount_etb, sold_at, status) VALUES (?, ?, 2500, datetime('now', '-${days} days'), 'sold')`).bind(uid, mid).run();
+  };
+  await buyer(G1, 'aaaa000000000001', 8);
+  await buyer(B1, 'aaaa000000000002', 9);
+  await buyer(NEW, 'aaaa000000000003', 2);
+  const realNow = Date.now;
+  const at = (eatHour) => { const d = new Date(); d.setUTCHours(eatHour - 3, 0, 0, 0); return d.getTime(); };
+  const tick = () => worker.scheduled({ cron: '0 */6 * * *' }, env);
+  try {
+    Date.now = () => at(2);   // 02:00 in Addis: nobody is woken up
+    let n = OUTBOUND.length;
+    await tick();
+    assert.ok(!OUTBOUND.slice(n).some((x) => /እንዴት ነው/.test(x.body.text || '')), 'never at night');
+    Date.now = () => at(10);
+    n = OUTBOUND.length;
+    await tick();
+    assert.ok(to(n, G1).some((x) => kbOf(x).includes('rv:s:5')) && to(n, B1).some((x) => kbOf(x).includes('rv:s:1')), 'buyers of 7+ days asked');
+    assert.ok(!to(n, NEW).length, 'a 2-day buyer is not asked yet');
+    n = OUTBOUND.length;
+    await tick();
+    assert.ok(!to(n, G1).length && !to(n, B1).length, 'asked once');
+  } finally { Date.now = realNow; }
+  // a happy buyer: 5 stars, words, yes → the owner posts it → they are told
+  await cb(env, { id: G1, first_name: 'Abel' }, 'rv:s:5');
+  let n = OUTBOUND.length;
+  await post(env, msg(G1, { id: G1, first_name: 'Abel' }, { text: 'ለYouTube ቪዲዮዎቼ እጠቀምበታለሁ <3' }));
+  assert.ok(to(n, G1).some((x) => kbOf(x).includes('rv:pub:')), 'asked if it may be posted');
+  assert.ok(!to(n, A).length, 'the owner is not shown it before they choose');
+  const pid = to(n, G1).map(kbOf).join(' ').match(/rv:pub:([a-z0-9]+)/)[1];
+  n = OUTBOUND.length;
+  await cb(env, { id: B1 }, 'rv:pub:' + pid);
+  assert.ok(!to(n, A).length, 'someone else cannot answer for them');
+  await cb(env, { id: G1 }, 'rv:pub:' + pid);
+  const card = to(n, A).find((x) => /A review from/.test(x.body.text || ''));
+  assert.ok(card && card.body.text.includes('⭐⭐⭐⭐⭐') && card.body.text.includes('&lt;3') && kbOf(card).includes('admin:rvok:'), 'owner card with Post');
+  n = OUTBOUND.length;
+  await cb(env, { id: G1 }, 'admin:rvok:' + pid);
+  assert.equal(to(n, GROUP).length, 0, 'a customer cannot post it');
+  await cb(env, { id: A }, 'admin:rvok:' + pid);
+  const gp = to(n, GROUP).find((x) => x.method === 'sendMessage');
+  assert.ok(gp && /⭐⭐⭐⭐⭐/.test(gp.body.text) && gp.body.text.includes('— <b>A</b>') && kbOf(gp).includes('start=dl'), 'posted with stars, name and buttons');
+  assert.ok(to(n, G1).some((x) => /ተለጥፏል/.test(x.body.text || '')), 'they are told');
+  n = OUTBOUND.length;
+  await cb(env, { id: A }, 'admin:rvok:' + pid);
+  assert.equal(to(n, GROUP).length, 0, 'posted once');
+  // an unhappy buyer: only the owner sees it, with a tap-to-chat name; never a Post button
+  await cb(env, { id: B1, first_name: 'Sara' }, 'rv:s:2');
+  n = OUTBOUND.length;
+  await post(env, msg(B1, { id: B1, first_name: 'Sara' }, { text: 'the install stopped' }));
+  const bad = to(n, A).find((x) => /A review from/.test(x.body.text || ''));
+  assert.ok(bad && bad.body.text.includes('tg://user?id=' + B1) && !kbOf(bad).includes('rvok') && /Only you see this/.test(bad.body.text), 'private, with a way to help');
+  assert.ok(!to(n, GROUP).length, 'nothing in the group');
+  // a second tap on old stars does not start again; a payment photo is never taken as a review
+  n = OUTBOUND.length;
+  await cb(env, { id: B1 }, 'rv:s:5');
+  assert.ok(to(n, B1).some((x) => /already have your review/.test(x.body.text || '')), 'one review each');
+  await cb(env, { id: NEW, first_name: 'Lia' }, 'rv:s:4');
+  n = OUTBOUND.length;
+  await post(env, msg(NEW, { id: NEW }, { photo: [{ file_id: 'AgACpay2' }] }));
+  assert.ok(!to(n, A).some((x) => /A review from/.test(x.body.text || '')), 'a photo is not a review');
+  // the owner's Marketing screen shows the average
+  n = OUTBOUND.length;
+  await cb(env, { id: A }, 'admin:sec:market');
+  assert.ok(to(n, A).some((x) => /⭐ 3\.5 from 2 customers/.test(x.body.text || '')), 'average shown');
+  ok('reviews: asked once 7 days after buying, never at night; 4–5 ⭐ posted only after the buyer\'s yes and the owner\'s tap; 1–3 ⭐ private with tap-to-chat; average in Marketing');
+}
+
 // Across EVERY scenario: nothing may be silently refused by Telegram (a refused
 // call is a screen the user never sees). Only the recovered photo→file case.
 {
