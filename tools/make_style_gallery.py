@@ -113,7 +113,7 @@ def render_one(ffmpeg, fonts, style, out, w, h, dur=None, cues=None, raw=False, 
     return out
 
 
-def thumb(ffmpeg, fonts, sid, out, at=2.2, bg_image=None):
+def thumb(ffmpeg, fonts, sid, out, at=2.2, bg_image=None, anim=False):
     """A 300x150 picture of the look (the panel's button), cropped tight around
     the caption, so the look is easy to recognise - like the editor sees it on
     the video. A stacked look is shot on a portrait frame with a longer phrase,
@@ -153,6 +153,13 @@ def thumb(ffmpeg, fonts, sid, out, at=2.2, bg_image=None):
                    cues=THUMB_TWO if two else THUMB_CUES, raw=True, bg_image=bg_image)
     subprocess.run([ffmpeg, "-y", "-v", "error", "-ss", str(at), "-i", vid, "-frames:v", "1",
                     "-vf", "%s,scale=300:150:flags=lanczos" % box, "-q:v", "3", out], check=True)
+    if anim:
+        # 1.95.82: the same picture, moving - the look's own entrance and word
+        # timing, looped (an animated WebP the panel plays on the chosen tile)
+        subprocess.run([ffmpeg, "-y", "-v", "error", "-ss", "0.3", "-t", "5.2", "-i", vid,
+                        "-vf", "%s,scale=300:150:flags=lanczos,fps=20" % box,
+                        "-c:v", "libwebp_anim", "-lossless", "0", "-q:v", "62",
+                        "-compression_level", "6", "-loop", "0", out.replace(".jpg", ".webp")], check=True)
     if os.path.isfile(vid):
         os.remove(vid)
 
@@ -186,6 +193,7 @@ def main():
     ap.add_argument("--width", type=int, default=540)
     ap.add_argument("--height", type=int, default=960)
     ap.add_argument("--bg", default="", help="a picture behind the style pictures (tools/style_bg.png)")
+    ap.add_argument("--anim", action="store_true", help="also a moving picture (.webp) of each look")
     args = ap.parse_args()
     ffmpeg = find_ffmpeg()
     if not ffmpeg or not A.supported(ffmpeg):
@@ -229,7 +237,7 @@ def main():
         os.makedirs(tdir, exist_ok=True)
         for sid, vid in made:
             print("  thumbnail %s.jpg" % sid)
-            thumb(ffmpeg, fonts, sid, os.path.join(tdir, "%s.jpg" % sid), bg_image=args.bg or None)
+            thumb(ffmpeg, fonts, sid, os.path.join(tdir, "%s.jpg" % sid), bg_image=args.bg or None, anim=args.anim)
     print("\nGallery: %s" % page)
     print("Videos:  %s" % out)
 
