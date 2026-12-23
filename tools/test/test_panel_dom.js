@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.88');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.89');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -3027,11 +3027,19 @@ await t('4f0. 1.94.39 the panel Customize: four sections (one open at a time), a
     // the size slider (was S / M / L / XL)
     // 1.94.85: every font is a tile that shows its own letters
     const tiles = []; const walkF = (n) => { if (n.className && n.className.split(' ')[0] === 'cc-font') tiles.push(n); (n.children || []).forEach(walkF); }; walkF(p.els('styleOpts'));
-    assert.strictEqual(tiles.length, p.evalVm('fontChoices().length'), 'a tile for every font');
+    // 1.95.88 (owner, live in Premiere: "only the fonts"): one tile per family
+    assert.deepStrictEqual(tiles.map((b) => b.title), ['Modern', 'Rounded', 'Classic', 'Strong', 'Traditional'], 'five families, no weights');
     assert.strictEqual(tiles.filter((b) => /active/.test(b.className)).length, 1, 'the chosen font is marked');
     assert.ok(tiles.every((b) => b.children[0].textContent === 'ሰላም'), 'each tile shows ሰላም');
     tiles.find((b) => b.dataset.value === 'serif').fire('click');
     assert.strictEqual(p.evalVm('styleOpts("bounce").font'), 'serif', 'a tile picks the font');
+    // the weight is the look's own and never drifts: a black look stays black where the family has it
+    p.evalVm("TEMPLATE_FONTS.__t = 'sansblack'");
+    assert.deepStrictEqual(['sans', 'menbere', 'serif', 'washra'].map((id) => p.evalVm(`familyFont(FONT_FAMILIES.find((f) => f[0] === '${id}'), 'menberemedium', '__t')`)),
+      ['sansblack', 'menberemedium', 'serifblack', 'washra'], 'the nearest weight in each family');
+    assert.strictEqual(p.evalVm("familyFont(FONT_FAMILIES[0], 'washra', 'bounce')"), 'sans', 'a regular look: regular');
+    assert.strictEqual(p.evalVm("fontFamilyOf('serifmedium')[1]"), 'Classic', 'a weight belongs to its family');
+    p.evalVm("delete TEMPLATE_FONTS.__t");
     const size = find(p.els('styleOpts'), (n) => n.className === 'cc-range');
     assert.ok(size && Number(size.min) === 60 && Number(size.max) === 180, 'a 60-180 % slider');
     size.value = '135';
