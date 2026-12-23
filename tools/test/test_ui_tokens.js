@@ -250,4 +250,12 @@ t('Customize tabs stay clickable under the pinned preview (1.95.76)', () => {
   assert.ok(/\(\) => syncMemoryButton\(\),/.test(main), 'the Memory button is relabelled on EN / አማ');
 });
 
+t('a short panel keeps more captions in sight (1.95.76)', () => {
+  const main = fs.readFileSync(path.join(ROOT, 'panel', 'js', 'main.js'), 'utf8');
+  assert.ok(/#review:not\(\.customizing\) #styleNote\.st-info \{ display: none; \}/.test(css), 'the info-only style line hides on a short panel');
+  assert.ok(/classList\.toggle\('st-info', t === 'Drawn as a video layer above your video\.'\)/.test(main), 'only the info line is marked, never the free-version line');
+  assert.ok(/w <= 420 && h <= 680/.test(main) && /@media \(max-height: 680px\)/.test(css), 'Memory / Client go compact at the same short-panel size');
+  assert.ok(/setAttribute\('aria-label', full\)/.test(main), 'the compact buttons keep their full name for screen readers');
+});
+
 console.log('ALL PASS  (' + passed + ' tests)');

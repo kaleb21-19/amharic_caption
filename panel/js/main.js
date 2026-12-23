@@ -9106,6 +9106,15 @@ function styleNote() {
   // 1.94.38 (UI audit: two sentences, always cut off at panel width): one short line
   return LICENSED ? 'Drawn as a video layer above your video.' : 'Free version adds a small tag — a license removes it.';
 }
+// 1.95.76: the licensed Premiere line only informs ("Drawn as a video layer…");
+// a short panel hides it (st-info) to show more captions. The free-version
+// line and Plain's line always show.
+function setStyleNote(note) {
+  if (!note) return;
+  const t = styleNote();
+  note.textContent = L(t);
+  if (note.classList) note.classList.toggle('st-info', t === 'Drawn as a video layer above your video.');
+}
 function IS_APP_MODE() { return typeof window !== 'undefined' && !!window.__amhApp; }
 // ── My styles (1.13) ─────────────────────────────────────────────────────────
 // A customized look saved under a name ("My channel", "Client X"): its own
@@ -9187,8 +9196,7 @@ function renderStyleStrip() {
       b.classList.toggle('active', on);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     }
-    const n0 = $('styleNote');
-    if (n0) n0.textContent = L(styleNote());
+    setStyleNote($('styleNote'));
     syncStyleMore(chips);
     renderStyleCustom();
     return;
@@ -9278,8 +9286,7 @@ function renderStyleStrip() {
     sg.textContent = L('For short clips (Reels, TikTok hooks) — 2-3 lines');
     chips.appendChild(sg);
   }
-  const note = $('styleNote');
-  if (note) note.textContent = L(styleNote());
+  setStyleNote($('styleNote'));
   syncStyleMore(chips);
   renderStyleCustom();
 }
@@ -12491,9 +12498,11 @@ function syncMemoryButton() {
   const n = Object.keys(activeFixes(loadFixStore())).length;
   // Hidden until the editor has remembered something: a new user never sees it.
   b.style.display = n ? '' : 'none';
-  b.textContent = '🧠 ' + L('Memory') + (n ? ' (' + n + ')' : '');
+  const full = L('Memory') + (n ? ' (' + n + ')' : '');
+  b.textContent = '🧠 ' + (reviewCompact() ? String(n || '') : full);
   if (!n) closeMemoryPanel();
-  b.title = L('Words you taught the panel — they are fixed automatically in every new transcription.');
+  b.title = (reviewCompact() ? full + ' — ' : '') + L('Words you taught the panel — they are fixed automatically in every new transcription.');
+  b.setAttribute('aria-label', full);
 }
 // The memory list is a small dropdown under its button: it closes on any
 // click outside it, on Esc, and on a second tap of the button.
@@ -12576,6 +12585,24 @@ function renderMemoryPanel() {
 // Nothing sits above the caption list: one button in the review header, a
 // panel that opens on demand and closes on a click elsewhere. The list lives
 // on this computer only (see the note in the storage block above).
+// 1.95.76 (owner: "yes, do it" - more captions in sight on a small panel): in
+// a short, narrow Premiere panel (the 340x560 floating default) Memory and
+// Client show their icon (and the number) so they stay on the title line; the
+// full name is in the tooltip. The same size as the @media rule in index.html.
+function reviewCompact() {
+  if (IS_APP_MODE() || typeof window === 'undefined') return false;
+  const w = Number(window.innerWidth) || 0, h = Number(window.innerHeight) || 0;
+  return w > 0 && h > 0 && w <= 420 && h <= 680;
+}
+if (typeof window !== 'undefined' && window.addEventListener) {
+  let was = null;
+  window.addEventListener('resize', () => {
+    const now = reviewCompact();
+    if (now === was) return;
+    was = now;
+    try { syncMemoryButton(); syncClientButton(); } catch (e) {}
+  });
+}
 function syncClientButton() {
   const b = $('revClient');
   if (!b) return;
@@ -12585,10 +12612,12 @@ function syncClientButton() {
   if (!has) { try { has = Object.keys(loadClients().clients || {}).length > 0; } catch (e) {} }
   b.style.display = IS_APP_MODE() || has ? '' : 'none';
   const n = ACTIVE_CLIENT ? clientWordCount(ACTIVE_CLIENT) : 0;
-  b.textContent = '👤 ' + (ACTIVE_CLIENT || L('Client')) + (n ? ' (' + n + ')' : '');
-  b.title = ACTIVE_CLIENT
+  const full = (ACTIVE_CLIENT || L('Client')) + (n ? ' (' + n + ')' : '');
+  b.textContent = '👤' + (reviewCompact() ? (ACTIVE_CLIENT ? ' ' + ACTIVE_CLIENT : '') : ' ' + full);
+  b.title = (reviewCompact() ? full + ' — ' : '') + (ACTIVE_CLIENT
     ? L('This client’s words are fixed in this project')
-    : L('Choose a client — their names and words are fixed automatically');
+    : L('Choose a client — their names and words are fixed automatically'));
+  b.setAttribute('aria-label', full);
 }
 function toggleClientPanel() {
   const p = $('clientPanel');
