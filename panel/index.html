@@ -1730,6 +1730,92 @@
   }
   /* the pinned tab bar hides what scrolls under it (text peeked out at its round corners) */
   html:not(.amh-studio) #review.customizing .sc-compact .cc-tabs { outline: var(--space-4) solid var(--color-bg-base); }
+
+  /* ═══ 1.95.91 elite review screen (owner picked it: "this one is perfect") ═══
+     Reviewed with the ui-review and ui-critique skills: a transcript, not a
+     stack of boxes. A quiet header (title · count, ⋯ in the corner), the
+     tools as quiet text buttons, captions as lines with the start time in a
+     gutter, the tools only on the caption being edited, one calm footer
+     where Place on timeline is the one main action. Premiere only. */
+  html:not(.amh-studio) #review { --rv-gutter: 56px; --rv-tool: 28px; }
+  html:not(.amh-studio) #review .review-head { flex-wrap: nowrap; gap: var(--space-4); margin-bottom: var(--space-3); }
+  html:not(.amh-studio) #review .review-head .title { font-size: var(--font-size-lg); font-weight: var(--font-weight-semibold); white-space: nowrap; }
+  html:not(.amh-studio) #review .review-head .review-count { margin-left: 0; flex: 1 1 auto; min-width: 0; color: var(--color-text-secondary); font-size: var(--font-size-sm); }
+  html:not(.amh-studio) #review .review-head .rev-more { margin-left: auto; flex: 0 0 auto; }
+  html:not(.amh-studio) #review .review-head #revMore { min-height: 28px; min-width: 28px; padding: 0; border-color: transparent; background: transparent; color: var(--color-text-secondary); }
+  html:not(.amh-studio) #review .review-head #revMore:hover, html:not(.amh-studio) #review .review-head .rev-more.open #revMore { background: var(--color-bg-hover); color: var(--color-text-primary); }
+  html:not(.amh-studio) #review .review-head .rev-more .row-menu { top: calc(100% + var(--space-2)); }
+  /* the tools: quiet text buttons on one line, a hairline under them */
+  html:not(.amh-studio) #reviewSteps { gap: var(--space-2); margin: 0 0 var(--space-2); padding-bottom: var(--space-4); border-bottom: 1px solid var(--color-border-subtle); }
+  html:not(.amh-studio) #reviewSteps .rstep { min-height: 28px; padding: 0 var(--space-4); border-color: transparent; border-radius: var(--radius-md); background: transparent; color: var(--color-text-secondary); }
+  html:not(.amh-studio) #reviewSteps .rstep:hover { border-color: transparent; background: var(--color-bg-hover); color: var(--color-text-primary); }
+  html:not(.amh-studio) #reviewSteps .rstep.warn { border-color: transparent; background: var(--color-warning-soft); color: var(--color-warning); }
+  html:not(.amh-studio) #reviewSteps .rstep.done { border-color: transparent; background: var(--color-accent-soft); color: var(--color-accent); }
+  /* the ★ tip is gone from the top: the ★ itself says it (its tooltip) */
+  html:not(.amh-studio) #review #starTip { display: none !important; }
+  /* the list: no box around it; a thin scrollbar */
+  html:not(.amh-studio) #reviewList { border: 0; border-radius: 0; background: transparent; padding: var(--space-2) 0; gap: var(--space-1); }
+  html:not(.amh-studio) #reviewList::-webkit-scrollbar { width: 6px; }
+  html:not(.amh-studio) #reviewList::-webkit-scrollbar-thumb { background: var(--color-border-control); border-radius: var(--radius-pill); }
+  html:not(.amh-studio) #reviewList::-webkit-scrollbar-track { background: transparent; }
+  /* a caption: start time in the gutter, the text, ▶ on the right */
+  html:not(.amh-studio) #reviewList .review-row { position: relative; grid-template-columns: 56px minmax(0, 1fr) 28px; grid-template-areas: "time text play" "time acts acts";
+    column-gap: var(--space-4); row-gap: 0; align-items: start; padding: var(--space-4) var(--space-4) var(--space-4) var(--space-5);
+    border: 0; border-radius: var(--radius-md); }
+  html:not(.amh-studio) #reviewList .review-row + .review-row { margin-top: 0; }
+  html:not(.amh-studio) #reviewList .review-row:hover { background: var(--color-bg-hover); }
+  html:not(.amh-studio) #reviewList .review-row:focus-within { background: var(--color-bg-raised); border-color: transparent; box-shadow: inset 2px 0 0 var(--color-accent); }
+  html:not(.amh-studio) #reviewList .review-row.hearing { background: var(--color-accent-soft); box-shadow: inset 2px 0 0 var(--color-accent); }
+  /* the times: start only; the caption being edited also shows its end under it */
+  html:not(.amh-studio) #reviewList .review-row .time-box { grid-area: time; flex-direction: column; align-items: flex-start; gap: var(--space-1); padding-top: calc(var(--space-4) + 1px); }
+  html:not(.amh-studio) #reviewList .review-row .time-box::after { content: none; }
+  html:not(.amh-studio) #reviewList .review-row .time-box input.t { width: 56px; height: 18px; padding: 0; border-color: transparent; background: transparent;
+    color: var(--color-text-secondary); font-size: var(--font-size-xs); }
+  html:not(.amh-studio) #reviewList .review-row .time-box input.t:hover { color: var(--color-text-primary); }
+  html:not(.amh-studio) #reviewList .review-row .time-box input.t:focus { border-color: var(--color-accent-border); background: var(--color-bg-sunken); color: var(--color-text-primary); }
+  html:not(.amh-studio) #reviewList .review-row .time-box input.t + input.t { display: none; }
+  html:not(.amh-studio) #reviewList .review-row:focus-within .time-box input.t + input.t { display: block; }
+  /* the text */
+  html:not(.amh-studio) #reviewList .review-row .text-box { grid-area: text; position: relative; min-width: 0; }
+  html:not(.amh-studio) #reviewList .review-row .text-box textarea,
+  html:not(.amh-studio) #reviewList .review-row .text-box .hl-back { padding: var(--space-1) 0; font-size: var(--font-size-xl); line-height: 1.45; }
+  /* words to check: a thin orange line, not a filled box */
+  html:not(.amh-studio) #reviewList .review-row .text-box .hl-back mark { background: var(--color-warning-soft); box-shadow: inset 0 -2px 0 var(--color-warning); border-radius: var(--radius-sm); }
+  html:not(.amh-studio) #reviewList .review-row .text-box .hl-back mark.fix { background: var(--color-success-soft); box-shadow: inset 0 -2px 0 var(--color-success); }
+  html:not(.amh-studio) #reviewList .review-row .text-box .hl-back mark.now { background: var(--color-accent-soft); box-shadow: inset 0 -2px 0 var(--color-accent); }
+  /* ▶ on the right of the caption being edited (or under the mouse) */
+  html:not(.amh-studio) #reviewList .review-row .row-play { grid-area: play; position: static; margin: var(--space-1) 0 0; width: 28px; height: 28px; border: 0; border-radius: var(--radius-md);
+    background: var(--color-bg-hover); opacity: 0; }
+  html:not(.amh-studio) #reviewList .review-row:hover .row-play, html:not(.amh-studio) #reviewList .review-row:focus-within .row-play,
+  html:not(.amh-studio) #reviewList .review-row .row-play.playing { opacity: 1; }
+  /* the caption being edited: its tools on one quiet line under the text (★ ✂ split join ⋯ delete) */
+  html:not(.amh-studio) #reviewList .review-row .row-acts { grid-area: acts; display: none; min-width: 0; justify-content: flex-start; gap: var(--space-1); padding: var(--space-2) 0 0 calc(2 * var(--rv-tool) + var(--space-2)); margin-left: 0; }
+  html:not(.amh-studio) #reviewList .review-row:focus-within .row-acts { display: flex; }
+  html:not(.amh-studio) #reviewList .review-row .row-acts button.act { width: 28px; height: 28px; opacity: 1; }
+  html:not(.amh-studio) #reviewList .review-row .text-box .pop-word,
+  html:not(.amh-studio) #reviewList .review-row .text-box .cut-word { top: calc(100% + var(--space-2)); bottom: auto; width: 28px; height: 28px; opacity: 0; pointer-events: none; }
+  html:not(.amh-studio) #reviewList .review-row .text-box .pop-word { left: 0; right: auto; }
+  html:not(.amh-studio) #reviewList .review-row .text-box .cut-word { left: calc(var(--rv-tool) + var(--space-1)); right: auto; }
+  html:not(.amh-studio) #reviewList .review-row:focus-within .text-box .pop-word,
+  html:not(.amh-studio) #reviewList .review-row:focus-within .text-box .cut-word { opacity: 1; pointer-events: auto; }
+  html:not(.amh-studio) #reviewList .review-row .text-box textarea, html:not(.amh-studio) #reviewList .review-row .text-box .hl-back { padding-right: 0; }
+  /* + Add caption: a quiet line lined up with the text */
+  html:not(.amh-studio) #review .review-add { width: auto; align-self: flex-start; margin: var(--space-2) 0 var(--space-3) calc(var(--space-5) + var(--rv-gutter) + var(--space-4) - var(--space-3)); padding: var(--space-3);
+    border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-text-secondary); text-align: left; }
+  html:not(.amh-studio) #review .review-add:hover { background: var(--color-bg-hover); color: var(--color-text-primary); }
+  /* one calm footer: the style line and the two buttons under one hairline */
+  html:not(.amh-studio) #review #styleStrip { margin-top: 0; padding-top: var(--space-4); border: 0; border-top: 1px solid var(--color-border-subtle); border-radius: 0; background: transparent; }
+  /* the row's ⋯ menu opens from its own button, up when the list has no room below */
+  html:not(.amh-studio) #reviewList .review-row .row-acts { position: relative; }
+  html:not(.amh-studio) #reviewList .review-row .row-acts .row-more { position: static; }
+  html:not(.amh-studio) #reviewList .review-row .row-acts .row-menu { left: auto; right: 0; top: calc(100% + var(--space-2)); max-width: 100%; }
+  html:not(.amh-studio) #reviewList .review-row .row-acts .row-menu.up { top: auto; bottom: calc(100% + var(--space-2)); }
+  /* the word check: a calm card with an orange edge (was a full orange frame) */
+  html:not(.amh-studio) #review .chk-card { border-color: var(--color-border-subtle); background: var(--color-bg-raised); box-shadow: inset 2px 0 0 var(--color-warning); }
+  html:not(.amh-studio) #review .review-foot { flex-wrap: nowrap; gap: var(--space-4); }
+  html:not(.amh-studio) #review #reviewDiscard { flex: 0 0 auto; width: auto; padding: 0 var(--space-5); border-color: transparent; background: transparent; color: var(--color-text-secondary); }
+  html:not(.amh-studio) #review #reviewDiscard:hover { background: var(--color-bg-hover); color: var(--color-text-primary); }
+  html:not(.amh-studio) #review #reviewPlace { flex: 1 1 auto; min-width: 0; width: auto; }
 </style>
 </head>
 <body>
@@ -2100,7 +2186,7 @@
   </div>
   <div class="sel-cap-bar" id="selCapBar" style="display:none;"></div>
   <div class="panel-footer">
-    <span>v<span id="panelVersion">1.95.90</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
+    <span>v<span id="panelVersion">1.95.91</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
     <span class="foot-links">
       <a href="#" id="recentLink" title="Reopen captions you placed" data-i18n="recent.link" data-i18n-title="recent.linkTitle">🕘 Recent</a>
       <a href="#" id="feedbackLink" title="Send us an idea, a problem or a question" data-i18n="fb.link" data-i18n-title="fb.linkTitle">💡 Ideas</a>

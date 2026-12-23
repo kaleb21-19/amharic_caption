@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.90';
+const APP_VERSION = '1.95.91';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -7094,7 +7094,14 @@ function renderReview(force) {
     moreBtn.addEventListener('click', () => {
       const wasOpen = more.classList.contains('open');
       closeRowMenus();
-      if (!wasOpen) { buildMenu(); more.classList.add('open'); }
+      if (!wasOpen) {
+        buildMenu(); more.classList.add('open');
+        // 1.95.91 up or down by the room really left in the list (the tools now sit under the text)
+        try {
+          const lr = list.getBoundingClientRect(), br = moreBtn.getBoundingClientRect(), mh = menu.offsetHeight || 0;
+          if (mh && lr.bottom && br.bottom) menu.classList.toggle('up', br.bottom + mh > lr.bottom && br.top - mh >= lr.top);
+        } catch (e) {}
+      }
     });
     const nextCue = reviewCues[i + 1];
     mergeBtn.disabled = !canJoin(i);
@@ -8565,7 +8572,9 @@ function initRevMore() {
   follow.addEventListener('click', () => setTimeout(syncReviewSteps, 0));
   wrap.appendChild(btn);
   wrap.appendChild(menu);
-  bar.appendChild(wrap);
+  // 1.95.91 the ⋯ sits in the header's corner (the tools line keeps the tools)
+  const head = document.querySelector ? document.querySelector('#review .review-head') : null;
+  (head || bar).appendChild(wrap);
   REV_MORE = btn;
   REV_MORE_CLOSE = close;
 }
