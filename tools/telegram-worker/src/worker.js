@@ -676,8 +676,8 @@ async function heroText(first = '', offer = null) {
     '<i>Welcome to Amharic Captions Pro</i>\n\n' +
     'የአማርኛ ንግግርን በራሱ ወደ ካፕሽን ይቀይራል — Premiere፣ After Effects፣ CapCut፣ DaVinci።\n' +
     '<i>Spoken Amharic turned into timed captions, on your own computer.</i>\n\n' +
-    (t.on ? `🎁 <b>${t.minutes} ደቂቃ በነጻ</b> — ክፍያ አያስፈልግም · <i>Try ${t.minutes} minutes free, no payment</i>\n\n` : '\n') +
-    '📱 ዋጋ፣ ስታይሎች፣ ስጦታ እና ፈቃድዎ — <b>አፑን ይክፈቱ</b>።\n<i>Prices, styles, gifts and your license: open the app.</i>' + invited
+    (t.on ? `🎁 <b>${t.minutes} ደቂቃ በነጻ</b> · <i>Try ${t.minutes} minutes free</i>\n\n` : '\n') +
+    '👇 ሁሉም ነገር በአፑ ውስጥ ነው · <i>Everything is in the app</i>' + invited
   );
 }
 // One button per row on purpose: Amharic labels are longer than their English
@@ -3981,26 +3981,26 @@ function pendingText(st, first = '') {
     '<i>We will tell you right here once it is confirmed — nothing else to do.</i>\n\n' +
     '⏱ አብዛኛውን ጊዜ በጥቂት ሰዓታት ውስጥ (በኢትዮጵያ የስራ ሰዓት)።\n' +
     '<i>Usually within a few hours (Ethiopian working hours).</i>\n\n' +
-    '📲 እስከዚያው መተግበሪያውን ይጫኑ። <i>Meanwhile, install the app.</i>';
+    '📲 እስከዚያው ፕሮግራሙን ያውርዱ (አፑ ውስጥ)። <i>Meanwhile, get the program (in the app).</i>';
 }
 
 async function homeScreen(uid, first = '', offer = null) {
   const st = await customerState(uid);
   if (st.kind === 'pending') {
-    return { text: pendingText(st, first), kb: [[INSTALL_BTN], [FAQ_BTN], [SUPPORT_BTN]] };
+    return { text: pendingText(st, first), kb: [[APP_BTN]] };
   }
   if (st.kind === 'owner') {
     const name = first ? `${esc(first)}, ` : '';
     return {
       text: `✅ ${name}<b>አማርኛ ካፕሽን ፕሮ አለዎት።</b>\n<i>You own Amharic Captions Pro.</i>\n\n` +
-        '📱 ፈቃድዎ፣ ማደሻ፣ ስጦታ እና ጥያቄዎች — ሁሉም በአፑ ውስጥ ናቸው።\n' +
-        '<i>Your license, renewal, gifts and answers are all in the app.</i>',
-      kb: [[APP_BTN], [{ text: '🔑 ቁልፌ · My key', callback_data: 'menu:mykey' }], [SUPPORT_BTN], ...(await inviteRow(uid))],
+        '👇 ፈቃድዎ፣ ቁልፍዎ፣ ማደሻ እና ስጦታ — በአፑ ውስጥ · <i>Your license, key, renewal and gifts are in the app</i>',
+      kb: [[APP_BTN], ...(await inviteRow(uid))],   // Invite only while referrals are ON
     };
   }
   return {
     text: await heroText(first, offer),
-    kb: [[APP_BTN], [{ text: '📥 በነጻ ይሞክሩ · Try it free', callback_data: 'dl:menu' }], [SUPPORT_BTN], ...(await inviteRow(uid))],
+    // 2026-12-23 (owner): the app is the product; the chat shows one button.
+    kb: [[APP_BTN]],
   };
 }
 
