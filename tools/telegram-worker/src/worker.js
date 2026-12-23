@@ -665,19 +665,14 @@ async function heroText(first = '', offer = null) {
     ? `\n\n🎁 <b>በጓደኛዎ ግብዣ</b> የ1 ዓመት ፈቃድ <b>ETB ${money(offer.price)}</b> ብቻ (<s>${PRICE}</s>)።\n` +
       `<i>Invited by a friend: the 1-year license is ETB ${money(offer.price)} instead of ${PRICE}.</i>`
     : '';
-  const mins = trialTerms(await getSettings()).minutes;
+  const t = trialTerms(await getSettings());
   return (
     `👋 ${name}<b>እንኳን ወደ አማርኛ ካፕሽን ፕሮ በደህና መጡ</b>\n` +
     '<i>Welcome to Amharic Captions Pro</i>\n\n' +
-    '🎬 የአማርኛ ቪዲዮዎን ካፕሽን በደቂቃዎች — ለ Premiere Pro፣ After Effects፣ CapCut እና DaVinci Resolve።\n' +
-    '<i>Amharic captions for your videos in minutes — Premiere Pro, After Effects, CapCut and DaVinci Resolve.</i>\n\n' +
-    '✅ በኮምፒውተርዎ ላይ ይሰራል — ቪዲዮዎ የትም አይላክም\n' +
-    '✅ ከተጫነ በኋላ ያለ ኢንተርኔት ይሰራል\n' +
-    '✅ ከማስቀመጥዎ በፊት ካፕሽኑን ያስተካክሉ\n' +
-    '<i>Runs on your computer (nothing is uploaded) · works offline · review before you place</i>\n\n' +
-    `🎁 <b>${mins} ደቂቃ በነጻ ይሞክሩ</b> — ክፍያ አያስፈልግም\n` +
-    `💳 <b>ከ ETB ${money(PLANS.m1.etb)} ጀምሮ</b> · 1 ዓመት ${PRICE}\n` +
-    `<i>Try ${mins} minutes free · plans from ETB ${money(PLANS.m1.etb)} · 1 year ${PRICE}</i>` + invited
+    'የአማርኛ ንግግርን በራሱ ወደ ካፕሽን ይቀይራል — Premiere፣ After Effects፣ CapCut፣ DaVinci።\n' +
+    '<i>Spoken Amharic turned into timed captions, on your own computer.</i>\n\n' +
+    (t.on ? `🎁 <b>${t.minutes} ደቂቃ በነጻ</b> — ክፍያ አያስፈልግም · <i>Try ${t.minutes} minutes free, no payment</i>\n\n` : '\n') +
+    '📱 ዋጋ፣ ስታይሎች፣ ስጦታ እና ፈቃድዎ — <b>አፑን ይክፈቱ</b>።\n<i>Prices, styles, gifts and your license: open the app.</i>' + invited
   );
 }
 // One button per row on purpose: Amharic labels are longer than their English
@@ -1231,6 +1226,11 @@ async function orderOffer(uid, mid) {
 }
 
 // Main menu for a user: the 🎁 button only for buyers while the programme is ON.
+// The referral button, for buyers / partners while the programme is ON.
+async function inviteRow(uid) {
+  return (await menuRows(uid)).some((r) => r[0] && r[0].callback_data === 'ref:invite')
+    ? [[{ text: '🎁 ጓደኛ ይጋብዙ · Invite friends', callback_data: 'ref:invite' }]] : [];
+}
 async function menuKeyboardFor(uid) {
   return [[APP_BTN], ...(await menuRows(uid))];
 }
@@ -2445,7 +2445,7 @@ async function handleMessage(msg, env) {
   if (startArg || ['/start', '/start@amhariccaptionsbot', '/menu', 'menu'].includes(lower)) {
     // The panel's free-minutes button (1.10.7): t_<nonce>.
     if (privateChat && startArg && startArg[1] === 'dl') { await showTgDownload(chatId, null); return; }
-    const appStart = privateChat && startArg && /^app_(buy|gift|dl|mykey)(?:_(y1|m3|m1))?$/.exec(startArg[1]);
+    const appStart = privateChat && startArg && /^app_(buy|gift|dl|mykey|faq|share)(?:_(y1|m3|m1))?$/.exec(startArg[1]);
     if (appStart) {
       await appAct({ id: uid, first_name: user.first_name || '', username: user.username || '' }, appStart[1], appStart[2] || MAIN);
       return;
@@ -3960,16 +3960,17 @@ async function homeScreen(uid, first = '', offer = null) {
   }
   if (st.kind === 'owner') {
     const name = first ? `${esc(first)}, ` : '';
-    const kb = (await menuKeyboardFor(uid)).filter((r) => !(r[0] && r[0].callback_data === 'menu:pay'));
     return {
       text: `✅ ${name}<b>አማርኛ ካፕሽን ፕሮ አለዎት።</b>\n<i>You own Amharic Captions Pro.</i>\n\n` +
-        '🔑 ቁልፍዎ ወይም ኮድዎ «ቁልፌ» ውስጥ ነው።\n<i>Your key or code is under My Key.</i>\n\n' +
-        '🖥 ኮምፒውተር ቀየሩ ወይም ቁልፉ አልሰራም? «ጥያቄዎች»ን ይመልከቱ።\n' +
-        '<i>New computer, or the key does not work? See Questions.</i>',
-      kb,
+        '📱 ፈቃድዎ፣ ማደሻ፣ ስጦታ እና ጥያቄዎች — ሁሉም በአፑ ውስጥ ናቸው።\n' +
+        '<i>Your license, renewal, gifts and answers are all in the app.</i>',
+      kb: [[APP_BTN], [{ text: '🔑 ቁልፌ · My key', callback_data: 'menu:mykey' }], [SUPPORT_BTN], ...(await inviteRow(uid))],
     };
   }
-  return { text: await heroText(first, offer), kb: await menuKeyboardFor(uid) };
+  return {
+    text: await heroText(first, offer),
+    kb: [[APP_BTN], [{ text: '📥 በነጻ ይሞክሩ · Try it free', callback_data: 'dl:menu' }], [SUPPORT_BTN], ...(await inviteRow(uid))],
+  };
 }
 
 const FAQ = {
@@ -4969,6 +4970,8 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
       <div class="li" id="bDl"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></span><span class="t am">ፕሮግራሙን ያውርዱ<small>Download in Telegram</small></span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></div>
       <div class="li" id="bInstall"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg></span><span class="t am">እንዴት እንደሚጫን<small>Install guide</small></span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></div>
       <div class="li" id="bKey"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.2-8.2M16 7l2 2M14 9l2 2"/></svg></span><span class="t am">ቁልፌ<small>My key or code</small></span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></div>
+      <div class="li" id="bFaq"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg></span><span class="t am">ጥያቄዎች<small>Questions and answers</small></span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></div>
+      <div class="li" id="bShare"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3"/></svg></span><span class="t am">ቪዲዮዎን ያጋሩ<small>Share a video you made</small></span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></div>
       <div class="li" id="bHelp"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg></span><span class="t am">ሰው ያናግሩ<small>Talk to a person</small></span><svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg></div>
     </div>
   </section>
@@ -4991,7 +4994,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
   function buzz(k) { try { tg.HapticFeedback.impactOccurred(k || 'light'); } catch (e) {} }
   function openTg(u) { if (tg && tg.openTelegramLink) tg.openTelegramLink(u); else location.href = u; }
   function openWeb(u) { if (tg && tg.openLink) tg.openLink(u); else location.href = u; }
-  var startOf = { buy: '', gift: 'gift', dl: 'dl', mykey: '' };
+  var startOf = { buy: '', gift: 'gift', dl: 'dl', mykey: '', faq: '', share: '' };
   function done() { busy = false; try { tg.MainButton.hideProgress(); } catch (e) {} }
   function act(a, plan) {
     if (busy) return; buzz('medium');
@@ -5070,6 +5073,8 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
   $('bKey').onclick = function () { act('mykey'); };
   $('bInstall').onclick = function () { buzz(); openWeb(info.site + '/install'); };
   $('bHelp').onclick = function () { buzz(); openTg(info.support); };
+  $('bFaq').onclick = function () { act('faq'); };
+  $('bShare').onclick = function () { act('share'); };
 
   function renderMine(me) {
     var box = $('mine'); box.textContent = '';
@@ -5183,7 +5188,7 @@ async function sendPayScreen(uid, plan, gift = false) {
   if (offer && price === shown.price) await quoteOffer(uid, offer);
   await sendText(uid, payText(shown, plan, price, gift), payKeyboard(!!nonce, plan));
 }
-const APP_ACTS = new Set(['buy', 'gift', 'dl', 'mykey']);
+const APP_ACTS = new Set(['buy', 'gift', 'dl', 'mykey', 'faq', 'share']);
 async function appAct(user, act, plan) {
   const uid = user.id;
   const pl = plan === 'm1' || plan === 'm3' ? plan : MAIN;
@@ -5201,6 +5206,8 @@ async function appAct(user, act, plan) {
     return true;
   }
   if (act === 'dl') { await showTgDownload(uid, null); return true; }
+  if (act === 'faq') { await showFaq(uid, null, null); return true; }
+  if (act === 'share') { await askShareVideo(uid, uid); return true; }
   if (act === 'mykey') { await showMyKey({ chat: { id: Number(uid), type: 'private' }, from: { id: Number(uid) } }, uid, null); return true; }
   return false;
 }
@@ -8297,13 +8304,12 @@ function corsFor(request) {
 // when it changed, so a deploy or the referral switch updates it within a minute.
 async function botCommands() {
   const cmds = [
-    { command: 'start', description: 'ዋና ገጽ · Menu' },
-    { command: 'download', description: 'ፕሮግራሙን ያውርዱ · Download' },
-    { command: 'buy', description: 'ፈቃድ ይግዙ · Buy a license' },
-    { command: 'share', description: 'ቪዲዮዎን ያጋሩ · Share your video' },
+    // 2026-12-23 (owner: "too many menus"): the app is the one menu; the
+    // "/" list keeps only what people type. /download, /buy, /share, /support
+    // and /gift still work when typed.
+    { command: 'start', description: 'ዋና ገጽ · Home' },
     { command: 'mykey', description: 'ቁልፌ · My key' },
-    { command: 'help', description: 'እገዛ · Help' },
-    { command: 'support', description: 'ድጋፍ · Support' },
+    { command: 'help', description: 'ጥያቄዎች · Questions' },
   ];
   try {
     if (refTerms(await getSettings()).on) cmds.push({ command: 'invite', description: 'ጓደኛ ይጋብዙ · Invite friends' });
@@ -8332,14 +8338,14 @@ async function syncBotCommands() {
   const cmds = await botCommands();
   let prof = null;
   try { prof = botProfile(await getSettings()); } catch (e) { /* base */ }
-  const sig = cmds.map((c) => c.command + '=' + c.description).join('|') +
+  const sig = 'app1|' + cmds.map((c) => c.command + '=' + c.description).join('|') +
     (prof ? '#' + prof.description + '#' + prof.short : '');
   let have = '';
   try { have = (await getSettings()).bot_commands || ''; } catch (e) { return; }
   if (have === sig) return;
   const r = await safeSend(tg(TOKEN, 'setMyCommands', { commands: cmds }));
   if (!(r && r.ok)) { log('warn', 'set_commands_failed', { err: r && r.description }); return; }
-  await safeSend(tg(TOKEN, 'setChatMenuButton', { menu_button: { type: 'commands' } }));
+  await safeSend(tg(TOKEN, 'setChatMenuButton', { menu_button: { type: 'web_app', text: 'App', web_app: { url: APP_URL } } }));
   if (prof) {
     const d = await safeSend(tg(TOKEN, 'setMyDescription', { description: prof.description }));
     const sd = await safeSend(tg(TOKEN, 'setMyShortDescription', { short_description: prof.short }));
