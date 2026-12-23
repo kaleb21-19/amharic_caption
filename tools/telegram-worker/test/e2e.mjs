@@ -5551,6 +5551,42 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
   ok('invite friends: free days — app card with app link + share; the friend sees who invited them and the discount; approve adds +30 (year) / +7 (month) to the inviter license once, with a new key and a message; no cash payout; the app lists the friends');
 }
 
+{
+  // ✅ Get started: Paid → Downloaded → Activated after the latest approved order; not for renewals or gifts.
+  const { env } = fresh();
+  const sign = (user) => {
+    const p = new URLSearchParams({ auth_date: String(Math.floor(Date.now() / 1000) - 10), query_id: 'AAE1', user: JSON.stringify(user) });
+    const dcs = [...p.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}=${v}`).join('\n');
+    const secret = createHmac('sha256', 'WebAppData').update(TG).digest();
+    p.set('hash', createHmac('sha256', secret).update(dcs).digest('hex'));
+    return p.toString();
+  };
+  const st = async (u) => (await (await api(env, '/api/app/me', { method: 'POST', body: { initData: sign({ id: u, first_name: 'X' }) }, headers: { 'CF-Connecting-IP': '203.0.113.200' } })).json()).me.start;
+  const U = 880001001, MID = 'ab34ab34ab34ab34';
+  assert.equal(await st(U), null, 'no order: no checklist');
+  env.DB.prepare("INSERT INTO orders (uid, username, machine_id, ref, photo_key, chat_id, status, amount_etb, plan, created_at) VALUES (?, 'u', ?, '', '', ?, 'approved', 2500, 'y1', datetime('now', '-1 hour'))").bind(String(U), MID, String(U)).run();
+  let g = await st(U);
+  assert.ok(g && !g.code && !g.dl && !g.act, 'approved: paid only ' + JSON.stringify(g));
+  env.DB.prepare("INSERT INTO funnel (uid, event) VALUES (?, 'tg_download')").bind(String(U)).run();
+  g = await st(U); assert.ok(g.dl && !g.act, 'downloaded');
+  env.DB.prepare("INSERT INTO key_activations (key, ip, mid) VALUES ('k1', '1.2.3.4', ?)").bind(MID).run();
+  g = await st(U); assert.ok(g.dl && g.act, 'activated');
+  // a renewal of a computer already in use: no checklist
+  const R = 880001002, RM = 'cd56cd56cd56cd56';
+  env.DB.prepare("INSERT INTO key_activations (key, ip, mid, first_seen) VALUES ('k2', '1.2.3.5', ?, datetime('now', '-60 days'))").bind(RM).run();
+  env.DB.prepare("INSERT INTO orders (uid, username, machine_id, ref, photo_key, chat_id, status, amount_etb, plan) VALUES (?, 'r', ?, '', '', ?, 'approved', 2500, 'y1')").bind(String(R), RM, String(R)).run();
+  assert.equal(await st(R), null, 'renewal: no checklist');
+  // a phone order (code): activated when the code is redeemed
+  const C = 880001003;
+  env.DB.prepare("INSERT INTO orders (uid, username, machine_id, ref, photo_key, chat_id, status, amount_etb, plan) VALUES (?, 'c', 'code-abcd2345', '', '', ?, 'approved', 2500, 'y1')").bind(String(C), String(C)).run();
+  const oid = row(env, 'SELECT id FROM orders WHERE uid=?', String(C)).id;
+  env.DB.prepare("INSERT INTO activation_codes (code, order_id, uid, expiry) VALUES ('ABCD-2345', ?, ?, '20271224')").bind(oid, String(C)).run();
+  g = await st(C); assert.ok(g && g.code && !g.act, 'code order: not yet');
+  env.DB.prepare("UPDATE activation_codes SET redeemed_mid = 'ef78ef78ef78ef78', redeemed_at = datetime('now') WHERE order_id = ?").bind(oid).run();
+  g = await st(C); assert.ok(g.code && g.act && g.dl, 'code redeemed: activated (and so downloaded)');
+  ok('get started: approved order → Paid; the bot download → Downloaded; the key used / the code redeemed → Activated; no checklist for renewals of a computer in use');
+}
+
 // Across EVERY scenario: nothing may be silently refused by Telegram (a refused
 // call is a screen the user never sees). Only the recovered photo→file case.
 {
