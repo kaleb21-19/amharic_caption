@@ -5110,6 +5110,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
 .bar{position:relative;height:6px;border-radius:9px;background:rgba(255,255,255,.08);margin:14px 0 2px;overflow:hidden}.bar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,var(--b6),#b8fbd7)}
 .mem.warn{border-color:rgba(240,180,41,.4)}.mem.warn .lbl{color:var(--warn)}.mem.warn .bar i{background:linear-gradient(90deg,#c98a12,var(--warn))}
 .mem .btn{position:relative;margin-top:14px}
+#mine{margin-bottom:28px}#mine:empty{display:none}#mine>:first-child{margin-top:0}#mine .ord+.mem{margin-top:12px}
 .plans{display:grid;gap:10px}
 .pl{position:relative;display:flex;align-items:center;gap:14px;padding:16px;border-radius:18px;background:var(--card);border:1px solid var(--line);cursor:pointer;transition:border-color .15s,background .15s}
 .pl .rd{width:22px;height:22px;flex:0 0 22px;border-radius:50%;border:2px solid var(--line2);display:grid;place-items:center}
@@ -5206,7 +5207,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
 .acc .bk{flex:1;min-width:0}.acc .bk b{display:block;font-size:14px}.acc .bk code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:15.5px;letter-spacing:.03em;color:var(--ink)}
 .cp{border:1px solid var(--line2);background:var(--card2);color:var(--brand);border-radius:10px;padding:7px 12px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;flex:0 0 auto}
 .cp.ok{color:var(--on);background:var(--brand);border-color:var(--brand)}
-.warn{display:flex;gap:9px;font-size:12.5px;color:var(--dim);margin:10px 2px 0}
+.note{display:flex;gap:9px;font-size:12.5px;color:var(--dim);margin:10px 2px 0}
 .drop{display:flex;flex-direction:column;align-items:center;gap:8px;padding:26px 16px;border-radius:18px;border:1.5px dashed var(--line2);background:rgba(17,27,24,.6);text-align:center;cursor:pointer;color:var(--dim);font-size:13.5px}
 .drop b{color:var(--ink);font-size:15px}
 .drop input{display:none}
@@ -5214,7 +5215,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
 .btn.s{background:var(--card);color:var(--ink);border:1px solid var(--line2);margin-top:10px}
 .btn[disabled]{opacity:.6}
 .stt{text-align:center;padding:16px 4px 4px}
-.ring{width:84px;height:84px;margin:6px auto 14px;border-radius:50%;display:grid;place-items:center;background:rgba(61,220,138,.08);border:1px solid var(--bl);position:relative}
+.ring{font-size:30px;color:var(--brand);width:84px;height:84px;margin:6px auto 14px;border-radius:50%;display:grid;place-items:center;background:rgba(61,220,138,.08);border:1px solid var(--bl);position:relative}
 .ring.spin:after{content:"";position:absolute;inset:-5px;border-radius:50%;border:2px solid transparent;border-top-color:var(--brand);animation:rot 1.2s linear infinite}
 @keyframes rot{to{transform:rotate(360deg)}}
 .ring.bad{background:rgba(240,90,90,.08);border-color:rgba(240,90,90,.4);color:#ff8a8a}
@@ -5244,6 +5245,24 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
 .ord .dot{width:10px;height:10px;border-radius:50%;background:var(--warn);box-shadow:0 0 0 5px rgba(240,180,41,.15);flex:0 0 10px}
 .ord.ok .dot{background:var(--brand);box-shadow:0 0 0 5px rgba(61,220,138,.15)}
 .ord b{display:block;font-size:14.5px}.ord small{color:var(--muted);font-size:12.5px}
+.upl{position:relative;border-radius:16px;overflow:hidden;border:1px solid var(--line2);background:#000}
+.upl img{display:block;width:100%;max-height:340px;object-fit:contain;transition:opacity .3s}
+.upl.busy img{opacity:.35}
+.upl .ov{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.upl .chk{width:68px;height:68px;border-radius:50%;background:var(--brand);color:var(--on);display:grid;place-items:center;font-size:32px;font-weight:800;transform:scale(0);transition:transform .4s cubic-bezier(.2,1.5,.4,1);box-shadow:0 0 0 10px rgba(61,220,138,.18)}
+.upl.done .chk{transform:scale(1)}
+.pbar{height:6px;border-radius:9px;background:var(--line);overflow:hidden;margin:16px 0 10px}
+.pbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2fbf75,var(--brand));border-radius:9px;transition:width .25s}
+.pbar.wait i{width:100%!important;animation:pulse 1.1s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.4}}
+.pst{display:flex;justify-content:space-between;gap:10px;font-size:14px;font-weight:700}.pst span{color:var(--muted);font-weight:600;font-variant-numeric:tabular-nums}
+.phint{font-size:12.5px;color:var(--muted);margin-top:4px}
+.lnk{margin-top:18px;border-radius:16px;border:1px dashed var(--line2);padding:14px 16px}
+.lnk .lh{display:flex;align-items:center;gap:10px;font-weight:700;font-size:14px;cursor:pointer}
+.lnk .lh small{display:block;color:var(--muted);font-weight:500;font-size:12.5px}
+.lnk input{width:100%;margin-top:12px;padding:13px 14px;border-radius:12px;border:1px solid var(--line2);background:var(--card2);color:var(--ink);font:15px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.03em;outline:none}
+.lnk input:focus{border-color:var(--brand)}
+.lnk .err{color:#ff9b9b;font-size:12.5px;margin-top:8px}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .hide{display:none!important}
 .rv-in{opacity:0;transform:translateY(12px);transition:opacity .5s,transform .5s}.rv-in.vis{opacity:1;transform:none}
@@ -5312,7 +5331,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
   <section class="sec rv-in" id="plansSec">
     <div class="sh"><h2 class="am">ፕላን ይምረጡ</h2><span>Every plan is the full program</span></div>
     <div class="plans" id="plans"></div>
-    <div class="trust"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3ddc8a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg><span class="am">በባንክ ዝውውር · በራሱ አይታደስም · ፈቃዱ እዚሁ ይደርሳል<span class="en">Bank transfer · never renews by itself · your license arrives in this chat</span></span></div>
+    <div class="trust"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3ddc8a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg><span class="am">በባንክ ዝውውር · በራሱ አይታደስም · ኮዱ እዚሁ በአፑ ይታያል<span class="en">Bank transfer · never renews by itself · your code appears right here</span></span></div>
     <div class="gift" id="giftBox">
       <div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg></div>
       <div><b class="am">በስጦታ ይስጡ</b><span class="en">Give the selected plan as a gift</span></div>
@@ -5380,6 +5399,18 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
     var b = { initData: initData }; if (extra) for (var k in extra) b[k] = extra[k];
     return fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then(function (r) { return r.json(); });
   }
+  /* a POST that reports how much of the body has gone up */
+  function upload(path, extra, onProg) {
+    return new Promise(function (res, rej) {
+      var x = new XMLHttpRequest(), b = { initData: initData };
+      for (var k in extra) b[k] = extra[k];
+      x.open('POST', path); x.setRequestHeader('Content-Type', 'application/json'); x.timeout = 120000;
+      if (x.upload) x.upload.onprogress = function (e) { if (e.lengthComputable) onProg(e.loaded / e.total); };
+      x.onload = function () { try { res(JSON.parse(x.responseText)); } catch (e) { rej(e); } };
+      x.onerror = x.ontimeout = function () { rej(new Error('net')); };
+      x.send(JSON.stringify(b));
+    });
+  }
   function nl(t) { return String(t).split(String.fromCharCode(10)).join('<br>'); }
   function copyBtn(text) {
     var b = el('button', 'cp', 'ቅዳ · Copy');
@@ -5434,7 +5465,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
       q.accounts.forEach(function (ac) {
         var r = el('div', 'acc'); var bk = el('div', 'bk'); bk.appendChild(el('b', null, ac.bank)); bk.appendChild(el('code', null, ac.number)); r.appendChild(bk); r.appendChild(copyBtn(ac.number)); body.appendChild(r);
       });
-      var w = el('div', 'warn am'); w.appendChild(el('span', null, '⚠️')); w.appendChild(el('span', null, 'ለ ' + q.name + ' ብቻ ይክፈሉ · Pay only this name. Anyone asking for another account is not us.')); body.appendChild(w);
+      var w = el('div', 'note am'); w.appendChild(el('span', null, '⚠️')); w.appendChild(el('span', null, 'ለ ' + q.name + ' ብቻ ይክፈሉ · Pay only this name. Anyone asking for another account is not us.')); body.appendChild(w);
       var s2 = el('div', 'step am'); s2.appendChild(el('i', null, '2')); var t2 = el('div', null, 'የክፍያውን ስክሪንሾት ይላኩ'); t2.appendChild(el('span', null, 'Upload the payment screenshot')); s2.appendChild(t2); body.appendChild(s2);
       var zone = el('div'); body.appendChild(zone);
       function pick() {
@@ -5446,17 +5477,33 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
       }
       function ready(data) {
         zone.textContent = '';
-        var im = el('img', 'prev'); im.src = data; im.alt = ''; zone.appendChild(im);
+        var box = el('div', 'upl'); var im = el('img'); im.src = data; im.alt = ''; box.appendChild(im);
+        var ov = el('div', 'ov'); ov.appendChild(el('div', 'chk', '✓')); box.appendChild(ov); zone.appendChild(box);
+        var prog = el('div'); zone.appendChild(prog);
         var send = el('button', 'btn p am', 'ላክ · Send for checking'); send.style.marginTop = '12px';
         var again = el('button', 'btn s am', 'ሌላ ምረጥ · Choose another'); again.onclick = pick;
+        function idle(msg) {
+          box.className = 'upl'; prog.textContent = ''; send.className = 'btn p am'; again.className = 'btn s am';
+          if (msg) { var e = el('div', 'phint am', msg); e.style.color = '#ff9b9b'; e.style.marginTop = '10px'; prog.appendChild(e); send.textContent = 'እንደገና ላክ · Send again'; }
+        }
         send.onclick = function () {
-          send.disabled = true; again.disabled = true; send.textContent = 'በመላክ ላይ… · Sending…'; buzz('medium');
-          api('/api/app/pay', { image: data, plan: q.plan, gift: gift ? 1 : 0 }).then(function (j) {
-            if (j && j.ok) { try { tg.HapticFeedback.notificationOccurred('success'); } catch (e) {} showOrder(j.order); return; }
+          buzz('medium');
+          box.className = 'upl busy'; send.className = 'btn p am hide'; again.className = 'btn s am hide'; prog.textContent = '';
+          var bar = el('div', 'pbar'); var fill = el('i'); bar.appendChild(fill);
+          var row = el('div', 'pst am'); var lab = el('b', null, 'ስክሪንሾቱን በመላክ ላይ · Sending'); var pct = el('span', null, '0%'); row.appendChild(lab); row.appendChild(pct);
+          prog.appendChild(bar); prog.appendChild(row); var hint = el('div', 'phint am', 'አፑን አይዝጉ፤ ጥቂት ሰከንዶች ብቻ ነው · Keep the app open, it takes a few seconds'); prog.appendChild(hint);
+          upload('/api/app/pay', { image: data, plan: q.plan, gift: gift ? 1 : 0 }, function (f) {
+            var n = Math.round(f * 100); fill.style.width = n + '%'; pct.textContent = n + '%';
+            if (n >= 100) { bar.className = 'pbar wait'; lab.textContent = 'ደርሷል፤ ትዕዛዝዎን በመመዝገብ ላይ · Booking your order'; pct.textContent = ''; }
+          }).then(function (j) {
+            if (j && j.ok) {
+              fill.style.width = '100%'; bar.className = 'pbar'; box.className = 'upl busy done'; lab.textContent = 'ደርሷል · Received'; pct.textContent = ''; hint.textContent = 'ትዕዛዝዎን በመክፈት ላይ… · Opening your order…';
+              try { tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
+              setTimeout(function () { showOrder(j.order); }, 1100); return;
+            }
             if (j && j.error === 'nochat') { toChat(gift ? 'gift' : 'buy', q.plan); return; }
-            send.disabled = false; again.disabled = false; send.textContent = 'ላክ · Send for checking';
-            toast(j && j.error === 'throttled' ? 'ትንሽ ይጠብቁ · Please wait a little' : 'እንደገና ይሞክሩ · Please try again');
-          }).catch(function () { send.disabled = false; again.disabled = false; send.textContent = 'ላክ · Send for checking'; toast('ኢንተርኔት ይፈትሹ · Check your connection'); });
+            idle(j && j.error === 'throttled' ? 'ብዙ ጊዜ ተልኳል፤ ጥቂት ደቂቃ ይጠብቁ · Sent too often, wait a few minutes' : (j && j.error === 'image' ? 'ይህ ምስል አልተከፈተም፤ ሌላ ይምረጡ · This picture could not be read, choose another' : 'አልተላከም፤ እንደገና ይሞክሩ · Not sent, please try again'));
+          }).catch(function () { idle('አልተላከም፤ ኢንተርኔት ይፈትሹና እንደገና ይላኩ · Not sent: check your internet and send again'); });
         };
         zone.appendChild(send); zone.appendChild(again);
       }
@@ -5469,10 +5516,10 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
     rd.onload = function () {
       var im = new Image();
       im.onload = function () {
-        var m = 1600, w = im.width, h = im.height, k = Math.min(1, m / Math.max(w, h));
+        var m = 1280, w = im.width, h = im.height, k = Math.min(1, m / Math.max(w, h));
         var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
         c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
-        done(c.toDataURL('image/jpeg', 0.85));
+        done(c.toDataURL('image/jpeg', 0.8));
       };
       im.onerror = function () { toast('ምስል ይምረጡ · Choose an image'); };
       im.src = rd.result;
@@ -5495,7 +5542,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
     if (o.amount) facts.appendChild(fact('Amount', 'ETB ' + money(o.amount)));
     if (o.status === 'pending') {
       r.appendChild(el('div', 'ring spin', '⏳'));
-      r.appendChild(el('h4', 'am', 'ክፍያዎ ደርሶናል'));
+      r.appendChild(el('h4', 'am', 'ክፍያዎ ደርሶናል · Received'));
       r.appendChild(el('p', 'am', 'በማረጋገጥ ላይ ነው — ብዙ ጊዜ በጥቂት ሰዓታት ውስጥ። Being checked, usually within a few hours. You can close the app: we tell you in the chat too.'));
       facts.appendChild(fact('In line', '#' + (o.pos || 1)));
       r.appendChild(facts);
@@ -5512,7 +5559,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
       if (!o.gift) { var dl = el('button', 'btn p am', 'ፕሮግራሙን ያውርዱ · Get the app'); dl.style.marginTop = '16px'; dl.onclick = download; r.appendChild(dl); }
     } else {
       r.appendChild(el('div', 'ring bad', '!'));
-      r.appendChild(el('h4', 'am', 'ክፍያውን ማረጋገጥ አልቻልንም'));
+      r.appendChild(el('h4', 'am', 'ክፍያውን ማረጋገጥ አልቻልንም · Not confirmed'));
       r.appendChild(el('p', null, 'We could not confirm this payment. Talk to us and we will sort it out.'));
       r.appendChild(facts);
       var h = el('button', 'btn p am', 'ሰው ያናግሩ · Talk to a person'); h.style.marginTop = '16px'; h.onclick = function () { openTg(info.support); }; r.appendChild(h);
@@ -5535,7 +5582,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
         any = true;
         var k = el('div', 'kc'); var t = el('div', 'top'); t.appendChild(el('b', null, 'Activation code')); t.appendChild(el('span', null, 'not used yet')); k.appendChild(t);
         var kv = el('div', 'kv'); kv.appendChild(el('code', null, c)); kv.appendChild(copyBtn(c)); k.appendChild(kv);
-        k.appendChild(el('div', 'warn am', 'ፓነሉ ወይም Studio ላይ «የፈቃድ ቁልፍ» → «አግብር» · type it into License key, then Activate'));
+        k.appendChild(el('div', 'note am', 'ፓነሉ ወይም Studio ላይ «የፈቃድ ቁልፍ» → «አግብር» · type it into License key, then Activate'));
         body.appendChild(k);
       });
       (j.licenses || []).forEach(function (l) {
@@ -5553,10 +5600,43 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
         var gv = el('div', 'kv'); gv.appendChild(el('code', null, j.genna.code)); gv.appendChild(copyBtn(j.genna.code)); g.appendChild(gv); body.appendChild(g);
       }
       if (!any) {
-        var e = el('div', 'empty am'); e.appendChild(el('div', null, 'እስካሁን ቁልፍ የለም።')); e.appendChild(el('div', null, 'No key yet. It appears here once your payment is confirmed.')); body.appendChild(e);
+        var e = el('div', 'stt am'); e.appendChild(el('div', 'ring', '🔑')); e.appendChild(el('h4', null, 'እስካሁን ቁልፍ የለም · No key yet')); e.appendChild(el('p', null, 'Your code appears here as soon as your payment is confirmed.')); body.appendChild(e); e.style.marginBottom = '20px';
         var b = el('button', 'btn p am', 'ፈቃድ ይግዙ · Buy a license'); b.onclick = function () { checkout(sel, false); }; body.appendChild(b);
       }
+      body.appendChild(linkBox(false));
     }).catch(function () { failed(body, null); });
+  }
+
+  /* a key from a gift: link it to this Telegram account */
+  function linkBox(open) {
+    var w = el('div', 'lnk am');
+    var h = el('div', 'lh'); h.appendChild(el('span', null, '🔗'));
+    var t = el('div', null, 'ቁልፍ አለዎት? ያክሉት'); t.appendChild(el('small', null, 'Got a key as a gift? Add it to see it here')); h.appendChild(t);
+    w.appendChild(h);
+    var form = el('div'); form.className = open ? '' : 'hide';
+    var inp = el('input'); inp.placeholder = 'AMH-XXXX-XXXX-…'; inp.autocomplete = 'off'; inp.spellcheck = false; inp.setAttribute('autocapitalize', 'characters');
+    var err = el('div', 'err'); var go = el('button', 'btn s am', 'ያክሉ · Add my key'); go.style.marginTop = '12px';
+    form.appendChild(inp); form.appendChild(err); form.appendChild(go); w.appendChild(form);
+    h.onclick = function () { buzz(); form.className = ''; inp.focus(); };
+    go.onclick = function () {
+      var v = inp.value.trim(); if (!v) { inp.focus(); return; }
+      go.disabled = true; go.textContent = 'በማረጋገጥ ላይ… · Checking…'; err.textContent = '';
+      api('/api/app/claim', { key: v }).then(function (j) {
+        go.disabled = false; go.textContent = 'ያክሉ · Add my key';
+        if (j && j.ok) {
+          try { tg.HapticFeedback.notificationOccurred('success'); } catch (e) {}
+          toast('✓ ቁልፉ ተጨምሯል · Key added');
+          api('/api/app/me').then(function (m) { if (m && m.me) renderMine(m.me); });
+          keys(); return;
+        }
+        var e = j && j.error;
+        err.textContent = e === 'format' ? 'ይህ ቁልፍ አይመስልም፤ በ AMH- የሚጀምረውን ሙሉ ቁልፍ ይለጥፉ · That is not a key: paste the whole key that starts with AMH-'
+          : e === 'taken' ? 'ይህ ቁልፍ በሌላ የቴሌግራም አካውንት ተመዝግቧል፤ ሰው ያናግሩ · This key is linked to another Telegram account: talk to a person'
+          : e === 'throttled' ? 'ብዙ ጊዜ ተሞክሯል፤ ትንሽ ይጠብቁ · Too many tries, wait a little'
+          : 'ይህ ቁልፍ አልተገኘም፤ ይፈትሹት ወይም ሰው ያናግሩ · We could not find this key: check it, or talk to a person';
+      }).catch(function () { go.disabled = false; go.textContent = 'ያክሉ · Add my key'; err.textContent = 'ኢንተርኔት ይፈትሹ · Check your connection'; });
+    };
+    return w;
   }
 
   /* questions */
@@ -5641,8 +5721,10 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
 
   /* plans: choose one, one button buys it (Telegram's own button inside Telegram) */
   function current() { for (var i = 0; i < plans.length; i++) if (plans[i].k === sel) return plans[i]; return plans[0]; }
+  var quiet = false;   /* an active owner is not pushed to buy; choosing a plan brings the button back */
   function cta() {
     var p = current(); if (!p) return;
+    if (quiet) { try { tg.MainButton.hide(); } catch (e) {} $('dock').classList.add('hide'); return; }
     var t = 'ይግዙ · ' + p.en + ' — ETB ' + money(p.etb);
     if (tg && tg.MainButton && initData) tg.MainButton.setParams({ text: t, color: '#3ddc8a', text_color: '#04150d', is_visible: true });
     else { $('dockBtn').textContent = t; $('dock').classList.remove('hide'); }
@@ -5655,10 +5737,10 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
       if (p.best && month) c.appendChild(el('span', 'save', 'ምርጥ ዋጋ · save ' + Math.round((1 - p.etb / (month * 12)) * 100) + '%'));
       c.appendChild(el('span', 'rd'));
       var l = el('div'); var nm = el('div', 'nm am', p.am); nm.appendChild(el('small', null, p.en)); l.appendChild(nm);
-      l.appendChild(el('div', 'ds', p.best ? 'ETB ' + money(Math.round(p.etb / 12)) + ' በወር · per month' : p.days + ' ቀን · ' + p.days + ' days'));
+      l.appendChild(el('div', 'ds', p.days > 31 ? 'ETB ' + money(Math.round(p.etb / Math.round(p.days / 30))) + ' በወር · per month' : p.days + ' ቀን · ' + p.days + ' days'));
       var r = el('div', 'pr2'); r.appendChild(el('b', null, money(p.etb))); r.appendChild(el('small', null, 'ETB'));
       c.appendChild(l); c.appendChild(r);
-      c.onclick = function () { if (sel !== p.k) { sel = p.k; try { tg.HapticFeedback.selectionChanged(); } catch (e) {} renderPlans(); cta(); } };
+      c.onclick = function () { quiet = false; sel = p.k; try { tg.HapticFeedback.selectionChanged(); } catch (e) {} renderPlans(); cta(); };
       box.appendChild(c);
     });
   }
@@ -5676,6 +5758,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
   function renderMine(me) {
     var box = $('mine'); box.textContent = '';
     if (!me) return;
+    var top = $('gn'); top.parentNode.insertBefore(box, top.nextSibling);
     if (me.order && (me.order.status === 'pending' || (me.order.status === 'approved' && me.order.code && !me.order.used))) {
       var o = me.order, oc = el('div', 'ord' + (o.status === 'approved' ? ' ok' : '')); oc.appendChild(el('span', 'dot'));
       var ot = el('div', 'am'); ot.appendChild(el('b', null, o.status === 'pending' ? 'ትዕዛዝ #' + o.id + ' በማረጋገጥ ላይ' : 'ትዕዛዝ #' + o.id + ' ተረጋግጧል')); ot.appendChild(el('small', null, o.status === 'pending' ? 'Order #' + o.id + ' is being checked · #' + (o.pos || 1) + ' in line' : 'Confirmed · tap for your code'));
@@ -5691,19 +5774,21 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
       c.appendChild(el('div', 'lbl', lic.active ? (soon ? 'Pro · ends soon' : 'Pro · active') : 'Pro · ended'));
       c.appendChild(el('div', 'big', lic.forever ? 'ለዘለቄታው' : (lic.active ? lic.daysLeft + ' ቀን ቀርቷል' : 'አብቅቷል')));
       c.appendChild(el('div', 'sub', lic.forever ? 'Forever license' : (lic.active ? 'until ' + lic.until + ' · ' + lic.daysLeft + ' days left' : 'ended ' + lic.until)));
-      if (!lic.forever) { var bar = el('div', 'bar'); var f = el('i'); f.style.width = Math.max(4, Math.min(100, (lic.daysLeft || 0) / 365 * 100)) + '%'; bar.appendChild(f); c.appendChild(bar); }
+      if (!lic.forever && lic.active) { var bar = el('div', 'bar'); var f = el('i'); f.style.width = Math.max(4, Math.min(100, (lic.daysLeft || 0) / 365 * 100)) + '%'; bar.appendChild(f); c.appendChild(bar); }
       if (!lic.forever && (soon || !lic.active)) { var b = el('button', 'btn p', 'ያድሱ · Renew'); b.onclick = function () { checkout('y1', false); }; c.appendChild(b); }
     } else if (me.codes) {
       c.appendChild(el('div', 'lbl', 'Pro · code ready'));
       c.appendChild(el('div', 'big', 'ኮድዎ ዝግጁ ነው'));
       c.appendChild(el('div', 'sub', 'Type it into the panel to activate'));
       var b2 = el('button', 'btn p', 'ኮዴን አሳይ · Show my code'); b2.onclick = keys; c.appendChild(b2);
-    } else if (me.trial) {
+    } else if (me.trial && !(me.order && me.order.status === 'pending')) {   /* paid and waiting: the order card says it all */
       c.appendChild(el('div', 'lbl', 'Free trial'));
       c.appendChild(el('div', 'big', me.trial.ended ? 'አብቅቷል' : me.trial.left + ' ደቂቃ ቀርቷል'));
       c.appendChild(el('div', 'sub', me.trial.ended ? 'Your free trial has ended' : 'free minutes left' + (me.trial.until ? ' · until ' + me.trial.until : '')));
     } else return;
     box.appendChild(c);
+    quiet = !!(lic && lic.active && (lic.forever || !(lic.daysLeft <= 7)));
+    cta();
   }
 
   /* the Genna gift box */
@@ -5844,9 +5929,9 @@ async function appInfo(user) {
   if (!user) return out;
   const me = { name: user.first_name, licenses: [], codes: 0, trial: null };
   try {
-    const { results } = await DB.prepare('SELECT expiry, revoked FROM customers WHERE uid = ? ORDER BY machine_id LIMIT 10').bind(user.id).all();
+    const results = await appLicRows(user.id);
     const today = ymd(todayEatDate());
-    for (const c of results || []) {
+    for (const c of results) {
       const exp = String(c.expiry || '00000000');
       const forever = exp === '00000000';
       const daysLeft = forever ? null : Math.round((parseYmd(exp) - parseYmd(today)) / 86400000);
@@ -5977,12 +6062,45 @@ async function appPay(user, body) {
   }
   return { ok: true, order: await appOrder(uid) };
 }
+// The licenses this Telegram account holds: bought ones (customers.uid), plus
+// the Genna gift it opened (that row keeps uid '' on purpose: a gift is not a
+// sale). A gift license from a friend or the owner has no account until its
+// holder links it with the key (appClaim).
+async function appLicRows(uid) {
+  const rows = ((await DB.prepare('SELECT machine_id, key, expiry, revoked FROM customers WHERE uid = ? ORDER BY machine_id LIMIT 20').bind(String(uid)).all()).results) || [];
+  try {
+    const g = await gennaRow(uid);
+    if (g && g.redeemed_mid && !rows.some((r) => r.machine_id === g.redeemed_mid)) {
+      const c = await DB.prepare("SELECT machine_id, key, expiry, revoked FROM customers WHERE machine_id = ? AND status = 'genna'").bind(g.redeemed_mid).first();
+      if (c) rows.push(c);
+    }
+  } catch (e) { /* 0030 not applied */ }
+  return rows;
+}
+// "I have a key" in the app: a key given as a gift (or bought by someone else)
+// links to this account, so My key and renewal reminders find it. Holding the
+// key already means holding the license; a key linked to another account stays
+// there (a person sorts that out).
+async function appClaim(user, raw) {
+  const canon = canonicalLicenseKey(raw);
+  if (!/^(?:[0-9a-f]{32}|[0-9a-f]{40})$/.test(canon)) return { ok: false, error: 'format' };
+  const mid = canon.slice(0, canon.length - 24);
+  const c = await DB.prepare('SELECT machine_id, key, uid, revoked FROM customers WHERE machine_id = ?').bind(mid).first();
+  if (!c || c.revoked || canonicalLicenseKey(c.key) !== canon) return { ok: false, error: 'unknown' };
+  const uid = String(user.id);
+  if (c.uid && String(c.uid) !== uid) return { ok: false, error: 'taken' };
+  if (!c.uid) {
+    await DB.prepare("UPDATE customers SET uid = ? WHERE machine_id = ? AND (uid IS NULL OR uid = '')").bind(uid, mid).run();
+    log('info', 'app_key_linked', { mid });
+  }
+  return { ok: true };
+}
 // My key, in the app: licenses, unused codes, the Genna gift.
 async function appKeys(uid) {
   const today = ymd(todayEatDate());
   const lic = [];
   try {
-    const rows = (await DB.prepare('SELECT machine_id, key, expiry, revoked FROM customers WHERE uid = ? ORDER BY machine_id LIMIT 20').bind(String(uid)).all()).results || [];
+    const rows = await appLicRows(uid);
     for (const c of rows) {
       const exp = String(c.expiry || '00000000');
       const forever = exp === '00000000';
@@ -6000,7 +6118,7 @@ async function appKeys(uid) {
 async function appFaq() {
   const out = [];
   for (const [k, f] of Object.entries(FAQ)) {
-    try { out.push({ k, q: f.btn, a: String(await f.text()) }); } catch (e) { /* skip */ }
+    try { out.push({ k, q: f.btn, a: String(await f.text()).replace(/^[^\n]{0,90}<\/b>[^\n]*\n+/, '') }); } catch (e) { /* skip */ }
   }
   return out;
 }
@@ -9356,7 +9474,7 @@ export default {
     // Marker-style limiter (one hit per window) is exactly a max of 1.
     const rateLimited = (k, ttl) => rlHit(k, 1, ttl);
     const clientIp = () => request.headers.get('CF-Connecting-IP') || '0.0.0.0';
-    if (request.method === 'POST' && /^\/api\/app\/(me|act|genna|quote|pay|order|keys)$/.test(url.pathname)) {
+    if (request.method === 'POST' && /^\/api\/app\/(me|act|genna|quote|pay|order|keys|claim)$/.test(url.pathname)) {
       let body;
       try { body = await request.json(); } catch { return json({ ok: false, error: 'bad json' }, 400); }
       const user = await appUser(body && body.initData);
@@ -9376,6 +9494,10 @@ export default {
       if (url.pathname === '/api/app/pay') {
         if (await rlHit('rl:apppay:' + user.id, 5, 600)) return json({ ok: false, error: 'throttled' }, 429);
         return json(await appPay(user, body || {}));
+      }
+      if (url.pathname === '/api/app/claim') {
+        if (await rlHit('rl:appclaim:' + user.id, 8, 600)) return json({ ok: false, error: 'throttled' }, 429);
+        return json(await appClaim(user, String((body && body.key) || '').slice(0, 80)));
       }
       if (url.pathname === '/api/app/genna') {
         if (await rlHit('rl:genna:' + user.id, 5, 60)) return json({ ok: false, error: 'throttled' }, 429);
