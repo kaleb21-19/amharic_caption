@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.86');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.87');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -2172,7 +2172,21 @@ await t('4v. 1.95.63 the selected caption\u2019s card: text (Enter redraws ONLY 
     byText('A+').fire('click');                                // own look again (1.3)
     await settle();
     byText('All captions').fire('click');
-    byText('A−').fire('click');                                // all: 1.2 -> 1.1
+    assert.strictEqual(byId('inspApply').style.display, 'none', 'nothing to apply yet');
+    // 1.95.87 (owner: "one change redraws everything"): each change is shown on
+    // THIS caption only; every caption is drawn once, with Apply
+    const pj = jobs().length;
+    byText('A−').fire('click'); byText('A−').fire('click'); byText('A+').fire('click');   // all: 1.2 -> 1.1
+    await settle();
+    assert.strictEqual(JSON.parse(p.evalVm('JSON.stringify(__all)')).length, 0, 'no caption but this one is drawn while choosing');
+    assert.strictEqual(jobs().length, pj + 1, 'three quick changes: one drawing');
+    assert.deepStrictEqual(jobs()[pj].cues.map((c) => c[0]), ['ሰላም ውዴ'], 'only the shown caption');
+    assert.strictEqual(jobs()[pj].opts.size, 1.1, 'in the All look');
+    assert.strictEqual(rec().placed.opts.size, 1.2, 'the job look is not changed yet');
+    assert.strictEqual(byId('inspApply').style.display, '', 'Apply shows');
+    has(byId('inspApply').textContent, 'Apply to all captions (2)');
+    has(byId('selCapNote').textContent, 'Shown on this caption');
+    byId('inspApply').fire('click');
     await settle();
     const all = JSON.parse(p.evalVm('JSON.stringify(__all)'));
     assert.strictEqual(all.length, 1, 'one render for every caption');
@@ -2186,6 +2200,25 @@ await t('4v. 1.95.63 the selected caption\u2019s card: text (Enter redraws ONLY 
     has(p.els('logBox').textContent, 'Changed every caption');
     const sa = H.selAt[H.selAt.length - 1];
     assert.ok(sa.rangeStart === 11 && sa.rangeEnd === 12 && sa.track === 3, 'after All, the card\u2019s own caption is selected again: ' + JSON.stringify(sa));
+    assert.strictEqual(byId('inspApply').style.display, 'none', 'applied: the button goes');
+    // 1.95.87 All changes still waiting when another caption is selected: applied
+    // once first (never half done), and the new selection is left alone
+    byText('A+').fire('click');                                // all: 1.1 -> 1.2, shown on this caption
+    await settle();
+    const s1 = H.selAt.length;
+    H.sel = { ok: true, name: 'amhstyle_qfixtalk__bold_2.mov', start: 13, end: 14 };
+    await p.evalVm('checkSelectedCaption()');
+    await settle();
+    const all2 = JSON.parse(p.evalVm('JSON.stringify(__all)'));
+    assert.strictEqual(all2.length, 2, 'every caption drawn once more');
+    assert.strictEqual(all2[1].opts.size, 1.2);
+    assert.strictEqual(rec().placed.opts.size, 1.2);
+    assert.strictEqual(H.selAt.length, s1, 'the caption the editor went to stays selected');
+    await p.evalVm('checkSelectedCaption()');
+    has(byCls('insp-title').textContent, '2/2');
+    H.sel = { ok: true, name: 'amhstyle_qfixtalk__bold_1.mov', start: 11, end: 12 };
+    await p.evalVm('checkSelectedCaption()');
+    has(byCls('insp-title').textContent, '1/2');
 
     // ✕ hides it until another caption is selected
     byCls('insp-x').fire('click');
@@ -2405,6 +2438,9 @@ await t('4v2. 1.95.64 captions moved in Premiere (ripple, nudge, delete): the ca
     H.clips = [{ name: F1, track: 2, start: 11.5, end: 12.5, inPoint: 0.5 }, { name: F3, track: 2, start: 13, end: 14, inPoint: 3 }];
     byText('All captions').fire('click');
     byText('A−').fire('click');
+    await settle();
+    H.clips[1].name = path.basename(jobs()[jobs().length - 1].out);   // the shown caption's clip was swapped (as in Premiere)
+    byId('inspApply').fire('click');                           // 1.95.87 every caption: once, with Apply
     await settle();
     const all = JSON.parse(p.evalVm('JSON.stringify(__all)'));
     assert.strictEqual(all.length, 1);

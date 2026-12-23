@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.86';
+const APP_VERSION = '1.95.87';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -9802,12 +9802,13 @@ async function checkSelectedCaption() {
     const d = r && r.ok && !r.none ? clipShift(r) : 0;
     const r0 = r && r.ok && !r.none ? Object.assign({}, r, { start: Number(r.start) - d, end: Number(r.end) - d }) : r;
     const rec = r0 && r0.ok && !r0.none ? findStyledRecent(r0) : null;
-    if (!rec) { bar.style.display = 'none'; return; }
+    if (!rec) { if (inspLeave()) return; bar.style.display = 'none'; return; }
     const t = (Number(r0.start) + Number(r0.end)) / 2 - (Number(rec.startSeconds) || 0);
     const ci = cueForClip(rec, String(r.name || ''), t, false);
     const cue = rec.cues[ci >= 0 ? ci : 0];
     // 1.95.63 a caption that is its own clip: its card (text, size, place, colours)
     if (rec.placed && rec.placed.mode === 'cut') { inspShow(rec, rec.cues.indexOf(cue), t, d); return; }
+    if (inspLeave()) return;
     inspReset();
     bar.textContent = '';
     // 1.93 🎨 the look of the captions, seen on the timeline while it changes
@@ -9952,7 +9953,8 @@ async function quickFixApply(rec, i, value) {
 // the timeline by itself (that caption, or every caption with "All captions")
 // - no Place button, no review to open. A caption's own changes are kept in
 // the record (cue.look) and survive a later Place of the whole review.
-const INSP = { key: '', rec: null, i: -1, t: 0, shift: 0, scope: 'one', timer: 0, busy: false, again: false, closed: '', pend: null, lastMs: 0, els: null };
+const INSP = { key: '', rec: null, i: -1, t: 0, shift: 0, scope: 'one', timer: 0, busy: false, again: false, closed: '', pend: null, lastMs: 0, els: null,
+  doAll: false, leaving: false, after: null };
 const INSP_TEXT = ['', '#FFFFFF', '#000000', '#FFC857', '#FF5A5F', '#4C9BFF'];
 const INSP_HL = ['', '#FFC857', '#3DDC97', '#FF5A5F', '#4C9BFF', '#FF6FA8'];
 const INSP_WAIT_MS = 600;
@@ -10051,6 +10053,7 @@ function inspReset() {
   Object.assign(INSP, { key: '', rec: null, i: -1, timer: 0, pend: null, els: null });
 }
 function inspClose() {
+  if (INSP.pend && INSP.rec) { INSP.after = inspClose; inspLeave(); return; }   // 1.95.87 All first, then closed
   INSP.closed = INSP.key;                // hidden until another caption is selected
   const bar = $('selCapBar');
   inspReset();
@@ -10077,13 +10080,14 @@ function inspShow(rec, i, t, shift) {
   if (!bar || !cue) return;
   const key = String(rec.file || rec.placed.prefix) + '#' + i;
   if (INSP.closed && INSP.closed === key) return;         // ✕ on this caption
+  if (INSP.key !== key && inspLeave()) return;             // 1.95.87 another caption: "All captions" is applied first
   INSP.closed = '';
   if (INSP.key === key && bar.style.display !== 'none') { if (!INSP.busy && !QFIX.busy) INSP.shift = Number(shift) || 0; return; }   // already open: keep what is typed
   if (INSP.busy) return;                                   // drawing: the card stays on its caption
   const a = typeof document !== 'undefined' ? document.activeElement : null;
   if (INSP.els && a === INSP.els.input && INSP.els.input.value !== String(INSP.els.input.dataset.was || '')) return;   // typing
   clearTimeout(INSP.timer);
-  Object.assign(INSP, { key, rec, i, t, shift: Number(shift) || 0, timer: 0, pend: null, again: false, scope: 'one' });   // a new caption: changes start on it alone
+  Object.assign(INSP, { key, rec, i, t, shift: Number(shift) || 0, timer: 0, pend: null, again: false, scope: 'one', doAll: false, leaving: false, after: null });   // a new caption: changes start on it alone
   QFIX.rec = rec; QFIX.i = i; QFIX.t = t;
   bar.textContent = '';
   bar.className = 'sel-cap-bar insp';
@@ -10162,8 +10166,18 @@ function inspShow(rec, i, t, shift) {
   r4.appendChild(seg);
   els.reset = btn('sc-opt insp-reset', '↺', L('Back to the look of all captions'), inspResetLook);
   r4.appendChild(els.reset);
-  r4.appendChild(btn('sc-opt insp-more', '🎨 ' + L('More looks'), L('Every look and setting, seen on this caption'), () => { inspReset(); styleSelectedCaption(rec, t); }));
+  r4.appendChild(btn('sc-opt insp-more', '🎨 ' + L('More looks'), L('Every look and setting, seen on this caption'), () => {
+    const go = () => { inspReset(); styleSelectedCaption(rec, t); };
+    if (INSP.pend) { INSP.after = go; inspLeave(); return; }   // 1.95.87 what was asked for All first
+    go();
+  }));
   bar.appendChild(r4);
+  // 1.95.87 (owner: "one change redraws everything - unprofessional"): with
+  // All captions, a change is shown on THIS caption at once; every caption is
+  // drawn ONCE, here (or by itself when the card is left)
+  els.apply = btn('btn btn-primary insp-apply', '', L('Draws every caption of this video in this look, once'), inspApplyAll);
+  els.apply.id = 'inspApply';
+  bar.appendChild(els.apply);
   els.note = mk('div', 'sel-cap-note', L('Changes show on the timeline by themselves.'));
   els.note.id = 'selCapNote';
   bar.appendChild(els.note);
@@ -10187,13 +10201,19 @@ function inspRefresh() {
   els.one.className = 'sc-opt' + (INSP.scope === 'one' ? ' active' : '');
   els.all.className = 'sc-opt' + (INSP.scope === 'all' ? ' active' : '');
   els.one.setAttribute('aria-pressed', INSP.scope === 'one' ? 'true' : 'false');
+  if (els.apply) {
+    const n = INSP.rec.cues.filter((c) => !c.off).length;
+    els.apply.textContent = '✓ ' + L('Apply to all captions') + ' (' + n + ')';
+    els.apply.style.display = INSP.scope === 'all' && INSP.pend && Object.keys(INSP.pend).length ? '' : 'none';
+    els.apply.disabled = !!(INSP.busy && INSP.doAll);
+  }
   els.all.setAttribute('aria-pressed', INSP.scope === 'all' ? 'true' : 'false');
   const cue = INSP.rec.cues[INSP.i];
   els.reset.style.display = INSP.scope === 'one' && cue && cue.look && Object.keys(cue.look).length ? '' : 'none';
 }
 function inspScope(scope) {
   if (INSP.scope === scope) return;
-  if (INSP.pend) { clearTimeout(INSP.timer); inspApply(); }     // what was asked for All is drawn first
+  if (INSP.pend) inspApplyAll();                                  // what was asked for All is drawn first
   INSP.scope = scope;
   inspRefresh();
 }
@@ -10224,6 +10244,25 @@ function inspResetLook() {
   inspRefresh();
   inspSchedule();
 }
+// every caption, once: the Apply button, or leaving the card with All changes waiting
+function inspApplyAll() {
+  if (!INSP.pend || !INSP.rec) return false;
+  clearTimeout(INSP.timer);
+  INSP.timer = 0;
+  INSP.doAll = true;
+  inspRefresh();
+  if (INSP.busy) { INSP.again = true; return true; }
+  inspApply();
+  return true;
+}
+// the card is about to change or close: All changes still waiting are applied
+// first (never left half done: the shown caption in one look, the rest in another)
+function inspLeave() {
+  if (!INSP.pend || !INSP.rec || !Object.keys(INSP.pend).length) return false;
+  INSP.leaving = true;
+  if (!INSP.doAll) inspApplyAll();
+  return true;
+}
 function inspSchedule() {
   clearTimeout(INSP.timer);
   inspNote('⏳ ' + L('Updating on the timeline…'));
@@ -10239,9 +10278,10 @@ async function inspApply() {
   try {
     do {
       INSP.again = false;
-      if (INSP.pend) {
+      if (INSP.pend && INSP.doAll) {
         const pend = INSP.pend;
         INSP.pend = null;
+        INSP.doAll = false;
         const style = recStyle(rec);
         const opts = styleOpts(style, Object.assign({}, recBaseOpts(rec), pend));
         // "All captions" wins over a caption's own change of the same thing
@@ -10260,7 +10300,7 @@ async function inspApply() {
         if (sync.gone.size) log('🗑 ' + sync.gone.size + ' caption(s) deleted in ' + HOST_NAME + ' stay deleted.');
         // 1.95.63 live: every clip is new; the card's caption is selected again so the card stays
         const cc = rec.cues[INSP.i], b0 = Number(rec.startSeconds) || 0;
-        if (cc) try { await hostCall('amh_selectStyledAt', { prefix: rec.placed.prefix, track: rec.placed.track, rangeStart: b0 + Number(cc.start), rangeEnd: b0 + Number(cc.end) }); } catch (e) {}
+        if (cc && !INSP.leaving) try { await hostCall('amh_selectStyledAt', { prefix: rec.placed.prefix, track: rec.placed.track, rangeStart: b0 + Number(cc.start), rangeEnd: b0 + Number(cc.end) }); } catch (e) {}
         // the next Place (and the next video) start from this look
         try { const all = loadSettings().styleOpts || {}; all[style] = opts; saveSettings({ styleOpts: all }); } catch (e) {}
         log('🎨 Changed every caption on the timeline (' + n + ').');
@@ -10271,7 +10311,14 @@ async function inspApply() {
         const e = await cueOnTimeline(rec, INSP.i);
         const d = e ? e.d : (INSP.shift || 0);
         const c2 = cueNow(cue, e, INSP.shift || 0);
-        const r1 = await redrawOneCaption(rec, c2, cueLookOpts(rec, cue));
+        // 1.95.87 All captions: shown on this caption first (its own changes of other things stay)
+        let o1 = cueLookOpts(rec, cue);
+        if (INSP.pend) {
+          const own = Object.assign({}, cue.look || {});
+          Object.keys(INSP.pend).forEach((k) => { delete own[k]; });
+          o1 = styleOpts(recStyle(rec), Object.assign({}, recBaseOpts(rec), own, INSP.pend));
+        }
+        const r1 = await redrawOneCaption(rec, c2, o1);
         if (d || cue.f) cue.f = path.basename(String(r1.out || ''));
         if (c2.start !== Number(cue.start) || c2.end !== Number(cue.end)) setCueTimes(cue, c2);
         INSP.shift = 0;
@@ -10279,14 +10326,22 @@ async function inspApply() {
       saveRecord(rec);
     } while (INSP.again && INSP.rec === rec);
     INSP.lastMs = Date.now() - t0;
-    inspNote('✓ ' + L('On the timeline') + ' (' + (INSP.lastMs / 1000).toFixed(1) + ' s)');
+    if (INSP.pend && INSP.scope === 'all') inspNote('✓ ' + L('Shown on this caption.') + ' ' + L('Apply it to all captions when it looks right.'));
+    else inspNote('✓ ' + L('On the timeline') + ' (' + (INSP.lastMs / 1000).toFixed(1) + ' s)');
     inspRefresh();
     setTimeout(() => { cleanOldCaptionFiles(); }, 2500);
     return true;
   } catch (e) {
+    INSP.doAll = false;
     inspNote(L('Could not change it on the timeline') + ': ' + L((e && e.message) || String(e)), true);
     return false;
-  } finally { INSP.busy = false; }
+  } finally {
+    INSP.busy = false;
+    INSP.leaving = false;
+    if (INSP.again && INSP.doAll) { INSP.again = false; inspApply(); }
+    else if (!INSP.pend && INSP.after) { const f = INSP.after; INSP.after = null; f(); }
+    else if (INSP.els) inspRefresh();
+  }
 }
 async function inspText() {
   const els = INSP.els;
