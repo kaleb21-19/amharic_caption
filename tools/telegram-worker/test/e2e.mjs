@@ -4907,6 +4907,58 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
   ok('gift: Give as a gift → pay → receipt + a forwardable gift card (code, Get the app) → the friend activates → their days start then; not tied to the giver; the giver is told');
 }
 
+{
+  // 📱 Mini App: the page, signed Telegram login, the person's license, buttons that hand back to the chat.
+  const { env } = fresh();
+  const U = '890000401', MID = 'deadbeef00000001', STRANGER = '890000499';
+  const sign = (user, ageSec = 10) => {
+    const p = new URLSearchParams({ auth_date: String(Math.floor(Date.now() / 1000) - ageSec), query_id: 'AAE1', user: JSON.stringify(user) });
+    const dcs = [...p.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => `${k}=${v}`).join('\n');
+    const secret = createHmac('sha256', 'WebAppData').update(TG).digest();
+    p.set('hash', createHmac('sha256', secret).update(dcs).digest('hex'));
+    return p.toString();
+  };
+  const call = async (path, body) => { const r = await api(env, path, { method: 'POST', body, headers: { 'CF-Connecting-IP': '203.0.113.120' } }); return { status: r.status, ...(await r.json()) }; };
+  const toU = () => OUTBOUND.filter((x) => x.method === 'sendMessage' && String(x.body.chat_id) === U);
+  // the page
+  const page = await api(env, '/app');
+  const html = await page.text();
+  assert.ok(page.status === 200 && /telegram-web-app\.js/.test(html) && /studio-demo\.mp4/.test(html) && /api\/app\/me/.test(html), 'the app page is served');
+  assert.ok(/frame-ancestors/.test(page.headers.get('Content-Security-Policy') || ''), 'locked down (CSP)');
+  // the private menu opens it; the group never gets a web_app button (Telegram refuses it there)
+  OUTBOUND.length = 0;
+  await post(env, msg(Number(U), { id: Number(U), first_name: 'Selam' }, { text: '/start' }));
+  assert.ok(JSON.stringify(toU().at(-1).body.reply_markup).includes('"web_app":{"url":"https://amharic-captions-bot.amhcaps.workers.dev/app"}'), 'private menu: Open the app');
+  await post(env, msg(GROUP, { id: Number(STRANGER) }, { text: '/start@AmharicCaptionsBot' }));
+  assert.ok(!OUTBOUND.some((x) => String(x.body.chat_id) === String(GROUP) && JSON.stringify(x.body.reply_markup || {}).includes('web_app')), 'no web_app button in the group');
+  // public data without a login; nothing personal
+  let j = await call('/api/app/me', { initData: '' });
+  assert.ok(j.ok && j.plans.length === 3 && j.plans[0].etb === 2500 && j.me === null, 'plans for everyone, nothing personal');
+  // a forged login is refused
+  const forged = sign({ id: Number(U), first_name: 'Selam' }).replace(/hash=[0-9a-f]+/, 'hash=' + '0'.repeat(64));
+  j = await call('/api/app/me', { initData: forged });
+  assert.equal(j.me, null, 'forged login: no personal data');
+  assert.equal((await call('/api/app/act', { initData: forged, act: 'buy', plan: 'm1' })).status, 401, 'forged login: no actions');
+  assert.equal((await call('/api/app/me', { initData: sign({ id: Number(U), first_name: 'Selam' }, 2 * 86400) })).me, null, 'a 2-day-old login is refused');
+  // a real login sees their own license
+  await env.DB.prepare("INSERT INTO customers (machine_id, key, expiry, revoked, uid) VALUES (?, 'k', ?, 0, ?)").bind(MID, yearEnd(20), U).run();
+  j = await call('/api/app/me', { initData: sign({ id: Number(U), first_name: 'Selam' }) });
+  assert.ok(j.me && j.me.name === 'Selam' && j.me.licenses.length === 1 && j.me.licenses[0].active && j.me.licenses[0].daysLeft === 20, 'their license: active, 20 days left');
+  j = await call('/api/app/me', { initData: sign({ id: Number(STRANGER), first_name: 'X' }) });
+  assert.ok(j.me && !j.me.licenses.length, "someone else never sees it");
+  // buttons hand back to the chat
+  OUTBOUND.length = 0;
+  assert.ok((await call('/api/app/act', { initData: sign({ id: Number(U), first_name: 'Selam' }), act: 'buy', plan: 'm3' })).ok, 'Buy works');
+  assert.ok(/3 months/.test(toU().at(-1).body.text) && /Send the payment screenshot here/.test(toU().at(-1).body.text), 'the chat shows the 3-month pay screen');
+  assert.ok((await call('/api/app/act', { initData: sign({ id: Number(U), first_name: 'Selam' }), act: 'gift', plan: 'y1' })).ok, 'Gift works');
+  assert.ok(/your friend activates it/.test(toU().at(-1).body.text), 'the chat shows the gift pay screen');
+  await post(env, msg(Number(U), { id: Number(U) }, { photo: [{ file_id: 'AgAC-app-gift' }] }));
+  const o = row(env, 'SELECT * FROM orders WHERE uid=? ORDER BY id DESC LIMIT 1', U);
+  assert.ok(o && /^code-/.test(o.machine_id), 'a gift from the app is a gift order (no Machine ID)');
+  assert.equal((await call('/api/app/act', { initData: sign({ id: Number(U), first_name: 'Selam' }), act: 'nonsense' })).status, 400, 'unknown action refused');
+  ok('mini app: page (CSP) in the private menu only; Telegram-signed login (forged / old refused); own license only; Buy / Gift / Download / My key hand back to the chat');
+}
+
 // Across EVERY scenario: nothing may be silently refused by Telegram (a refused
 // call is a screen the user never sees). Only the recovered photo→file case.
 {
