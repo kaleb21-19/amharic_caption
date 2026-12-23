@@ -5056,7 +5056,12 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
   await post(env, msg(A, { id: A }, { text: '/genna 2026-12-30 2027-01-08' }));
   assert.ok(row(env, "SELECT value FROM settings WHERE key='genna_end'").value === '2027-01-08' && said(A).some((x) => /Opened: <b>5<\/b> · activated: <b>1<\/b>/.test(x.body.text)), 'owner: /genna sets the dates and shows the numbers');
   await cb(env, { id: A }, 'admin:genna:post', { chatId: A });
-  assert.ok(said(A).some((x) => /Genna gift box/.test(x.body.text) && /startapp=genna/.test(JSON.stringify(x.body.reply_markup)) && /until Jan 8/.test(x.body.text)), 'owner: a group post preview with Open your box');
+  const gp = OUTBOUND.find((x) => x.method === 'sendPhoto' && String(x.body.chat_id) === String(A));
+  assert.ok(gp && /\/brand\/genna\.jpg/.test(gp.body.photo) && /Genna gift box/.test(gp.body.caption) && /until Jan 8/.test(gp.body.caption) &&
+    gp.body.caption.replace(/<[^>]+>/g, '').length <= 1024 && /startapp=genna/.test(JSON.stringify(gp.body.reply_markup)), 'owner: the group post preview is the designed banner + caption + Open your box');
+  const img = await api(env, '/brand/genna.jpg');
+  const bytes = new Uint8Array(await img.arrayBuffer());
+  assert.ok(img.status === 200 && img.headers.get('Content-Type') === 'image/jpeg' && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes.length > 50000, 'the banner is served as a JPEG');
   await cb(env, { id: A }, 'admin:genna:off', { chatId: A });
   assert.equal((await call('/api/app/me', { initData: sign({ id: U, first_name: 'Hana' }) })).genna, null, 'turned off: no box in the app');
   OUTBOUND.length = 0;

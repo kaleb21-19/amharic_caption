@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Noto+Sans+Ethiopic:wght@500;600;700;800&family=Noto+Serif+Ethiopic:wght@600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=block" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1350px;overflow:hidden;background:#060b09}
+body{position:relative;font-family:Inter,"Noto Sans Ethiopic",sans-serif;color:#f1f7f3}
+.bg{position:absolute;inset:0;background:
+  radial-gradient(60% 38% at 50% 50%,rgba(240,180,41,.20),transparent 70%),
+  radial-gradient(90% 55% at 50% 8%,rgba(61,220,138,.16),transparent 65%),
+  radial-gradient(70% 40% at 50% 100%,rgba(240,160,60,.18),transparent 70%),
+  linear-gradient(180deg,#07110d 0%,#060b09 55%,#0b0906 100%)}
+.stars{position:absolute;inset:0;opacity:.8}
+.band{position:absolute;left:0;right:0;height:46px}
+.band.t{top:0}.band.b{bottom:0}
+.logo{position:absolute;top:84px;left:50%;transform:translateX(-50%);height:52px}
+.cross{position:absolute;left:50%;top:612px;width:520px;height:520px;margin:-260px 0 0 -260px;opacity:.42}
+.head{position:absolute;top:176px;left:0;right:0;text-align:center}
+.kick{display:inline-flex;align-items:center;gap:14px;font:700 20px Inter,sans-serif;letter-spacing:.32em;text-transform:uppercase;color:#e9c46a}
+.kick:before,.kick:after{content:"";width:64px;height:1px;background:linear-gradient(90deg,transparent,#e9c46a)}
+.kick:after{transform:scaleX(-1)}
+h1{margin-top:18px;font:800 104px/1.12 "Noto Serif Ethiopic",serif;background:linear-gradient(180deg,#fff7d6 10%,#f5d77a 50%,#c9971c 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 6px 24px rgba(240,180,41,.25))}
+.sub{margin-top:10px;font:500 27px "Source Serif 4",Georgia,serif;font-style:italic;color:#d9e6df;letter-spacing:.01em}
+.stage{position:absolute;left:50%;top:600px;width:0;height:0}
+.glow{position:absolute;left:-260px;top:-260px;width:520px;height:520px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,214,120,.42),rgba(240,180,41,.12) 55%,transparent)}
+.box{position:absolute;left:-150px;top:-120px;width:300px;height:280px}
+.box .bd{position:absolute;left:24px;right:24px;bottom:0;height:182px;border-radius:20px;background:linear-gradient(155deg,#25804f 0%,#145a39 45%,#0b3423 100%);box-shadow:inset 0 -26px 40px rgba(0,0,0,.38),inset 0 2px 0 rgba(255,255,255,.12),0 40px 70px rgba(0,0,0,.6)}
+.box .lid{position:absolute;left:6px;right:6px;top:52px;height:58px;border-radius:16px;background:linear-gradient(155deg,#33a06c,#176341);box-shadow:inset 0 2px 0 rgba(255,255,255,.18),0 12px 22px rgba(0,0,0,.4)}
+.box .bd:before,.box .lid:before{content:"";position:absolute;left:50%;top:0;bottom:0;width:40px;margin-left:-20px;background:linear-gradient(90deg,#9c7208,#f8e08e 45%,#fff3c4 52%,#b8860b)}
+.box .bd:after{content:"";position:absolute;inset:0;border-radius:20px;background:repeating-linear-gradient(135deg,rgba(255,255,255,.035) 0 10px,transparent 10px 22px)}
+.bow{position:absolute;left:50%;top:6px;width:150px;height:60px;margin-left:-75px}
+.bow i{position:absolute;top:0;width:70px;height:52px;border:13px solid #f0cc68;border-radius:50% 50% 46% 46%/62% 62% 38% 38%;box-shadow:inset 0 2px 0 rgba(255,255,255,.4),0 4px 10px rgba(0,0,0,.3)}
+.bow i:nth-child(1){left:2px;transform:rotate(-20deg)}.bow i:nth-child(2){right:2px;transform:rotate(20deg)}
+.bow b{position:absolute;left:50%;top:30px;width:34px;height:30px;margin-left:-17px;border-radius:10px;background:linear-gradient(180deg,#fff0b8,#c9971c)}
+.spark{position:absolute;width:6px;height:6px;border-radius:50%;background:#fff6d2;box-shadow:0 0 12px 4px rgba(255,220,130,.8)}
+.candles{position:absolute;left:0;right:0;bottom:46px;height:300px}
+.c{position:absolute;bottom:0;width:12px;border-radius:5px 5px 2px 2px;background:linear-gradient(90deg,#d9c79c,#fff8e4 45%,#c9b27e)}
+.c:before{content:"";position:absolute;left:50%;top:-30px;width:14px;height:28px;margin-left:-7px;border-radius:50% 50% 50% 50%/62% 62% 38% 38%;background:radial-gradient(60% 70% at 50% 72%,#fff 0,#ffe7a0 35%,#ffa63d 70%,rgba(255,120,30,0) 100%)}
+.c:after{content:"";position:absolute;left:50%;top:-58px;width:84px;height:84px;margin-left:-42px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,190,90,.45),transparent)}
+.info{position:absolute;left:0;right:0;top:900px;text-align:center}
+.pill{display:inline-block;padding:10px 28px;border-radius:99px;border:1px solid rgba(61,220,138,.45);background:rgba(61,220,138,.10);font:700 26px "Noto Sans Ethiopic",sans-serif;color:#7ff0b4;letter-spacing:.01em}
+.pill span{font-family:Inter,sans-serif;font-weight:600;color:#c8f5dc}
+.lead{margin-top:22px;font:700 40px/1.35 "Noto Sans Ethiopic",sans-serif;color:#fff}
+.lead em{font-style:normal;color:#3ddc8a}
+.en{margin-top:6px;font:500 22px Inter,sans-serif;color:#aebfb6}
+.chips{display:flex;justify-content:center;gap:16px;margin-top:26px}
+.chip{min-width:126px;padding:14px 20px 12px;border-radius:20px;background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.14);text-align:center}
+.chip b{display:block;font:700 48px/1 "Source Serif 4",serif;color:#f1f7f3}
+.chip small{display:block;margin-top:6px;font:600 19px "Noto Sans Ethiopic",sans-serif;color:#b9cbc1}
+.chip.g{background:linear-gradient(160deg,rgba(245,215,122,.30),rgba(201,151,28,.12));border-color:rgba(245,215,122,.75);box-shadow:0 0 40px rgba(240,180,41,.28)}
+.chip.g b{background:linear-gradient(180deg,#fff7d6,#e9c46a);-webkit-background-clip:text;background-clip:text;color:transparent}
+.chip.g small{color:#f5d77a}
+.foot{position:absolute;left:0;right:0;top:1212px;display:flex;align-items:center;justify-content:center;gap:28px;font:600 21px Inter,"Noto Sans Ethiopic",sans-serif;color:#d9e6df}
+.foot .d{display:flex;align-items:center;gap:12px}
+.foot .d i{width:10px;height:10px;border-radius:50%;background:#e9c46a;box-shadow:0 0 0 6px rgba(233,196,106,.18)}
+.foot .u{color:#3ddc8a}
+</style></head>
+<body>
+<div class="bg"></div>
+<svg class="stars" viewBox="0 0 1080 1350" id="stars"></svg>
+
+<!-- tibeb (ጥበብ): the woven border of the habesha kemis and netela -->
+<svg width="0" height="0" style="position:absolute"><defs>
+  <pattern id="tb" width="72" height="46" patternUnits="userSpaceOnUse">
+    <rect width="72" height="46" fill="#0c2419"/>
+    <rect y="0" width="72" height="3" fill="#e9c46a"/><rect y="43" width="72" height="3" fill="#e9c46a"/>
+    <rect y="6" width="72" height="2" fill="#3ddc8a" opacity=".85"/><rect y="38" width="72" height="2" fill="#3ddc8a" opacity=".85"/>
+    <path d="M0 23 L12 12 L24 23 L12 34 Z M48 23 L60 12 L72 23 L60 34 Z" fill="#e9c46a"/>
+    <path d="M7 23 L12 18 L17 23 L12 28 Z M55 23 L60 18 L65 23 L60 28 Z" fill="#0c2419"/>
+    <path d="M10 23 L12 21 L14 23 L12 25 Z M58 23 L60 21 L62 23 L60 25 Z" fill="#d64b3f"/>
+    <path d="M24 23 L30 15 L36 23 L42 15 L48 23" fill="none" stroke="#f5efe0" stroke-width="2"/>
+    <path d="M24 23 L30 31 L36 23 L42 31 L48 23" fill="none" stroke="#f5efe0" stroke-width="2"/>
+    <circle cx="36" cy="23" r="2.6" fill="#d64b3f"/>
+  </pattern>
+</defs></svg>
+<svg class="band t" viewBox="0 0 1080 46" preserveAspectRatio="none"><rect width="1080" height="46" fill="url(#tb)"/></svg>
+<svg class="band b" viewBox="0 0 1080 46" preserveAspectRatio="none"><rect width="1080" height="46" fill="url(#tb)"/></svg>
+
+<img class="logo" src="../../../website/public/brand/logo.svg" alt="">
+
+<!-- an Ethiopian processional cross, drawn in gold line -->
+<svg class="cross" viewBox="-200 -200 400 400" fill="none" stroke="#e9c46a" stroke-width="2.2" stroke-linejoin="round">
+  <circle r="128" stroke-width="1.4" stroke-dasharray="2 6"/>
+  <circle r="138" stroke-width="1"/>
+  <g id="arm">
+    <path d="M-30 -44 L-30 -150 Q-30 -160 -20 -160 L20 -160 Q30 -160 30 -150 L30 -44"/>
+    <path d="M-15 -56 L-15 -146 L15 -146 L15 -56"/>
+    <path d="M0 -76 L12 -96 L0 -116 L-12 -96 Z"/>
+    <circle cy="-96" r="4" fill="#e9c46a" stroke="none"/>
+    <circle cy="-182" r="20"/>
+    <circle cy="-182" r="7"/>
+    <circle cx="-27" cy="-166" r="9"/><circle cx="27" cy="-166" r="9"/>
+    <path d="M0 -199 L0 -205 M-4 -202 L4 -202" stroke-width="1.6"/>
+    <path d="M-30 -44 Q-44 -44 -44 -30" />
+  </g>
+  <use href="#arm" transform="rotate(90)"/><use href="#arm" transform="rotate(180)"/><use href="#arm" transform="rotate(270)"/>
+  <rect x="-40" y="-40" width="80" height="80" transform="rotate(45)"/>
+  <circle r="44"/><circle r="26"/>
+  <g id="dots"><circle cy="-35" r="3" fill="#e9c46a" stroke="none"/></g>
+  <use href="#dots" transform="rotate(45)"/><use href="#dots" transform="rotate(90)"/><use href="#dots" transform="rotate(135)"/>
+  <use href="#dots" transform="rotate(180)"/><use href="#dots" transform="rotate(225)"/><use href="#dots" transform="rotate(270)"/><use href="#dots" transform="rotate(315)"/>
+  <path d="M0 -16 L0 16 M-16 0 L16 0" stroke-width="3"/>
+</svg>
+
+<div class="head">
+  <div class="kick">Genna 2027</div>
+  <h1>መልካም የገና በዓል</h1>
+  <div class="sub">Merry Genna, from Amharic Captions Pro</div>
+</div>
+
+<div class="stage">
+  <div class="glow"></div>
+  <div class="box"><div class="bd"></div><div class="lid"></div><div class="bow"><i></i><i></i><b></b></div></div>
+  <span class="spark" style="left:-210px;top:-150px"></span>
+  <span class="spark" style="left:190px;top:-110px;transform:scale(.7)"></span>
+  <span class="spark" style="left:-180px;top:90px;transform:scale(.6)"></span>
+  <span class="spark" style="left:200px;top:70px"></span>
+  <span class="spark" style="left:20px;top:-200px;transform:scale(.8)"></span>
+</div>
+
+<div class="info">
+  <div class="pill">የገና ስጦታ ሳጥን <span>· The Genna gift box</span></div>
+  <div class="lead">ሳጥንዎን ይክፈቱ — ውስጥ <em>ሙሉ አማርኛ ካፕሽን ፕሮ</em> አለ</div>
+  <div class="en">Open your box: full Amharic Captions Pro is inside</div>
+  <div class="chips">
+    <div class="chip"><b>3</b><small>ቀን · days</small></div>
+    <div class="chip"><b>5</b><small>ቀን · days</small></div>
+    <div class="chip"><b>7</b><small>ቀን · days</small></div>
+    <div class="chip g"><b>30</b><small>ወርቃማው ሳጥን</small></div>
+  </div>
+</div>
+
+<div class="candles" id="candles"></div>
+
+<div class="foot">
+  <div class="d"><i></i>Dec 30 – Jan 8 · አንድ ሰው አንድ ሳጥን</div>
+  <div class="u">t.me/AmharicCaptionsBot</div>
+</div>
+
+<script>
+// a quiet night sky (fixed seed: the same picture every render)
+var s = 7, r = function () { s = (s * 16807) % 2147483647; return s / 2147483647; };
+var st = document.getElementById('stars'), h = '';
+for (var i = 0; i < 110; i++) {
+  var x = r() * 1080, y = 50 + r() * 560, a = .25 + r() * .6, rad = .6 + r() * 1.5;
+  h += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + rad.toFixed(2) + '" fill="' + (r() > .8 ? '#f5d77a' : '#ffffff') + '" opacity="' + a.toFixed(2) + '"/>';
+}
+st.innerHTML = h;
+// ጧፍ: the thin candles held through the night of Genna, low at both sides
+var cs = document.getElementById('candles'), H = [150, 190, 120, 210];
+H.forEach(function (hh, k) {
+  [64 + k * 36, 1016 - k * 36 - 12].forEach(function (x) {
+    var c = document.createElement('div'); c.className = 'c'; c.style.left = x + 'px'; c.style.height = (hh * .55) + 'px'; c.style.opacity = (1 - k * .1); cs.appendChild(c);
+  });
+});
+</script>
+</body></html>
