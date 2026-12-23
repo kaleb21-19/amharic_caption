@@ -2723,6 +2723,11 @@ async function handleMessage(msg, env) {
   }
 
   // 📥 the owner sends a release zip: it becomes the Telegram download
+  // ⭐ the words of a review (after they tapped the stars)
+  if (privateChat && text && !lower.startsWith('/') && !msg.photo && !msg.document) {
+    const rid = await kvGet('review:await:' + uid);
+    if (rid && (await reviewDone(uid, chatId, rid, text))) return;
+  }
   // 🎬 a customer's video for the group (after they tapped Share your video).
   // Anything else ends the wait and is handled as usual (a payment photo!).
   if (privateChat && (await kvGet('share:await:' + uid))) {
@@ -3307,6 +3312,126 @@ async function askGroupPost(uid, chatId) {
     '📣 <b>Post in the group</b>\n\nSend me the post now: a banner or video <b>with its caption</b>, or just text.\n' +
     'You will see it with the buttons <b>📥 Try it free</b> and <b>💬 Ask us</b> under it before anything is posted.\n' +
     '<i>The bot posts it under its own name, not yours. /start to cancel.</i>');
+}
+
+// ── ⭐ customer reviews (2026-12-23, owner) ───────────────────────────────────
+// 7 days after a sale the buyer is asked ONCE for 1–5 stars and a few words.
+// 4–5 stars: they choose whether it may be posted in the group with their
+// first name; the owner sees it with ✅ Post in the group. 1–3 stars: only the
+// owner sees it, with the buyer's name as a tap-to-open chat, to fix it
+// privately. Nothing is ever posted without both the buyer's yes and the
+// owner's tap.
+const REVIEW_AFTER_DAYS = 7;
+const REVIEW_PER_RUN = 10;
+function reviewLine(s) {
+  let st = { n: 0, sum: 0 };
+  try { st = JSON.parse((s && s.review_stats) || '{"n":0,"sum":0}'); } catch (e) { /* none */ }
+  return st.n ? `• <b>Reviews</b> — ⭐ ${(st.sum / st.n).toFixed(1)} from ${st.n} customer${st.n === 1 ? '' : 's'} (asked once, 7 days after buying)\n`
+    : '• <b>Reviews</b> — buyers are asked once, 7 days after buying\n';
+}
+const starLine = (n) => '⭐'.repeat(Math.max(1, Math.min(5, Number(n) || 0)));
+async function remindReviews() {
+  try {
+    const eatHour = new Date(Date.now() + 3 * 3600 * 1000).getUTCHours();
+    if (eatHour < 8 || eatHour >= 21) return;   // never at night
+    const { results } = await DB.prepare(
+      "SELECT DISTINCT c.uid AS uid FROM sales s JOIN customers c ON lower(c.machine_id) = lower(s.machine_id) " +
+      "WHERE s.status = 'sold' AND c.revoked = 0 AND c.uid IS NOT NULL AND c.uid != '' " +
+      `AND s.sold_at <= datetime('now', '-${REVIEW_AFTER_DAYS} days') AND s.sold_at >= datetime('now', '-30 days') LIMIT 60`
+    ).all();
+    let sent = 0;
+    for (const r of results || []) {
+      if (sent >= REVIEW_PER_RUN) break;
+      const uid = String(r.uid);
+      if (isPcUid(uid) || isAdmin(uid) || (await kvGet('review:asked:' + uid))) continue;
+      await kvPut('review:asked:' + uid, '1');
+      sent++;
+      await sendText(uid,
+        '⭐ <b>አማርኛ ካፕሽን ፕሮ እንዴት ነው?</b>\nአንድ ንክኪ ብቻ — አስተያየትዎ ፕሮግራሙን ያሻሽላል።\n\n' +
+        '<i>How is Amharic Captions Pro for you? One tap — your opinion makes it better.</i>',
+        [[5, 4].map((n) => ({ text: starLine(n), callback_data: 'rv:s:' + n })),
+         [3, 2, 1].map((n) => ({ text: starLine(n), callback_data: 'rv:s:' + n }))]);
+    }
+    if (sent) log('info', 'review_asked', { sent });
+  } catch (e) { log('warn', 'review_reminders_failed', { err: String((e && e.message) || e) }); }
+}
+async function reviewStars(uid, chatId, messageId, stars, from) {
+  if (await kvGet('review:done:' + uid)) {
+    await editText(chatId, messageId, '🙏 አስተያየትዎ ደርሶናል — እናመሰግናለን!\n<i>We already have your review — thank you!</i>');
+    return;
+  }
+  const id = newPostId();
+  const name = String(from.first_name || from.username || '').slice(0, 40) || 'a customer';
+  await kvPut('review:' + id, JSON.stringify({ uid, name, user: from.username || '', stars, text: '' }), 60 * 60 * 24 * 30);
+  await kvPut('review:await:' + uid, id, 60 * 60 * 24);
+  const good = stars >= 4;
+  await editText(chatId, messageId,
+    `${starLine(stars)}\n\n` + (good
+      ? '🙏 <b>እናመሰግናለን!</b> በአንድ ወይም በሁለት ዓረፍተ ነገር ይጻፉልን፦ ለምን ቪዲዮ ይጠቀሙበታል? ምን ወደዱ?\n' +
+        '<i>Thank you! Write one or two sentences: what do you use it for, what do you like?</i>'
+      : '😔 <b>ይቅርታ!</b> ምን ችግር ገጠመዎት? እዚህ ይጻፉ — እኛ ራሳችን እናነበዋለን፤ እናስተካክላለን።\n' +
+        '<i>Sorry! What went wrong? Write it here — we read every message ourselves and will fix it.</i>'),
+    [[{ text: '⏭ ይዝለሉ · Skip', callback_data: 'rv:skip:' + id }]]);
+}
+async function reviewDone(uid, chatId, id, text) {
+  const raw = await kvGet('review:' + id);
+  if (!raw) return false;
+  const r = JSON.parse(raw);
+  if (String(r.uid) !== String(uid)) return false;
+  r.text = String(text || '').trim().slice(0, 400);
+  await kvPut('review:' + id, JSON.stringify(r), 60 * 60 * 24 * 30);
+  await kvDel('review:await:' + uid);
+  await kvPut('review:done:' + uid, '1');
+  try {
+    const s = await getSettings();
+    const st = JSON.parse(s.review_stats || '{"n":0,"sum":0}');
+    await setSetting('review_stats', JSON.stringify({ n: st.n + 1, sum: st.sum + r.stars }));
+  } catch (e) { /* stats only */ }
+  if (r.stars >= 4 && r.text) {
+    await sendText(chatId,
+      '🙏 <b>በጣም እናመሰግናለን!</b>\n\nአስተያየትዎን በግሩፓችን በስምዎ (' + esc(r.name) + ') እንለጥፈው?\n' +
+      `<i>Thank you so much! May we post it in our group with your first name (${esc(r.name)})?</i>`,
+      [[{ text: '✅ አዎ · Yes', callback_data: 'rv:pub:' + id }], [{ text: '🔒 አይ፣ ለእናንተ ብቻ · No, just for you', callback_data: 'rv:priv:' + id }]]);
+    return true;
+  }
+  await sendText(chatId, r.stars >= 4
+    ? '🙏 <b>እናመሰግናለን!</b>\n<i>Thank you!</i>'
+    : '🙏 <b>እናመሰግናለን።</b> መልዕክትዎ ለባለቤቱ ደርሷል።\n<i>Thank you. Your message reached the owner.</i>', [[MENU_BTN]]);
+  await reviewToOwner(id, r, false);
+  return true;
+}
+async function reviewToOwner(id, r, publicOk) {
+  const who = `<a href="tg://user?id=${encodeURIComponent(r.uid)}">${esc(r.name)}</a>` + (r.user ? ' (@' + esc(r.user) + ')' : '');
+  const text = `${starLine(r.stars)} <b>A review from ${who}</b>\n\n` +
+    (r.text ? '«' + esc(r.text) + '»\n\n' : '<i>(no words)</i>\n\n') +
+    (r.stars <= 3 ? '⚠️ <i>Only you see this. Tap their name to open the chat and help them.</i>'
+      : publicOk ? '✅ <i>They said it may be posted in the group with their first name.</i>'
+        : '🔒 <i>They asked to keep it private.</i>');
+  const kb = publicOk ? [[{ text: '✅ Post in the group', callback_data: 'admin:rvok:' + id }], [{ text: '✖ Not now', callback_data: 'admin:rvno:' + id }]] : null;
+  for (const adm of adminUids()) await sendText(adm, text, kb);
+}
+function reviewPostHtml(r) {
+  return `${starLine(r.stars)}\n\n«${esc(r.text)}»\n\n— <b>${esc(r.name)}</b>, የአማርኛ ካፕሽን ፕሮ ተጠቃሚ\n<i>${esc(r.name)}, an Amharic Captions Pro customer</i>`;
+}
+async function postReview(chatId, messageId, cbId, adminUid, id, ok) {
+  const raw = await kvGet('review:' + id);
+  const r = raw ? JSON.parse(raw) : null;
+  if (!r || !r.pub || (await kvGet('review:posted:' + id))) { await answerCb(cbId, 'Already done or expired'); return; }
+  if (!ok) { await answerCb(cbId, 'Not posted'); await editText(chatId, messageId, `✖ Not posted — the review from ${esc(r.name)}.`); return; }
+  await kvPut('review:posted:' + id, '1', 60 * 60 * 24 * 30);
+  const p = await sendGroupDraft(SUPPORT_GROUP, { k: 'text', html: reviewPostHtml(r) }, GROUP_POST_KB());
+  if (!p || !p.ok || !p.result) {
+    await kvDel('review:posted:' + id);
+    await answerCb(cbId, 'Telegram refused it');
+    await sendText(chatId, '⚠️ Telegram refused the post. The bot must be an admin of the group.');
+    return;
+  }
+  const url = groupPostUrl(p.result.message_id);
+  await audit(adminUid, 'group_review', r.uid + ' ' + r.stars + '* #' + p.result.message_id);
+  await answerCb(cbId, 'Posted');
+  await editText(chatId, messageId, `✅ <b>Posted</b> — the review from ${esc(r.name)}. They were told.`, [[{ text: '👀 Open the post', url }]]);
+  await sendText(r.uid, '🎉 <b>አስተያየትዎ በግሩፓችን ተለጥፏል!</b> እናመሰግናለን።\n<i>Your review is posted in our group. Thank you!</i>',
+    [[{ text: '👀 ይመልከቱ · See it', url }]]);
 }
 
 const GROUP_FAQ = {
@@ -4784,6 +4909,7 @@ async function adminSection(chatId, messageId, name) {
     const refOn = refTerms(await getSettings()).on;
     text = '📣 <b>Marketing</b>\n\n' +
       '• <b>Post in the group</b> — a banner, video or text with Try free / Ask us buttons (/post)\n' +
+      reviewLine(await getSettings()) +
       '• <b>Broadcast</b> — one message to every buyer (preview first)\n' +
       '• <b>Partners</b> — their links, sales and payouts\n' +
       `• <b>Referrals</b> — customers bring customers · ${refOn ? '🟢 ON' : '⚪ OFF'}`;
@@ -6986,6 +7112,27 @@ async function handleCallback(cb) {
     return;
   }
 
+  if (data.startsWith('rv:')) {
+    if (!isPrivateChat(chatId, fromUid)) { await answerCb(cbId, ''); return; }
+    await answerCb(cbId, '');
+    const [, act, arg] = data.split(':');
+    if (act === 's' && /^[1-5]$/.test(arg)) await reviewStars(fromUid, chatId, messageId, Number(arg), fromUser);
+    else if (act === 'skip') {
+      await reviewDone(fromUid, chatId, arg, '');
+      await editText(chatId, messageId, '⏭ ተዘሏል · Skipped');
+    } else if (act === 'pub' || act === 'priv') {
+      const raw = await kvGet('review:' + arg);
+      const r = raw ? JSON.parse(raw) : null;
+      if (!r || String(r.uid) !== fromUid || r.answered) return;
+      r.answered = 1; r.pub = act === 'pub';
+      await kvPut('review:' + arg, JSON.stringify(r), 60 * 60 * 24 * 30);
+      await editText(chatId, messageId, r.pub
+        ? '🙏 እናመሰግናለን! ስንለጥፈው እዚህ እንነግርዎታለን።\n<i>Thank you! We will tell you here when it is posted.</i>'
+        : '🙏 እናመሰግናለን! ለእኛ ብቻ ይቀራል።\n<i>Thank you! It stays just for us.</i>', [[MENU_BTN]]);
+      await reviewToOwner(arg, r, r.pub);
+    }
+    return;
+  }
   if (data === 'share:start' || data === 'share:no') {
     if (!isPrivateChat(chatId, fromUid)) { await answerCb(cbId, '🔒 በግል ቻት ይቀጥሉ · Continue in a private chat'); return; }
     await answerCb(cbId, '');
@@ -7247,6 +7394,7 @@ async function handleCallback(cb) {
           'Each line gets a ✨. You will see the post again before it goes out. <i>/start to cancel.</i>');
       }
     }
+    else if (action === 'rvok' || action === 'rvno') await postReview(chatId, messageId, cbId, fromUid, parts[2], action === 'rvok');
     else if (action === 'sv-ok' || action === 'sv-no') await decideShareVideo(chatId, messageId, cbId, fromUid, parts[2], action === 'sv-ok');
     else if (action === 'bcast-send') await startBroadcast(chatId, messageId, cbId, parseInt(parts[2] || '0', 10), parts[3] || 'all');
     else if (action === 'bcast-cancel') await cancelBroadcast(chatId, messageId, cbId, parseInt(parts[2] || '0', 10));
@@ -8456,6 +8604,7 @@ export default {
     await remindTgDownload();
     await remindRenewals();
     await remindTrialWeek();
+    await remindReviews();
     await pruneOld();
     await remindReferralPayouts();
     await sendMonthlyPartnerReports();
