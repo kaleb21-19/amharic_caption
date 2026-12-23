@@ -80,7 +80,16 @@ def cue_words(cues, gap=0.65):
     return out, t
 
 
-def render_one(ffmpeg, fonts, style, out, w, h, dur=None, cues=None, raw=False):
+def picture_bg(ffmpeg, image, out, w, h, dur):
+    """1.95.81: a still picture as the background (the panel's style pictures
+    show the look on a video-like frame, not on black)."""
+    subprocess.run([ffmpeg, "-y", "-v", "error", "-loop", "1", "-i", image, "-t", "%.2f" % dur,
+                    "-vf", "scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,format=yuv420p" % (w, h, w, h),
+                    "-r", "25", out], check=True)
+    return out
+
+
+def render_one(ffmpeg, fonts, style, out, w, h, dur=None, cues=None, raw=False, bg_image=None):
     cues = cues or CUES
     if raw:                                    # the cues already are words
         words = list(cues)
@@ -89,7 +98,10 @@ def render_one(ffmpeg, fonts, style, out, w, h, dur=None, cues=None, raw=False):
         words, end = cue_words(cues)
         dur = dur or max(2.0, end + 0.4)
     bg = out + ".bg.mp4"
-    background(ffmpeg, bg, w, h, dur)
+    if bg_image:
+        picture_bg(ffmpeg, bg_image, bg, w, h, dur)
+    else:
+        background(ffmpeg, bg, w, h, dur)
     job = {"cues": words, "style": style, "width": w, "height": h, "fps": 25,
            "out": out, "ffmpeg": ffmpeg, "fonts": fonts, "mode": "burn",
            "video": bg, "duration": dur}
@@ -101,7 +113,7 @@ def render_one(ffmpeg, fonts, style, out, w, h, dur=None, cues=None, raw=False):
     return out
 
 
-def thumb(ffmpeg, fonts, sid, out, at=2.2):
+def thumb(ffmpeg, fonts, sid, out, at=2.2, bg_image=None):
     """A 300x150 picture of the look (the panel's button), cropped tight around
     the caption, so the look is easy to recognise - like the editor sees it on
     the video. A stacked look is shot on a portrait frame with a longer phrase,
@@ -133,6 +145,12 @@ def thumb(ffmpeg, fonts, sid, out, at=2.2):
             x0, y0 = max(0, cx - cw // 2), max(0, cy - ch // 2)
             cw, ch = min(cw, w - x0), min(ch, h - y0)
             box = "crop=%d:%d:%d:%d" % (cw // 2 * 2, ch // 2 * 2, x0 // 2 * 2, y0 // 2 * 2)
+    if bg_image:
+        # the place of the caption comes from the plain background (bright
+        # spots of the picture would fool it); the picture is drawn under it
+        os.remove(vid)
+        render_one(ffmpeg, fonts, sid, vid, w, h, 6.5,
+                   cues=THUMB_TWO if two else THUMB_CUES, raw=True, bg_image=bg_image)
     subprocess.run([ffmpeg, "-y", "-v", "error", "-ss", str(at), "-i", vid, "-frames:v", "1",
                     "-vf", "%s,scale=300:150:flags=lanczos" % box, "-q:v", "3", out], check=True)
     if os.path.isfile(vid):
@@ -167,6 +185,7 @@ def main():
     ap.add_argument("--only", default="all", help="all | templates | styles")
     ap.add_argument("--width", type=int, default=540)
     ap.add_argument("--height", type=int, default=960)
+    ap.add_argument("--bg", default="", help="a picture behind the style pictures (tools/style_bg.png)")
     args = ap.parse_args()
     ffmpeg = find_ffmpeg()
     if not ffmpeg or not A.supported(ffmpeg):
@@ -210,7 +229,7 @@ def main():
         os.makedirs(tdir, exist_ok=True)
         for sid, vid in made:
             print("  thumbnail %s.jpg" % sid)
-            thumb(ffmpeg, fonts, sid, os.path.join(tdir, "%s.jpg" % sid))
+            thumb(ffmpeg, fonts, sid, os.path.join(tdir, "%s.jpg" % sid), bg_image=args.bg or None)
     print("\nGallery: %s" % page)
     print("Videos:  %s" % out)
 

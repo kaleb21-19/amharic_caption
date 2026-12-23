@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.80');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.81');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -1881,11 +1881,14 @@ await t('4f2. 1.94.35 Premiere styling: the star tip once, a labelled Customize,
     p.evalVm("STYLE_SECTION = 'motion'; renderStyleCustom()");      // 1.94.39: in its own section
     // 1.94.85: chips, not a drop-down - the six common ones, then the rest
     const groups = []; const walk = (n) => { if (n.className === 'cc-chips') groups.push(n); (n.children || []).forEach(walk); }; walk(p.els('styleOpts'));
-    assert.deepStrictEqual(groups.map((g) => g.dataset.group), ['common', 'more'], 'the animations in two groups');
-    assert.strictEqual(groups[0].children.length, 6, 'six common ones first');
-    assert.strictEqual(groups[0].children.length + groups[1].children.length, p.evalVm('STYLE_ANIMS.length'), 'none lost');
-    groups[1].children.find((b) => b.dataset.value === 'bounce').fire('click');
-    assert.strictEqual(p.evalVm('styleOpts(STYLE).anim'), 'bounce', 'a chip picks the animation');
+    // 1.95.81: one row of six clean entrances (the others still work while in use)
+    assert.deepStrictEqual(groups.map((g) => g.dataset.group), ['common'], 'one row of animations');
+    assert.deepStrictEqual(groups[0].children.map((b) => b.dataset.value), ['auto', 'none', 'fade', 'slide', 'pop', 'fadeup'], 'six clean ones');
+    groups[0].children.find((b) => b.dataset.value === 'fadeup').fire('click');
+    assert.strictEqual(p.evalVm('styleOpts(STYLE).anim'), 'fadeup', 'a chip picks the animation');
+    p.evalVm("setStyleOpt('anim', 'bounce'); STYLE_SECTION = 'motion'; renderStyleCustom()");
+    const g2 = []; const walk2 = (n) => { if (n.className === 'cc-chips') g2.push(n); (n.children || []).forEach(walk2); }; walk2(p.els('styleOpts'));
+    assert.ok(g2[0].children.some((b) => b.dataset.value === 'bounce'), 'an older animation in use still shows');
     p.evalVm("STYLE_SECTION = 'motion'; renderStyleCustom()");
     name.value = 'My channel';
     save.fire('click');
@@ -3203,7 +3206,7 @@ await t('4g. customize (1.12): colour, size, position, words, box remembered per
     assert.strictEqual(shown(), '7,10', 'Motion: animations');
     Array.from(p.els('styleTabs').children)[0].fire('click');
     assert.deepStrictEqual(Array.from(rows[7].children[1].children).map((b) => b.dataset.value),
-      ['auto', 'none', 'fade', 'slide', 'drop', 'pop', 'zoom', 'blur', 'typewriter', 'wave', 'slidecolor', 'shake', 'glow', 'blurzoom', 'bounce', 'flicker', 'snap', 'rampup', 'fadeup']);
+      ['auto', 'none', 'fade', 'slide', 'pop', 'fadeup'], '1.95.81: six clean entrances');
     assert.ok(rows[7].children[1].className === 'sc-seg pills', 'animations wrap as pills');
     assert.deepStrictEqual(Array.from(rows[5].children[1].children).map((b) => b.dataset.value), ['auto', 'off'], 'emphasis: numbers & ★ / ★ only');
     // ⬇ Install these fonts on this PC (1.28.0)

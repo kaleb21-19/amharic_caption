@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.80';
+const APP_VERSION = '1.95.81';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -11319,6 +11319,10 @@ function customizeHere() { return PANEL_CUSTOMIZE !== null ? !!PANEL_CUSTOMIZE :
 // No preview picture, no tabs, nothing to save: the look shows on the
 // timeline after Place. The same settings as the Studio's big box.
 const ANIM_COMMON = ['auto', 'none', 'fade', 'pop', 'slide', 'typewriter'];   // 1.94.38
+// 1.95.81 (owner: "few, perfect" - the same as the looks and fonts): six clean
+// entrances are offered; the others (wave, shake, flicker, glow, ...) still
+// work for a look or project that uses one, and show while in use
+const CLEAN_ANIMS = ['auto', 'none', 'fade', 'pop', 'slide', 'fadeup'];
 // 1.94.85 the Customize tabs: id, name, icon (24 x 24, drawn with the text colour)
 const CC_TABS = [
   ['text', 'Text', '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>'],
@@ -11558,7 +11562,8 @@ function renderCompactCustom(wrap, opts) {
   // 1.94.40 Outline & shadow, Box
   const pctOf = (x) => Math.round(x * 100);
   if (section('outline')) {
-    slider(line('Outline'), 0, 15, 1, o.outline === null ? 0 : pctOf(o.outline), (x) => x + '%', (x) => setStyleOpt('outline', x / 100), o.outline === null, 'outline');
+    // 1.95.81: up to 8 % - more is the thick black stroke the owner found cheap
+    slider(line('Outline'), 0, 8, 1, o.outline === null ? 0 : pctOf(o.outline), (x) => x + '%', (x) => setStyleOpt('outline', x / 100), o.outline === null, 'outline');
     const oc = line('Colour');
     dots(oc, OUTLINE_COLORS, o.outline_col, 'outline_col');
     anyColour(oc, o.outline_col || '#000000', 'outline_col');
@@ -11583,13 +11588,12 @@ function renderCompactCustom(wrap, opts) {
     seg(line('Lines'), [[1, '1'], [2, '2']], o.lines, (v) => setStyleOpt('lines', Number(v)));
   }
   if (section('motion')) {
-    // 1.94.85: every animation is a chip - the six used most first, then the rest
-    [['Common', STYLE_ANIMS.filter(([id]) => ANIM_COMMON.indexOf(id) >= 0)],
-     ['More', STYLE_ANIMS.filter(([id]) => ANIM_COMMON.indexOf(id) < 0)]].forEach(([label, list]) => {
+    // 1.94.85: every animation is a chip; 1.95.81: only the clean ones (one row)
+    [['Animation', STYLE_ANIMS.filter(([id]) => CLEAN_ANIMS.indexOf(id) >= 0 || id === o.anim)]].forEach(([label, list]) => {
       const r = line(label);
       r.classList.add('cc-stack');
       const box = el('div', 'cc-chips');
-      box.dataset.group = label === 'Common' ? 'common' : 'more';
+      box.dataset.group = 'common';
       list.forEach(([v, t]) => {
         const b = el('button', 'cc-opt' + (v === o.anim ? ' active' : ''), L(t));
         b.type = 'button';
@@ -11688,7 +11692,7 @@ function renderStyleCustom() {
   const popRow = opts.lastChild;            // the hint sits inside the Pop words row
   if (popRow) { popRow.className = (popRow.className || '') + ' wrap'; popRow.appendChild(popHint); }
   switchRow(opts, 'Box', o.box, 'box');
-  segRow(opts, 'Animation', STYLE_ANIMS.map(([id, name]) => [id, L(name)]), o.anim, 'anim', true);
+  segRow(opts, 'Animation', STYLE_ANIMS.filter(([id]) => CLEAN_ANIMS.indexOf(id) >= 0 || id === o.anim).map(([id, name]) => [id, L(name)]), o.anim, 'anim', true);
   segRow(opts, 'Lines', [[1, '1'], [2, '2']], o.lines, 'lines');
   segRow(opts, 'Words per caption', [[0, L('Auto')], [1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']], o.words, 'words');
   // 1.95.5: the Studio too - there each shipped font is already an @font-face
