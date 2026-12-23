@@ -4,7 +4,7 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import MobileBuyBar from "@/components/MobileBuyBar";
 import Tx from "@/components/Tx";
-import { SITE_URL, BOT_URL, GROUP_URL, SUPPORT_URL } from "@/lib/site";
+import { SITE_URL, BOT_URL, GROUP_URL, SUPPORT_URL, TIKTOK_URL } from "@/lib/site";
 import { LANG_KEY } from "@/lib/site";
 
 // Runs before first paint: applies the visitor's saved language so English
@@ -87,7 +87,7 @@ export default function RootLayout({ children }) {
         name: "Amharic Captions Pro",
         url: SITE_URL,
         logo: `${SITE_URL}/brand/icon-512.png`,
-        sameAs: [BOT_URL, GROUP_URL, SUPPORT_URL],
+        sameAs: [BOT_URL, GROUP_URL, SUPPORT_URL, TIKTOK_URL],
         contactPoint: {
           "@type": "ContactPoint",
           contactType: "sales and support",

@@ -3,6 +3,8 @@ export const BOT_URL = "https://t.me/AmharicCaptionsBot";
 export const GROUP_URL = "https://t.me/+L-bMfmIRyEo3MDg0";
 export const CONTACT_URL = "https://t.me/AmharicCaptionPro";
 export const SUPPORT_URL = "https://t.me/AmharicCaptionPro";
+export const TIKTOK_HANDLE = "amhariccaptions";
+export const TIKTOK_URL = "https://www.tiktok.com/@amhariccaptions";
 export const SITE_NAME = "Amharic Captions Pro";
 // the address in links, the sitemap and the Telegram preview; the Yegara
 // build sets it to the domain there (npm run build:yegara -- https://…)

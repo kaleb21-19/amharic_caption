@@ -1182,6 +1182,7 @@ code {
 }
 .footer-col a { color: var(--muted); font-size: var(--t-sm); }
 .footer-col a:hover { color: var(--ink); text-decoration: none; }
+.footer-social { display: inline-flex; align-items: center; gap: 8px; }
 .footer-bottom { border-top: 1px solid var(--line-soft); }
 .footer-bottom-inner {
   display: flex;
