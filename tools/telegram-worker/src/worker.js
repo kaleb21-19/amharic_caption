@@ -522,6 +522,43 @@ async function supportAdminReply(msg, adminUid, chatId, text) {
   return true;
 }
 
+// ── 🆕 What's new, in the Mini App (owner, 2026-12-23) ─────────────────────
+// The panel already has a hand-written list per version (panel/js/main.js
+// WHATS_NEW, Amharic + English, newest first). The app shows its newest entry
+// from the latest release, so the owner writes the news once. Cached per
+// release; a failed read hides the card for 10 minutes.
+function parseWhatsNew(src) {
+  const a = String(src || '').indexOf('const WHATS_NEW = {');
+  if (a < 0) return null;
+  const S = "'((?:[^'\\\\]|\\\\.)*)'";
+  const m = new RegExp("'(\\d{1,4}\\.\\d{1,4}\\.\\d{1,4})':\\s*\\{\\s*banner:\\s*\\{\\s*am:\\s*" + S + ",\\s*en:\\s*" + S + ",?\\s*\\},\\s*items:\\s*\\[([\\s\\S]*?)\\]\\s*,?\\s*\\}").exec(src.slice(a, a + 20000));
+  if (!m) return null;
+  const un = (s) => s.replace(/\\(.)/g, '$1');
+  const amL = /\s*—?\s*ፈቃድዎ እንደቀድሞው ይቀጥላል።?/g, enL = /\s*—?\s*your license stays the same\.?/gi;
+  const clean = (s, re) => un(s).replace(re, '').replace(/^⬆\s*/, '').trim();
+  const items = [];
+  const ir = new RegExp('\\{\\s*am:\\s*' + S + ',\\s*en:\\s*' + S + '[^}]*\\}', 'g');
+  let it;
+  while ((it = ir.exec(m[4])) && items.length < 3) items.push({ am: un(it[1]), en: un(it[2]) });
+  return { v: m[1], am: clean(m[2], amL), en: clean(m[3], enL), items };
+}
+async function appNews() {
+  const rel = await latestRelease();
+  if (!rel || !rel.version) return null;
+  const k = 'appnews:' + rel.version;
+  let out = null;
+  const c = await kvGet(k);
+  if (c) { try { out = JSON.parse(c); } catch (e) { out = null; } }
+  else {
+    try {
+      const res = await fetch('https://raw.githubusercontent.com/kaleb21-19/amharic_caption/v' + rel.version + '/panel/js/main.js', { headers: { 'User-Agent': 'amharic-captions-worker' } });
+      if (res.ok) out = parseWhatsNew(await res.text());
+    } catch (e) { log('warn', 'app_news_failed', { err: String((e && e.message) || e) }); }
+    await kvPut(k, JSON.stringify(out || {}), out ? 7 * 86400 : 600);
+  }
+  return out && out.v ? Object.assign({}, out, { latest: rel.version }) : null;
+}
+
 async function licenseServicesReady() {
   if (!SECRET || !SIGN_KEY) return false;
   try {
@@ -5452,6 +5489,15 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
 .ib{width:44px;height:44px;flex:0 0 44px;border-radius:50%;border:1px solid var(--line2);background:var(--card);color:var(--dim);display:grid;place-items:center;cursor:pointer}
 .ib.send{background:var(--brand);border-color:var(--brand);color:var(--on)}.ib[disabled]{opacity:.5}
 .nb{margin-left:auto;margin-right:8px;min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--brand);color:var(--on);font-size:11.5px;font-weight:800;display:grid;place-items:center}
+.nws{margin-top:12px;padding:16px;border-radius:20px;background:var(--card);border:1px solid var(--line)}
+.nws .nh{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.nws .nt{font-size:11.5px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--on);background:var(--brand);border-radius:99px;padding:3px 9px}
+.nws .nv{font-size:12px;color:var(--muted)}.nws .x{margin-left:auto;width:30px;height:30px;flex:0 0 30px}
+.nws .nb1{font-size:15px;font-weight:700;line-height:1.5}.nws .nb2{font-size:12.5px;color:var(--dim);margin-top:3px;line-height:1.5}
+.nws ul{margin:12px 0 0;padding:0 0 0 18px;display:grid;gap:8px}.nws li{font-size:13.5px;line-height:1.5}.nws li::marker{color:var(--brand)}
+.nws li small{display:block;font-size:12px;color:var(--muted)}
+.nws .nhw{margin-top:12px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;line-height:1.5}
+.nws .nhw small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .hide{display:none!important}
 .rv-in{opacity:0;transform:translateY(12px);transition:opacity .5s,transform .5s}.rv-in.vis{opacity:1;transform:none}
@@ -6166,8 +6212,31 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
       c.appendChild(el('div', 'sub', me.trial.ended ? 'Your free trial has ended' : 'free minutes left' + (me.trial.until ? ' · until ' + me.trial.until : '')));
     } else return;
     box.appendChild(c);
+    news(box);
     quiet = !!(lic && lic.active && (lic.forever || !(lic.daysLeft <= 7)));
     cta();
+  }
+
+  /* 🆕 what's new: the newest entry of the panel's own list, until closed */
+  function news(box) {
+    var n = info.news, seen = '';
+    try { seen = localStorage.getItem('news_seen') || ''; } catch (e) {}
+    if (!n || !n.v || seen === n.v) return;
+    var c = el('div', 'nws');
+    var hd = el('div', 'nh'); hd.appendChild(el('span', 'nt', 'አዲስ · New'));
+    hd.appendChild(el('span', 'nv', 'v' + (n.latest || n.v)));
+    var x = el('button', 'x', '✕'); x.setAttribute('aria-label', 'Close');
+    x.onclick = function () { buzz(); try { localStorage.setItem('news_seen', n.v); } catch (e) {} c.parentNode.removeChild(c); };
+    hd.appendChild(x); c.appendChild(hd);
+    c.appendChild(el('div', 'nb1 am', n.am)); c.appendChild(el('div', 'nb2', n.en));
+    if (n.items && n.items.length) {
+      var ul = el('ul');
+      n.items.forEach(function (it) { var li = el('li', 'am', it.am); li.appendChild(el('small', null, it.en)); ul.appendChild(li); });
+      c.appendChild(ul);
+    }
+    var hw = el('div', 'nhw am'); hw.innerHTML = 'ለማግኘት፦ ፓኔሉን ይክፈቱና <b>«🔄 አሁን አሻሽል»</b>ን ይጫኑ<small>To get it: open the panel and tap <b>🔄 Update now</b>. Your license stays the same.</small>';
+    c.appendChild(hw);
+    box.appendChild(c);
   }
 
   /* the Genna gift box */
@@ -6268,7 +6337,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
     .then(function (r) { return r.json(); })
     .then(function (j) {
       if (!j || !j.ok) throw 0;
-      info.bot = j.bot; info.site = j.site; info.support = j.support; info.faq = j.faq || []; info.downloads = j.downloads || []; info.videos = j.videos || []; info.tiktok = j.tiktok || info.tiktok;
+      info.bot = j.bot; info.site = j.site; info.support = j.support; info.faq = j.faq || []; info.downloads = j.downloads || []; info.videos = j.videos || []; info.news = j.news || null; info.tiktok = j.tiktok || info.tiktok;
       plans = j.plans || []; renderPlans(); cta();
       if (j.freeMinutes) $('freeN').textContent = j.freeMinutes;
       renderMine(j.me);
@@ -6307,6 +6376,7 @@ async function appInfo(user) {
   try { out.genna = await gennaInfo(user); } catch (e) { /* no box */ }
   try { out.faq = await appFaq(); } catch (e) { out.faq = []; }
   try { out.downloads = await appDownloads(); } catch (e) { out.downloads = []; }
+  try { out.news = await appNews(); } catch (e) { out.news = null; }
   try {
     const gv = await guideVideos();
     out.videos = GUIDE_VIDEOS.filter(([k]) => gv[k]).map(([k, label]) => ({ k, label, dur: gv[k].dur || 0, play: (gv[k].size || 0) <= GUIDE_MAX }));

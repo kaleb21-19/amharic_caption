@@ -226,6 +226,10 @@ globalThis.fetch = async (url, init = {}) => {
     }
     return new Response(f, { status: 200, headers: { 'Content-Length': String(f.length) } });
   }
+  if (url.startsWith('https://raw.githubusercontent.com/')) {   // the panel source at a release tag (What's new)
+    const f = (GH.raw || {})[url];
+    return new Response(f === undefined ? 'nope' : f, { status: f === undefined ? 404 : 200 });
+  }
   if (url.startsWith('https://api.github.com/')) {
     GH.calls++;
     if (/\/releases\?per_page=/.test(url)) return { ok: true, status: 200, json: async () => GH.list || [] };   // the recent releases
@@ -5459,6 +5463,28 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
   assert.ok(s2.ok && s2.msgs[s2.msgs.length - 1].photo, 'screenshot in the thread');
   assert.ok(OUTBOUND.slice(n).some((x) => x.method === 'sendPhoto' && String(x.body.chat_id) === String(A)), 'the admin gets the picture');
   ok('support chat: a question from the app reaches the admin with who / license / order (escaped) and ✍️ Reply; a reply to the card or ✍️ Reply goes to the customer (chat + app thread); unread count; a command cancels; customers cannot reply as admin; screenshots');
+}
+
+{
+  // 🆕 What's new in the app: the newest entry of the panel's own WHATS_NEW at the latest release.
+  const { env } = fresh();
+  GH.status = 200; GH.body = { tag_name: 'v1.95.90' }; GH.page = '';
+  GH.raw = { 'https://raw.githubusercontent.com/kaleb21-19/amharic_caption/v1.95.90/panel/js/main.js':
+    "const X = 1;\nconst WHATS_NEW = {\n  '1.95.72': {\n    banner: {\n      am: '💬 ጥያቄ ካለዎት ይጻፉልን። ፈቃድዎ እንደቀድሞው ይቀጥላል።',\n      en: '💬 A question? Message us. Your license stays the same.',\n    },\n    items: [\n      { am: 'አንድ', en: 'One \\'quoted\\'' },\n      { am: 'ሁለት', en: 'Two', try: 'x' },\n      { am: 'ሦስት', en: 'Three' },\n      { am: 'አራት', en: 'Four' },\n    ],\n  },\n  '1.95.71': { banner: { am: 'old', en: 'old' }, items: [] },\n};\n" };
+  const r = await api(env, '/api/app/me', { method: 'POST', body: { initData: '' }, headers: { 'CF-Connecting-IP': '203.0.113.181' } });
+  const j = await r.json();
+  assert.ok(j.news, 'news present: ' + JSON.stringify(j.news));
+  assert.equal(j.news.v, '1.95.72'); assert.equal(j.news.latest, '1.95.90');
+  assert.equal(j.news.en, '💬 A question? Message us.', 'the license sentence is dropped, the full stop kept');
+  assert.equal(j.news.am, '💬 ጥያቄ ካለዎት ይጻፉልን።');
+  assert.deepEqual(j.news.items.map((x) => x.en), ["One 'quoted'", 'Two', 'Three'], 'three items at most, escapes undone');
+  // a release without the list: no card, no error
+  const { env: e2 } = fresh();
+  GH.body = { tag_name: 'v1.95.91' };
+  const j2 = await (await api(e2, '/api/app/me', { method: 'POST', body: { initData: '' }, headers: { 'CF-Connecting-IP': '203.0.113.182' } })).json();
+  assert.ok(j2.ok && !j2.news, 'no list → no card');
+  GH.raw = {}; GH.body = { tag_name: 'v1.8.0' };
+  ok("what's new: the app shows the newest WHATS_NEW entry of the latest release (bilingual, license line dropped, 3 items); none when missing");
 }
 
 // Across EVERY scenario: nothing may be silently refused by Telegram (a refused
