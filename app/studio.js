@@ -331,6 +331,12 @@
     more.appendChild(el('summary', '', tx('ተጨማሪ መንገዶች — .srt፣ CapCut፣ DaVinci፣ ፋይሎች', 'More ways — .srt, CapCut, DaVinci, files')));
     [a.c, eds.capcut && eds.capcut.c, eds.davinci && eds.davinci.c, m.c].forEach((c) => { if (c && c !== (pref && pref.c)) more.appendChild(c); });
     box.appendChild(more);
+    // 1.95.96: opening More ways brings CapCut / DaVinci into view (they
+    // opened under the window's edge on a laptop screen)
+    more.addEventListener('toggle', () => {
+      if (!more.open) return;
+      setTimeout(() => { try { more.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} }, 30);
+    });
     if (opts.focus) more.open = true;
     sheet.appendChild(box);
     sheet.style.display = '';

@@ -6119,7 +6119,11 @@
   }, true);
 
   // the gallery (＋ T Text): basics, then the template groups, with live thumbnails
-  let TGROUP = 'mine';
+  // 1.95.96 (owner: few perfect looks first): the gallery opens on the six
+  // best; every other look is one click away under "More looks"
+  const TPL_BEST = ['cinema', 'hook', 'stack', 'lower', 'minimal', 'k_center'];
+  let TGROUP = 'best';
+  let TMORE = false;
   let thumbRaf = 0;
   const TW = 176, TH = 99;
   function myTemplates() { try { const l = loadSettings().myTemplates; return Array.isArray(l) ? l.filter((x) => x && x.tpl && E.TEMPLATES[x.tpl]) : []; } catch (e) { return []; } }
@@ -6127,12 +6131,18 @@
     tmenu.textContent = '';
     tmenu.className = 'ed-tmenu ed-tgal';
     const mine = myTemplates();
-    if (TGROUP === 'mine' && !mine.length) TGROUP = 'basic';
-    const tabs = el('div', 'tg-tabs');
-    const groups = [['basic', tx('ቀላል ጽሑፍ', 'Basic text')]].concat(mine.length ? [['mine', '★ ' + tx('የኔ', 'Mine')]] : [])
-      .concat(Object.keys(E.TPL_GROUPS).map((g) => [g, tx(E.TPL_GROUPS[g][0], E.TPL_GROUPS[g][1])]));
-    groups.forEach(([g, name]) => tabs.appendChild(btn('tg-tab' + (TGROUP === g ? ' on' : ''), name, '', () => { TGROUP = g; renderTextMenu(); })));
-    tmenu.appendChild(tabs);
+    if (TGROUP === 'mine' && !mine.length) TGROUP = 'best';
+    const best = TPL_BEST.filter((id) => E.TEMPLATES[id]);
+    if (TMORE) {
+      const tabs = el('div', 'tg-tabs');
+      const groups = [['best', tx('ምርጥ', 'Best')], ['basic', tx('ቀላል ጽሑፍ', 'Basic text')]].concat(mine.length ? [['mine', '★ ' + tx('የኔ', 'Mine')]] : [])
+        .concat(Object.keys(E.TPL_GROUPS).map((g) => [g, tx(E.TPL_GROUPS[g][0], E.TPL_GROUPS[g][1])]));
+      groups.forEach(([g, name]) => tabs.appendChild(btn('tg-tab' + (TGROUP === g ? ' on' : ''), name, '', () => { TGROUP = g; renderTextMenu(); })));
+      tmenu.appendChild(tabs);
+    } else {
+      TGROUP = 'best';
+      tmenu.appendChild(el('div', 'tg-head', tx('ምርጥ ጽሑፎች', 'Best looks')));
+    }
     const grid = el('div', 'tg-grid');
     const thumbs = [];
     if (TGROUP === 'basic') {
@@ -6145,6 +6155,7 @@
       grid.classList.add('tg-basic');
     } else {
       const list = TGROUP === 'mine' ? mine.map((m) => Object.assign({}, m, { _mine: true }))
+        : TGROUP === 'best' ? best.map((id) => ({ tpl: id }))
         : Object.keys(E.TEMPLATES).filter((id) => E.TEMPLATES[id].g === TGROUP).map((id) => ({ tpl: id }));
       list.forEach((spec) => {
         const D = E.TEMPLATES[spec.tpl];
@@ -6189,6 +6200,9 @@
       }
     }
     tmenu.appendChild(grid);
+    if (!TMORE) {
+      tmenu.appendChild(btn('st-link tg-more', tx('ተጨማሪ ጽሑፎች', 'More looks') + ' — ' + tx('ቀላል ጽሑፍ፣ ርዕሶች፣ ወርቅ፣ በዓላት…', 'basic text, titles, gold, holidays…') + ' ▾', '', () => { TMORE = true; TGROUP = 'basic'; renderTextMenu(); }));
+    }
     tmenu.appendChild(el('div', 'st-note', TGROUP === 'basic'
       ? tx('አንዱን ይጫኑ — በማጫወቻው ቦታ ይገባል።', 'Click one to add it at the playhead.')
       : tx('ካርዱ ላይ ሲያንዣብቡ ይንቀሳቀሳል — ይጫኑት፣ በማጫወቻው ቦታ ይገባል።', 'Each card plays its animation — click one to add it at the playhead.')));

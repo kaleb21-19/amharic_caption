@@ -291,7 +291,9 @@ html.amh-studio #review.st-working .st-script { visibility: hidden; }
 .st-script .sp-t:hover { color: var(--accent); }
 .st-script .w { border-radius: 4px; padding: 1px 1px; cursor: text; transition: background .12s; }
 .st-script .w:hover { background: #1b2521; }
-.st-script .w.doubt { background: rgba(245,165,36,.20); box-shadow: inset 0 -2px 0 #f5a524; }
+/* 1.95.96: a calm orange line under a word to check, like the Premiere review (was a filled box) */
+.st-script .w.doubt { background: none; box-shadow: inset 0 -2px 0 rgba(245,165,36,.85); border-radius: 0; color: #f7d9a8; }
+.st-script .w.doubt:hover { background: rgba(245,165,36,.12); }
 .st-script .w.fixed { box-shadow: inset 0 -2px 0 var(--ok); }
 /* 🔤 1.94.59 probably misspelled: a wavy red line (orange = the model's doubts) */
 .st-script .w.spell { text-decoration: underline wavy #e5484d; text-decoration-thickness: 1.5px; text-underline-offset: 3px; text-decoration-skip-ink: none; }
@@ -691,6 +693,9 @@ html.amh-editor .ed-cwrap { height: 246px; }
 .tg-tab.on { background: #c08a3d; border-color: #c08a3d; color: #1a1205; font-weight: 700; }
 .tg-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; max-height: 330px; overflow-y: auto; }
 .tg-grid.tg-basic { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* 1.95.96 the six best first */
+.tg-head { font-size: var(--font-s); font-weight: 600; color: var(--text-secondary); }
+.ed-tgal .tg-more { align-self: flex-start; margin: 0; font-size: var(--font-s); }
 .tg-card { position: relative; display: flex; flex-direction: column; gap: 5px; padding: 5px; border: 1px solid var(--border); border-radius: 9px;
   background: var(--bg-card); color: var(--text-primary); font-family: inherit; cursor: pointer; text-align: left; }
 .tg-card:hover { border-color: #c08a3d; box-shadow: 0 0 0 1px #c08a3d inset; }
@@ -1281,6 +1286,21 @@ html.amh-studio #review .st-pchip.on { background: var(--on); border-color: var(
 .st-shape.s1x1 { width: 28px; height: 28px; margin-top: 2px; }
 .st-shape.any { width: 34px; height: 25px; border-style: dashed; margin-top: 4px; }
 .st-pchip.on .st-shape { border-color: var(--accent); background: rgba(52,199,132,.25); }
+/* 1.95.96 (owner: "some are too big and hide Send to CapCut or DaVinci"): the six
+   sizes were 96px tall tiles - on a 1280x720 laptop More ways opened below the
+   edge. Now one compact row each: the shape left, the name and size beside it. */
+html.amh-studio #review .st-pchip { display: grid; grid-template-columns: 24px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 7px; row-gap: 1px;
+  align-items: center; justify-content: stretch; text-align: left; min-height: 50px; padding: 7px 8px; }
+html.amh-studio #review .st-presets { grid-auto-rows: 1fr; }
+html.amh-studio #review .st-pchip .st-shape { grid-row: 1 / 3; margin: 0 auto; border-width: 1.5px; border-radius: 3px; }
+html.amh-studio #review .st-pchip .st-shape.s16x9 { width: 24px; height: 14px; }
+html.amh-studio #review .st-pchip .st-shape.s9x16 { width: 12px; height: 21px; }
+html.amh-studio #review .st-pchip .st-shape.s4x5 { width: 16px; height: 20px; }
+html.amh-studio #review .st-pchip .st-shape.s1x1 { width: 18px; height: 18px; }
+html.amh-studio #review .st-pchip .st-shape.any { width: 22px; height: 16px; }
+html.amh-studio #review .st-pchip b, html.amh-studio #review .st-pchip span { grid-column: 2; min-width: 0; }
+html.amh-studio #review .st-pchip b { align-self: end; }
+html.amh-studio #review .st-pchip span { align-self: start; }
 html.amh-studio #review .st-expset { margin: 0; padding: 12px; border: 0; border-radius: 10px; background: #111816; }
 html.amh-studio #review .st-expadv > summary { font-size: 12.5px; list-style: none; display: flex; align-items: center; }
 html.amh-studio #review .st-expadv > summary::after { content: '▾'; margin-left: auto; opacity: .7; }
