@@ -2766,8 +2766,8 @@ async function handleMessage(msg, env) {
 }
 
 // ── support group ───────────────────────────────────────────────────────────
-// In a group the bot stays quiet. It only: welcomes new members (one welcome
-// on screen at a time), removes the "X joined / X left" lines, takes down a
+// In a group the bot stays quiet. It only: removes the "X joined / X left"
+// lines (no welcome message), takes down a
 // license key / Machine ID / activation code someone posts by mistake, removes
 // members' spam links (groupLinkOk is the list of allowed places), and
 // answers the three questions everyone asks (price, free trial, install) —
@@ -3485,7 +3485,10 @@ async function handleGroupMessage(msg, text) {
     await noteTopic(chatId, msg.message_thread_id, patch);
   }
 
-  // Joins: drop the service line, replace the previous welcome with a new one.
+  // Joins: drop the service line. No welcome message (2026-12-23, owner): one
+  // per join filled the read-only group and pinged everyone; the pinned post
+  // and the description already say what it said. A welcome left from before
+  // is taken down at the next join.
   if (msg.new_chat_members) {
     await groupDelete(chatId, msg.message_id);
     const people = msg.new_chat_members.filter((m) => !m.is_bot);
@@ -3495,13 +3498,7 @@ async function handleGroupMessage(msg, text) {
     for (const m of people) await markGroupJoined(m.id);
     const wkey = 'grp:welcome:' + chatId;
     const prev = await kvGet(wkey);
-    if (prev) await groupDelete(chatId, Number(prev));
-    const names = people.slice(0, 3).map((m) => m.first_name || m.username || '');
-    const r = await safeSend(tg(TOKEN, 'sendMessage', {
-      chat_id: chatId, text: groupWelcomeNew(names.filter(Boolean), chatId), parse_mode: 'HTML',
-      disable_web_page_preview: true, reply_markup: { inline_keyboard: [[INSTALL_BTN], [OPEN_BOT_BTN]] },
-    }));
-    if (r && r.ok && r.result) await kvPut(wkey, r.result.message_id, 60 * 60 * 24 * 30);
+    if (prev) { await groupDelete(chatId, Number(prev)); await kvDel(wkey); }
     return;
   }
   if (msg.left_chat_member) {
