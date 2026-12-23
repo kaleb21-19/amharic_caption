@@ -249,6 +249,7 @@ async function serveDownload(request, src) {
   out.set('Accept-Ranges', 'bytes');
   out.set('Content-Type', 'application/octet-stream');
   out.set('Content-Disposition', 'attachment; filename="' + src.name + '"');
+  out.set('Access-Control-Allow-Origin', 'https://web.telegram.org');   // the Mini App's download box
   out.set('Cache-Control', 'public, max-age=300');
   return new Response(request.method === 'HEAD' ? null : up.body, { status: up.status, headers: out });
 }
@@ -5241,6 +5242,12 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
 .osel{display:grid;gap:10px}
 .os{display:flex;align-items:center;gap:14px;padding:16px;border-radius:18px;background:var(--card);border:1px solid var(--line);cursor:pointer}
 .os b{display:block;font-size:15px}.os small{color:var(--muted);font-size:12.5px}
+.os>div{flex:1;min-width:0}.os .go{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:rgba(61,220,138,.1);color:var(--brand);flex:0 0 38px}
+.os .here{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:99px;background:var(--brand);color:var(--on);font-size:10.5px;font-weight:700;vertical-align:2px}
+.si>div>p{color:var(--dim);font-size:13.5px;margin:0 2px 14px}
+.pcnote{display:flex;gap:14px;align-items:flex-start;padding:16px;border-radius:18px;background:linear-gradient(135deg,#123526,#0b1814);border:1px solid var(--bl);margin-bottom:16px;color:var(--brand)}
+.pcnote b{display:block;color:var(--ink);font-size:15px;margin-bottom:4px}.pcnote span{display:block;color:var(--dim);font-size:13px;line-height:1.5}
+.web{margin-top:20px;font-size:12.5px;color:var(--muted)}.web .acc{margin-top:8px}.web .acc code{font-size:13.5px;letter-spacing:0;overflow-wrap:anywhere}
 .ord{display:flex;align-items:center;gap:12px;margin-top:26px;padding:14px 16px;border-radius:18px;background:var(--card);border:1px solid var(--bl);cursor:pointer}
 .ord .dot{width:10px;height:10px;border-radius:50%;background:var(--warn);box-shadow:0 0 0 5px rgba(240,180,41,.15);flex:0 0 10px}
 .ord.ok .dot{background:var(--brand);box-shadow:0 0 0 5px rgba(61,220,138,.15)}
@@ -5652,34 +5659,91 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
     var h = el('button', 'btn s am', 'ሌላ ጥያቄ? ሰው ያናግሩ · Ask a person'); h.onclick = function () { openTg(info.support); }; body.appendChild(h);
   }
 
-  /* download: choose the computer; the file arrives in the chat, the app stays open */
+  /* download. On a computer it downloads right here (Telegram's own download
+     box, Bot API 8.0; older Telegram: the browser). On a phone the program is
+     no use, so the file goes to the Telegram chat, which opens on the computer. */
+  var DL_T = [['win-x64', 'Windows', 'Windows 10 / 11'], ['mac-arm64', 'Mac · Apple M1–M4', 'MacBook / iMac from 2020'], ['mac-x64', 'Mac · Intel', 'older Mac']];
+  function onComputer() {
+    var p = (tg && tg.platform) || '';
+    if (p) return /^(tdesktop|macos|weba|webk|web|unigram)$/.test(p);
+    return !/Android|iPhone|iPad/i.test(navigator.userAgent);
+  }
+  function dlSteps(t, first) {
+    var mac = t.indexOf('mac') === 0, st = el('div', 'gst');
+    [['1', first],
+     ['2', mac ? 'ዚፑን ይክፈቱ → Install.command (Right-click → Open)' : 'Right-click → Extract All → Install.cmd'],
+     ['3', 'ዴስክቶፕ ላይ «Amharic Captions Studio» · it appears on your desktop']].forEach(function (x) { var rr = el('div', 'am'); rr.appendChild(el('i', null, x[0])); rr.appendChild(el('span', null, x[1])); st.appendChild(rr); });
+    return st;
+  }
+  function dlDone(body, t, title, first) {
+    body.textContent = '';
+    var r = el('div', 'stt'); r.appendChild(el('div', 'ring', '✓'));
+    r.appendChild(el('h4', 'am', title)); r.appendChild(dlSteps(t, first)); body.appendChild(r);
+    var ok = el('button', 'btn s am', 'ዝጋ · Done'); ok.onclick = closeSheet; body.appendChild(ok);
+  }
+  function osRow(label, sub, tag) {
+    var c = el('div', 'os'); var t = el('div'); var b = el('b', null, label);
+    if (tag) { var tg2 = el('span', 'here', tag); b.appendChild(tg2); }
+    t.appendChild(b); t.appendChild(el('small', null, sub)); c.appendChild(t);
+    var ar = el('span', 'go'); ar.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12"/><path d="m6 10 6 6 6-6"/><path d="M5 20h14"/></svg>'; c.appendChild(ar);
+    return c;
+  }
   function download() {
     buzz();
     var body = sheet('ፕሮግራሙን ያውርዱ · Get the app');
+    if (onComputer()) dlHere(body); else dlPhone(body);
+  }
+  function dlHere(body) {
+    body.appendChild(el('p', 'am', 'ኮምፒውተርዎን ይምረጡ፤ ማውረዱ እዚሁ ይጀምራል። Choose your computer: the download starts right here.'));
+    var mac = /Mac/i.test(navigator.platform || navigator.userAgent);
+    var order = mac ? [1, 2, 0] : [0, 1, 2];
+    var g = el('div', 'osel');
+    order.forEach(function (n, k) {
+      var d = DL_T[n];
+      var c = osRow(d[1], d[2], k === 0 ? 'ይህ ኮምፒውተር · this one' : '');
+      c.onclick = function () {
+        buzz('medium');
+        var name = 'amharic-captions-' + d[0] + '.zip', url = location.origin + '/dl/' + name;
+        var done = function () { dlDone(body, d[0], 'ማውረድ ጀምሯል · Downloading', 'ሲጨርስ «Downloads» ፎልደር ውስጥ ያገኙታል · when it finishes, it is in your Downloads folder'); };
+        if (tg && tg.downloadFile && tg.isVersionAtLeast && tg.isVersionAtLeast('8.0')) {
+          try { tg.downloadFile({ url: url, file_name: name }, function (ok) { if (ok) done(); }); return; } catch (e) {}
+        }
+        openWeb(url); done();
+      };
+      g.appendChild(c);
+    });
+    body.appendChild(g);
+    if (initData && (info.downloads || []).length) {
+      var alt = el('button', 'btn s am', 'ኢንተርኔት ቀርፋፋ ነው? በቴሌግራም ይላክልኝ · Slow internet? Send it via Telegram');
+      alt.style.marginTop = '16px'; alt.onclick = function () { body.textContent = ''; dlChat(body); }; body.appendChild(alt);
+    }
+  }
+  function dlPhone(body) {
+    var h = el('div', 'pcnote am');
+    h.innerHTML = '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>';
+    var t = el('div'); t.appendChild(el('b', null, 'ፕሮግራሙ በኮምፒውተር ላይ ነው የሚሰራው'));
+    t.appendChild(el('span', null, 'Amharic Captions runs on your computer. We send the file to your Telegram chat: open Telegram on your computer and it is there.'));
+    h.appendChild(t); body.appendChild(h);
+    dlChat(body);
+    var w = el('div', 'web am'); w.appendChild(el('span', null, 'ወይም በኮምፒውተርዎ ብራውዘር · or in the computer’s browser:'));
+    var r = el('div', 'acc'); var bk = el('div', 'bk'); bk.appendChild(el('code', null, 'amhariccaption.com/install')); r.appendChild(bk); r.appendChild(copyBtn('https://amhariccaption.com/install')); w.appendChild(r);
+    body.appendChild(w);
+  }
+  function dlChat(body) {
     var list = info.downloads || [];
     if (!initData || !list.length) {
-      body.appendChild(el('p', 'am', 'ከዌብሳይቱ ያውርዱ · Download it from the website.'));
       var w = el('button', 'btn p', 'amhariccaption.com/install'); w.onclick = function () { openWeb(info.site + '/install'); }; body.appendChild(w);
       return;
     }
-    body.appendChild(el('p', 'am', 'ኮምፒውተርዎን ይምረጡ — ፋይሉ ወደ ቴሌግራም ቻትዎ ይላካል፤ በኮምፒውተርዎ ቴሌግራም ይክፈቱት። Choose your computer: the file goes to your Telegram chat, open it from Telegram on your computer.'));
     var g = el('div', 'osel');
     list.forEach(function (d) {
-      var c = el('div', 'os'); var t = el('div'); t.appendChild(el('b', null, d.label)); t.appendChild(el('small', null, d.mb ? d.mb + ' MB' : '')); c.appendChild(t);
+      var lab = d.label.replace(/^[^A-Za-z]+/, '');
+      var c = osRow(lab, d.mb ? d.mb + ' MB · ወደ ቻቱ ይላካል · to the chat' : 'ወደ ቻቱ ይላካል · to the chat', '');
       c.onclick = function () {
         buzz('medium'); c.style.opacity = '.6';
         api('/api/app/act', { act: 'dlf', t: d.t }).then(function (j) {
           if (j && j.error === 'nochat') { toChat('dl'); return; }
-          body.textContent = '';
-          var r = el('div', 'stt'); r.appendChild(el('div', 'ring', '✓'));
-          r.appendChild(el('h4', 'am', 'ወደ ቻትዎ ተልኳል · Sent to your chat'));
-          var mac = d.t.indexOf('mac') === 0;
-          var st = el('div', 'gst');
-          [['1', 'ቴሌግራምን በኮምፒውተርዎ ይክፈቱ፣ ፋይሉን ያውርዱ · open Telegram on your computer and download the file'],
-           ['2', mac ? 'ዚፑን ይክፈቱ → Install.command (Right-click → Open)' : 'Right-click → Extract All → Install.cmd'],
-           ['3', 'ዴስክቶፕ ላይ «Amharic Captions Studio» · it appears on your desktop']].forEach(function (x) { var rr = el('div', 'am'); rr.appendChild(el('i', null, x[0])); rr.appendChild(el('span', null, x[1])); st.appendChild(rr); });
-          r.appendChild(st); body.appendChild(r);
-          var ok = el('button', 'btn s am', 'ዝጋ · Done'); ok.onclick = closeSheet; body.appendChild(ok);
+          dlDone(body, d.t, 'ወደ ቻትዎ ተልኳል · Sent to your chat', 'ቴሌግራምን በኮምፒውተርዎ ይክፈቱ፣ ፋይሉን ያውርዱ · open Telegram on your computer and download the file');
         }).catch(function () { c.style.opacity = '1'; toast('ኢንተርኔት ይፈትሹ · Check your connection'); });
       };
       g.appendChild(c);

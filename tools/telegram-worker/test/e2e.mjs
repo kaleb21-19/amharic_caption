@@ -1375,6 +1375,7 @@ console.log('\n:: scenario 9 — extension API: trial, rate limits, API key togg
     assert.equal(await r.text(), 'ZIPDATA-0123456789');
     assert.equal(r.headers.get('Accept-Ranges'), 'bytes');
     assert.ok(/attachment; filename="amharic-captions-win-x64-lite.zip"/.test(r.headers.get('Content-Disposition')));
+    assert.equal(r.headers.get('Access-Control-Allow-Origin'), 'https://web.telegram.org', 'the Mini App download box can fetch it');
     r = await get('/dl/amharic-captions-win-x64-lite.zip', { Range: 'bytes=8-' });
     assert.equal(r.status, 206, 'a dropped download continues');
     assert.equal(await r.text(), '0123456789');
