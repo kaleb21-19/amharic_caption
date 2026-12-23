@@ -6409,6 +6409,42 @@ async function remindTrialWeek() {
   } catch (e) { log('warn', 'trial_week_reminders_failed', { err: String((e && e.message) || e) }); }
 }
 
+// Stuck free users (2026-12-23, owner): they took free minutes from the
+// program (so it is installed and opened) but 2 days later have made no
+// caption at all. One message, by day, with the three places people stop and
+// a person to ask. Once per computer; buyers and computer-only trials skipped.
+const STUCK_PER_RUN = 5;
+async function helpStuckUsers() {
+  try {
+    const eatHour = new Date(Date.now() + 3 * 3600 * 1000).getUTCHours();
+    if (eatHour < 8 || eatHour >= 21) return;
+    const { results } = await DB.prepare(
+      "SELECT machine_id, uid, seconds_total FROM trial_grants WHERE status = 'active' AND seconds_used = 0 " +
+      "AND created_at <= datetime('now', '-2 days') AND created_at >= datetime('now', '-6 days') " +
+      "AND uid NOT LIKE 'pc:%' AND lower(machine_id) NOT IN (SELECT lower(machine_id) FROM customers WHERE revoked = 0) LIMIT 20"
+    ).all();
+    let sent = 0;
+    for (const g of results || []) {
+      if (sent >= STUCK_PER_RUN) break;
+      if (isAdmin(g.uid) || (await kvGet('stuck:' + g.machine_id))) continue;
+      await kvPut('stuck:' + g.machine_id, '1');
+      sent++;
+      const left = fmtMin(g.seconds_total);
+      await sendText(g.uid,
+        '🤔 <b>ካፕሽን ገና አልሰሩም?</b> ' + `${left} ነጻ ደቂቃዎችዎ ይጠብቁዎታል።\n\n` +
+        'ብዙ ሰው የሚቆመው እዚህ ነው፦\n' +
+        '1️⃣ <b>Premiere / After Effects</b>፦ Window → Extensions → Amharic Captions\n' +
+        '     <b>CapCut / DaVinci</b>፦ ዴስክቶፕ ላይ «Amharic Captions Studio»\n' +
+        '2️⃣ ቪዲዮውን ይምረጡ፣ <b>«ካፕሽን ፍጠር»</b> ን ይጫኑ\n' +
+        '3️⃣ የመጀመሪያው ጊዜ የአማርኛ ሞዴሉ አንድ ጊዜ ሊወርድ ይችላል — ኢንተርኔት ይክፈቱ፣ ትንሽ ይጠብቁ\n\n' +
+        'አሁንም ካልሰራ ይጻፉልን — እንረዳዎታለን። 🙏\n\n' +
+        `<i>No captions yet? Your ${left} free minutes are waiting. Open the panel (Premiere: Window → Extensions; CapCut / DaVinci: “Amharic Captions Studio” on your desktop), pick the video, press Generate. The first time, the Amharic model may download once — keep the internet on. Still stuck? Message us and we will help.</i>`,
+        [[INSTALL_BTN], [{ text: '💬 ሰው ያናግሩ · Ask a person', url: SUPPORT_URL }]]);
+    }
+    if (sent) log('info', 'stuck_helped', { sent });
+  } catch (e) { log('warn', 'stuck_help_failed', { err: String((e && e.message) || e) }); }
+}
+
 // 3 days before a timed license ends, and on the day it ends: one message
 // each, with Renew buttons: 1 month · 3 months · 1 year (6-hourly cron).
 async function remindRenewals() {
@@ -8610,6 +8646,7 @@ export default {
     await remindRenewals();
     await remindTrialWeek();
     await remindReviews();
+    await helpStuckUsers();
     await pruneOld();
     await remindReferralPayouts();
     await sendMonthlyPartnerReports();
