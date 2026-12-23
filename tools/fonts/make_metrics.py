@@ -48,6 +48,8 @@ FACES = [
     # mixed Amharic + English line is placed where libass draws it
     ("Lato", 0, "Lato-Regular.ttf"),
     ("Lato", 1, "Lato-Bold.ttf"),
+    ("Lato Black", 0, "Lato-Black.ttf"),       # 1.95.78 the numbers of the Black weights
+    ("Lato Black", 1, "Lato-Black.ttf"),
     ("Caveat Brush", 0, "CaveatBrush-Regular.ttf"),
     ("Caveat Brush", 1, "CaveatBrush-Regular.ttf"),
     ("Patrick Hand", 0, "PatrickHand-Regular.ttf"),

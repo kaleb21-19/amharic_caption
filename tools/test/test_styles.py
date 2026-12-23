@@ -256,7 +256,7 @@ shipped = os.listdir(os.path.join(REPO, "tools", "fonts"))
 check(set(FONT_FILES) == set(A.FONTS) and all(FONT_FILES[f] in shipped for f in A.FONTS),
       "every font is shipped in tools/fonts (30)")
 # 1.94.37 English partners: one line per font, shipped with their licence, measured
-PARTNER_FILES = {"Lato": ("Lato-Regular.ttf", "Lato-Bold.ttf"), "Caveat Brush": ("CaveatBrush-Regular.ttf",),
+PARTNER_FILES = {"Lato": ("Lato-Regular.ttf", "Lato-Bold.ttf"), "Lato Black": ("Lato-Black.ttf",), "Caveat Brush": ("CaveatBrush-Regular.ttf",),
                  "Patrick Hand": ("PatrickHand-Regular.ttf",), "Noto Serif Ethiopic": ("NotoSerifEthiopic-Regular.ttf",)}
 check(set(A.LATIN_PARTNER) == set(A.FONTS.values()), "every Ethiopic font has a line in LATIN_PARTNER (30)")
 check(all(all(f in shipped for f in PARTNER_FILES[p[0]]) for p in A.LATIN_PARTNER.values() if p),

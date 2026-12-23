@@ -53,6 +53,18 @@ except Exception:  # pragma: no cover
     def _keep_together(a, b):
         return False
 _PUNCT_ONLY = re.compile("^[\u1361-\u1368.,;:!?\u2026]+$")
+# 1.95.78 (Pro looks): a number stays with the word after it ("3 ጊዜ", not "3"
+# alone at the end of a caption or a line, or dropped onto the screen before)
+_NUM_TOK = re.compile(r"^(?:እስከ|በ|ከ|የ|ለ)?\d[\d.,:\-]*$")
+_keep_et = _keep_together
+
+
+def _keep_together(a, b):
+    if _keep_et(a, b):
+        return True
+    a = str(a or "").strip().lstrip("\x01")
+    b = str(b or "").strip().lstrip("\x01")
+    return bool(a and b and _NUM_TOK.match(a) and not _PUNCT_ONLY.match(b[0]))
 
 STYLES = ("glide", "spotlight", "bounce", "karaoke", "fill", "highlight", "bold", "podcast", "reveal", "typewriter", "pop", "word", "impact",
           "neon", "retro", "habesha", "cinema", "clean")
@@ -145,9 +157,9 @@ LATIN_PARTNER = {
     "Google Sans": None,
     "Noto Sans Ethiopic Light": ("Lato", 1.0),
     "Noto Sans Ethiopic Medium": ("Lato", 1.0),
-    "Noto Sans Ethiopic Black": ("Lato", 1.0),
+    "Noto Sans Ethiopic Black": ("Lato Black", 1.0),   # 1.95.78: numbers as heavy as the letters
     "Noto Sans Ethiopic Condensed": ("Lato", 1.0),
-    "Noto Sans Ethiopic Condensed Black": ("Lato", 1.0),
+    "Noto Sans Ethiopic Condensed Black": ("Lato Black", 1.0),
     "Noto Serif Ethiopic Light": None,
     "Noto Serif Ethiopic Medium": None,
     "Noto Serif Ethiopic Black": None,
@@ -172,6 +184,7 @@ FAMILY_FILES = {
     "Hibur Mono": ("HiburMono-Regular.ttf",),
     "Ethiopic Yigezu Bisrat Gothic": ("yigezubisratgothic.ttf",),
     "Lato": ("Lato-Regular.ttf", "Lato-Bold.ttf"),
+    "Lato Black": ("Lato-Black.ttf",),
     "Caveat Brush": ("CaveatBrush-Regular.ttf",),
     "Patrick Hand": ("PatrickHand-Regular.ttf",),
     # 1.94.81
@@ -2080,6 +2093,7 @@ def _modern(words, style, width, height, font, K, NW, o):
 TEMPLATE_DEFAULT = {
     "font": "sans",
     "size": 1.0,          # text size (1.0 = the size of the older styles)
+    "size_wide": 0.0,     # 1.95.78 its size on wide video (0 = the same as "size")
     "upper": False,       # ALL CAPS
     "spacing": 0.0,       # letter spacing (x the font size)
     "text": "#FFFFFF",    # text colour
@@ -2121,6 +2135,19 @@ TEMPLATES = {
     # top-to-bottom gradient fills (_vgrad), a rounded pill behind the spoken
     # word, glass / paper / gold boxes, soft neon glows, spaced serif titles.
     # The old stacked ids still open (TEMPLATE_ALIASES).
+
+    # 1.95.78 the Pro looks (owner: "too many styles, none perfect"): eight
+    # hand-tuned looks, judged on real footage at 9:16 and 16:9 - heavy clean
+    # letters, a thin edge with a soft shadow (owner's pick, not a thick black
+    # stroke), one line in the same safe place, their own size on wide video.
+    "proclean": {"name": "Clean", "look": {"font": "sansmedium", "size": 0.92, "bold": False, "text": "#FFFFFF", "accent": "#FFFFFF", "outline": "#000000", "outline_w": 0.03, "shadow_w": 0.07, "hl": "none", "mode": "line", "words": 4, "wrap": 0.8, "anim": "fade", "size_wide": 1.05}},
+    "probold": {"name": "Bold", "look": {"font": "sansblack", "size": 1.08, "bold": False, "text": "#FFFFFF", "accent": "#FFD23F", "outline": "#000000", "outline_w": 0.03, "shadow_w": 0.07, "hl": "colour", "mode": "line", "words": 3, "wrap": 0.8, "anim": "pop", "size_wide": 1.45}},
+    "prohighlight": {"name": "Highlight", "look": {"font": "sansblack", "size": 1.04, "bold": False, "text": "#FFFFFF", "accent": "#FFD23F", "pill_text": "#111111", "outline": "#000000", "outline_w": 0.03, "shadow_w": 0.07, "box_pad": 0.18, "hl": "colour", "mode": "chip", "words": 3, "wrap": 0.8, "anim": "pop", "size_wide": 1.4}},
+    "prokaraoke": {"name": "Karaoke", "look": {"font": "sansblack", "size": 1.04, "bold": False, "text": "#FFFFFF", "accent": "#5CE1A0", "outline": "#000000", "outline_w": 0.03, "shadow_w": 0.07, "hl": "fill", "mode": "line", "words": 3, "wrap": 0.8, "anim": "fade", "size_wide": 1.4}},
+    "prooneword": {"name": "One word", "look": {"font": "sansblack", "size": 1.5, "bold": False, "text": "#FFFFFF", "accent": "#FFD23F", "outline": "#000000", "outline_w": 0.035, "shadow_w": 0.07, "hl": "none", "mode": "word", "words": 1, "anim": "pop", "size_wide": 1.9}},
+    "protv": {"name": "TV box", "look": {"font": "sansmedium", "size": 0.9, "bold": False, "text": "#FFFFFF", "accent": "#FFD27A", "box": "#0B0D12", "box_a": 0.72, "box_r": 0.28, "box_pad": 0.26, "hl": "colour", "mode": "line", "words": 4, "wrap": 0.8, "anim": "fade", "size_wide": 1.05}},
+    "procinema": {"name": "Cinema", "look": {"font": "serifmedium", "size": 0.86, "bold": False, "spacing": 0.02, "text": "#F4F1EA", "accent": "#FFFFFF", "outline": "#000000", "outline_w": 0.03, "shadow_w": 0.07, "hl": "none", "mode": "line", "words": 5, "wrap": 0.78, "anim": "fade", "size_wide": 1.0}},
+    "progold": {"name": "Gold", "look": {"font": "serifblack", "size": 1.04, "bold": False, "spacing": 0.01, "text": "#F3D38A", "accent": "#FFF6DA", "grad_a": "#FFEDB5", "grad_b": "#C08A2A", "outline": "#1A1000", "outline_w": 0.03, "shadow_w": 0.07, "hl": "colour", "mode": "line", "words": 3, "wrap": 0.8, "anim": "fadeup", "size_wide": 1.35}},
 
     # clean
     "modern": {"name": "Modern", "look": {
@@ -2440,7 +2467,8 @@ def _tpl_size(look, width, height, o):
     fid = look["font"] if look["font"] in FONTS else "sans"
     font = FONTS[fid]
     K = o["k"] * float((_face(font) or {}).get("scale", 1.0)) * (PORTRAIT_K if portrait else 1.0)
-    size = max(8, int(round(K * h * (0.050 if portrait else 0.060) * look["size"])))
+    k_look = look["size"] if portrait or not look.get("size_wide") else look["size_wide"]
+    size = max(8, int(round(K * h * (0.050 if portrait else 0.060) * k_look)))
     return size, font
 
 
@@ -2474,6 +2502,8 @@ def _tpl_rows(txts, font, size, look, max_w):
             cost += 0.35
         if txts[k - 1].lstrip(EM) in _L_NO_END:
             cost += 0.25
+        if _keep_together(txts[k - 1], txts[k]):
+            cost += 1.0                                    # 1.95.78 "3 | ጊዜ"
         if best_cost is None or cost < best_cost:
             best, best_cost = k, cost
     if best is None:                                       # nothing fits: the narrowest blocks

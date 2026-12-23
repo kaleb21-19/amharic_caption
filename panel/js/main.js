@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.77';
+const APP_VERSION = '1.95.78';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -9006,11 +9006,15 @@ const STYLE_LIST = ['plain', 'glide', 'spotlight', 'bounce', 'karaoke', 'fill', 
 // (the engine has the full look: amh_styles.TEMPLATES).
 // 1.94.84: one-line looks only (the stacked ones were removed; TEMPLATE_ALIASES)
 const TEMPLATE_LIST = [
+  // 1.95.78 the Pro looks: first everywhere (PRO_LOOKS)
+  'proclean', 'probold', 'prohighlight', 'prokaraoke', 'prooneword', 'protv', 'procinema', 'progold',
   'modern', 'minimal', 'subtitle', 'documentary', 'editorial', 'boldpop', 'creator', 'bouncy', 'limepunch',
   'snap', 'comic', 'sweep', 'arch', 'gradient', 'ocean', 'fire', 'hotpink', 'story', 'neonglow', 'flicker',
   'ice', 'retrowave', 'hacker', 'luxgold', 'royal', 'goldword', 'archgold', 'goldbox', 'goldchips', 'glass',
   'paperink', 'sticker', 'newsbar', 'chips', 'candychips', 'brush', 'handwritten'];
 const TEMPLATE_NAMES = {
+  proclean: 'Clean', probold: 'Bold', prohighlight: 'Highlight', prokaraoke: 'Karaoke', prooneword: 'One word',
+  protv: 'TV box', procinema: 'Cinema', progold: 'Gold',
   modern: 'Modern', minimal: 'Minimal', subtitle: 'Subtitle', documentary: 'Documentary',
   editorial: 'Editorial', boldpop: 'Bold Pop', creator: 'Creator', bouncy: 'Bouncy', limepunch: 'Lime Punch',
   snap: 'Snap', comic: 'Comic', sweep: 'Sweep', arch: 'Arch', gradient: 'Gradient', ocean: 'Ocean',
@@ -9022,6 +9026,8 @@ const TEMPLATE_NAMES = {
 };
 // the font each template comes with (the editor's font choice starts there)
 const TEMPLATE_FONTS = {
+  proclean: 'sansmedium', probold: 'sansblack', prohighlight: 'sansblack', prokaraoke: 'sansblack',
+  prooneword: 'sansblack', protv: 'sansmedium', procinema: 'serifmedium', progold: 'serifblack',
   modern: 'sansblack', minimal: 'sansmedium', subtitle: 'sansmedium', documentary: 'serifmedium',
   editorial: 'serifmedium', boldpop: 'sansblack', creator: 'sansblack', bouncy: 'sansblack',
   limepunch: 'sanscondblack', snap: 'sansblack', comic: 'washra', sweep: 'sansblack', arch: 'sansblack',
@@ -9043,7 +9049,9 @@ const lookId = (id) => TEMPLATE_ALIASES[id] || id;
 const LOOK_LIST = STYLE_LIST.concat(TEMPLATE_LIST);
 const isTemplate = (id) => TEMPLATE_LIST.indexOf(id) >= 0;
 // the newest looks get a small NEW mark on their button
-const STUDIO_FIRST_STYLE = 'bold';   // 1.94.5: the Studio's look until the editor picks one
+// 1.94.5: the first look until the editor picks one (Studio, Premiere, After Effects);
+// 1.95.78 the Pro Bold (was the old 'bold')
+const STUDIO_FIRST_STYLE = 'probold';
 function studioUnchosenPlain(st) {
   if (st !== 'plain' || !IS_APP_MODE()) return false;
   try { return !loadSettings().plainChosen; } catch (e) { return true; }
@@ -9070,6 +9078,8 @@ const STYLE_NAMES_AM = {
   ice: 'በረዶ', retrowave: 'ሬትሮ ሞገድ', hacker: 'ሃከር', minimal: 'ቀለል ያለ', documentary: 'ዘጋቢ ፊልም', newsbar: 'የዜና ባር',
   sticker: 'ስቲከር', candychips: 'ከረሜላ', goldchips: 'የወርቅ ቺፕስ', archgold: 'የወርቅ ቅስት',
   brush: 'ብሩሽ', handwritten: 'የእጅ ጽሑፍ',
+  proclean: 'ንጹሕ', probold: 'ደማቅ', prohighlight: 'ማድመቂያ', prokaraoke: 'ካራኦኬ', prooneword: 'አንድ ቃል',
+  protv: 'የቲቪ ሳጥን', procinema: 'ሲኒማ', progold: 'ወርቅ',
 };
 function styleLabel(id) {
   const en = (typeof TEMPLATE_NAMES !== 'undefined' && TEMPLATE_NAMES[id]) || STYLE_NAMES[id] || id;
@@ -9272,7 +9282,9 @@ function renderStyleStrip() {
     b.appendChild(del);
     chips.appendChild(b);
   });
-  STYLE_LIST.slice(1).forEach(builtIn);
+  // 1.95.78 the older looks the Pro looks replace (same name, same idea) are
+  // not listed twice; a project or setting that uses one still opens with it
+  STYLE_LIST.slice(1).filter((id) => PRO_REPLACES.indexOf(id) < 0 || id === STYLE).forEach(builtIn);
   // 1.66: the templates in their own group
   const grp = document.createElement('span');
   grp.className = 'style-group';
@@ -9295,7 +9307,12 @@ function renderStyleStrip() {
 // the one in use); "+ More styles" shows the rest. Premiere keeps its strip.
 // (only one-line looks: the owner — a stacked 2-3 line look on a whole video
 // covers the picture and tires; those are for short clips, grouped last)
-const STUDIO_TOP_STYLES = ['bold', 'highlight', 'glide', 'boldpop', 'creator', 'sweep', 'luxgold', 'hotpink'];
+// 1.95.78 (owner: "too many styles, none perfect"): the eight Pro looks come
+// first - in the Studio and in Premiere / After Effects; every other look is
+// still there under "See all styles" / "More styles"
+const PRO_LOOKS = ['proclean', 'probold', 'prohighlight', 'prokaraoke', 'prooneword', 'protv', 'procinema', 'progold'];
+const PRO_REPLACES = ['clean', 'bold', 'highlight', 'karaoke', 'word', 'cinema'];
+const STUDIO_TOP_STYLES = PRO_LOOKS;
 let STYLE_MORE = false;
 // 1.94.92 (owner: "it should show all 55 captions but it shows 13"):
 // Premiere / After Effects hide no style any more - all of them are in the
@@ -11033,7 +11050,7 @@ const STYLE_ANIMS = [['auto', 'Auto'], ['none', 'None'], ['fade', 'Fade'], ['sli
   ['bounce', '⤵ Bounce'], ['flicker', '💡 Flicker'], ['snap', '⚡ Snap'], ['rampup', '⇡ Ramp up'], ['fadeup', '☁ Fade up']];
 const STYLE_FONTS = [['sans', 'Modern'], ['menbere', 'Rounded'], ['serif', 'Classic'], ['abyssinica', 'Traditional'],
   // 1.28.0
-  ['yebse', 'Heavy'], ['washra', 'Bold'], ['agbalumo', 'Playful'], ['tint', 'Brush'], ['fantuwua', 'Handwritten'],
+  ['yebse', 'Heavy'], ['washra', 'Strong'], ['agbalumo', 'Playful'], ['tint', 'Brush'], ['fantuwua', 'Handwritten'],
   ['jiret', 'Book'], ['hibur', 'Typewriter'], ['gothic', 'Ornate'],
   // 1.94.81: every other free Amharic font - more weights of the first three,
   // the rest of the Senamirmir family and Google Sans
@@ -11043,6 +11060,11 @@ const STYLE_FONTS = [['sans', 'Modern'], ['menbere', 'Rounded'], ['serif', 'Clas
   ['menberethin', 'Rounded Thin'], ['menberelight', 'Rounded Light'], ['menberemedium', 'Rounded Medium'],
   ['washrasb', 'Semi-bold'], ['zelan', 'Zelan'], ['hiwua', 'Hiwua'], ['wookianos', 'Wookianos'], ['goffer', 'Ornate 2'],
   ['gsans', 'Google Sans']];
+// 1.95.78 (owner: "too many fonts, none perfect and clean"): five clean
+// families in the list (with the weights the Pro looks use); the others still
+// work for a look or a project that already uses one (it shows while in use)
+const CLEAN_FONTS = ['sans', 'sanslight', 'sansmedium', 'sansblack', 'menbere', 'menberemedium',
+  'serif', 'serifmedium', 'serifblack', 'washra', 'abyssinica'];
 // 1.94.81: the editor's own fonts - "＋ Add a font file" copies a .ttf / .otf
 // into Documents / AmharicCaptions / Fonts (the Studio editor's folder too).
 // A caption that uses one sends font "u:<file>" + ufonts (that folder);
@@ -11060,7 +11082,12 @@ function isUserFont(id) {
   if (String(id || '').indexOf('u:') !== 0 || !USER_FONT_FILE.test(n)) return false;
   try { return fs.existsSync(path.join(USER_FONTS_DIR, n)); } catch (e) { return false; }
 }
-function fontChoices() { return STYLE_FONTS.map(([id, name]) => [id, L(name)]).concat(userFonts()); }
+function fontChoices(cur) {
+  const at = (id) => (CLEAN_FONTS.indexOf(id) + 1) || 99;     // by family, a font in use last
+  return STYLE_FONTS.filter(([id]) => CLEAN_FONTS.indexOf(id) >= 0 || id === cur)
+    .sort((a, b) => at(a[0]) - at(b[0]))
+    .map(([id, name]) => [id, L(name)]).concat(userFonts());
+}
 async function addFontFile(btn) {
   let file = '';
   try {
@@ -11504,7 +11531,7 @@ function renderCompactCustom(wrap, opts) {
     grid.setAttribute('role', 'listbox');
     let active = null;
     const later = [];
-    fontChoices().forEach(([v, t]) => {
+    fontChoices(o.font).forEach(([v, t]) => {
       const b = el('button', 'cc-font' + (v === o.font ? ' active' : ''));
       b.type = 'button';
       b.dataset.value = v;
@@ -11632,7 +11659,7 @@ function renderStyleCustom() {
   if (!open) return;
   const o = styleOpts(STYLE);
   opts.textContent = '';
-  const fontRow = segRow(opts, 'Font', fontChoices(), o.font, 'font', true);
+  const fontRow = segRow(opts, 'Font', fontChoices(o.font), o.font, 'font', true);
   if (fontRow) {
     fontRow.className = (fontRow.className || '') + ' wrap';
     const inst = document.createElement('button');

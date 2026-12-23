@@ -383,5 +383,33 @@ if ff and A.supported(ff):
 else:
     print("  skip  the drawing checks (no ffmpeg with libass)")
 
+# ── 1.95.78 the Pro looks (owner: "too many styles, none perfect") ──────────
+PRO = ["proclean", "probold", "prohighlight", "prokaraoke", "prooneword", "protv", "procinema", "progold"]
+check(list(A.template_ids())[:8] == PRO, "the eight Pro looks are the first templates")
+for tid in PRO:
+    lk = A.template(tid)
+    check(lk["outline_w"] <= 0.035, "%s: a thin edge, not a thick black stroke (owner's pick)" % tid)
+    check(int(lk.get("rows") or 1) == 1, "%s: one line" % tid)
+    check(lk["size_wide"] > 0, "%s: its own size on wide video" % tid)
+NUM = [("እግዚአብሔር", 0.0, 0.5), ("ለሁላችንም", 0.5, 1.0), ("3", 1.0, 1.2), ("ጊዜ", 1.2, 1.5), ("እድል", 1.5, 1.8)]
+for tid in ("probold", "boldpop"):
+    for ws in (2, 3):
+        caps = [re.sub(r"\{[^}]*\}", "", l.split(",", 9)[9]) for l in events(A.build(NUM, tid, 1080, 1920, opts={"words": ws}))]
+        check(not any(c.strip().endswith("3") for c in caps) and any("3 ጊዜ" in c for c in caps),
+              "%s, %d words: the number stays with its word (3 ጊዜ)" % (tid, ws))
+check(A._tpl_rows(["ዛሬ", "ብዙ", "3", "ጊዜ"], A.FONTS["sansblack"], 120, A.template("probold"), 700)
+      != [[0, 1, 2], [3]], "a line never ends on the number")
+_lk = A.template("probold")
+s_wide = A._tpl_size(_lk, 1920, 1080, A.options({}))[0]
+s_same = A._tpl_size(dict(_lk, size_wide=0), 1920, 1080, A.options({}))[0]
+check(s_wide > s_same * 1.25, "Bold on wide video gets its own, bigger size (%d vs %d)" % (s_wide, s_same))
+check(A._tpl_size(_lk, 1080, 1920, A.options({}))[0] == A._tpl_size(dict(_lk, size_wide=0), 1080, 1920, A.options({}))[0],
+      "the wide size does not change tall video")
+check("\\fnLato Black" in A.build([("3 ጊዜ", 0.0, 1.0)], "probold", 1080, 1920),
+      "numbers in the Black letters are drawn in Lato Black (as heavy as the letters)")
+check(A.LATIN_PARTNER["Noto Sans Ethiopic"] == ("Lato", 1.0), "the regular weight keeps Lato")
+check("'proclean', 'probold'" in _js and "const STUDIO_TOP_STYLES = PRO_LOOKS" in _js, "the panel shows the Pro looks first")
+check(all(os.path.isfile(os.path.join(REPO, "panel", "img", "styles", t + ".jpg")) for t in PRO), "every Pro look has its picture")
+
 print("ALL PASS" if not fails else "FAILURES: %d" % fails)
 sys.exit(1 if fails else 0)

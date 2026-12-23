@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.77');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.78');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -1439,16 +1439,17 @@ await t('4n3i. 1.94.5 a new Studio editor starts with a real style (Bold) and 3 
   try {
     await flush(5);
     const look = (settings, app) => p.evalVm(`IS_APP_MODE = () => ${app}; localStorage.setItem('amh.settings', ${JSON.stringify(JSON.stringify(settings))}); applySettings(); JSON.stringify([STYLE, CAP, GROUP_SIZE])`);
-    assert.strictEqual(look({}, true), '["bold","grouped",3]', 'new in the Studio: Bold, 3 words (an exported video has captions)');
-    assert.strictEqual(look({ style: 'plain' }, true), '["bold","grouped",3]', 'Plain saved by an older Studio, never chosen');
+    // 1.95.78: the Pro Bold (probold) is the first look
+    assert.strictEqual(look({}, true), '["probold","grouped",3]', 'new in the Studio: Bold, 3 words (an exported video has captions)');
+    assert.strictEqual(look({ style: 'plain' }, true), '["probold","grouped",3]', 'Plain saved by an older Studio, never chosen');
     assert.strictEqual(look({ style: 'plain', plainChosen: true, cap: 'words' }, true), '["plain","words",3]', 'Plain the editor chose stays');
     assert.strictEqual(look({ style: 'ocean', cap: 'grouped', group: 4 }, true), '["ocean","grouped",4]', 'their own choice stays');
     // 1.94.84: a stacked look saved before (reels) opens as its one-line replacement
     assert.strictEqual(look({ style: 'reels', cap: 'grouped', group: 4 }, true), '["boldpop","grouped",4]', 'old stacked look -> one line');
     // 1.94.35 (UI audit): Premiere / After Effects start on Bold too; a Plain they saved stays Plain
-    assert.strictEqual(look({}, false), '["bold","grouped",3]', 'Premiere / After Effects: new = Bold, 3 words');
+    assert.strictEqual(look({}, false), '["probold","grouped",3]', 'Premiere / After Effects: new = Bold, 3 words');
     assert.strictEqual(look({ style: 'plain' }, false), '["plain","grouped",3]', 'Premiere: a saved Plain stays (their own editable captions)');
-    assert.strictEqual(look({ cap: 'words' }, false), '["bold","words",3]', 'a chosen 1 word stays');
+    assert.strictEqual(look({ cap: 'words' }, false), '["probold","words",3]', 'a chosen 1 word stays');
     // tapping Plain marks it as chosen
     p.evalVm(`IS_APP_MODE = () => true; localStorage.setItem('amh.settings', '{}'); applySettings(); STYLE_OK = true; renderStyleStrip();`);
     const plain = Array.from(p.els('styleChips').children).find((c) => c.dataset.style === 'plain');
@@ -3062,19 +3063,22 @@ await t('4f. caption styles (1.11): strip, choice remembered, styled layer place
     assert.strictEqual(p.els('styleStrip').style.display, '', 'shown when it can');
     const chips = p.els('styleChips').children;
     // Plain + the 18 styles + the templates group + the 14 templates (1.66)
-    const wantChips = p.evalVm('STYLE_LIST.length') + 1 + p.evalVm('TEMPLATE_LIST.length') + 1;   // + the "short clips" heading (1.94.6)
+    // (1.95.78: minus the older looks a Pro look replaces, unless one is in use)
+    const wantChips = p.evalVm('STYLE_LIST.length') + 1 + p.evalVm('TEMPLATE_LIST.length') + 1   // + the "short clips" heading (1.94.6)
+      - p.evalVm('PRO_REPLACES.filter((id) => id !== STYLE).length');
     assert.strictEqual(chips.length, wantChips, 'Plain + 18 styles + the templates');
     assert.strictEqual(chips[0].dataset.style, 'plain');
     // 1.94.35: a strong look (Bold) is the default; Plain is still the first tile, one click away
-    assert.ok(Array.from(chips).find((x) => x.dataset.style === 'bold').classList.contains('active'), 'Bold is the default');
+    assert.ok(Array.from(chips).find((x) => x.dataset.style === 'probold').classList.contains('active'), 'the Pro Bold is the default');
+    assert.ok(!Array.from(chips).some((x) => x.dataset.style === 'bold'), 'the old Bold is not listed twice');
     chips[0].fire('click');
     assert.ok(chips[0].classList.contains('active'), 'Plain: one click');
     assert.match(p.els('styleNote').textContent, /own captions/);
-    const kar = Array.from(chips).find((b) => b.dataset.style === 'karaoke');
+    const kar = Array.from(chips).find((b) => b.dataset.style === 'spotlight');
     kar.fire('click');
-    assert.strictEqual(p.evalVm('STYLE'), 'karaoke');
+    assert.strictEqual(p.evalVm('STYLE'), 'spotlight');
     assert.ok(kar.classList.contains('active') && !chips[0].classList.contains('active'));
-    assert.strictEqual(JSON.parse(storage.getItem('amh.settings')).style, 'karaoke', 'the choice is remembered');
+    assert.strictEqual(JSON.parse(storage.getItem('amh.settings')).style, 'spotlight', 'the choice is remembered');
     // 1.94.38: one short line - where it goes (licensed) or the free-version tag (trial)
     assert.match(p.els('styleNote').textContent, /video layer|small tag/);
     assert.ok(p.els('styleNote').textContent.length < 70, 'one short line: ' + p.els('styleNote').textContent);
@@ -3178,9 +3182,10 @@ await t('4g. customize (1.12): colour, size, position, words, box remembered per
     const rows = p.els('styleOpts').children;
     const pick = (row, value) => Array.from(rows[row].children[1].children).find((b) => b.dataset.value === value).fire('click');
     assert.deepStrictEqual(Array.from(rows[0].children[1].children).map((b) => b.dataset.value),
-      ['sans', 'menbere', 'serif', 'abyssinica', 'yebse', 'washra', 'agbalumo', 'tint', 'fantuwua', 'jiret', 'hibur', 'gothic',
-       'sanslight', 'sansmedium', 'sansblack', 'sanscond', 'sanscondblack', 'seriflight', 'serifmedium', 'serifblack', 'serifcond',
-       'menberethin', 'menberelight', 'menberemedium', 'washrasb', 'zelan', 'hiwua', 'wookianos', 'goffer', 'gsans'], '30 Amharic fonts (1.28.0, 1.94.81)');
+      ['sans', 'sanslight', 'sansmedium', 'sansblack', 'menbere', 'menberemedium', 'serif', 'serifmedium', 'serifblack',
+       'washra', 'abyssinica'], '1.95.78: five clean font families (with the weights the Pro looks use), not 30 fonts');
+    assert.strictEqual(p.evalVm('fontChoices("tint").filter(([id]) => id === "tint").length'), 1, 'a hidden font still shows while in use');
+    assert.strictEqual(p.evalVm('STYLE_FONTS.length'), 30, 'all 30 fonts still work');
     assert.ok(/^sc-seg pills/.test(rows[0].children[1].className), 'the fonts wrap as pills');
     assert.ok(Array.from(rows[0].children).some((b) => /sc-addfont/.test(b.className || '')), '1.94.81: an Add a font file button next to the fonts');
     // 1.58: four tabs; only the open tab's rows show; Font first
@@ -3292,7 +3297,8 @@ await t('4h. My styles (1.13): save a look under a name, one click to use it aga
     const mine = () => chips().filter((b) => b.dataset.my);
     assert.strictEqual(chips()[0].dataset.style, 'plain', 'Plain first');
     assert.strictEqual(chips()[1].dataset.my, saved[0].id, 'then My styles');
-    const wantChips = 1 + 1 + (p.evalVm('STYLE_LIST.length') - 1) + 1 + p.evalVm('TEMPLATE_LIST.length') + 1;   // + "short clips" heading
+    const wantChips = 1 + 1 + (p.evalVm('STYLE_LIST.length') - 1) + 1 + p.evalVm('TEMPLATE_LIST.length') + 1   // + "short clips" heading
+      - p.evalVm('PRO_REPLACES.filter((id) => id !== STYLE).length');   // 1.95.78
     assert.strictEqual(chips().length, wantChips, 'Plain + 1 saved + 18 styles + the templates: ' + chips().map((b) => b.dataset.my ? 'MY' : b.dataset.style).join(','));
     // the modern styles (1.16) come first after the saved looks; only the
     // newest pack (1.94.4) carries a NEW mark
