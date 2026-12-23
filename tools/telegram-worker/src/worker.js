@@ -1232,6 +1232,9 @@ async function orderOffer(uid, mid) {
 
 // Main menu for a user: the 🎁 button only for buyers while the programme is ON.
 async function menuKeyboardFor(uid) {
+  return [[APP_BTN], ...(await menuRows(uid))];
+}
+async function menuRows(uid) {
   try {
     const partner = await partnerByUid(uid);
     if (partner && partner.active) return heroKeyboard(true);
@@ -3438,6 +3441,11 @@ async function postReview(chatId, messageId, cbId, adminUid, id, ok) {
   }
   const url = groupPostUrl(p.result.message_id);
   await audit(adminUid, 'group_review', r.uid + ' ' + r.stars + '* #' + p.result.message_id);
+  try {
+    const list = JSON.parse((await getSettings()).review_public || '[]');
+    list.unshift({ stars: r.stars, text: String(r.text || '').slice(0, 300), name: String(r.name || '').slice(0, 32) });
+    await setSetting('review_public', JSON.stringify(list.slice(0, 8)));
+  } catch (e) { log('warn', 'review_public_failed', { err: String((e && e.message) || e) }); }
   await answerCb(cbId, 'Posted');
   await editText(chatId, messageId, `✅ <b>Posted</b> — the review from ${esc(r.name)}. They were told.`, [[{ text: '👀 Open the post', url }]]);
   await sendText(r.uid, '🎉 <b>አስተያየትዎ በግሩፓችን ተለጥፏል!</b> እናመሰግናለን።\n<i>Your review is posted in our group. Thank you!</i>',
@@ -4719,6 +4727,317 @@ function giftReadyMessage(receipt) {
     '<i>Press and hold the card below → Forward → send it to your friend.</i>\n\n' +
     '🔔 ጓደኛዎ ሲያነቃው እዚሁ እንነግርዎታለን።\n<i>We will tell you here when your friend activates it.</i>'
   );
+}
+
+// ── 📱 Mini App (2026-12-23, owner: "very professional") ────────────────────
+// GET /app is a one-page app inside Telegram (web_app button in the private
+// menu). It shows the demo, plans, reviews and the person's own license, and
+// its buttons hand back to the chat (/api/app/act → the bot sends the screen
+// and the app closes), so paying, gifting and keys keep their one tested path.
+// Identity = Telegram's signed initData (HMAC with the bot token), checked
+// on every call and at most 24 h old. Without it: public information only.
+const APP_URL = FAST_BASE + '/app';
+const APP_BTN = { text: '📱 አፑን ይክፈቱ · Open the app', web_app: { url: APP_URL } };
+async function hmacRaw(key, data) {
+  const k = await crypto.subtle.importKey('raw', typeof key === 'string' ? new TextEncoder().encode(key) : key,
+    { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return new Uint8Array(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(data)));
+}
+async function appUser(initData) {
+  try {
+    if (!initData || !TOKEN || String(initData).length > 4096) return null;
+    const p = new URLSearchParams(String(initData));
+    const hash = p.get('hash') || '';
+    p.delete('hash');
+    const check = [...p.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, v]) => `${k}=${v}`).join('\n');
+    const secret = await hmacRaw('WebAppData', TOKEN);
+    const want = [...(await hmacRaw(secret, check))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    if (!safeEqual(hash, want)) return null;
+    const age = Date.now() / 1000 - Number(p.get('auth_date') || 0);
+    if (!(age < 86400 && age > -300)) return null;
+    const u = JSON.parse(p.get('user') || 'null');
+    return u && u.id ? { id: String(u.id), first_name: String(u.first_name || '').slice(0, 64), username: u.username || '' } : null;
+  } catch (e) { return null; }
+}
+const APP_HTML = String.raw`<!DOCTYPE html>
+<html lang="am">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Amharic Captions Pro</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Ethiopic:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#080d0c;--card:#111b18;--card2:#16211d;--line:#1e2c27;--ink:#f1f7f3;--dim:#c7d6ce;--muted:#8fa398;--brand:#3ddc8a;--brand2:#22b86c;--on:#04150d;--warn:#f0b429;--r:18px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans Ethiopic",system-ui,-apple-system,"Segoe UI",sans-serif;font-size:15px;line-height:1.45}
+main{max-width:520px;margin:0 auto;padding:14px 14px calc(28px + env(safe-area-inset-bottom))}
+.top{display:flex;align-items:center;gap:10px;margin:2px 2px 14px}
+.logo{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,var(--brand),var(--brand2));display:grid;place-items:center;color:var(--on);font-weight:800;font-size:18px}
+.top b{display:block;font-size:16px}.top span{color:var(--muted);font-size:12.5px}
+.hello{margin-left:auto;color:var(--dim);font-size:13px;text-align:right}
+.video{position:relative;border-radius:var(--r);overflow:hidden;border:1px solid var(--line);background:#000;aspect-ratio:16/9}
+.video video{width:100%;height:100%;object-fit:cover;display:block}
+.badge{position:absolute;left:10px;top:10px;background:rgba(4,21,13,.78);color:var(--brand);font-size:12px;font-weight:600;padding:4px 9px;border-radius:99px;border:1px solid rgba(61,220,138,.35)}
+h1{font-size:21px;line-height:1.3;margin:16px 2px 4px}
+.sub{color:var(--dim);margin:0 2px 14px}
+.en{color:var(--muted);font-size:12.5px;display:block}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 18px}
+.chip{background:var(--card);border:1px solid var(--line);border-radius:99px;padding:5px 11px;font-size:12.5px;color:var(--dim)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;margin-bottom:12px}
+.mine{border-color:rgba(61,220,138,.45);background:linear-gradient(180deg,rgba(61,220,138,.10),var(--card))}
+.row{display:flex;align-items:center;gap:10px}
+.k{font-size:13px;color:var(--muted)}.v{font-weight:600}
+.status{margin-left:auto;font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;background:rgba(61,220,138,.14);color:var(--brand)}
+.status.w{background:rgba(240,180,41,.14);color:var(--warn)}
+h2{font-size:16px;margin:22px 2px 10px}
+.plan{position:relative;display:flex;align-items:center;gap:12px;cursor:pointer}
+.plan.best{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand) inset}
+.tag{position:absolute;top:-9px;left:14px;background:var(--brand);color:var(--on);font-size:11px;font-weight:800;padding:2px 9px;border-radius:99px}
+.pname{font-weight:800;font-size:16px}.pmeta{color:var(--muted);font-size:12.5px}
+.price{margin-left:auto;text-align:right}.price b{font-size:18px}.price small{display:block;color:var(--muted);font-size:11.5px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:0;border-radius:14px;padding:13px 14px;font:inherit;font-weight:800;font-size:15px;cursor:pointer;margin-top:10px}
+.btn.p{background:var(--brand);color:var(--on)}.btn.s{background:var(--card2);color:var(--ink);border:1px solid var(--line)}
+.btn:active{transform:scale(.985)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid .btn{margin:0;font-size:13.5px;padding:12px 8px;flex-direction:column;gap:2px}
+.grid .btn small{font-weight:400;color:var(--muted);font-size:11.5px}
+.gift{display:flex;align-items:center;gap:12px;background:linear-gradient(135deg,#1b2a14,#10221a);border:1px solid #2f4a22;cursor:pointer}
+.gift .ico{font-size:30px}.gift b{display:block}
+.stars{color:var(--warn);letter-spacing:1px}
+.rev{font-size:14px;color:var(--dim)}.rev .who{color:var(--muted);font-size:12.5px;margin-top:6px}
+.feat{display:grid;gap:9px}.feat div{display:flex;gap:10px;align-items:flex-start}.feat i{font-style:normal;font-size:18px;width:24px;text-align:center}
+.foot{text-align:center;color:var(--muted);font-size:12px;margin-top:20px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#22312b;color:var(--ink);padding:10px 16px;border-radius:12px;font-size:13.5px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%}
+.toast.on{opacity:1}
+.sk{opacity:.5}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div class="logo">አ</div>
+    <div><b>አማርኛ ካፕሽን ፕሮ</b><span>Amharic Captions Pro</span></div>
+    <div class="hello" id="hello"></div>
+  </div>
+
+  <div class="video">
+    <video src="https://amhariccaption.com/demo/studio-demo.mp4" poster="https://amhariccaption.com/demo/studio-demo.jpg" autoplay muted loop playsinline></video>
+    <div class="badge">▶ እውነተኛ ውጤት · real result</div>
+  </div>
+
+  <h1>የአማርኛ ንግግርን በራሱ ወደ ካፕሽን</h1>
+  <p class="sub">ቪዲዮዎን ይምረጡ፣ አንድ ቁልፍ ይጫኑ — ካፕሽኖቹ በጊዜያቸው ይቀመጣሉ።<span class="en">Spoken Amharic turned into timed captions — one click.</span></p>
+  <div class="chips"><span class="chip">Premiere</span><span class="chip">After Effects</span><span class="chip">CapCut</span><span class="chip">DaVinci</span><span class="chip">🔒 ያለ ኢንተርኔት · offline</span></div>
+
+  <div id="mine" class="hide"></div>
+
+  <h2>💳 ፕላን ይምረጡ <span class="en">Choose a plan — every plan is the full program</span></h2>
+  <div id="plans"><div class="card sk">…</div><div class="card sk">…</div><div class="card sk">…</div></div>
+
+  <div class="card gift" id="giftBox">
+    <div class="ico">🎁</div>
+    <div><b>በስጦታ ይስጡ</b><span class="en">Give it as a gift — the days start when they activate it</span></div>
+  </div>
+
+  <div id="revWrap" class="hide">
+    <h2>⭐ ደንበኞቻችን <span class="en" id="revSum"></span></h2>
+    <div id="revs"></div>
+  </div>
+
+  <h2>✨ ምን ያደርጋል? <span class="en">What it does</span></h2>
+  <div class="card feat">
+    <div><i>🎙</i><span>አማርኛ ንግግርን ይሰማል፣ ካፕሽን ይጽፋል<span class="en">Listens to Amharic, writes the captions</span></span></div>
+    <div><i>⏱</i><span>እያንዳንዱ ቃል በጊዜው<span class="en">Every word on time</span></span></div>
+    <div><i>🎨</i><span>ዝግጁ የሆኑ የፕሮ ስታይሎች<span class="en">Ready pro caption styles</span></span></div>
+    <div><i>🔒</i><span>በኮምፒውተርዎ ላይ ይሠራል — ቪዲዮዎ የትም አይላክም<span class="en">Runs on your computer — your video never leaves it</span></span></div>
+    <div><i>🆓</i><span id="freeLine">በነጻ ይሞክሩ<span class="en">Try it free</span></span></div>
+  </div>
+
+  <div class="grid">
+    <button class="btn s" id="bDl">📥 ያውርዱ<small>Download</small></button>
+    <button class="btn s" id="bInstall">📲 አጫጫን<small>Install guide</small></button>
+    <button class="btn s" id="bKey">🔑 ቁልፌ<small>My key</small></button>
+    <button class="btn s" id="bHelp">💬 ሰው ያናግሩ<small>Ask a person</small></button>
+  </div>
+
+  <div class="foot">amhariccaption.com</div>
+</main>
+<div class="toast" id="toast"></div>
+<script>
+(function () {
+  var tg = window.Telegram && window.Telegram.WebApp;
+  var initData = (tg && tg.initData) || '';
+  var info = { bot: 'https://t.me/AmharicCaptionsBot', site: 'https://amhariccaption.com', support: 'https://t.me/AmharicCaptionPro' };
+  if (tg) { try { tg.ready(); tg.expand(); tg.setHeaderColor('#080d0c'); tg.setBackgroundColor('#080d0c'); } catch (e) {} }
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function money(n) { return Number(n).toLocaleString('en-US'); }
+  function toast(t) { var x = $('toast'); x.textContent = t; x.classList.add('on'); setTimeout(function () { x.classList.remove('on'); }, 2600); }
+  function buzz(k) { try { tg && tg.HapticFeedback && tg.HapticFeedback.impactOccurred(k || 'light'); } catch (e) {} }
+  function openTg(u) { if (tg && tg.openTelegramLink) tg.openTelegramLink(u); else location.href = u; }
+  function openWeb(u) { if (tg && tg.openLink) tg.openLink(u); else location.href = u; }
+  var startOf = { buy: '', gift: 'gift', dl: 'dl', mykey: '' };
+  function act(a, plan) {
+    buzz('medium');
+    if (!initData) { openTg(info.bot + (startOf[a] ? '?start=' + startOf[a] : '')); return; }
+    toast('⏳ …');
+    fetch('/api/app/act', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData: initData, act: a, plan: plan || '' }) })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        if (j && j.ok) { try { tg.HapticFeedback.notificationOccurred('success'); } catch (e) {} tg.close(); }
+        else toast('⚠️ እንደገና ይሞክሩ · Please try again');
+      })
+      .catch(function () { toast('⚠️ ኢንተርኔት ይፈትሹ · Check your connection'); });
+  }
+  var giftPlan = 'y1';
+  $('giftBox').onclick = function () { act('gift', giftPlan); };
+  $('bDl').onclick = function () { act('dl'); };
+  $('bKey').onclick = function () { act('mykey'); };
+  $('bInstall').onclick = function () { buzz(); openWeb(info.site + '/install'); };
+  $('bHelp').onclick = function () { buzz(); openTg(info.support); };
+
+  function renderPlans(plans) {
+    var box = $('plans'); box.textContent = '';
+    plans.forEach(function (p) {
+      var c = el('div', 'card plan' + (p.best ? ' best' : ''));
+      if (p.best) c.appendChild(el('div', 'tag', '⭐ ምርጥ ዋጋ · BEST VALUE'));
+      var l = el('div');
+      l.appendChild(el('div', 'pname', p.am + ' · ' + p.en));
+      l.appendChild(el('div', 'pmeta', p.days + ' ቀን · ' + p.days + ' days' + (p.best ? ' · ETB ' + money(Math.round(p.etb / 12)) + ' / ወር' : '')));
+      var r = el('div', 'price'); r.appendChild(el('b', null, 'ETB ' + money(p.etb)));
+      r.appendChild(el('small', null, 'ይግዙ · Buy ›'));
+      c.appendChild(l); c.appendChild(r);
+      c.onclick = function () { act('buy', p.k); };
+      box.appendChild(c);
+    });
+  }
+  function renderMine(me) {
+    var box = $('mine'); box.textContent = '';
+    if (!me) return;
+    if (me.name) $('hello').textContent = 'ሰላም, ' + me.name + ' 👋';
+    var lic = (me.licenses || []).filter(function (x) { return x.active; })[0] || (me.licenses || [])[0];
+    var c = el('div', 'card mine');
+    if (lic) {
+      var r = el('div', 'row');
+      var l = el('div'); l.appendChild(el('div', 'k', '🔑 የእርስዎ ፈቃድ · Your license'));
+      l.appendChild(el('div', 'v', lic.forever ? 'ለዘለቄታው · Forever' : (lic.active ? 'እስከ ' + lic.until + ' · ' + lic.daysLeft + ' ቀን ቀርቷል' : 'አብቅቷል · ended ' + lic.until)));
+      r.appendChild(l);
+      var soon = !lic.forever && lic.daysLeft != null && lic.daysLeft <= 7;
+      r.appendChild(el('span', 'status' + (lic.active && !soon ? '' : ' w'), lic.active ? (soon ? 'በቅርቡ ያበቃል' : '✓ ነቅቷል') : 'ያድሱ'));
+      c.appendChild(r);
+      if (!lic.forever && (soon || !lic.active)) {
+        var b = el('button', 'btn p', '🔁 ያድሱ · Renew'); b.onclick = function () { act('buy', 'y1'); }; c.appendChild(b);
+      }
+    } else if (me.codes) {
+      c.appendChild(el('div', 'k', '🔑 ያልተጠቀሙበት ኮድ · Unused activation code'));
+      c.appendChild(el('div', 'v', 'ኮዱን በፓነሉ ላይ ያስገቡ · type it into the panel'));
+      var b2 = el('button', 'btn p', '🔑 ኮዴን አሳይ · Show my code'); b2.onclick = function () { act('mykey'); }; c.appendChild(b2);
+    } else if (me.trial) {
+      c.appendChild(el('div', 'k', '🆓 የነጻ ሙከራ · Free trial'));
+      c.appendChild(el('div', 'v', me.trial.ended ? 'አብቅቷል · ended' : me.trial.left + ' ደቂቃ ቀርቷል' + (me.trial.until ? ' · እስከ ' + me.trial.until : '')));
+    } else return;
+    box.appendChild(c); box.classList.remove('hide');
+  }
+  function renderReviews(rating, reviews) {
+    if (!rating || !rating.n) return;
+    $('revSum').textContent = rating.avg + ' ★ · ' + rating.n + ' customers';
+    var box = $('revs');
+    (reviews || []).slice(0, 3).forEach(function (r) {
+      var c = el('div', 'card rev');
+      c.appendChild(el('div', 'stars', '★★★★★'.slice(0, r.stars)));
+      c.appendChild(el('div', null, '«' + r.text + '»'));
+      c.appendChild(el('div', 'who', '— ' + r.name));
+      box.appendChild(c);
+    });
+    $('revWrap').classList.remove('hide');
+  }
+  fetch('/api/app/me', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ initData: initData }) })
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      if (!j || !j.ok) throw 0;
+      info.bot = j.bot; info.site = j.site; info.support = j.support;
+      renderPlans(j.plans);
+      if (j.freeMinutes) $('freeLine').firstChild.textContent = j.freeMinutes + ' ደቂቃ በነጻ ይሞክሩ';
+      renderMine(j.me);
+      renderReviews(j.rating, j.reviews);
+    })
+    .catch(function () { toast('⚠️ ኢንተርኔት ይፈትሹ · Check your connection'); });
+})();
+</script>
+</body>
+</html>
+`;
+async function appInfo(user) {
+  const s = await getSettings();
+  let rating = null, reviews = [];
+  try { const st = JSON.parse(s.review_stats || 'null'); if (st && st.n) rating = { avg: Math.round((st.sum / st.n) * 10) / 10, n: st.n }; } catch (e) {}
+  try { reviews = JSON.parse(s.review_public || '[]').slice(0, 5); } catch (e) {}
+  const out = {
+    ok: true,
+    plans: [
+      { k: MAIN, am: '1 ዓመት', en: '1 year', etb: PRICE_ETB, days: MAIN_DAYS, best: true },
+      { k: 'm3', am: PLANS.m3.am, en: PLANS.m3.en, etb: PLANS.m3.etb, days: PLANS.m3.days },
+      { k: 'm1', am: PLANS.m1.am, en: PLANS.m1.en, etb: PLANS.m1.etb, days: PLANS.m1.days },
+    ],
+    freeMinutes: trialTerms(s).minutes,
+    rating, reviews,
+    support: SUPPORT_URL, site: SITE_URL, bot: BOT_LINK,
+    me: null,
+  };
+  if (!user) return out;
+  const me = { name: user.first_name, licenses: [], codes: 0, trial: null };
+  try {
+    const { results } = await DB.prepare('SELECT expiry, revoked FROM customers WHERE uid = ? ORDER BY machine_id LIMIT 10').bind(user.id).all();
+    const today = ymd(todayEatDate());
+    for (const c of results || []) {
+      const exp = String(c.expiry || '00000000');
+      const forever = exp === '00000000';
+      const daysLeft = forever ? null : Math.round((parseYmd(exp) - parseYmd(today)) / 86400000);
+      me.licenses.push({ forever, until: forever ? null : lastDay(exp), daysLeft, active: !c.revoked && (forever || daysLeft > 0) });
+    }
+  } catch (e) {}
+  try {
+    const r = await DB.prepare('SELECT COUNT(*) AS n FROM activation_codes WHERE uid = ? AND redeemed_mid IS NULL AND revoked = 0').bind(user.id).first();
+    me.codes = (r && r.n) || 0;
+  } catch (e) {}
+  try {
+    const g = await DB.prepare("SELECT seconds_total, seconds_used, expires_at, status FROM trial_grants WHERE uid = ?").bind(user.id).first();
+    if (g && g.status === 'active') {
+      me.trial = { left: Math.max(0, Math.floor((g.seconds_total - g.seconds_used) / 60)), until: g.expires_at ? eatDay(g.expires_at) : null, ended: trialExpired(g) };
+    }
+  } catch (e) {}
+  out.me = me;
+  return out;
+}
+// The pay screen for `plan`, sent to the chat (the same one plan:<k> shows).
+async function sendPayScreen(uid, plan, gift = false) {
+  const known = await getFsm(uid);
+  const mid = gift ? null : known && known.mid;
+  const nonce = gift ? null : known && known.nonce;
+  await setFsm(uid, { step: 'photo', mid, nonce, hint: 1 });
+  await setPlan(uid, plan);
+  const offer = await referralOffer(uid, mid);
+  const shown = planOffer(offer, plan);
+  const price = await planPrice(plan, offer, mid);
+  if (offer && price === shown.price) await quoteOffer(uid, offer);
+  await sendText(uid, payText(shown, plan, price, gift), payKeyboard(!!nonce, plan));
+}
+async function appAct(user, act, plan) {
+  const uid = user.id;
+  const pl = plan === 'm1' || plan === 'm3' ? plan : MAIN;
+  await addFunnel(uid, 'app_' + act);
+  if (act === 'buy') { await kvDel('gift:on:' + uid); await sendPayScreen(uid, pl, false); return true; }
+  if (act === 'gift') {
+    await kvPut('gift:on:' + uid, JSON.stringify({ from: giftName(user) }), 3 * 86400);
+    await sendPayScreen(uid, pl, true);
+    return true;
+  }
+  if (act === 'dl') { await showTgDownload(uid, null); return true; }
+  if (act === 'mykey') { await showMyKey({ chat: { id: Number(uid), type: 'private' }, from: { id: Number(uid) } }, uid, null); return true; }
+  return false;
 }
 
 function activationCodeMessage(code, receipt = null) {
@@ -7871,6 +8190,13 @@ export default {
     const url = new URL(request.url);
 
     // GET /setwebhook?url=... helper (also acts as health check)
+    if (request.method === 'GET' && (url.pathname === '/app' || url.pathname === '/app/')) {
+      return new Response(APP_HTML, { headers: {
+        'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300',
+        'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://amhariccaption.com data:; media-src https://amhariccaption.com; connect-src 'self'; frame-ancestors https://web.telegram.org https://*.telegram.org",
+        'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
+      } });
+    }
     if (request.method === 'GET' && url.pathname === '/ok') {
       return new Response('ok', { status: 200 });
     }
@@ -7945,6 +8271,19 @@ export default {
     // Marker-style limiter (one hit per window) is exactly a max of 1.
     const rateLimited = (k, ttl) => rlHit(k, 1, ttl);
     const clientIp = () => request.headers.get('CF-Connecting-IP') || '0.0.0.0';
+    if (request.method === 'POST' && (url.pathname === '/api/app/me' || url.pathname === '/api/app/act')) {
+      let body;
+      try { body = await request.json(); } catch { return json({ ok: false, error: 'bad json' }, 400); }
+      const user = await appUser(body && body.initData);
+      if (url.pathname === '/api/app/me') {
+        if (await rlHit('rl:appme:' + clientIp(), 60, 60)) return json({ ok: false, error: 'throttled' }, 429);
+        return json(await appInfo(user));
+      }
+      if (!user) return json({ ok: false, error: 'auth' }, 401);
+      if (await rlHit('rl:appact:' + user.id, 8, 60)) return json({ ok: false, error: 'throttled' }, 429);
+      const done = await appAct(user, String((body && body.act) || ''), String((body && body.plan) || ''));
+      return json({ ok: done }, done ? 200 : 400);
+    }
     if (request.method === 'OPTIONS') {
       return new Response(null, { status: 204, headers: corsHeaders });
     }
