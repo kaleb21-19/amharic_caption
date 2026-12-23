@@ -607,6 +607,7 @@ const AM_TEXT = {
   'One tap in our Telegram bot, press START, and come back — it continues by itself.': 'በቴሌግራም ቦታችን አንድ ንክኪ፣ START ይጫኑ፣ ይመለሱ — በራሱ ይቀጥላል።',
   '🔄 Update now': '🔄 አሁን አሻሽል',
   '↻ Try again': '↻ እንደገና ሞክር',
+  'Another window of the program is updating — waiting for it…': 'ሌላ የፕሮግራሙ መስኮት እያዘመነ ነው — እስኪጨርስ እየጠበቀ ነው…',
   'Getting the update ready…': 'ማሻሻያውን በማዘጋጀት ላይ…',
   'The update could not finish — nothing was changed. Check the internet and try again.': 'ማሻሻያው መጨረስ አልቻለም — ምንም አልተቀየረም። ኢንተርኔቱን አረጋግጠው እንደገና ይሞክሩ።',
   'Slow internet? Get the program with the Amharic model already inside — in Telegram, fast, and it continues if the connection drops.': 'ኢንተርኔቱ ቀርፋፋ ነው? የአማርኛ ሞዴሉ የተካተተበትን ፕሮግራም በቴሌግራም ያውርዱ — ፈጣን ነው፣ ኢንተርኔት ቢቋረጥም ካቆመበት ይቀጥላል።',

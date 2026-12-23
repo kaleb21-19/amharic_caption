@@ -147,6 +147,49 @@ try:
     assert read(ext, "js/main.js") == "via second address"
     ok("the fast address failing falls back to the next one (GitHub)")
 
+    # 1.95.75: two windows (Studio + Premiere panel) update at the same time
+    def start(u, s, z, v):
+        return subprocess.Popen([sys.executable, os.path.join(ROOT, "amh_update.py"), "apply", "--url", u, "--sha256", s,
+                                 "--size", str(z), "--ext", ext, "--version", v], stdout=subprocess.PIPE, text=True)
+
+    def result(p):
+        out = p.communicate(timeout=120)[0]
+        return out, json.loads([l for l in out.splitlines() if l.startswith("{")][-1])
+    u, s, z = make_package(os.path.join(base, "u7.zip"), {"CSXS/manifest.xml": '<ExtensionManifest ExtensionBundleVersion="1.80.7"/>',
+                                                          "js/main.js": "both windows"}, version="1.80.7", rid=rid)
+    a, b = start(u, s, z, "1.80.7"), start(u, s, z, "1.80.7")
+    (_, ra), (_, rb) = result(a), result(b)
+    assert ra["ok"] and rb["ok"], (ra, rb)
+    assert read(ext, "js/main.js") == "both windows" and "1.80.7" in read(ext, "CSXS/manifest.xml")
+    assert not os.path.exists(ext + ".update") and not os.path.exists(ext + ".update-backup")
+    ok("two updates at once both end well, the files are right")
+
+    # the second one waits while the first holds the lock, then finds it done
+    u, s, z = make_package(os.path.join(base, "u8.zip"), {"CSXS/manifest.xml": '<ExtensionManifest ExtensionBundleVersion="1.80.8"/>',
+                                                          "js/main.js": "first window"}, version="1.80.8", rid=rid)
+    held = open(ext + ".update.lock", "a+b")
+    assert amh_update._try_lock(held)
+    b = start(u, s, z, "1.80.8")
+    line = b.stdout.readline()
+    assert line.startswith("[wait]"), line
+    with open(os.path.join(ext, "CSXS", "manifest.xml"), "w", encoding="utf-8") as f:
+        f.write('<ExtensionManifest ExtensionBundleVersion="1.80.8"/>')   # the first window finished
+    held.close()
+    _, rb = result(b)
+    assert rb == {"ok": True, "changed": 0, "version": "1.80.8"}, rb
+    ok("a second window waits for the first, then finds the update in place")
+
+    # a window that died while updating never blocks the next one
+    dead_holder = subprocess.Popen([sys.executable, "-c", "import sys, time; sys.path.insert(0, sys.argv[1]); import amh_update; "
+                                    "f = open(sys.argv[2], 'a+b'); assert amh_update._try_lock(f); print('held', flush=True); time.sleep(60)",
+                                    ROOT, ext + ".update.lock"], stdout=subprocess.PIPE, text=True)
+    assert dead_holder.stdout.readline().strip() == "held"
+    dead_holder.kill(); dead_holder.wait()
+    u, s, z = make_package(os.path.join(base, "u9.zip"), {"js/main.js": "after a crash"}, version="1.80.9", rid=rid)
+    r = run(u, s, z, ext, "1.80.9")
+    assert r["ok"] is True and read(ext, "js/main.js") == "after a crash", r
+    ok("a lock left by a closed or crashed window is free again")
+
     # not the program folder
     r = run(url, sha, size, os.path.join(base, "nowhere"))
     assert r["ok"] is False and "program folder" in r["error"], r

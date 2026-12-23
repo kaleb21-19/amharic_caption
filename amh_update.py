@@ -19,6 +19,13 @@ Never touched: runtime/python, runtime/bin, runtime/model (not in the
 package), and any file of this install that the package does not have
 (licenses, settings). Prints "[up] <bytes> <total>" while downloading and one
 JSON line at the end: {"ok": true, "changed": N} or {"ok": false, "error": …}.
+
+1.95.75: one update at a time. The Studio and the Premiere / After Effects
+panel share this folder but not their memory, so two windows could update at
+once: both wrote the same download file (it ended 128 KB too long, the
+checksum failed). A second run now waits for the first ("[wait]" lines), then
+finds the version already in place. The lock is the operating system's, so a
+run that crashed never blocks the next one.
 """
 import argparse
 import hashlib
@@ -35,6 +42,7 @@ KEEP_OUT = ("runtime/python/", "runtime/bin/", "runtime/model/")
 CHUNK = 1 << 16
 READ_TIMEOUT = 60
 TRIES = 6
+LOCK_WAIT = 30 * 60          # the longest a second window waits (a slow download)
 
 
 def runtime_id(runtime_dir):
@@ -152,10 +160,56 @@ def safe_members(zf):
     return out
 
 
+def _try_lock(f):
+    """True when this process now holds the lock of open file f (non-blocking).
+    The operating system frees it when the process ends, even after a crash."""
+    try:
+        if sys.platform == "win32":
+            import msvcrt
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return True
+    except OSError:
+        return False
+
+
+def installed_version(ext):
+    import re
+    try:
+        with open(os.path.join(ext, "CSXS", "manifest.xml"), encoding="utf-8") as f:
+            m = re.search(r'ExtensionBundleVersion="([\d.]+)"', f.read())
+        return m.group(1) if m else ""
+    except OSError:
+        return ""
+
+
 def apply(args):
     ext = os.path.realpath(args.ext)
     if not os.path.isfile(os.path.join(ext, "CSXS", "manifest.xml")):
         return {"ok": False, "error": "not the program folder"}
+    lock = open(ext + ".update.lock", "a+b")
+    try:
+        t0 = time.time()
+        said = False
+        while not _try_lock(lock):
+            if time.time() - t0 > LOCK_WAIT:
+                return {"ok": False, "error": "busy"}
+            if not said:
+                sys.stdout.write("[wait] another window is updating\n")
+                sys.stdout.flush()
+                said = True
+            time.sleep(1)
+        if said and installed_version(ext) == args.version:
+            return {"ok": True, "changed": 0, "version": args.version}    # the other window did it
+        return _apply(args, ext)
+    finally:
+        lock.close()                         # (closing frees the lock)
+
+
+def _apply(args, ext):
     work = ext + ".update"
     os.makedirs(work, exist_ok=True)
     pkg = os.path.join(work, "update-%s.zip" % args.version)
