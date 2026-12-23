@@ -690,6 +690,7 @@ const heroKeyboard = (invite = false) => [
   [FAQ_BTN],
   [{ text: '🔑 ቁልፌ · My Key', callback_data: 'menu:mykey' }],
   ...(invite ? [[{ text: '🎁 ጓደኛ ይጋብዙ · Invite friends', callback_data: 'ref:invite' }]] : []),
+  [{ text: '🎁 በስጦታ ይስጡ · Give as a gift', callback_data: 'gift:start' }],
   [{ text: '🎬 ቪዲዮዎን ያጋሩ · Share your video', callback_data: 'share:start' }],
   [{ text: '💬 ድጋፍ · Support', url: SUPPORT_URL }],
 ];
@@ -830,11 +831,13 @@ const planMenuKeyboard = (fromPanel = false, foreverPrice = PRICE_ETB, offer = n
   ...(fromPanel ? [] : [[{ text: '🎁 መጀመሪያ በነጻ ልሞክር · Try free first', url: `${SITE_URL}/install` }]]),
 ];
 
-function payText(offer = null, plan = MAIN, price = null) {
+function payText(offer = null, plan = MAIN, price = null, gift = false) {
   const p = PLANS[plan];
   const full = p ? p.etb : PRICE_ETB;
   const amount = price != null ? price : (offer && offer.discount > 0 ? offer.price : full);
-  const term = p
+  const term = gift
+    ? `🎁 <b>ስጦታ</b> — ${p ? p.days : MAIN_DAYS} ቀን ጓደኛዎ ካነቃው ቀን ጀምሮ · <i>a gift: ${p ? p.days : MAIN_DAYS} days from the day your friend activates it</i>\n`
+    : p
     ? `📅 ${p.days} ቀን — ካረጋገጥን ቀን ጀምሮ · <i>${p.days} days from confirmation</i>\n`
     : plan === 'forever' ? '♾ ለዘለቄታው · <i>forever, one payment</i>\n'
       : '📅 1 ዓመት (365 ቀን) — ካረጋገጥን ቀን ጀምሮ · <i>1 year (365 days) from confirmation</i>\n';
@@ -2439,6 +2442,7 @@ async function handleMessage(msg, env) {
   if (startArg || ['/start', '/start@amhariccaptionsbot', '/menu', 'menu'].includes(lower)) {
     // The panel's free-minutes button (1.10.7): t_<nonce>.
     if (privateChat && startArg && startArg[1] === 'dl') { await showTgDownload(chatId, null); return; }
+    if (privateChat && startArg && startArg[1] === 'gift') { await startGift(uid, chatId, null, msg.from); return; }
     const trialLink = privateChat && startArg && /^t_([a-z0-9]{16})$/.exec(startArg[1]);
     if (trialLink) {
       await startTrialGrant(uid, chatId, trialLink[1], user.username ? '@' + user.username : (first || String(uid)));
@@ -2735,6 +2739,7 @@ async function handleMessage(msg, env) {
     if (isVideoMsg(msg)) { await submitShareVideo(msg, uid, chatId); return; }
   }
   if (privateChat && (lower === '/share' || lower === '/share@amhariccaptionsbot')) { await askShareVideo(uid, chatId); return; }
+  if (privateChat && (lower === '/gift' || lower === '/gift@amhariccaptionsbot')) { await startGift(uid, chatId, null, msg.from); return; }
 
   if (msg.document && isAdmin(user.id) && TG_DL_RE.test(String(msg.document.file_name || ''))) {
     await saveTgDlFile(chatId, uid, msg.document);
@@ -4566,6 +4571,10 @@ async function placeOrder(uid, chatId, uname, privateChat, s) {
   try { await DB.prepare('UPDATE orders SET plan=? WHERE id=?').bind(plan, orderId).run(); }
   catch (e) { log('error', 'order_plan_failed', { orderId, err: String((e && e.message) || e) }); }
   await setPlan(uid, MAIN);
+  // 🎁 a gift (no Machine ID): marked for good, so approval sends a gift card
+  const gift = mid ? null : await giftFlag(uid);
+  if (gift) await kvPut('gift:ord:' + orderId, JSON.stringify(gift));
+  await kvDel('gift:on:' + uid);
 
   await setFsm(uid, null);
   await kvDel('pending:count');
@@ -4575,7 +4584,10 @@ async function placeOrder(uid, chatId, uname, privateChat, s) {
   // What happens next, in the customer's words — no Machine ID, no key talk
   // for someone who has not installed yet.
   const pos = await pendingCount();
-  const next = mid && s.nonce
+  const next = gift
+    ? '🎁 ሲረጋገጥ <b>የስጦታ ካርዱ</b> ከኮዱ ጋር እዚሁ ይደርሳል — ለጓደኛዎ Forward ያድርጉት።\n' +
+      '<i>Once confirmed, the gift card with the code arrives here — forward it to your friend.</i>'
+    : mid && s.nonce
     ? '🖥 ሲረጋገጥ <b>ፓነሉ በራሱ ይነቃል</b> — ምንም መለጠፍ አያስፈልግም።\n' +
       '<i>Once confirmed, the panel on your computer activates by itself — nothing to paste.</i>'
     : mid
@@ -4593,7 +4605,7 @@ async function placeOrder(uid, chatId, uname, privateChat, s) {
     '⏱ ብዙ ጊዜ በጥቂት ሰዓታት ውስጥ እናረጋግጣለን (በኢትዮጵያ የስራ ሰዓት)።\n<i>We usually confirm within a few hours (Ethiopian working hours).</i>\n' +
     '🔄 የተሳሳተ ስክሪንሾት ከሆነ ትክክለኛውን ብቻ ይላኩ።\n<i>Wrong screenshot? Just send the right one.</i>';
   const r = await sendText(chatId, statusText,
-    mid ? null : [[{ text: '📲 አጫጫን · Install guide', url: `${SITE_URL}/install` }]]);
+    mid || gift ? null : [[{ text: '📲 አጫጫን · Install guide', url: `${SITE_URL}/install` }]]);
   const statusMsgId = r && r.ok ? r.result.message_id : null;
   if (statusMsgId) await DB.prepare('UPDATE orders SET status_msg_id=? WHERE id=?').bind(statusMsgId, orderId).run();
 
@@ -4603,7 +4615,9 @@ async function placeOrder(uid, chatId, uname, privateChat, s) {
       '🧾 <b>New order — payment proof</b>\n\n' +
       (mid
         ? `Machine ID: <code>${esc(mid)}</code>${s.nonce ? ' · 🖥 from the panel (activates itself)' : ''}\n`
-        : '📱 <b>Paid from the phone</b> — no Machine ID; approving sends an activation code.\n') +
+        : gift
+          ? `🎁 <b>GIFT</b>${gift.from ? ` from ${esc(gift.from)}` : ''} — approving sends a gift card with an activation code to forward.\n`
+          : '📱 <b>Paid from the phone</b> — no Machine ID; approving sends an activation code.\n') +
       `User: @${esc(uname)} (id ${esc(uid)})\nSource: ${privateChat ? 'DM' : 'Group'}\n` +
       `📦 Plan: <b>${esc(planLabel(plan))}</b>${upgrade && amountEtb < PRICE_ETB ? ' (upgrade — the months just paid are deducted)' : ''}\n` +
       (offer ? `👥 <b>Referred${offer.partner ? ` via partner ${esc(offer.partner)}` : ''}</b> — expect <b>ETB ${money(amountEtb)}</b> (discount ${money(offer.discount)})\n` : '') +
@@ -4634,6 +4648,76 @@ function receiptBlock(r) {
     `ፕላን / Plan: <b>${planLabel(r.plan)}</b>\n` +
     `የተከፈለ / Paid: <b>ETB ${money(r.amount || PRICE_ETB)}</b> → ${esc(ACCT_NAME)}\n` +
     `የሚሰራው እስከ / Valid until: <b>${until}</b>\n\n`
+  );
+}
+
+// ── 🎁 gift a license (2026-12-23, owner: for Genna, Timket, birthdays) ─────
+// A gift is a phone order (no Machine ID) marked in KV: the buyer pays as
+// usual; approval sends them a gift card with the activation code to forward.
+// The plan's days start when the friend ACTIVATES it (not at approval), and
+// the friend's license is never tied to the giver's Telegram account.
+// KV: gift:on:<uid> = {from} while choosing/paying (3 days);
+//     gift:ord:<orderId> = {from} for good.
+async function giftFlag(uid) {
+  try { const v = await kvGet('gift:on:' + uid); return v ? JSON.parse(v) : null; } catch (e) { return null; }
+}
+async function giftOf(orderId) {
+  try { const v = await kvGet('gift:ord:' + orderId); return v ? JSON.parse(v) : null; } catch (e) { return null; }
+}
+const giftName = (from) => String((from && (from.first_name || from.username)) || '').replace(/\s+/g, ' ').trim().slice(0, 32);
+async function startGift(uid, chatId, messageId, from) {
+  await setFsm(uid, { step: 'photo', mid: null, nonce: null, hint: 1 });
+  await setPlan(uid, MAIN);
+  await kvPut('gift:on:' + uid, JSON.stringify({ from: giftName(from) }), 3 * 86400);
+  const t =
+    '🎁 <b>ስጦታ ይስጡ · Give it as a gift</b>\n\n' +
+    'አማርኛ ካፕሽን ፕሮን ለጓደኛዎ፣ ለቤተሰብዎ ወይም ለኤዲተርዎ ይስጡ።\n' +
+    '<i>Give Amharic Captions Pro to a friend, family member or your editor.</i>\n\n' +
+    '<b>①</b> ፕላን ይምረጡና ይክፈሉ · <i>choose a plan and pay</i>\n' +
+    '<b>②</b> የሚያምር <b>የስጦታ ካርድ</b> ከኮዱ ጋር እዚሁ ይደርስዎታል · <i>a gift card with the code arrives here</i>\n' +
+    '<b>③</b> ለጓደኛዎ <b>Forward</b> ያድርጉት · <i>forward it to your friend</i>\n\n' +
+    '📅 ቀኖቹ የሚቆጠሩት ጓደኛዎ ካነቃው ቀን ጀምሮ ነው።\n<i>The days count from the day your friend activates it.</i>';
+  const kb = planMenuKeyboard(true, PRICE_ETB, null);
+  const r = messageId ? await editText(chatId, messageId, t, kb) : null;
+  if (!r || !r.ok) await sendText(chatId, t, kb);
+}
+function giftHoliday() {
+  const d = new Date(Date.now() + 3 * 3600 * 1000);
+  const m = d.getUTCMonth() + 1, day = d.getUTCDate();
+  return (m === 12 && day >= 20) || m === 1 ? '🎄 <b>መልካም በዓል! · Happy holidays!</b>\n\n' : '';
+}
+// The message the buyer forwards: it must make sense to someone who has
+// never heard of the app (what it is, the code, three steps, two buttons).
+function giftCardMessage(code, plan, from) {
+  const who = from ? esc(from) : '';
+  return (
+    giftHoliday() +
+    '🎁 <b>ስጦታ ደርሶዎታል! · You received a gift!</b>\n\n' +
+    (who
+      ? `<b>${who}</b> <b>አማርኛ ካፕሽን ፕሮ</b> (${planLabel(plan)}) ሰጥተውዎታል።\n<i>${who} gave you Amharic Captions Pro (${esc(PLANS[plan] ? PLANS[plan].en : '1 year')}).</i>\n\n`
+      : `<b>አማርኛ ካፕሽን ፕሮ</b> (${planLabel(plan)}) ተሰጥቶዎታል።\n<i>You were given Amharic Captions Pro (${esc(PLANS[plan] ? PLANS[plan].en : '1 year')}).</i>\n\n`) +
+    '🎬 የአማርኛ ንግግርን በራሱ ወደ ካፕሽን ይቀይራል — Premiere፣ After Effects፣ CapCut፣ DaVinci።\n' +
+    '<i>It turns spoken Amharic into captions by itself — Premiere, After Effects, CapCut, DaVinci.</i>\n\n' +
+    `🔑 የስጦታ ኮድ / Gift code:\n<code>${esc(code)}</code>\n\n` +
+    '<b>①</b> ፕሮግራሙን ያውርዱና ይጫኑ (ከታች) · <i>download and install the app (below)</i>\n' +
+    '<b>②</b> ፓነሉን ወይም <b>Amharic Captions Studio</b> ን ይክፈቱ፣ ኮዱን <b>«የፈቃድ ቁልፍ»</b> ላይ ይጻፉ · <i>open the panel or Amharic Captions Studio, type the code into “License key”</i>\n' +
+    '<b>③</b> <b>«አግብር»</b> ይጫኑ · <i>press Activate</i>\n\n' +
+    '📅 ቀኖቹ የሚጀምሩት ሲያነቁት ነው · <i>the days start when you activate it</i>\n' +
+    '🖥 አንድ ኮድ = አንድ ኮምፒውተር · <i>one code = one computer</i>'
+  );
+}
+const GIFT_CARD_KB = () => [
+  [{ text: '📥 ፕሮግራሙን ያውርዱ · Get the app', url: `${BOT_LINK}?start=dl` }],
+  [{ text: '📲 አጫጫን · Install guide', url: `${SITE_URL}/install` }],
+];
+function giftReadyMessage(receipt) {
+  return (
+    '✅ <b>ክፍያዎ ተረጋግጧል · Payment confirmed</b>\n\n' +
+    receiptBlock(receipt).replace(/የሚሰራው እስከ \/ Valid until: <b>[^<]*<\/b>\n/, '') +
+    '🎁 <b>ስጦታዎ ዝግጁ ነው! · Your gift is ready!</b>\n' +
+    'ከታች ያለውን ካርድ ተጭነው ይያዙት → <b>Forward</b> → ለጓደኛዎ ይላኩ።\n' +
+    '<i>Press and hold the card below → Forward → send it to your friend.</i>\n\n' +
+    '🔔 ጓደኛዎ ሲያነቃው እዚሁ እንነግርዎታለን።\n<i>We will tell you here when your friend activates it.</i>'
   );
 }
 
@@ -6901,7 +6985,13 @@ async function approve(chatId, messageId, orderId, cbId) {
   await DB.prepare(
     'UPDATE orders SET delivery_attempts=COALESCE(delivery_attempts, 0)+1 WHERE id=?'
   ).bind(orderId).run();
-  const delivery = codeOrder
+  const gift = codeOrder ? await giftOf(o.id) : null;
+  let delivery = null;
+  if (gift) {
+    // two messages: the receipt + how to forward, then the card on its own
+    await sendText(o.uid, giftReadyMessage({ id: o.id, plan: o.plan, amount: o.amount_etb, expiry }));
+    delivery = await sendText(o.uid, giftCardMessage(key, o.plan, gift.from), GIFT_CARD_KB());
+  } else delivery = codeOrder
     ? await sendText(o.uid, activationCodeMessage(key, { id: o.id, plan: o.plan, amount: o.amount_etb, expiry }),
       [[{ text: '📲 አጫጫን · Install guide', url: `${SITE_URL}/install` }]])
     : await sendText(o.uid, keyDeliveryMessage(key, expiry, 'private', !!o.nonce,
@@ -6914,7 +7004,9 @@ async function approve(chatId, messageId, orderId, cbId) {
   ).bind(orderId).run();
 
   const buyerStatusMsg = o.status_msg_id;
-  const what = codeOrder
+  const what = gift
+    ? { am: 'የስጦታ ካርዱ', en: 'the gift card' }
+    : codeOrder
     ? { am: 'የማግበሪያ ኮድዎ', en: 'your activation code' }
     : { am: 'ቁልፍዎ', en: 'your key' };
   if (buyerStatusMsg) {
@@ -6933,7 +7025,7 @@ async function approve(chatId, messageId, orderId, cbId) {
   if (delivered) await nudgeGroupJoin(o.uid);
 
   const left = await pendingCount();
-  const sentWhat = codeOrder ? `activation code <code>${esc(key)}</code>` : 'key';
+  const sentWhat = gift ? `🎁 gift card (code <code>${esc(key)}</code>)` : codeOrder ? `activation code <code>${esc(key)}</code>` : 'key';
   await editText(chatId, messageId, delivered
     ? (`✅ <b>Approved #${orderId}</b> — ${sentWhat} delivered and logged.\n` +
        `${esc(midLabel(o.machine_id))} · @${esc(o.username)} · DM: ✅\n` +
@@ -7146,7 +7238,7 @@ async function handleCallback(cb) {
     const shown = planOffer(offer, plan);
     const price = await planPrice(plan, offer, mid);
     if (offer && price === shown.price) await quoteOffer(fromUid, offer);   // (the year's terms: the months follow from them)
-    const pt = payText(shown, plan, price);
+    const pt = payText(shown, plan, price, !mid && !!(await giftFlag(fromUid)));
     const kb = payKeyboard(!!(known && known.nonce), plan);
     const r = parts[0] === 'plan' ? await editText(chatId, messageId, pt, kb) : null;
     if (!r || !r.ok) await sendText(chatId, pt, kb);
@@ -7174,6 +7266,12 @@ async function handleCallback(cb) {
     }
     return;
   }
+  if (data === 'gift:start') {
+    if (!isPrivateChat(chatId, fromUid)) { await answerCb(cbId, '🔒 በግል ቻት ይቀጥሉ · Continue in a private chat'); return; }
+    await answerCb(cbId, '');
+    await startGift(fromUid, chatId, messageId, fromUser);
+    return;
+  }
   if (data === 'share:start' || data === 'share:no') {
     if (!isPrivateChat(chatId, fromUid)) { await answerCb(cbId, '🔒 በግል ቻት ይቀጥሉ · Continue in a private chat'); return; }
     await answerCb(cbId, '');
@@ -7197,6 +7295,7 @@ async function handleCallback(cb) {
     const kind = data.split(':')[1];
     if (kind === 'home') await showMenu(chatId, messageId);
     else if (kind === 'pay') {
+      await kvDel('gift:on:' + fromUid);   // an ordinary purchase, not a gift
       // Opening Pay starts the purchase: the next screenshot is the order
       // (keeping a Machine ID / panel secret the bot already has).
       const known = isPrivateChat(chatId, fromUid) ? await getFsm(fromUid) : null;
@@ -8333,7 +8432,14 @@ export default {
       }
       const have = await DB.prepare('SELECT revoked FROM customers WHERE machine_id=?').bind(mid).first();
       if (have && !have.revoked) return json({ ok: false, reason: 'already_licensed' });
-      const key = await keyFor(mid, ac.expiry || '00000000');
+      const gift = await giftOf(ac.order_id);
+      let acExpiry = ac.expiry || '00000000';
+      if (gift) {
+        const go = await DB.prepare('SELECT plan FROM orders WHERE id=?').bind(ac.order_id).first();
+        const gp = go && go.plan;
+        acExpiry = gp === 'forever' ? '00000000' : planExpiry(PLANS[gp] ? PLANS[gp].days : MAIN_DAYS, null);
+      }
+      const key = await keyFor(mid, acExpiry);
       // Claim the code first (race-safe: two panels typing it at once).
       const claim = await DB.prepare(
         "UPDATE activation_codes SET redeemed_mid=?, redeemed_at=datetime('now') WHERE code=? AND redeemed_mid IS NULL AND revoked=0"
@@ -8343,7 +8449,8 @@ export default {
       await DB.prepare(`INSERT INTO customers (machine_id, name, expiry, key, status, uid)
         VALUES (?,?,?,?, 'sold', ?) ON CONFLICT(machine_id) DO UPDATE SET
           key=excluded.key, name=excluded.name, expiry=excluded.expiry, status='sold', uid=excluded.uid, revoked=0`)
-        .bind(mid, '@' + ((ord && ord.username) || 'buyer'), ac.expiry || '00000000', key, ac.uid || '').run();
+        .bind(mid, gift ? '🎁 gift from @' + ((ord && ord.username) || 'buyer') : '@' + ((ord && ord.username) || 'buyer'), acExpiry, key, gift ? '' : (ac.uid || '')).run();
+      if (gift) await DB.prepare('UPDATE activation_codes SET expiry=? WHERE code=?').bind(acExpiry, code).run();
       // From now on this is an ordinary sale of this computer: orders, the
       // sales ledger and referral rewards carry the real Machine ID.
       const ph = 'code-' + code.replace('-', '').toLowerCase();
@@ -8351,7 +8458,12 @@ export default {
       await DB.prepare('UPDATE sales SET machine_id=? WHERE machine_id=?').bind(mid, ph).run();
       try { await DB.prepare('UPDATE referral_rewards SET friend_mid=? WHERE friend_mid=?').bind(mid, ph).run(); } catch (e) {}
       log('info', 'activation_code_redeemed', { code, mid, orderId: ac.order_id });
-      if (ac.uid) {
+      if (ac.uid && gift) {
+        await sendText(ac.uid,
+          '🎉 <b>ስጦታዎ ነቅቷል!</b> ጓደኛዎ አሁን የአማርኛ ካፕሽን መሥራት ይችላል። 🙏\n' +
+          `<i>Your gift was activated! Your friend can now make Amharic captions ${acExpiry === '00000000' ? '' : ` — until ${ymdDash(acExpiry)}`}.</i>`,
+          [[{ text: '🎁 ሌላ ስጦታ · Give another', callback_data: 'gift:start' }]]);
+      } else if (ac.uid) {
         await sendText(ac.uid,
           '🎉 <b>አማርኛ ካፕሽን ፕሮ በኮምፒውተርዎ ላይ ነቅቷል!</b>\n<i>Amharic Captions Pro is now activated on your computer.</i>\n\n' +
           'እርስዎ ካልሆኑ ወዲያውኑ ይጻፉልን። <i>If this was not you, message us right away.</i>');
