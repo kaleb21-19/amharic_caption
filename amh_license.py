@@ -354,11 +354,16 @@ def canonical_key(value):
     return "".join(c for c in s if c not in " \t-").lower()
 
 
+# The platform in the User-Agent: while a release has its Windows files only
+# (Windows first), the bot tells a Mac the newest version it can install.
+_USER_AGENT = "AmharicCaptions-SRT (%s)" % ("Macintosh" if sys.platform == "darwin" else "Windows" if os.name == "nt" else sys.platform)
+
+
 def _api(method, path, body=None, timeout=API_TIMEOUT):
     data = None if body is None else json.dumps(body).encode()
     req = urllib.request.Request(API_URL + path, data=data, method=method,
                                  headers={"Content-Type": "application/json",
-                                          "User-Agent": "AmharicCaptions-SRT"})
+                                          "User-Agent": _USER_AGENT})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as res:
             return json.loads(res.read().decode("utf-8"))

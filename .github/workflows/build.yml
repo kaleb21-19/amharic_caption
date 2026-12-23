@@ -17,9 +17,9 @@ on:
       - 'website/**'
   workflow_dispatch:
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+# 1.95.86: no run-wide queue. It used to be one run at a time per branch, so a
+# run waiting all day for a Mac machine held the next version back too (it
+# happened on 2026-12-23). Only publish-ready queues now (see there).
 
 # The shipped model is the approved CT2 int8 conversion of
 # snapwre/hohe-asr-amharic @ 7ee83bdcf748694409f412e06f6c6747b44b3212, hosted as
@@ -668,6 +668,12 @@ jobs:
   publish-ready:
     needs: [build-win, check-version, test, website, accuracy-gate]
     runs-on: ubuntu-latest
+    # one publish at a time; runs build side by side
+    concurrency:
+      group: publish-${{ github.ref }}
+      cancel-in-progress: false
+    outputs:
+      skip: ${{ steps.state.outputs.skip }}
     if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.ref_protected == true && needs.build-win.result == 'success' && needs.check-version.result == 'success' && needs.test.result == 'success' && needs.website.result == 'success' && needs.accuracy-gate.result == 'success' }}
     permissions:
       contents: write
@@ -687,7 +693,14 @@ jobs:
           VER="$(grep -o 'ExtensionBundleVersion="[^"]*"' panel/CSXS/manifest.xml | head -1 | sed 's/[^"]*"//;s/"//')"
           TAG="v${VER}"
           DRAFT="$(gh release view "$TAG" --repo "${{ github.repository }}" --json isDraft --jq '.isDraft' 2>/dev/null || true)"
-          if [ "$DRAFT" = "false" ]; then
+          LATEST="$(gh release view --repo "${{ github.repository }}" --json tagName --jq .tagName 2>/dev/null || true)"
+          if [ "$DRAFT" != "false" ] && [ -n "$LATEST" ] && [ "$LATEST" != "$TAG" ] \
+             && [ "$(printf '%s\n%s\n' "${LATEST#v}" "$VER" | sort -V | tail -1)" != "$VER" ]; then
+            # an older run finishing after a newer version went out: nothing to publish
+            echo "::notice title=Not published::$LATEST is already out; this older build ($TAG) is not published"
+            echo "done=1" >> "$GITHUB_OUTPUT"
+            echo "skip=1" >> "$GITHUB_OUTPUT"
+          elif [ "$DRAFT" = "false" ]; then
             # a re-run after the release went public (e.g. to add the Mac files):
             # the Windows files are already out; only the commit is checked
             TAG_SHA="$(gh api "repos/${{ github.repository }}/commits/$TAG" --jq .sha)"
@@ -791,7 +804,7 @@ jobs:
   publish-mac:
     needs: [publish-ready, build-ar, build-x64, mac-smoke]
     runs-on: ubuntu-latest
-    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.ref_protected == true && needs.publish-ready.result == 'success' && needs.build-ar.result == 'success' && needs.build-x64.result == 'success' && needs.mac-smoke.result == 'success' }}
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.ref_protected == true && needs.publish-ready.result == 'success' && needs.publish-ready.outputs.skip != '1' && needs.build-ar.result == 'success' && needs.build-x64.result == 'success' && needs.mac-smoke.result == 'success' }}
     permissions:
       contents: write
     env:
