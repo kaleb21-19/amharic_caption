@@ -1745,6 +1745,16 @@
   html:not(.amh-studio) #review .review-head #revMore { min-height: 28px; min-width: 28px; padding: 0; border-color: transparent; background: transparent; color: var(--color-text-secondary); }
   html:not(.amh-studio) #review .review-head #revMore:hover, html:not(.amh-studio) #review .review-head .rev-more.open #revMore { background: var(--color-bg-hover); color: var(--color-text-primary); }
   html:not(.amh-studio) #review .review-head .rev-more .row-menu { top: calc(100% + var(--space-2)); }
+  /* 1.95.92 (seen live: Memory 24 and Client were outlined pills next to the quiet ⋯) */
+  html:not(.amh-studio) #review .review-head .review-actions { gap: var(--space-1); margin-left: 0; }
+  /* (seen live with the styles open: Customize fell onto a line of its own - the title gives way instead) */
+  html:not(.amh-studio) #review .style-head { column-gap: var(--space-2); }
+  html:not(.amh-studio) #review .style-head.st-stack #styleCustomToggle { order: 2; margin-left: auto; }
+  html:not(.amh-studio) #review .style-head.st-stack .style-more { order: 3; flex: 0 0 auto; margin-left: calc(-1 * var(--space-3)); margin-right: 100%; }
+  html:not(.amh-studio) #review .style-head.st-stack .style-title { flex: 0 1 auto; }
+  html:not(.amh-studio) #review .review-head .review-actions .btn { min-height: 28px; padding: 0 var(--space-3); border-color: transparent; border-radius: var(--radius-md);
+    background: transparent; color: var(--color-text-secondary); }
+  html:not(.amh-studio) #review .review-head .review-actions .btn:hover { background: var(--color-bg-hover); color: var(--color-text-primary); }
   /* the tools: quiet text buttons on one line, a hairline under them */
   html:not(.amh-studio) #reviewSteps { gap: var(--space-2); margin: 0 0 var(--space-2); padding-bottom: var(--space-4); border-bottom: 1px solid var(--color-border-subtle); }
   html:not(.amh-studio) #reviewSteps .rstep { min-height: 28px; padding: 0 var(--space-4); border-color: transparent; border-radius: var(--radius-md); background: transparent; color: var(--color-text-secondary); }
@@ -2186,7 +2196,7 @@
   </div>
   <div class="sel-cap-bar" id="selCapBar" style="display:none;"></div>
   <div class="panel-footer">
-    <span>v<span id="panelVersion">1.95.91</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
+    <span>v<span id="panelVersion">1.95.92</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
     <span class="foot-links">
       <a href="#" id="recentLink" title="Reopen captions you placed" data-i18n="recent.link" data-i18n-title="recent.linkTitle">🕘 Recent</a>
       <a href="#" id="feedbackLink" title="Send us an idea, a problem or a question" data-i18n="fb.link" data-i18n-title="fb.linkTitle">💡 Ideas</a>
