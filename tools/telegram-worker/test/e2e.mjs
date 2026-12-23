@@ -178,6 +178,7 @@ function tgRefusal(method, body) {
   for (const r of (kb && kb.inline_keyboard) || []) {
     for (const b of r) {
       if (!b.text) return 'Bad Request: text buttons are unallowed in the inline keyboard';
+      if (b.web_app && Number(body.chat_id) < 0) return 'Bad Request: BUTTON_TYPE_INVALID';
       if (b.callback_data != null && Buffer.byteLength(String(b.callback_data)) > 64) return 'Bad Request: BUTTON_DATA_INVALID';
     }
   }
@@ -4956,7 +4957,21 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
   const o = row(env, 'SELECT * FROM orders WHERE uid=? ORDER BY id DESC LIMIT 1', U);
   assert.ok(o && /^code-/.test(o.machine_id), 'a gift from the app is a gift order (no Machine ID)');
   assert.equal((await call('/api/app/act', { initData: sign({ id: Number(U), first_name: 'Selam' }), act: 'nonsense' })).status, 400, 'unknown action refused');
-  ok('mini app: page (CSP) in the private menu only; Telegram-signed login (forged / old refused); own license only; Buy / Gift / Download / My key hand back to the chat');
+  // opened from a link without ever pressing START: the bot cannot write first → the app opens the chat instead
+  const NEWU = '890000402';
+  FAIL_NEXT = 1;   // Telegram refuses: the user never started the bot
+  const nc = await call('/api/app/act', { initData: sign({ id: Number(NEWU), first_name: 'Dawit' }), act: 'buy', plan: 'm1' });
+  assert.ok(!nc.ok && nc.error === 'nochat', 'the app is told to open the chat');
+  assert.ok(/'\?start=app_' \+ a/.test(html), 'the page opens the bot with /start app_<act>_<plan>');
+  OUTBOUND.length = 0;
+  await post(env, msg(Number(NEWU), { id: Number(NEWU), first_name: 'Dawit' }, { text: '/start app_buy_m1' }));
+  const last = OUTBOUND.filter((x) => x.method === 'sendMessage' && String(x.body.chat_id) === NEWU).at(-1);
+  assert.ok(last && /1 month/.test(last.body.text) && /Send the payment screenshot here/.test(last.body.text), '/start app_buy_m1 lands on the same pay screen');
+  await post(env, msg(Number(NEWU), { id: Number(NEWU), first_name: 'Dawit' }, { text: '/start app_gift_y1' }));
+  assert.ok(/your friend activates it/.test(OUTBOUND.filter((x) => x.method === 'sendMessage' && String(x.body.chat_id) === NEWU).at(-1).body.text), '/start app_gift_y1 → the gift pay screen');
+  // group posts carry the one link that opens the app anywhere
+  assert.ok(/const GROUP_POST_KB = \(\) => \[\s+\[\{ text: '📱[^\n]*\?startapp'/.test(WORKER_SRC), 'group posts: Open the app (?startapp) first');
+  ok('mini app: page (CSP) in the private menu only; Telegram-signed login (forged / old refused); own license only; Buy / Gift / Download / My key hand back to the chat; never started the bot → the chat opens with /start app_<act>; group posts open the app (?startapp)');
 }
 
 // Across EVERY scenario: nothing may be silently refused by Telegram (a refused
