@@ -3322,7 +3322,9 @@ async function askGroupPost(uid, chatId) {
 // privately. Nothing is ever posted without both the buyer's yes and the
 // owner's tap.
 const REVIEW_AFTER_DAYS = 7;
-const REVIEW_PER_RUN = 10;
+// 5 a run (4 runs a day): the 6-hourly tick shares the free plan's ~50
+// outside calls with renewals, trial reminders and partner reports.
+const REVIEW_PER_RUN = 5;
 function reviewLine(s) {
   let st = { n: 0, sum: 0 };
   try { st = JSON.parse((s && s.review_stats) || '{"n":0,"sum":0}'); } catch (e) { /* none */ }
@@ -3356,6 +3358,9 @@ async function remindReviews() {
   } catch (e) { log('warn', 'review_reminders_failed', { err: String((e && e.message) || e) }); }
 }
 async function reviewStars(uid, chatId, messageId, stars, from) {
+  // Only a buyer the bot asked can review (a hand-made rv:s:5 press from
+  // anyone else would otherwise reach the owner as a "customer" review).
+  if (!(await kvGet('review:asked:' + uid))) return;
   if (await kvGet('review:done:' + uid)) {
     await editText(chatId, messageId, '🙏 አስተያየትዎ ደርሶናል — እናመሰግናለን!\n<i>We already have your review — thank you!</i>');
     return;

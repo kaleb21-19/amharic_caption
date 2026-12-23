@@ -4810,6 +4810,11 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
   n = OUTBOUND.length;
   await post(env, msg(NEW, { id: NEW }, { photo: [{ file_id: 'AgACpay2' }] }));
   assert.ok(!to(n, A).some((x) => /A review from/.test(x.body.text || '')), 'a photo is not a review');
+  // a stranger pressing a hand-made star button is ignored (never asked, never a buyer)
+  n = OUTBOUND.length;
+  await cb(env, { id: 978300099 }, 'rv:s:5');
+  await post(env, msg(978300099, { id: 978300099 }, { text: 'best app ever' }));
+  assert.ok(!to(n, A).some((x) => /A review from/.test(x.body.text || '')), 'fake reviews never reach the owner');
   // the owner's Marketing screen shows the average
   n = OUTBOUND.length;
   await cb(env, { id: A }, 'admin:sec:market');
