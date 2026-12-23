@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import Tx from "@/components/Tx";
 import LangToggle from "@/components/LangToggle";
-import { BOT_URL } from "@/lib/site";
+import { APP_URL } from "@/lib/site";
 
 // Pricing and FAQ are sections of the homepage now, not separate pages — the
 // site is deliberately three pages (home, install, legal) so nothing competes
@@ -52,8 +52,8 @@ export default function Header() {
                 </Link>
               );
             })}
-            <a className="btn btn-primary btn-sm" href={BOT_URL} target="_blank" rel="noopener">
-              <Tx am="ቁልፍ ያግኙ" en="Get your key" />
+            <a className="btn btn-primary btn-sm" href={APP_URL} target="_blank" rel="noopener">
+              <Tx am="ይግዙ" en="Buy" />
             </a>
           </nav>
 
@@ -77,8 +77,8 @@ export default function Header() {
               <Tx am={l.am} en={l.en} />
             </Link>
           ))}
-          <a className="btn btn-primary" href={BOT_URL} target="_blank" rel="noopener">
-            <Tx am="ቁልፍ ያግኙ" en="Get your key" />
+          <a className="btn btn-primary" href={APP_URL} target="_blank" rel="noopener">
+            <Tx am="ይግዙ" en="Buy" />
           </a>
         </nav>
       )}

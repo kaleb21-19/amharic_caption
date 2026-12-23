@@ -12,7 +12,7 @@ export default function Footer() {
           </p>
           <p className="footer-tag">
             <Tx
-              am={`ለPremiere Pro፣ After Effects፣ CapCut እና DaVinci Resolve የአማርኛ ካፕሽን። ሙሉ በሙሉ በኮምፒውተርዎ ላይ ይሰራል — upload የለም፣ ክላውድ የለም። ከ500 ብር በወር፣ ወይም ${PRICE_AM} ለ1 ዓመት።`}
+              am={`ለPremiere Pro፣ After Effects፣ CapCut እና DaVinci Resolve የአማርኛ ካፕሽን። ሙሉ በሙሉ በኮምፒውተርዎ ላይ ይሰራል፤ ቪዲዮዎ ወደ የትም አይላክም። ከ500 ብር በወር፣ ወይም ${PRICE_AM} ለ1 ዓመት።`}
               en={`Amharic speech-to-text captions for Premiere Pro, After Effects, CapCut and DaVinci Resolve. Runs entirely on your computer — no uploads, no cloud. From ETB 500 a month, or ${PRICE} a year.`}
             />
           </p>

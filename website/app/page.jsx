@@ -1,61 +1,50 @@
-import { Fragment } from "react";
 import Link from "next/link";
+import "./home.css";
 import Reveal from "@/components/Reveal";
-import BuySafely from "@/components/BuySafely";
-import StudioMock from "@/components/StudioMock";
-import StyleShowcase from "@/components/StyleShowcase";
-import WhatsNew from "@/components/WhatsNew";
-import DemoVideo from "@/components/DemoVideo";
-import Bento from "@/components/Bento";
-import CountUp from "@/components/CountUp";
-import Spotlight from "@/components/Spotlight";
+import LookPlayer from "@/components/LookPlayer";
 import Tx from "@/components/Tx";
-import {
-  BOT_URL, ACCT_NAME, PRICE_NUM, PRICE_M1_NUM, PRICE_M3_NUM,
-} from "@/lib/site";
+import { APP_URL, BOT_URL, BOT_USERNAME, ACCT_NAME, ACCOUNTS, SUPPORT_URL, PRICE_NUM, PRICE_M1_NUM, PRICE_M3_NUM } from "@/lib/site";
 
-// W2 (2026-11): the page redesigned to be read in seconds - short lines, one
-// idea per block, the product shown moving. The long explanations live in
-// the FAQ and the install guide.
+// 2026-12-24 rebuild. One bold thing: the hero is a caption playing in the
+// program's own 8 Pro looks (tap to switch). Everything else is quiet:
+// left-aligned text, few boxes, green only on the main action and the chosen
+// item - the same rules as the panel's design (calm layout, brand green).
 
-const steps = [
-  { title: { am: "አንድ ጊዜ ይጫኑ", en: "Install once" },
-    text: { am: "ጫኚውን ሁለቴ ይጫኑ — አንድ ደቂቃ ገደማ። የቴክኒክ እውቀት አያስፈልግም።", en: "Double-click the installer — about a minute. No technical skills needed." } },
-  { title: { am: "ቪዲዮ ይምረጡ", en: "Pick your video" },
-    text: { am: "ክሊፕ ይምረጡ ወይም ቪዲዮውን ወደ Studio ይጎትቱ። ካፕሽኖቹ ያለ ኢንተርኔት በደቂቃዎች ይጻፋሉ።", en: "Select a clip or drag the video into the Studio. Captions are written in minutes, offline." } },
-  { title: { am: "ያርሙ፣ ስታይል ይምረጡ፣ ይላኩ", en: "Fix, style, send" },
-    text: { am: "ከ60 በላይ ስታይሎች አንዱን ይምረጡ፣ ወደ ኤዲተርዎ ይላኩ — ወይም MP4 ያውጡ።", en: "Pick one of 60+ styles and send it to your editor — or export an MP4." } },
-];
-
-// The four editors, each with what actually happens there.
 const editors = [
   { icon: "Pr", cls: "pr", name: "Premiere Pro",
-    text: { am: "ካፕሽኖቹ በስታይሉ በታይምላይኑ ላይ ይገባሉ — እያንዳንዱ የራሱ፣ የሚታረም ክሊፕ።", en: "Captions land on your timeline in your style — each its own editable clip." } },
+    text: { am: "ካፕሽኖቹ በስታይሉ በታይምላይኑ ላይ ይገባሉ፤ እያንዳንዱ የሚታረም ክሊፕ ነው።", en: "Captions land on your timeline in your look, each an editable clip." } },
   { icon: "Ae", cls: "ae", name: "After Effects",
-    text: { am: "በስታይሉ በኮምፖዚሽንዎ ውስጥ ይገባሉ — ለተጨማሪ አኒሜሽን ዝግጁ።", en: "Styled captions arrive in your composition, ready for more animation." } },
-  { icon: "✂", cls: "cc", name: "CapCut",
-    text: { am: "በአንድ ጠቅታ አዲስ የCapCut ፕሮጀክት — ቪዲዮውና አኒሜሽን ያላቸው፣ የሚታረሙ ካፕሽኖች።", en: "One click makes a CapCut project — the video plus animated, editable captions." } },
-  { icon: "◐", cls: "dv", name: "DaVinci Resolve",
-    text: { am: "እንደሚታረም Text+ በTimelineዎ ላይ። ነፃው DaVinci Resolveም ይሰራል።", en: "Editable Text+ on your timeline. The free DaVinci Resolve works too." } },
+    text: { am: "በስታይሉ በኮምፖዚሽንዎ ውስጥ ይገባሉ፤ ለተጨማሪ አኒሜሽን ዝግጁ።", en: "Styled captions arrive in your composition, ready to animate further." } },
+  { icon: "Cc", cls: "cc", name: "CapCut",
+    text: { am: "በአንድ ጠቅታ አዲስ የCapCut ፕሮጀክት፤ ቪዲዮውና የሚታረሙ ካፕሽኖች።", en: "One click makes a CapCut project: the video plus editable captions." } },
+  { icon: "Dv", cls: "dv", name: "DaVinci Resolve",
+    text: { am: "እንደሚታረም Text+ በTimelineዎ ላይ። ነፃው DaVinciም ይሰራል።", en: "Editable Text+ on your timeline. The free DaVinci works too." } },
 ];
 
-const buySteps = [
-  {
-    t: { am: "ይጫኑና 30 ደቂቃ በነጻ ይሞክሩ", en: "Install and try 30 minutes free" },
-    c: { am: "ከመክፈልዎ በፊት በራስዎ ቪዲዮ እንደሚሰራ ያረጋግጡ።", en: "Make sure it works on your own footage before you pay anything." },
-  },
-  {
-    t: { am: "«ፈቃድ ይግዙ» ይጫኑ", en: "Press “Buy a license”" },
-    c: { am: "በፓነሉ ወይም በStudio። QRውን በስልክዎ ይቃኙ — ቦቱ ከኮምፒውተርዎ ጋር ተገናኝቶ ይከፈታል።", en: "In the panel or the Studio. Scan the QR — the Telegram bot opens already linked to your computer." },
-  },
-  {
-    t: { am: "በባንክ ያስተላልፉ", en: "Transfer by bank" },
-    c: { am: `ለ ${ACCT_NAME} (CBE፣ አቢሲኒያ ወይም ዘመን) ይክፈሉ፣ የደረሰኙን ስክሪንሾት ለቦቱ ይላኩ።`, en: `Pay ${ACCT_NAME} (CBE, Abyssinia or Zemen) and send the receipt screenshot to the bot.` },
-  },
-  {
-    t: { am: "በራሱ ይነቃል", en: "It activates itself" },
-    c: { am: "ክፍያው ሲረጋገጥ ፓነሉ ወይም መተግበሪያው በራሱ ይነቃል — ምንም መለጠፍ አያስፈልግም።", en: "Once the payment is confirmed the panel or app turns itself on — nothing to paste." },
-  },
+const features = [
+  { t: { am: "ቃላትን አንድ በአንድ ያረጋግጡ", en: "Check words one by one" },
+    c: { am: "አጠራጣሪ ቃላት ይደምቃሉ። Enter ትክክል ነው፤ ቢጽፉ ያርማሉ። 69,000 ቃላት ያሉት መዝገበ ቃላት ይጠቁማል።", en: "Doubtful words are marked. Enter keeps one, typing fixes it. A 69,000-word dictionary suggests." } },
+  { t: { am: "በላቲን ፊደል ይጻፉ", en: "Type in Latin letters" },
+    c: { am: "selam ብለው ሲጽፉ ሰላም ይሆናል። የአማርኛ ኪቦርድ አያስፈልግም።", en: "Type selam and get ሰላም. No Amharic keyboard needed." } },
+  { t: { am: "ቃላትዎን ይማራል", en: "It learns your words" },
+    c: { am: "አንድ ጊዜ ያረሙት ስም በሚቀጥለው ቪዲዮ በራሱ ትክክል ይሆናል።", en: "A name you fix once is right in the next video." } },
+  { t: { am: "ቪዲዮውን በጽሑፍ ያርሙ", en: "Edit the video by its text" },
+    c: { am: "ቃላትን መርጠው ✂ ሲጫኑ ያ ክፍል ይቆረጣል፤ ካፕሽኖቹም አብረው ይሄዳሉ።", en: "Select words and press ✂: that part is cut, and the captions follow." } },
+  { t: { am: "ጸጥታን ያጽዱ", en: "Remove silences" },
+    c: { am: "ረጅም ዝምታና «እ…» ድምፆች በአንድ ጠቅታ ይወጣሉ።", en: "Long pauses and “uh…” sounds go in one click." } },
+  { t: { am: "ለTikTok ዝግጁ MP4", en: "A finished MP4" },
+    c: { am: "ካፕሽኑ የተጻፈበት ቪዲዮ ለTikTok፣ Reels ወይም YouTube።", en: "The video with captions burned in, for TikTok, Reels or YouTube." } },
+  { t: { am: "ሁሉም በኮምፒውተርዎ", en: "All on your computer" },
+    c: { am: "ቪዲዮዎ ወደ የትም አይላክም። ያለ ኢንተርኔት ይሰራል።", en: "Your video is never uploaded. It works with no internet." } },
+];
+
+const steps = [
+  { t: { am: "ይጫኑ፣ 30 ደቂቃ በነጻ ይሞክሩ", en: "Install, try 30 minutes free" },
+    c: { am: "ጫኚውን ሁለቴ ይጫኑ፤ አንድ ደቂቃ ገደማ ይወስዳል። ከመክፈልዎ በፊት በራስዎ ቪዲዮ ይሞክሩ።", en: "Double-click the installer, about a minute. Try it on your own video before you pay." } },
+  { t: { am: "ቪዲዮ ይምረጡ", en: "Pick your video" },
+    c: { am: "ክሊፕ ይምረጡ ወይም ቪዲዮውን ወደ Studio ይጎትቱ። ካፕሽኖቹ በደቂቃዎች ይጻፋሉ።", en: "Select a clip or drag the video into the Studio. The captions are written in minutes." } },
+  { t: { am: "ያርሙ፣ መልክ ይምረጡ፣ ይላኩ", en: "Fix, pick a look, send" },
+    c: { am: "ከ8ቱ መልኮች አንዱን ይምረጡ፣ ወደ ኤዲተርዎ ይላኩ ወይም MP4 ያውጡ።", en: "Choose one of the 8 looks, send it to your editor, or export an MP4." } },
 ];
 
 const faqs = [
@@ -114,25 +103,13 @@ export const metadata = {
   alternates: { canonical: "/" },
 };
 
-// the hero headline: each word its own span (a short rise, one after the other)
-function Words({ text, from = 0 }) {
-  // (the space stays OUTSIDE the inline-block word, or it collapses)
-  return text.split(" ").map((w, i) => (
-    <Fragment key={i}><span className="hw" style={{ "--i": from + i }}>{w}</span>{" "}</Fragment>
-  ));
-}
-
 export default function HomePage() {
   const num = (n) => Number(n).toLocaleString("en-US");
-  // The three plans, each as big and clear as the others (owner, 2026-10-25:
-  // "500 and 900 as clear and bold as 2,500").
   const plans = [
     { n: num(PRICE_M1_NUM), am: "1 ወር", en: "1 month", subAm: "30 ቀን", subEn: "30 days" },
     { n: num(PRICE_M3_NUM), am: "3 ወር", en: "3 months", subAm: "90 ቀን", subEn: "90 days" },
-    { n: num(PRICE_NUM), am: "1 ዓመት", en: "1 year", subAm: "365 ቀን — በወር ዝቅተኛው ዋጋ", subEn: "365 days — the lowest price per month", best: true },
+    { n: num(PRICE_NUM), am: "1 ዓመት", en: "1 year", subAm: "365 ቀን፤ በወር ዝቅተኛው ዋጋ", subEn: "365 days, the lowest price per month", best: true },
   ];
-
-  // Search engines get the English FAQ; the Amharic copy is on the page itself.
   const faqLd = {
     "@context": "https://schema.org",
     "@type": "FAQPage",
@@ -144,280 +121,210 @@ export default function HomePage() {
   };
 
   return (
-    <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd) }}
-      />
-      <Spotlight />
+    <div className="home">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd) }} />
 
-      {/* ---------------------------------------------------------- hero */}
-      <section className="hero hero2" id="top">
-        <div className="hero2-bg" aria-hidden="true"><i /><i /><i /></div>
-        <div className="container hero2-in">
-          <p className="hero-moat">
-            <span className="hero-moat-dot" aria-hidden="true" />
-            <Tx am="ለአማርኛ ብቻ የተሰራ — ያለ ኢንተርኔት፣ በኮምፒውተርዎ ላይ" en="Made only for Amharic — offline, on your own computer" />
-          </p>
-
-          <h1 className="hero-title">
-            <Tx
-              am={<Words text="የአማርኛ ካፕሽን በደቂቃዎች — በሰዓታት አይደለም።" />}
-              en={<><Words text="Amharic subtitles in minutes," /><br className="hide-sm" /> <Words text="not hours." from={5} /></>}
-            />
-          </h1>
-
-          <p className="hero-sub">
-            <Tx
-              am="በስታይል ያሉ፣ የሚታረሙ የአማርኛ ካፕሽኖች — ለPremiere፣ After Effects፣ CapCut እና DaVinci። ወይም ያለ Adobe፣ በራሱ በAmharic Captions Studio።"
-              en="Styled, editable Amharic captions for Premiere, After Effects, CapCut and DaVinci — or with no Adobe at all, in the Amharic Captions Studio."
-            />
-          </p>
-
-          <div className="hero-cta cta-row">
-            <a className="btn btn-primary btn-lg" href={BOT_URL} target="_blank" rel="noopener">
-              <Tx am="ቁልፍ ያግኙ — ከ500 ብር ጀምሮ" en="Get your key — from ETB 500" />
-            </a>
-            <Link className="btn btn-ghost btn-lg" href="/install/">
-              <Tx am="በነጻ ይሞክሩ" en="Try it free" /> <span aria-hidden="true">→</span>
-            </Link>
+      {/* ------------------------------------------------------------ hero */}
+      <section className="h-hero" id="top">
+        <div className="h-wrap h-hero-in">
+          <div className="h-hero-text">
+            <h1 className="h-title">
+              <Tx am={<>የአማርኛ ካፕሽን<br />በደቂቃዎች፣<br />በሰዓታት አይደለም።</>} en="Amharic captions in minutes, not hours." />
+            </h1>
+            <p className="h-lead">
+              <Tx
+                am="ቪዲዮዎን ያስገቡ፤ የአማርኛ ካፕሽኑ በራሱ ይጻፋል። ያርሙት፣ መልክ ይምረጡ፣ ወደ Premiere፣ After Effects፣ CapCut ወይም DaVinci ይላኩ።"
+                en="Bring your video and the Amharic captions write themselves. Fix them, pick a look, and send them to Premiere, After Effects, CapCut or DaVinci."
+              />
+            </p>
+            <div className="h-ctas">
+              <Link className="h-btn h-btn-main" href="/install/">
+                <Tx am="በነጻ ይሞክሩ" en="Try it free" />
+              </Link>
+              <a className="h-btn h-btn-quiet" href={APP_URL} target="_blank" rel="noopener">
+                <Tx am="ይግዙ፤ ከ500 ብር" en="Buy, from ETB 500" />
+              </a>
+            </div>
+            <p className="h-note">
+              <Tx am="30 ደቂቃ በነጻ። Windows እና macOS። ቪዲዮዎ ከኮምፒውተርዎ አይወጣም።" en="30 minutes free. Windows and macOS. Your video never leaves your computer." />
+            </p>
           </div>
-
-          <ul className="hero-meta">
-            <li><Tx am="30 ደቂቃ በነጻ" en="30 minutes free" /></li>
-            <li>Windows · macOS</li>
-            <li><Tx am="ቪዲዮዎ አይላክም" en="Nothing uploaded" /></li>
-          </ul>
-        </div>
-
-        {/* Deliberately NOT wrapped in Reveal: this is the hero visual and
-            the largest paint on the page. */}
-        <div className="container hero2-visual">
-          <div className="hero2-stage">
-            <StudioMock />
+          <div className="h-hero-play">
+            <LookPlayer />
+            <p className="h-play-note"><Tx am="አንዱን መልክ ይንኩ፤ በፕሮግራሙ ውስጥ እንደሚታየው።" en="Tap a look. This is how it shows in the program." /></p>
           </div>
         </div>
+      </section>
 
-        {/* the four editors, as a logo row */}
-        <div className="container">
-          <p className="works-label"><Tx am="ከእነዚህ ጋር ይሰራል" en="Works with" /></p>
-          <ul className="works-row">
+      {/* --------------------------------------------------------- editors */}
+      <section className="h-sec h-editors" id="editors" aria-labelledby="ed-h">
+        <div className="h-wrap">
+          <h2 id="ed-h" className="h-h2"><Tx am="አንድ ፈቃድ፣ አራት ኤዲተሮች።" en="One license, four editors." /></h2>
+          <ul className="h-ed-list">
             {editors.map((e) => (
-              <li key={e.name}><span className={"wr-ico " + e.cls} aria-hidden="true">{e.icon}</span>{e.name}</li>
+              <li key={e.name}>
+                <span className={"h-ed-ico " + e.cls} aria-hidden="true">{e.icon}</span>
+                <h3>{e.name}</h3>
+                <p><Tx am={e.text.am} en={e.text.en} /></p>
+              </li>
             ))}
           </ul>
         </div>
       </section>
 
-      {/* ------------------------------------------------------ numbers (product facts) */}
-      <section className="stats" aria-label="In numbers">
-        <div className="container">
-          <ul className="stats-row">
-            <li><strong><CountUp to={60} suffix="+" /></strong><span><Tx am="የካፕሽን ስታይሎች" en="caption styles" /></span></li>
-            <li><strong><CountUp to={30} /></strong><span><Tx am="የአማርኛ ፎንቶች" en="Amharic fonts" /></span></li>
-            <li><strong><CountUp to={69000} /></strong><span><Tx am="ቃላት ያሉት መዝገበ ቃላት" en="word dictionary" /></span></li>
-            <li><strong>0</strong><span><Tx am="ወደ ኢንተርኔት የሚላክ ፋይል" en="files uploaded" /></span></li>
-          </ul>
-        </div>
-      </section>
-
-      <WhatsNew />
-
-      <DemoVideo />
-
-      <Bento />
-
-      <StyleShowcase />
-
-      {/* ------------------------------------------------------ how it works */}
-      <section className="section" id="how">
-        <div className="container">
-          <Reveal>
-            <div className="section-head center">
-              <p className="eyebrow"><Tx am="እንዴት ይሰራል" en="How it works" /></p>
-              <h2><Tx am="በሶስት ደረጃ ኤዲት ማድረግ ይጀምራሉ።" en="Three steps, then you're editing." /></h2>
-            </div>
-          </Reveal>
-          <Reveal className="steps-wrap">
-            <span className="steps-line" aria-hidden="true"><i /></span>
-            <ol className="steps2">
-              {steps.map((s, i) => (
-                <li key={s.title.en} className="step2 spot" style={{ "--d": `${i * 120}ms` }}>
-                  <span className="step2-n" aria-hidden="true">{i + 1}</span>
-                  <h3><Tx am={s.title.am} en={s.title.en} /></h3>
-                  <p><Tx am={s.text.am} en={s.text.en} /></p>
-                </li>
-              ))}
-            </ol>
-          </Reveal>
-        </div>
-      </section>
-
-      {/* ------------------------------------------------- works with editors */}
-      <section className="section section-soft" id="editors">
-        <div className="container">
-          <Reveal>
-            <div className="section-head center">
-              <p className="eyebrow"><Tx am="ከኤዲተርዎ ጋር ይሰራል" en="Works with your editor" /></p>
-              <h2><Tx am="አንድ ፈቃድ — አራት ኤዲተሮች።" en="One license. Four editors." /></h2>
-            </div>
-          </Reveal>
-          <div className="editors2">
-            {editors.map((e, i) => (
-              <Reveal key={e.name} delay={i * 80}>
-                <div className="editor2 spot">
-                  <span className={"editor2-ico " + e.cls} aria-hidden="true">{e.icon}</span>
-                  <h3>{e.name}</h3>
-                  <p><Tx am={e.text.am} en={e.text.en} /></p>
-                </div>
-              </Reveal>
-            ))}
+      {/* -------------------------------------------------------- features */}
+      <section className="h-sec" id="features" aria-labelledby="ft-h">
+        <div className="h-wrap h-split">
+          <div className="h-split-head">
+            <h2 id="ft-h" className="h-h2"><Tx am="ካፕሽን ብቻ አይደለም።" en="More than captions." /></h2>
+            <p className="h-sub"><Tx am="በፓነሉም በStudioም፣ በአንድ ፈቃድ ሁሉም አለ።" en="In the panel and the Studio, all in one license." /></p>
           </div>
-        </div>
-      </section>
-
-      {/* ----------------------------------------------------- audio quality */}
-      <section className="section" id="quality">
-        <div className="container">
-          <Reveal>
-            <div className="section-head center">
-              <p className="eyebrow"><Tx am="እውነቱን እንንገርዎ" en="Be realistic" /></p>
-              <h2><Tx am="የትኛው ድምፅ በደንብ ይሰራል።" en="What kind of audio works best." /></h2>
-              <p className="section-sub">
-                <Tx am="ከመግዛትዎ በፊት ቢያውቁ እንመርጣለን።" en="We'd rather you know before you buy." />
-              </p>
-            </div>
-          </Reveal>
-          <div className="quality2">
-            {[
-              { cls: "good", h: { am: "በጣም ጥሩ", en: "Works great" }, mark: "✓",
-                items: [{ am: "ግልጽ ንግግር", en: "Clear speech" }, { am: "ቅርብ ማይክራፎን", en: "A close microphone" }, { am: "ጸጥ ያለ ክፍል", en: "A quiet room" }] },
-              { cls: "warn", h: { am: "ማስተካከያ ይፈልጋል", en: "Needs more fixing" }, mark: "!",
-                items: [{ am: "የስልክ ቀረጻ", en: "Phone recordings" }, { am: "የውጪ ቀረጻ — ንፋስ፣ መኪና", en: "Outdoors — wind, traffic" }, { am: "የሚደራረቡ ተናጋሪዎች", en: "Overlapping speakers" }] },
-              { cls: "bad", h: { am: "ይቸገራል", en: "Struggles" }, mark: "✗",
-                items: [{ am: "ትላልቅ አዳራሾች — ማሚቶ", en: "Big halls — echo" }, { am: "ከንግግሩ ስር ከፍ ያለ ሙዚቃ", en: "Loud music under speech" }, { am: "በጣም ደካማ ማይክራፎን", en: "A very poor microphone" }] },
-            ].map((q, i) => (
-              <Reveal key={q.cls} delay={i * 80}>
-                <div className={"q2 q2-" + q.cls}>
-                  <h3><span className="q2-mark" aria-hidden="true">{q.mark}</span><Tx am={q.h.am} en={q.h.en} /></h3>
-                  <ul>{q.items.map((it) => <li key={it.en}><Tx am={it.am} en={it.en} /></li>)}</ul>
-                </div>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ------------------------------------------------------------ pricing */}
-      <section className="section section-soft" id="pricing">
-        <div className="container">
-          <Reveal>
-            <div className="section-head center">
-              <p className="eyebrow"><Tx am="ዋጋ" en="Pricing" /></p>
-              <h2><Tx am="በወር ይጀምሩ — ወይም ዓመቱን ይውሰዱ።" en="Start monthly — or take the year." /></h2>
-              <p className="section-sub">
-                <Tx am="ሁሉም ባህሪያት በሶስቱም። በወር ጀምረው በ14 ቀን ውስጥ ዓመቱን ሲገዙ የከፈሉት ይቀነሳል። በራሳቸው አይታደሱም።"
-                  en="Every feature in all three. Start with months — take the year within 14 days and what you paid is deducted. Nothing renews by itself." />
-              </p>
-            </div>
-          </Reveal>
-
-          <div className="plans2">
-            {plans.map((pl, i) => (
-              <Reveal key={pl.en} delay={i * 90}>
-                <div className={pl.best ? "plan2 is-best spot" : "plan2 spot"}>
-                  {pl.best && <span className="plan2-flag"><Tx am="ምርጥ ዋጋ" en="Best value" /></span>}
-                  <span className="plan2-term"><Tx am={pl.am} en={pl.en} /></span>
-                  <span className="plan2-price">
-                    <strong>{pl.n}</strong>
-                    <span><Tx am="ብር" en="ETB" /></span>
-                  </span>
-                  <span className="plan2-sub"><Tx am={pl.subAm} en={pl.subEn} /></span>
-                  <a className={pl.best ? "btn btn-primary btn-block" : "btn btn-ghost btn-block"} href={BOT_URL} target="_blank" rel="noopener">
-                    <Tx am="ቁልፍ ያግኙ" en="Get your key" />
-                  </a>
-                </div>
-              </Reveal>
-            ))}
-          </div>
-
-          <Reveal delay={120}>
-            <ul className="price-incl">
-              <li><Tx am="ያልተገደበ ካፕሽን" en="Unlimited captions" /></li>
-              <li><Tx am="Premiere እና After Effects 2022+" en="Premiere & After Effects 2022+" /></li>
-              <li><Tx am="CapCut እና DaVinci — Studio" en="CapCut & DaVinci — the Studio" /></li>
-              <li><Tx am="60+ ስታይሎች · 30 ፎንቶች + የራስዎ ፎንት" en="60+ styles · 30 fonts + your own" /></li>
-              <li>Windows 10/11 · macOS</li>
-              <li><Tx am="በቴሌግራም ድጋፍ — ከሰሩት ሰዎች" en="Telegram support from the makers" /></li>
-            </ul>
-          </Reveal>
-
-          <Reveal delay={160}>
-            <div className="buy2" id="buy">
-              <h3><Tx am="እንዴት እንደሚገዙ" en="How to buy" /></h3>
-              <ol className="istep-list buy2-list">
-                {buySteps.map((s) => (
-                  <li className="istep" key={s.t.en}>
-                    <span className="istep-n" aria-hidden="true" />
-                    <div className="istep-body">
-                      <h3><Tx am={s.t.am} en={s.t.en} /></h3>
-                      <p><Tx am={s.c.am} en={s.c.en} /></p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          </Reveal>
-        </div>
-      </section>
-
-      <BuySafely />
-
-      {/* ---------------------------------------------------------------- faq */}
-      <section className="section section-soft" id="faq">
-        <div className="container">
-          <Reveal>
-            <div className="section-head center">
-              <p className="eyebrow"><Tx am="ጥያቄዎች" en="Questions" /></p>
-              <h2><Tx am="ከመግዛትዎ በፊት።" en="Before you buy." /></h2>
-            </div>
-          </Reveal>
-
-          <div className="faq-list">
-            {faqs.map((f, i) => (
-              <Reveal key={f.q.en} delay={i * 50}>
-                <details>
-                  <summary><Tx am={f.q.am} en={f.q.en} /></summary>
-                  <p><Tx am={f.a.am} en={f.a.en} /></p>
-                </details>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* -------------------------------------------------------- final push */}
-      <section className="section">
-        <div className="container">
-          <Reveal>
-            <div className="final2">
-              <div className="final2-glow" aria-hidden="true" />
-              <h2><Tx am="የአማርኛ ካፕሽንን በእጅ መጻፍ ያቁሙ።" en="Stop typing Amharic captions by hand." /></h2>
-              <p className="section-sub">
-                <Tx am="በራስዎ ቪዲዮ በነጻ ይሞክሩ — 30 ደቂቃ፣ ያለ ክፍያ።" en="Try it free on your own footage — 30 minutes, no payment." />
-              </p>
-              <div className="cta-row">
-                <a className="btn btn-primary btn-lg" href={BOT_URL} target="_blank" rel="noopener">
-                  <Tx am="የፈቃድ ቁልፍ ያግኙ" en="Get your license key" />
-                </a>
-                <Link className="btn btn-ghost btn-lg" href="/install/">
-                  <Tx am="የመጫኛ መመሪያ" en="Install guide" />
-                </Link>
+          <dl className="h-feats">
+            {features.map((f) => (
+              <div key={f.t.en} className="h-feat">
+                <dt><Tx am={f.t.am} en={f.t.en} /></dt>
+                <dd><Tx am={f.c.am} en={f.c.en} /></dd>
               </div>
-            </div>
-          </Reveal>
+            ))}
+          </dl>
         </div>
       </section>
-    </>
+
+      {/* ------------------------------------------------------------ steps */}
+      <section className="h-sec" id="how" aria-labelledby="how-h">
+        <div className="h-wrap">
+          <h2 id="how-h" className="h-h2"><Tx am="በሶስት ደረጃ።" en="Three steps." /></h2>
+          <ol className="h-steps">
+            {steps.map((s, i) => (
+              <li key={s.t.en}>
+                <span className="h-step-n" aria-hidden="true">{i + 1}</span>
+                <h3><Tx am={s.t.am} en={s.t.en} /></h3>
+                <p><Tx am={s.c.am} en={s.c.en} /></p>
+              </li>
+            ))}
+          </ol>
+        </div>
+      </section>
+
+      {/* ---------------------------------------------------- audio quality */}
+      <section className="h-sec" id="quality" aria-labelledby="q-h">
+        <div className="h-wrap h-split">
+          <div className="h-split-head">
+            <h2 id="q-h" className="h-h2"><Tx am="የትኛው ድምፅ በደንብ ይሰራል።" en="Which audio works best." /></h2>
+            <p className="h-sub"><Tx am="ከመግዛትዎ በፊት ቢያውቁ እንመርጣለን።" en="We'd rather you know before you buy." /></p>
+          </div>
+          <div className="h-q">
+            {[
+              { cls: "good", h: { am: "በጣም ጥሩ", en: "Works great" },
+                items: [{ am: "ግልጽ ንግግር", en: "Clear speech" }, { am: "ቅርብ ማይክራፎን", en: "A close microphone" }, { am: "ጸጥ ያለ ክፍል", en: "A quiet room" }] },
+              { cls: "warn", h: { am: "ማረም ይጠይቃል", en: "Needs more fixing" },
+                items: [{ am: "የስልክ ቀረጻ", en: "Phone recordings" }, { am: "የውጪ ቀረጻ፣ ንፋስ፣ መኪና", en: "Outdoors, wind, traffic" }, { am: "የሚደራረቡ ተናጋሪዎች", en: "Overlapping speakers" }] },
+              { cls: "bad", h: { am: "ይቸገራል", en: "Struggles" },
+                items: [{ am: "ማሚቶ ያለባቸው አዳራሾች", en: "Halls with echo" }, { am: "ከንግግሩ በላይ የሚጮህ ሙዚቃ", en: "Music louder than the speech" }, { am: "በጣም ደካማ ማይክራፎን", en: "A very poor microphone" }] },
+            ].map((q) => (
+              <div key={q.cls} className={"h-q-col " + q.cls}>
+                <h3><Tx am={q.h.am} en={q.h.en} /></h3>
+                <ul>{q.items.map((it) => <li key={it.en}><Tx am={it.am} en={it.en} /></li>)}</ul>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ---------------------------------------------------------- pricing */}
+      <section className="h-sec" id="pricing" aria-labelledby="p-h">
+        <div className="h-wrap">
+          <h2 id="p-h" className="h-h2"><Tx am="ዋጋ" en="Price" /></h2>
+          <p className="h-sub">
+            <Tx am="ሶስቱም ሁሉንም ባህሪያት ይዘዋል። በራሳቸው አይታደሱም። በወር ጀምረው በ14 ቀን ውስጥ ዓመቱን ቢገዙ የከፈሉት ይቀነሳል።"
+              en="All three have every feature, and none renews by itself. Start with a month, take the year within 14 days, and what you paid is taken off." />
+          </p>
+          <div className="h-plans">
+            {plans.map((pl) => (
+              <div key={pl.en} className={pl.best ? "h-plan best" : "h-plan"}>
+                <h3 className="h-plan-term"><Tx am={pl.am} en={pl.en} /></h3>
+                <p className="h-plan-price"><strong>{pl.n}</strong> <span><Tx am="ብር" en="ETB" /></span></p>
+                <p className="h-plan-sub"><Tx am={pl.subAm} en={pl.subEn} /></p>
+                <a className={pl.best ? "h-btn h-btn-main" : "h-btn h-btn-quiet"} href={APP_URL} target="_blank" rel="noopener">
+                  <Tx am="ይግዙ" en="Buy" />
+                </a>
+              </div>
+            ))}
+          </div>
+          <p className="h-buy-how">
+            <Tx
+              am="«ይግዙ» የኛን የቴሌግራም መተግበሪያ ይከፍታል። በባንክ ይክፈሉ፣ የደረሰኙን ስክሪንሾት ይላኩ፤ ሲረጋገጥ ፕሮግራሙ በራሱ ይነቃል።"
+              en="“Buy” opens our Telegram app. Pay by bank and send the receipt screenshot; once it is confirmed, the program turns itself on."
+            />
+          </p>
+        </div>
+      </section>
+
+      {/* ------------------------------------------------------- buy safely */}
+      <section className="h-sec" id="safety" aria-labelledby="s-h">
+        <div className="h-wrap h-split">
+          <div className="h-split-head">
+            <h2 id="s-h" className="h-h2"><Tx am="ከእኛ ብቻ ይግዙ።" en="Buy only from us." /></h2>
+            <p className="h-sub"><Tx am="በቴሌግራም ሀሰተኛ ሻጮች አሉ። እያንዳንዱን ክፍያ ከዚህ ዝርዝር ጋር ያመሳክሩ።" en="Telegram has fake sellers. Check every payment against this list." /></p>
+          </div>
+          <dl className="h-safe">
+            <div>
+              <dt><Tx am="ሻጩ" en="The seller" /></dt>
+              <dd>
+                <a href={BOT_URL} target="_blank" rel="noopener">@{BOT_USERNAME}</a>
+                <p><Tx am="የምንሸጠው በዚህ ቦትና በመተግበሪያው ብቻ ነው። ከቡድናችን ማንም በቀጥታ እንዲከፍሉት አይጠይቅዎትም።" en="We sell only through this bot and its app. Nobody from our team will ask you to pay them directly." /></p>
+              </dd>
+            </div>
+            <div>
+              <dt><Tx am="አካውንቶቹ" en="The accounts" /></dt>
+              <dd>
+                <p><Tx am={<>ስም፦ <strong>{ACCT_NAME}</strong>። ሌላ አካውንት የለንም።</>} en={<>Name: <strong>{ACCT_NAME}</strong>. We have no other accounts.</>} /></p>
+                <ul className="h-accts">
+                  {ACCOUNTS.map((a) => (
+                    <li key={a.bank}><span>{a.bank}</span><span className="h-acct-n">{a.number}</span></li>
+                  ))}
+                </ul>
+              </dd>
+            </div>
+            <div>
+              <dt><Tx am="ቁልፉ" en="Your key" /></dt>
+              <dd>
+                <p><Tx am="የሚደርስዎ በቦቱ ውስጥ ብቻ ነው። በኢሜይል፣ ከማያውቁት ሰው ወይም በተጨማሪ ክፍያ በፍጹም አይመጣም።" en="It arrives only inside the bot. Never by email, never from a stranger, never for an extra fee." /></p>
+                <a className="h-link" href={SUPPORT_URL} target="_blank" rel="noopener"><Tx am="አጠራጣሪ መልዕክት ሪፖርት ያድርጉ" en="Report a suspicious message" /></a>
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      {/* -------------------------------------------------------------- faq */}
+      <section className="h-sec" id="faq" aria-labelledby="faq-h">
+        <div className="h-wrap h-split">
+          <div className="h-split-head">
+            <h2 id="faq-h" className="h-h2"><Tx am="ጥያቄዎች" en="Questions" /></h2>
+            <p className="h-sub"><Tx am="ሌላ ጥያቄ ካለዎት በመተግበሪያው ውስጥ ይጻፉልን።" en="Anything else? Write to us in the app." /></p>
+          </div>
+          <div className="h-faq">
+            {faqs.map((f) => (
+              <details key={f.q.en}>
+                <summary><Tx am={f.q.am} en={f.q.en} /></summary>
+                <p><Tx am={f.a.am} en={f.a.en} /></p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ------------------------------------------------------------ final */}
+      <section className="h-sec h-final">
+        <Reveal className="h-wrap">
+          <h2 className="h-final-title"><Tx am="የአማርኛ ካፕሽንን በእጅ መጻፍ ይብቃ።" en="Stop typing Amharic captions by hand." /></h2>
+          <div className="h-ctas">
+            <Link className="h-btn h-btn-main" href="/install/"><Tx am="በነጻ ይሞክሩ" en="Try it free" /></Link>
+            <a className="h-btn h-btn-quiet" href={APP_URL} target="_blank" rel="noopener"><Tx am="ይግዙ" en="Buy" /></a>
+          </div>
+        </Reveal>
+      </section>
+    </div>
   );
 }

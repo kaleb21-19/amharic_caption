@@ -2,7 +2,12 @@
 
 import { useEffect, useState } from "react";
 import Tx from "@/components/Tx";
-import { BOT_URL } from "@/lib/site";
+import { APP_URL, PRICE_NUM, PRICE_M1_NUM, PRICE_M3_NUM } from "@/lib/site";
+
+const n = (v) => Number(v).toLocaleString("en-US");
+// the three prices come from lib/site.js, so this bar can never disagree with
+// the price table again (it said 900 for 3 months while the plan was 1,200)
+const PRICES = [PRICE_M1_NUM, PRICE_M3_NUM, PRICE_NUM].map(n).join(" · ");
 
 // Sticky buy bar, phones only.
 //
@@ -34,17 +39,17 @@ export default function MobileBuyBar() {
     <div className={show ? "buybar is-up" : "buybar"} aria-hidden={!show}>
       <div className="buybar-inner">
         <div className="buybar-text">
-          <strong><Tx am="500 · 900 · 2,500 ብር" en="ETB 500 · 900 · 2,500" /></strong>
+          <strong><Tx am={PRICES + " ብር"} en={"ETB " + PRICES} /></strong>
           <span><Tx am="1 ወር · 3 ወር · 1 ዓመት · 30 ደቂቃ በነጻ" en="1 month · 3 months · 1 year · 30 min free" /></span>
         </div>
         <a
           className="btn btn-primary"
-          href={BOT_URL}
+          href={APP_URL}
           target="_blank"
           rel="noopener"
           tabIndex={show ? 0 : -1}
         >
-          <Tx am="ቁልፍ ያግኙ" en="Get your key" />
+          <Tx am="ይግዙ" en="Buy" />
         </a>
       </div>
     </div>
