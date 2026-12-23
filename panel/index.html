@@ -922,6 +922,7 @@
 .sel-cap-bar.insp .insp-text .sel-cap-btn { flex: 0 0 auto; width: auto; padding: 0 var(--space-6); }
 .sel-cap-bar.insp .insp-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
 .sel-cap-bar.insp > * { flex-shrink: 0; }   /* 1.95.63 live: rows were squeezed, the last one hidden */
+.sel-cap-bar.insp .insp-apply { width: 100%; }   /* 1.95.87 All captions: drawn once, here */
 .sel-cap-bar.insp .sel-cap-note { flex: 0 0 auto; }   /* the bar's 100% basis made the note as tall as the card */
 .sel-cap-bar.insp .insp-row .sc-label { flex: 0 0 auto; min-width: 76px; white-space: nowrap; }   /* Amharic labels on one line */
 .sel-cap-bar.insp .insp-step { min-width: 28px; border: 1px solid var(--color-border-control); border-radius: var(--radius-md); }
@@ -2089,7 +2090,7 @@
   </div>
   <div class="sel-cap-bar" id="selCapBar" style="display:none;"></div>
   <div class="panel-footer">
-    <span>v<span id="panelVersion">1.95.86</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
+    <span>v<span id="panelVersion">1.95.87</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
     <span class="foot-links">
       <a href="#" id="recentLink" title="Reopen captions you placed" data-i18n="recent.link" data-i18n-title="recent.linkTitle">🕘 Recent</a>
       <a href="#" id="feedbackLink" title="Send us an idea, a problem or a question" data-i18n="fb.link" data-i18n-title="fb.linkTitle">💡 Ideas</a>
