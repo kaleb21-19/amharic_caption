@@ -4822,6 +4822,44 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
   ok('reviews: asked once 7 days after buying, never at night; 4–5 ⭐ posted only after the buyer\'s yes and the owner\'s tap; 1–3 ⭐ private with tap-to-chat; average in Marketing');
 }
 
+{
+  // 🤔 stuck free users: free minutes taken 2+ days ago, not one second used → one helping message, by day.
+  const { env } = fresh();
+  const S = 978400001, U = 978400002, NEW = 978400003, OWN = 978400004, PC = 'pc:bbbb000000000005';
+  const to = (from, chat) => OUTBOUND.slice(from).filter((x) => String(x.body.chat_id) === String(chat));
+  const grant = (mid, uid, days, used) => env.DB.prepare(
+    `INSERT INTO trial_grants (machine_id, uid, seconds_total, seconds_used, created_at) VALUES (?, ?, 1800, ?, datetime('now', '-${days} days'))`
+  ).bind(mid, String(uid), used).run();
+  await grant('bbbb000000000001', S, 3, 0);      // stuck
+  await grant('bbbb000000000002', U, 3, 240);    // made captions
+  await grant('bbbb000000000003', NEW, 1, 0);    // too soon
+  await grant('bbbb000000000004', OWN, 3, 0);    // bought already
+  await grant('bbbb000000000005', PC, 3, 0);     // no Telegram account
+  await env.DB.prepare("INSERT INTO customers (machine_id, key, expiry, revoked, uid) VALUES ('bbbb000000000004', 'k', '00000000', 0, ?)").bind(String(OWN)).run();
+  const realNow = Date.now;
+  const at = (eatHour) => { const d = new Date(); d.setUTCHours(eatHour - 3, 0, 0, 0); return d.getTime(); };
+  const tick = () => worker.scheduled({ cron: '0 */6 * * *' }, env);
+  try {
+    Date.now = () => at(23);
+    let n = OUTBOUND.length;
+    await tick();
+    assert.ok(!to(n, S).some((x) => /ካፕሽን ገና አልሰሩም/.test(x.body.text || '')), 'never at night');
+    Date.now = () => at(11);
+    n = OUTBOUND.length;
+    await tick();
+    const m = to(n, S).filter((x) => /ካፕሽን ገና አልሰሩም/.test(x.body.text || ''));
+    assert.equal(m.length, 1, 'the stuck user gets one message');
+    assert.ok(/30 min|30 ደቂቃ|30/.test(m[0].body.text) && /ካፕሽን ፍጠር/.test(m[0].body.text), 'it says the minutes left and the button to press');
+    const kb = JSON.stringify(m[0].body.reply_markup || {});
+    assert.ok(/install/i.test(kb) && kb.includes('Ask a person'), 'install help and a person, one tap away');
+    for (const u of [U, NEW, OWN, PC]) assert.ok(!to(n, u).some((x) => /ካፕሽን ገና አልሰሩም/.test(x.body.text || '')), 'only stuck free users: ' + u);
+    n = OUTBOUND.length;
+    await tick();
+    assert.ok(!to(n, S).some((x) => /ካፕሽን ገና አልሰሩም/.test(x.body.text || '')), 'only once');
+  } finally { Date.now = realNow; }
+  ok('stuck free users: 2 days after taking free minutes with no caption made → one message by day (where to click, the model download, a person); never buyers, never twice');
+}
+
 // Across EVERY scenario: nothing may be silently refused by Telegram (a refused
 // call is a screen the user never sees). Only the recovered photo→file case.
 {
