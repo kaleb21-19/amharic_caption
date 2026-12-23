@@ -51,8 +51,8 @@
           tx('የአማርኛ ካፕሽን ይስሩ', 'Make Amharic captions') + '</div><div class="app-drop-sub">' +
           tx('ቪዲዮዎን ይምረጡ — ካፕሽኑ በራሱ ይጀምራል', 'Choose your video — the captions start by themselves') + '</div>' +
           '<span class="app-drop-cta">🎬 ' + tx('ቪዲዮ ይምረጡ', 'Choose a video') + '</span>' +
-          '<div class="app-drop-or">' + tx('ወይም ቪዲዮውን እዚህ ይጎትቱ', 'or drop the video here') + '</div>' +
-          '<div class="app-drop-feats"><span>✓ ' + tx('ያለ ኢንተርኔት', 'Works offline') + '</span><span>✂ ' + tx('በጽሑፍ ኤዲት', 'Edit by text') + '</span><span>🎨 ' + tx('8 ፕሮ ስታይሎች', '8 pro looks') + '</span><span>⬆ TikTok · YouTube · CapCut</span></div>'
+          // 1.95.94: no feature chips under it (owner: only what the software is for)
+          '<div class="app-drop-or">' + tx('ወይም ቪዲዮውን እዚህ ይጎትቱ', 'or drop the video here') + '</div>'
         : '<div class="app-drop-icon">⬇</div><div class="app-drop-title">' +
           tx('ቪዲዮዎን እዚህ ይጎትቱ', 'Drag your video here') + '</div><div class="app-drop-sub">' +
           tx('ወይም ለመምረጥ ይጫኑ', 'or click to choose a file') + '</div>';
