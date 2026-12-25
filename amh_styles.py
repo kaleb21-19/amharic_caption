@@ -2124,7 +2124,6 @@ TEMPLATE_DEFAULT = {
     "hl": "colour",       # how the spoken word is marked
     "anim": "auto",       # entrance animation
     "mode": "line",
-    "font2": "",          # 1.95.103 kin: the small words' font ("" = the same)
     "kin": "",            # 1.95.103 mode "kin": which moving layout (_kinetic)
     "arc": 13.0,          # arch: degrees per word
     "bold": True,
@@ -2159,15 +2158,15 @@ TEMPLATES = {
     "protv": {"name": "TV box", "look": {"font": "sansmedium", "size": 0.9, "bold": False, "text": "#FFFFFF", "accent": "#FFD27A", "box": "#0B0D12", "box_a": 0.72, "box_r": 0.28, "box_pad": 0.26, "hl": "colour", "mode": "line", "words": 4, "wrap": 0.8, "anim": "fade", "size_wide": 1.05}},
     "procinema": {"name": "Cinema", "look": {"font": "serifmedium", "size": 0.86, "bold": False, "spacing": 0.02, "text": "#F4F1EA", "accent": "#FFFFFF", "outline": "#000000", "outline_w": 0.03, "shadow_w": 0.07, "hl": "none", "mode": "line", "words": 5, "wrap": 0.78, "anim": "fade", "size_wide": 1.0}},
     "progold": {"name": "Gold", "look": {"font": "serifblack", "size": 1.04, "bold": False, "spacing": 0.01, "text": "#F3D38A", "accent": "#FFF6DA", "grad_a": "#FFEDB5", "grad_b": "#C08A2A", "outline": "#1A1000", "outline_w": 0.03, "shadow_w": 0.07, "hl": "colour", "mode": "line", "words": 3, "wrap": 0.8, "anim": "fadeup", "size_wide": 1.35}},
-    # 1.95.103 the moving looks (owner: "the caption text template first"): each
-    # has its own layout and its own movement (see _kinetic), not a new colour.
-    "kbig": {"name": "Big word", "look": {"font": "sansblack", "font2": "sansmedium", "bold": False, "text": "#FFFFFF", "accent": "#FFD23F", "mode": "kin", "kin": "big", "words": 4, "wrap": 0.82, "size": 1.0, "size_wide": 1.4, "anim": "auto"}},
-    "keditorial": {"name": "Editorial", "look": {"font": "serifblack", "font2": "sansmedium", "bold": False, "text": "#FFFFFF", "accent": "#F2D9A6", "mode": "kin", "kin": "serif", "words": 4, "wrap": 0.8, "size": 1.0, "size_wide": 1.45, "anim": "auto"}},
-    "klyrics": {"name": "Lyrics", "look": {"font": "sansblack", "bold": False, "text": "#FFFFFF", "accent": "#FFFFFF", "mode": "kin", "kin": "lyric", "words": 5, "wrap": 0.8, "size": 1.16, "size_wide": 1.5, "anim": "auto"}},
-    "kglide": {"name": "Glide", "look": {"font": "sansblack", "bold": False, "text": "#FFFFFF", "accent": "#FFFFFF", "pill_text": "#111111", "mode": "kin", "kin": "glide", "words": 3, "wrap": 0.8, "size": 1.12, "size_wide": 1.5, "anim": "auto"}},
-    "kpaper": {"name": "Paper", "look": {"font": "sansblack", "bold": False, "text": "#111111", "accent": "#E5372C", "box": "#FFFFFF", "box_a": 1.0, "box_r": 0.0, "mode": "kin", "kin": "paper", "words": 4, "wrap": 0.76, "size": 1.0, "size_wide": 1.35, "anim": "auto"}},
-    "kblock": {"name": "Poster", "look": {"font": "sansblack", "bold": False, "text": "#FFFFFF", "accent": "#5CE1A0", "mode": "kin", "kin": "block", "words": 4, "wrap": 0.7, "size": 1.0, "size_wide": 1.15, "anim": "auto"}},
-    "kline": {"name": "Underline", "look": {"font": "sansblack", "bold": False, "text": "#FFFFFF", "accent": "#FFD23F", "mode": "kin", "kin": "under", "words": 3, "wrap": 0.82, "size": 1.12, "size_wide": 1.5, "anim": "auto"}},
+    # 1.95.103 the moving looks (owner: "one line text only, very elite"): one
+    # line, each with its own movement (see _kinetic), not a new colour.
+    "krise": {"name": "Rise", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "rise", "font": "sanscondblack", "text": "#FFFFFF", "accent": "#FFFFFF", "words": 3, "wrap": 0.84, "size": 1.32, "size_wide": 1.7}},
+    "kfocus": {"name": "Focus", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "focus", "font": "serifcond", "text": "#FFFFFF", "accent": "#FFFFFF", "words": 3, "wrap": 0.84, "size": 1.26, "size_wide": 1.6}},
+    "kglide": {"name": "Glide", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "glide", "font": "sanscondblack", "text": "#FFFFFF", "accent": "#FFFFFF", "pill_text": "#0E0E10", "words": 3, "wrap": 0.84, "size": 1.24, "size_wide": 1.6}},
+    "klight": {"name": "Light", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "light", "font": "sanscondblack", "text": "#FFFFFF", "accent": "#FFFFFF", "words": 4, "wrap": 0.84, "size": 1.26, "size_wide": 1.6}},
+    "kisland": {"name": "Island", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "island", "font": "sanscond", "text": "#FFFFFF", "accent": "#FFD23F", "box": "#0B0C0F", "box_a": 0.9, "words": 3, "wrap": 0.72, "size": 1.0, "size_wide": 1.3}},
+    "kmarker": {"name": "Marker", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "marker", "font": "sanscondblack", "text": "#FFFFFF", "accent": "#5CE1A0", "pill_text": "#0E0E10", "words": 3, "wrap": 0.84, "size": 1.26, "size_wide": 1.6}},
+    "kbreathe": {"name": "Breathe", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "breathe", "font": "sanscondblack", "text": "#FFFFFF", "accent": "#FFD23F", "words": 3, "wrap": 0.78, "size": 1.16, "size_wide": 1.5}},
 
     # clean
     "modern": {"name": "Modern", "look": {
@@ -2813,6 +2812,9 @@ def _tpl_script(words, look, width, height, o):
 # (_ez), an eased move is a tiny turn around a point far away (_shift).
 _EZ_OUT = (0.16, 1.0, 0.3, 1.0)        # quick start, long soft landing
 _EZ_IO = (0.6, 0.0, 0.2, 1.0)          # leaves softly, lands softly
+_EZ_IN = (0.6, 0.0, 0.9, 0.4)          # gathers speed (an exit)
+_EZ_GLIDE = (0.3, 0.0, 0.1, 1.0)       # a card on its way: soft start, long landing
+_EZ_SOFT = (0.35, 0.0, 0.4, 1.0)
 _FAR = 120000
 
 
@@ -2827,27 +2829,6 @@ def _bez(c, x):
             hi = t
     t = (lo + hi) / 2
     return 3 * y1 * t * (1 - t) ** 2 + 3 * y2 * t * t * (1 - t) + t ** 3
-
-
-def _ez(tag, t0, dur, a, b, curve=_EZ_OUT, n=8):
-    """tag(value) moving from a to b (numbers or lists) with a real ease."""
-    many = isinstance(a, (list, tuple))
-    val = lambda k: tag([p + (q - p) * k for p, q in zip(a, b)]) if many else tag(a + (b - a) * k)
-    t0 = max(0, t0)
-    out = [val(0.0)]
-    for i in range(1, n + 1):
-        out.append("\\t(%d,%d,%s)" % (round(t0 + dur * (i - 1) / float(n)), round(t0 + dur * i / float(n)), val(_bez(curve, i / float(n)))))
-    return "".join(out)
-
-
-def _shift_y(x, y, t0, dur, dy, curve=_EZ_OUT):
-    """Starts dy pixels lower and rises to its place."""
-    return "\\org(%d,%d)" % (x - _FAR, y) + _ez(lambda v: "\\frz%.6f" % -math.degrees(v / _FAR), t0, dur, dy, 0.0, curve)
-
-
-def _shift_x(x, y, t0, dur, dx, curve=_EZ_IO):
-    """Starts dx pixels to the right and glides to its place."""
-    return "\\org(%d,%d)" % (x, y + _FAR) + _ez(lambda v: "\\frz%.6f" % -math.degrees(v / _FAR), t0, dur, dx, 0.0, curve)
 
 
 def _clip_tag(r):
@@ -2872,18 +2853,22 @@ def _key_word(txts):
     return best
 
 
-_K_NO_END = _L_NO_END | {"በጣም", "ይህ", "ይህን", "ያ", "ያለ", "እጅግ", "ሁሉም", "አንድ"}
+_K_AFTER = {"ውስጥ", "ላይ", "ጋር", "በኩል", "በፊት", "በኋላ", "ጀምሮ", "ድረስ", "ነው", "ናቸው", "ነበር", "ነበረ", "ነኝ", "ነን", "ግን"}     # they belong to the word before
+_K_NO_END = (_L_NO_END - _K_AFTER) | {"በጣም", "ይህ", "ይህን", "ያ", "ያለ", "እጅግ", "ሁሉም", "አንድ"}
 
 
 def _kin_phrases(words, size, o, wide=None):
     """The phrases of a moving look: whole captions when the editor's captions
     are known, else sentences cut where they read well (never one word left
     alone, never after በጣም / ስለ, a number with its unit)."""
-    if o.get("_ends") or size < 2:
+    if size < 2:
         return _phrases(words, size, o)
+    if o["lines"] == 2:
+        size = min(10, size * 2)
+    ends = o.get("_ends") or ()
     runs, cur = [], []
     for w in words:
-        if cur and (w[1] - cur[-1][2] > GAP_HOLD or _SENT_END.search(cur[-1][0])):
+        if cur and (w[1] - cur[-1][2] > GAP_HOLD or _SENT_END.search(cur[-1][0]) or round(float(cur[-1][2]), 3) in ends):
             runs.append(cur)
             cur = []
         cur.append(w)
@@ -2898,10 +2883,10 @@ def _kin_phrases(words, size, o, wide=None):
                 m = j - i
                 c = best[i][0] + 1.0 + (3.0 if m > size else 0) + (2.2 if m == 1 and n > 1 else 0) + abs(m - size + 0.5) * 0.3
                 if wide:                                   # one line: a phrase too wide would be drawn smaller than the others
-                    c += 8 * max(0.0, wide([w[0].lstrip(EM) for w in g[i:j]]) - 1.0)
+                    c += 14 * max(0.0, wide([w[0].lstrip(EM) for w in g[i:j]]) - 1.0)
                 if j < n:
                     a, b = g[j - 1][0].lstrip(EM), g[j][0].lstrip(EM)
-                    c += (8 if _keep_together(a, b) else 0) + (2.5 if a in _K_NO_END else 0)
+                    c += (8 if _keep_together(a, b) else 0) + (2.5 if a in _K_NO_END else 0) + (2.5 if b in _K_AFTER else 0)
                     c -= min(0.6, max(0.0, g[j][1] - g[j - 1][2]) * 3)
                 if best[j] is None or c < best[j][0]:
                     best[j] = (c, best[i][1] + [(i, j)])
@@ -2938,222 +2923,319 @@ def _kin_rows(txts, wd, sp, max_w, most, block=False):
     return best[1]
 
 
+def _track(tag, start, steps, end, grid=33):
+    """A value that travels: steps = [(ms, how long, to, curve)]. Steps may
+    overlap - they add up, so a word on its way is never stopped or thrown.
+    Written as short straight pieces, only where the value changes."""
+    def val(t):
+        v = prev = start
+        for t0, dur, to, curve in steps:
+            if t > t0:
+                v += (to - prev) * (1.0 if t >= t0 + dur else _bez(curve, (t - t0) / float(dur)))
+            prev = to
+        return v
+    marks = set()
+    for t0, dur, _to, _c in steps:
+        n = max(2, int(round(dur / float(grid))))
+        marks.update(int(round(t0 + dur * i / float(n))) for i in range(n + 1))
+    marks = sorted(m for m in marks if 0 < m <= end + 1)
+    out, was, last = [tag(val(0))], 0, tag(val(0))
+    for m in marks:
+        now = tag(val(m))
+        if now != last:
+            out.append("\\t(%d,%d,%s)" % (was, m, now))
+        was, last = m, now
+    return "".join(out)
+
+
+def _alpha(v):
+    return "\\1a&H%02X&" % max(0, min(255, int(round(v))))
+
+
+def _units(word):
+    """A word in the pieces that move on their own: an Amharic letter; an
+    English word or a number stays whole; a mark goes with the letter before."""
+    out, pos = [], 0
+    for m in LATIN_RUN.finditer(word):
+        out += list(word[pos:m.start()]) + [m.group(0)]
+        pos = m.end()
+    out += list(word[pos:])
+    res = []
+    for u in out:
+        if res and _PUNCT_ONLY.match(u):
+            res[-1] += u
+        else:
+            res.append(u)
+    return res
+
+
 def _kinetic(words, look, width, height, o):
-    """The whole script of a moving look (look["kin"])."""
-    h, portrait = float(height), height > width
+    """The whole script of a moving look (look["kin"]). ONE line (owner):
+      rise    letters rise out of the line one after another
+      focus   words come into focus, the line settles
+      glide   a card slides from word to word, the letters turn on it
+      light   the line waits dimmed; light runs through it, letter by letter
+      island  a dark capsule that opens as the words arrive, always centred
+      marker  the word that matters gets a block of colour as it is said
+      breathe the spoken word grows, the others make room for it
+    Two lines only when the editor picks them."""
+    portrait = height > width
     kind = look["kin"]
     size, font = _tpl_size(look, width, height, o)
-    own = look["font"] not in (look["font2"] or "", "sansblack", "serifblack")     # the editor's own font: used for every word
-    small = font if own or not look["font2"] else FONTS[look["font2"]]
-    tcol = o["text"] or _ass_color(look["text"], WHITE)
-    acol = o["color"] or _ass_color(look["accent"], YELLOW)
-    box = _ass_color_a(look["box"] or "#FFFFFF", 1.0, WHITE)
-    f1, f2 = _face(font), _face(small)
-    top = lambda f: f["ink_top"] / float(f["em"])
-    st = "Style: %s,%s,%d,%s,%s,%s,&H00000000,0,0,0,0,100,100,0,0,1,0,0,5,0,0,0,1"
+    tcol = (o["text"] or _ass_color(look["text"], WHITE)).rstrip("&")
+    acol = (o["color"] or _ass_color(look["accent"], YELLOW)).rstrip("&")
+    ink = _ass_color("#FFFFFF" if _dark(acol) else look["pill_text"] or "#0E0E10", BLACK).rstrip("&")
+    f1 = _face(font)
+    top = f1["ink_top"] / float(f1["em"])
+    down = f1["ascent"] / float(f1["em"]) - 0.5
     ocol = _ass_color(look["outline"], BLACK)
-    styles = [st % ("S", font, size, tcol, tcol, ocol), st % ("T", small, size, tcol, tcol, ocol), st % ("B", font, size, box, box, box)]
+    st = "Style: %s,%s,%d,%s,%s,%s,&H00000000,0,0,0,0,100,100,0,0,1,0,0,5,0,0,0,1"
     ow = o["outline"] if o.get("outline") is not None else look["outline_w"]
-    sw = o["shadow"] if o.get("shadow") is not None else 0.06
-    on_card = kind == "paper"
-    fx = {"auto": "own", "none": "none", "slide": "rise", "fadeup": "rise", "drop": "rise", "pop": "pop", "zoom": "pop", "snap": "pop",
-          "bounce": "pop"}.get(o["anim"], "fade")
-    lines = []
+    sw = o["shadow"] / 0.07 if o.get("shadow") is not None else 1.0
+    anim = {"auto": "own", "none": "none"}.get(o["anim"], "fade")
+    track = float(look["spacing"])
+    gapk = {"glide": 0.37, "breathe": 0.30}.get(kind, 0.27)
     max_w = width * float(look["wrap"])
-    one = kind in ("glide", "under") and o["lines"] != 2
-    gapk = 0.42 if kind == "glide" else 0.26               # the space between words (x their size)
-    groups = _kin_phrases(words, o["words"] or look["words"], o, (lambda tx: (
-        sum(_text_w(x, font, size) for x in tx) + gapk * size * (len(tx) - 1)) / max_w) if one else None)
+    tw = lambda x, z: _text_w(x, font, z) + track * z * max(0, len(x) - 1)
+    line_w = lambda tx, z: sum(tw(x, z) for x in tx) + gapk * z * (len(tx) - 1) + (0.34 * z if kind == "marker" and len(tx) > 1 else 0)
+    two = o["lines"] == 2
+    groups = _kin_phrases(words, o["words"] or look["words"], o, None if two else (lambda tx: line_w(tx, size) / max_w))
+    lines = []
+    fsp = "\\fsp%.2f" % (track * size) if track else ""
 
     def put(layer, a, b, style, tags, body):
         if b - a > 0.02:
             lines.append("Dialogue: %d,%s,%s,%s,,0,0,0,,{%s}%s" % (layer, _ts(a), _ts(b), style, tags, body))
 
-    def face(st_):
-        return f1 if st_ == "S" else f2
-
-    def mid(base, sz, st_):
-        """the \\an5 y whose letters stand on `base`"""
-        f = face(st_)
-        return base - sz * (f["ascent"] / float(f["em"]) - 0.5)
-
-    def word(x, cx, base, sz, st_, col, t, e, how, row=None, dur=420, extra="", layer=4):
-        """One word: a soft shadow and the letters, entering at time t."""
-        y = round(mid(base, sz, st_))
-        cx = round(cx)
-        out = "\\fad(0,90)" if how != "keep" else ""
-        base_t = "\\pos(%d,%d)\\fs%s%s" % (cx, y, _fs_num(sz), out)
-        if how in ("rise", "own"):
-            mv = _shift_y(cx, y, 0, dur, sz * 0.62)
-            clip = _clip_tag(row) if row else ""
-            sh = _ez(lambda v: "\\1a&H%02X&" % round(v), 60, 260, 255, 0x78, n=4)
-        elif how == "pop":
-            mv = _ez(lambda v: "\\fscx%.1f\\fscy%.1f" % (v, v), 0, 320, 72, 100)
-            clip, sh = "", _ez(lambda v: "\\1a&H%02X&" % round(v), 0, 160, 255, 0x78, n=3)
-        elif how == "focus":
-            mv = _ez(lambda v: "\\blur%.1f" % v, 0, 380, sz * 0.16, 0) + _ez(lambda v: "\\1a&H%02X&" % round(v), 0, 300, 255, 0, n=5)
-            clip, sh = "", _ez(lambda v: "\\1a&H%02X&" % round(v), 60, 300, 255, 0x78, n=4)
-        elif how == "fade":
-            mv = _ez(lambda v: "\\1a&H%02X&" % round(v), 0, 200, 255, 0, n=4)
-            clip, sh = "", _ez(lambda v: "\\1a&H%02X&" % round(v), 0, 200, 255, 0x78, n=4)
-        else:
-            mv, clip, sh = "", "", "\\1a&H78&"
-        if sw > 0 and not on_card:
-            smv = re.sub(r"\\blur[\d.]+|\\1a&H..&|\\t\(\d+,\d+,\)", "", mv) if how == "focus" else (re.sub(r"\\1a&H..&|\\t\(\d+,\d+,\)", "", mv) if how == "fade" else mv)
-            smv = re.sub(r"\\t\(\d+,\d+,\)", "", smv)
-            put(1, t, e, st_, "\\pos(%d,%d)\\fs%s%s\\1c&H000000&\\blur%.1f%s%s" % (cx, round(y + sz * sw), _fs_num(sz), out, max(2.0, sz * 0.085), smv, sh) + extra, x)
-        put(layer, t, e, st_, base_t + "\\1c%s&" % col.rstrip("&") + ("\\bord%.1f" % (sz * ow) if ow > 0 and not on_card else "") + mv + clip + extra, x)
-
+    OUT = 110                                              # ms of the exit
     for g, (s0, e) in zip(groups, _spans(groups)):
         raw = [w[0] for w in g]
         txts = [x.lstrip(EM) for x in raw]
         n = len(g)
+        END = int(round((e - s0) * 1000))
+        leave = END - OUT if END > 520 else END + 1        # a very short caption just ends
         key = key2 = _key_word(raw)
         if key + 1 < n and _NUM_TOK.match(txts[key]) and _keep_together(txts[key], txts[key + 1]):
-            key2 = key + 1                                 # "በ2 ዓመት" is one thing
-        at = [s0 if i == 0 else max(s0, w[1] - 0.05) for i, w in enumerate(g)]
-        # rows: [[(word, size, style)]], then their places
-        if kind == "big":
-            hot_ = list(range(key, key2 + 1))
-            order = [r for r in (list(range(0, key)), hot_, list(range(key2 + 1, n))) if r]
-            ks = size * 1.9
-            ks = min(ks, ks * max_w / max(1.0, sum(_text_w(txts[i], font, ks) for i in hot_) + gapk * ks * (len(hot_) - 1)))
-            ss = min(size * 0.92, ks * 0.72)
-            rows = [[(i, ks, "S") if key <= i <= key2 else (i, ss, "T") for i in r] for r in order]
-        elif kind == "serif":
-            sz = lambda i: size * (1.42 if key <= i <= key2 else 0.96)
-            wd = [_text_w(x, font if key <= i <= key2 else small, sz(i)) for i, x in enumerate(txts)]
-            rows = [[(i, sz(i), "S" if key <= i <= key2 else "T") for i in r] for r in _kin_rows(raw, wd, size * 0.26, max_w, 2)]
-        elif kind == "block":
-            wd = [_text_w(x, font, size) for x in txts]
-            order = _kin_rows(raw, wd, size * 0.24, max_w, 3 if n > 3 else 2 if n > 1 else 1, True)
-            full = [sum(wd[i] for i in r) + size * 0.24 * (len(r) - 1) for r in order]
-            bw = min([max_w] + [f * 2.3 for f in full])
-            rows = [[(i, size * bw / f, "S") for i in r] for r, f in zip(order, full)]
+            key2 = key + 1
+        said = [0 if i == 0 else max(0, int(round((w[1] - s0) * 1000)) - 50) for i, w in enumerate(g)]
+        over = [int(round((w[2] - s0) * 1000)) for w in g]
+        rows = _kin_rows(raw, [tw(x, size) for x in txts], size * gapk, max_w, 2) if two else [list(range(n))]
+        z = size * min(1.0, max_w / max(line_w([txts[i] for i in r], size) for r in rows))
+        _x, cy = _tpl_pos(size, width, height, o, 0.26 if portrait else 0.11)
+        lh = z * (1.5 if kind in ("island", "glide", "marker") else 1.15)
+        ink_h = z * top
+        if o.get("y") is None and o["pos"] in ("middle", "top"):
+            first = cy + ink_h / 2 - (lh * (len(rows) - 1) / 2 if o["pos"] == "middle" else 0)
         else:
-            wd = [_text_w(x, font, size) for x in txts]
-            most = 1 if one else 2
-            rows = [[(i, size, "S") for i in r] for r in _kin_rows(raw, wd, size * gapk, max_w, most)]
-        fnt = lambda s_: font if s_ == "S" else small
-        rw = [sum(_text_w(txts[i], fnt(s_), z) for i, z, s_ in r) + sum(gapk * z for _i, z, _s in r[1:]) for r in rows]
-        k = min(1.0, max_w / max(rw))
-        if k < 1:
-            rows = [[(i, z * k, s_) for i, z, s_ in r] for r in rows]
-            rw = [w * k for w in rw]
-        tops = [max(z * top(face(s_)) for _i, z, s_ in r) for r in rows]
-        gap = size * k * {"paper": 0.46, "block": 0.24, "lyric": 0.46, "big": 0.30, "serif": 0.38}.get(kind, 0.4)
-        block = sum(tops) + gap * (len(rows) - 1)
-        _x, cy = _tpl_pos(size, width, height, o, 0.26 if portrait else 0.10)
-        if o["pos"] == "middle" and o.get("y") is None:
-            y0 = cy - block / 2
-        elif o["pos"] == "top" and o.get("y") is None:
-            y0 = cy - size * 0.3
-        else:
-            y0 = cy + size * 0.3 - block
-        place, bases = {}, []
-        left0 = (width - max(rw)) / 2.0
-        yy = y0
-        for r, w, tp in zip(rows, rw, tops):
-            yy += tp
-            x = left0 if kind in ("lyric", "paper") else (width - w) / 2.0
-            for q, (i, z, s_) in enumerate(r):
-                ww = _text_w(txts[i], fnt(s_), z)
-                x += gapk * z if q else 0
-                place[i] = (x, x + ww, yy, z, s_)
-                x += ww
-            bases.append(yy)
-            yy += gap
-        ri = {i: q for q, r in enumerate(rows) for i, _z, _s in r}
-        mask = lambda i: (0, bases[ri[i]] - tops[ri[i]] * 1.22, width, bases[ri[i]] + tops[ri[i]] * 0.30)
-        ms = lambda t, a: int(round((t - a) * 1000))
+            first = cy + size * 0.26 - lh * (len(rows) - 1)
 
-        if kind in ("big", "block", "serif"):
-            for i in range(n):
-                xa, xb, base, z, s_ = place[i]
-                hot = (key <= i <= key2) if kind != "block" else ri[i] == ri[key]
-                how = fx if fx != "own" else ("focus" if kind == "serif" else "rise")
-                ex = ""
-                if kind == "serif" and key <= i <= key2 and fx == "own":
-                    ex = _ez(lambda v: "\\fsp%.2f" % v, 0, 700, z * 0.10, 0)
-                word(txts[i], (xa + xb) / 2, base, z, s_, acol if hot else tcol, at[i], e, how, mask(i), 460 if hot else 400, ex)
-        elif kind == "lyric":
-            for q, r in enumerate(rows):
-                for i, z, s_ in r:
-                    xa, xb, base, z, s_ = place[i]
-                    y = round(mid(base, z, s_))
-                    c = round((xa + xb) / 2)
-                    mv = "" if fx == "none" else _shift_y(c, y, 70 * q, 520, size * 0.35)
-                    dim = _ez(lambda v: "\\1a&H%02X&" % round(v), 70 * q, 260, 255, 0x96, n=4)
-                    shd = _ez(lambda v: "\\1a&H%02X&" % round(v), 70 * q, 260, 255, 0x88, n=4)
-                    b_ = "\\pos(%d,%d)\\fs%s\\fad(0,120)" % (c, y, _fs_num(z))
+        def letters(layer, st_, a, b, x, y, col, body, tags="", shade=True, shtags=None):
+            """the letters over their soft shadow; tags = the movement both share"""
+            p = "\\fs%s%s" % (_fs_num(z), "\\fsp%.2f" % (track * z) if track else "")
+            if shade and sw > 0:
+                put(1, a, b, "S", "\\pos(%d,%d)%s\\1c&H000000&\\blur%.1f%s" % (round(x), round(y + z * 0.045 * sw), p, max(2.0, z * 0.085), tags if shtags is None else shtags), body)
+            put(layer, a, b, st_, "\\pos(%d,%d)%s\\1c%s&%s%s" % (round(x), round(y), p, col, "\\bord%.1f" % (z * ow) if ow > 0 and shade else "", tags), body)
+
+        for q, r in enumerate(rows):
+            base = first + lh * q
+            y = base - z * down
+            wd = {i: tw(txts[i], z) for i in r}
+            wide_ = lambda i, j: 0.17 * z if kind == "marker" and ((i < key <= j) or (i <= key2 < j)) else 0.0     # air beside the block
+            total = sum(wd.values()) + gapk * z * (len(r) - 1) + sum(wide_(i, i + 1) for i in r[:-1])
+            x = (width - total) / 2.0
+            left = {}
+            for i in r:
+                left[i] = x
+                x += wd[i] + gapk * z + wide_(i, i + 1)
+            mid = {i: left[i] + wd[i] / 2 for i in r}
+            t_in = said[r[0]] if q else 0
+            veil = lambda t0, a0, d=200, to=0: _track(_alpha, a0, [(t0, d, to, _EZ_OUT)] + ([(leave, OUT, 255, _EZ_IO)] if leave < END else []), END)
+
+            if anim != "own" and kind in ("rise", "focus"):
+                for i in r:
+                    a = said[i]
+                    letters(4, "S", s0, e, mid[i], y, acol if key <= i <= key2 and kind == "rise" else tcol, txts[i],
+                            veil(a, 255, 1 if anim == "none" else 200), shtags=veil(a, 255, 1 if anim == "none" else 200, 0x80))
+            elif kind == "rise":
+                clip = _clip_tag((0, base - ink_h * 1.32, width, base + ink_h * 0.36))
+                dy = z * 0.98
+                for i in r:
+                    ux = left[i]
+                    us = _units(txts[i])
+                    lag = min(26, 190 / max(1, len(us)))
+                    for m, u in enumerate(us):
+                        uw = _text_w(u, font, z) + track * z * (len(u) - 1)
+                        a = said[i] + int(lag * m)
+                        out_ = [(leave + min(28, 2 * (m + 3 * i)), OUT - 30, -dy, _EZ_IN)] if leave < END else []
+                        cx, cyy = round(ux + uw / 2), round(y)
+                        mv = "\\org(%d,%d)" % (cx - _FAR, cyy) + _track(lambda v: "\\frz%.6f" % -math.degrees(v / _FAR), dy, [(a, 460, 0.0, _EZ_OUT)] + out_, END)
+                        letters(4, "S", s0, e, cx, cyy, acol if key <= i <= key2 else tcol, u, mv + clip,
+                                shtags=mv + _track(_alpha, 255, [(a + 90, 260, 0x80, _EZ_OUT)] + ([(leave, OUT - 30, 255, _EZ_OUT)] if leave < END else []), END))
+                        ux += uw + track * z
+            elif kind == "focus":
+                for i in r:
+                    a = said[i]
+                    bl = _track(lambda v: "\\blur%.1f" % v, z * 0.20, [(a, 420, 0.0, _EZ_OUT)] + ([(leave, OUT, z * 0.10, _EZ_IO)] if leave < END else []), END)
+                    sc = _track(lambda v: "\\fscx%.2f\\fscy%.2f" % (v, v), 109, [(a, 620, 100, _EZ_OUT)], END)
+                    letters(4, "S", s0, e, mid[i], y, tcol, txts[i], bl + sc + veil(a, 255, 360), shtags=sc + veil(a + 60, 255, 360, 0x80))
+            elif kind == "light":
+                for i in r:
+                    us = _units(txts[i])
+                    a, b = said[i], max(over[i], said[i] + 140)
+                    step = (b - a) / float(len(us))
+                    body, shb = [], []
+                    for m, u in enumerate(us):
+                        t = a + step * m
+                        body.append("{%s}%s" % (_track(_alpha, 255, [(0, 240, 0xA0, _EZ_OUT), (max(t, 1), max(170, step * 1.8), 0, _EZ_SOFT)] + ([(leave, OUT, 255, _EZ_IO)] if leave < END else []), END), u))
+                    mv = "\\org(%d,%d)" % (round(mid[i]) - _FAR, round(y)) + _track(lambda v: "\\frz%.6f" % -math.degrees(v / _FAR), z * 0.22 if anim == "own" else 0.0, [(0, 480, 0.0, _EZ_OUT)], END)
+                    letters(4, "S", s0, e, mid[i], y, acol, "".join(body), mv, shade=False)
                     if sw > 0:
-                        put(1, s0, e, s_, "\\pos(%d,%d)\\fs%s\\fad(0,120)\\1c&H000000&\\blur%.1f" % (c, round(y + z * sw), _fs_num(z), max(2.0, z * 0.1)) + mv + shd, txts[i])
-                    put(2, s0, e, s_, b_ + "\\1c%s&" % tcol.rstrip("&") + dim + mv, txts[i])
-                    a, b = ms(g[i][1], s0), max(ms(g[i][2], s0), ms(g[i][1], s0) + 160)
-                    y1, y2 = base - tops[q] * 1.3, base + tops[q] * 0.4
-                    put(3, s0, e, s_, b_ + "\\1c%s&" % acol.rstrip("&") + mv + _clip_tag((xa - 4, y1, xa - 4, y2)) +
-                        "\\t(%d,%d,%s)" % (max(0, a - 40), b, _clip_tag((xa - 4, y1, xb + 6, y2))), txts[i])
-        elif kind == "paper":
-            for q, r in enumerate(rows):
-                xa, xb = place[r[0][0]][0], place[r[-1][0]][1]
-                t = min(at[i] for i, _z, _s in r)
-                t = s0 if q == 0 else max(s0, t - 0.06)
-                px, pt, pb = size * k * 0.30, size * k * 0.20, size * k * 0.20
-                R = (xa - px, bases[q] - tops[q] - pt, xb + px, bases[q] + pb)
-                bw, bh = R[2] - R[0], R[3] - R[1]
-                op, was = "", R[0]                         # the paper grows with the words
-                for i, _z, _s in r:
-                    to = place[i][1] + px + 1
-                    a = 0 if i == r[0][0] else max(0, ms(at[i], t) - 60)
-                    nx = ms(at[i + 1], t) - 60 if i != r[-1][0] else a + 340
-                    seg = _ez(_clip_tag, a, max(60, min(340, nx - a)), (R[0], R[1], was, R[3] + 1), (R[0], R[1], to, R[3] + 1), _EZ_OUT)
-                    op += seg if not op else seg[seg.index("\\t("):]
-                    was = to
-                op = "" if fx == "none" else op
-                put(2, t, e, "B", "\\an7\\pos(%d,%d)\\fad(0,90)%s\\p1" % (round(R[0]), round(R[1]), op), _pill(bw, bh, size * look["box_r"]) if look["box_r"] else "m 0 0 l %d 0 %d %d 0 %d" % (round(bw), round(bw), round(bh), round(bh)))
-                for i, z, s_ in r:
-                    a, b, base, z, s_ = place[i]
-                    t1 = max(t + 0.08, at[i])
-                    hold = max(120, ms(g[i + 1][1] if i + 1 < n else e + 1, t1))
-                    col = "\\1c%s&\\t(%d,%d,\\1c%s&)" % (acol.rstrip("&"), hold, hold + 160, tcol.rstrip("&"))
-                    word(txts[i], (a + b) / 2, base, z, s_, acol, t1, e, "rise" if fx == "own" else fx, (0, R[1], width, R[3]), 380, col)
-        else:                                              # glide / under: something travels from word to word
-            for i in range(n):
-                xa, xb, base, z, s_ = place[i]
-                col = acol if kind == "under" and raw[i].startswith(EM) else tcol
-                t = min(at[i], s0 + 0.045 * i)
-                word(txts[i], (xa + xb) / 2, base, z, s_, col, t, e, "rise" if fx == "own" else fx, mask(i), 420)
-            kt = _ass_color("#FFFFFF" if _dark(acol) else look["pill_text"] or "#111111", BLACK)
-            def spot(i):
-                xa, xb, base, z, _s = place[i]
-                tp = tops[ri[i]]
-                if kind == "under":
-                    return (xa, base + tp * 0.30, xb, base + tp * 0.30 + max(4.0, z * 0.09))
-                return (xa - z * 0.19, base - tp - z * 0.17, xb + z * 0.19, base + z * 0.17)
-            for i in range(n):
-                a = s0 + 0.12 if i == 0 else max(s0 + 0.12, g[i][1] - 0.08)
-                b = e if i == n - 1 else max(s0 + 0.12, g[i + 1][1] - 0.08)
-                if b - a <= 0.02:
-                    continue
-                r1 = spot(i)
-                r0 = spot(i - 1) if i and ri[i] == ri[i - 1] else None
-                w1, h1 = r1[2] - r1[0], r1[3] - r1[1]
-                cx, yc = round((r1[0] + r1[2]) / 2), round((r1[1] + r1[3]) / 2)
-                fade = "\\fad(0,90)" if i == n - 1 else ""
-                dur = 300
-                if r0:
-                    mv = _shift_x(cx, yc, 0, dur, (r0[0] + r0[2] - r1[0] - r1[2]) / 2) + _ez(lambda v: "\\fscx%.2f" % v, 0, dur, 100 * (r0[2] - r0[0]) / w1, 100, _EZ_IO)
+                        put(1, s0, e, "S", "\\pos(%d,%d)\\fs%s%s\\1c&H000000&\\blur%.1f%s%s" % (round(mid[i]), round(y + z * 0.045 * sw), _fs_num(z), "\\fsp%.2f" % (track * z) if track else "", max(2.0, z * 0.085), mv, veil(0, 255, 240, 0x80)), txts[i])
+            elif kind == "island":
+                # the capsule and every word on it: always centred on what is there so far
+                def spot(m):                                # after the m-th word of the row
+                    have = r[:m + 1]
+                    w_ = sum(wd[j] for j in have) + gapk * z * (len(have) - 1)
+                    return w_, {j: (width - w_) / 2.0 + sum(wd[h] + gapk * z for h in have[:have.index(j)]) + wd[j] / 2 for j in have}
+                px, h_ = z * 0.42, ink_h + z * 0.50
+                yc = round(base - ink_h / 2.0)
+                states = [spot(m) for m in range(len(r))]
+                full = states[-1][0] + 2 * px
+                D = 360
+                # three pieces: round ends that travel, a straight middle that stretches
+                rad = h_ / 2.0
+                half = [w_ / 2.0 + px - rad for w_, _p in states]
+                f_ = lambda v: ("%.1f" % v).rstrip("0").rstrip(".")
+                c = rad * 0.5523
+                capL = "m %s 0 l %s 0 l %s %s l %s %s b %s %s 0 %s 0 %s b 0 %s %s 0 %s 0" % tuple(f_(v) for v in (rad, rad, rad, h_, rad, h_, rad - c, h_, rad + c, rad, rad - c, rad - c, rad))
+                capR = "m 0 0 b %s 0 %s %s %s %s b %s %s %s %s 0 %s l 0 0" % tuple(f_(v) for v in (c, rad, rad - c, rad, rad, rad, rad + c, c, h_, h_))
+                va = int(round(255 * (1 - float(o["box_a"] if o.get("box_a") is not None else look["box_a"]))))
+                bcol = _ass_color(o.get("box_col") or look["box"] or "#0B0C0F", BLACK).rstrip("&")
+                av = _track(_alpha, 255, [(t_in, 160, va, _EZ_OUT)] + ([(leave, OUT, 255, _EZ_IO)] if leave < END else []), END)
+                a0 = t_in
+                hs = [(said[r[m]] - 20, D, half[m], _EZ_GLIDE) for m in range(1, len(r))]
+                grow = _track(lambda v: "\\fscx%.3f" % max(0.1, v), 200 * half[0] / 100.0, [(t, d, 200 * hv / 100.0, cv) for t, d, hv, cv in hs], END)
+                put(2, s0, e, "B", "\\an5\\pos(%d,%d)\\1c%s&%s%s\\p1" % (width / 2, yc, bcol, av, grow), "m 0 0 l 100 0 100 %s 0 %s" % (f_(h_), f_(h_)))
+                for side, cap in ((-1, capL), (1, capR)):
+                    x0 = width / 2.0 + side * half[-1]
+                    trk = _track(lambda v, s_=side: "\\frz%.6f" % -math.degrees(s_ * (v - half[-1]) / _FAR), half[0], hs, END)
+                    put(2, s0, e, "B", "\\an%d\\pos(%d,%d)\\org(%d,%d)\\1c%s&%s%s\\p1" % (6 if side < 0 else 4, round(x0), yc, round(x0), yc + _FAR, bcol, av, trk), cap)
+                room = _track(lambda v: _clip_tag((width / 2.0 - v, yc - h_, width / 2.0 + v, yc + h_)), half[0] + rad * 0.72, [(t, d, hv + rad * 0.72, cv) for t, d, hv, cv in hs], END)
+                for m, i in enumerate(r):
+                    xs = [states[k_][1][i] if k_ >= m else (width + states[k_][0]) / 2.0 + sum(wd[r[q_]] + gapk * z for q_ in range(k_ + 1, m)) + gapk * z + wd[i] / 2 for k_ in range(len(r))]
+                    fin = xs[-1]
+                    a = said[i]
+                    path = _track(lambda v: "\\frz%.6f" % -math.degrees((v - fin) / _FAR), xs[0], [(said[r[k_]] - 20, D, xs[k_], _EZ_GLIDE) for k_ in range(1, len(r))], END)
+                    done = said[i + 1] if i + 1 < n else END + 5
+                    al = _track(_alpha, 255, [(a + 30, 260, 0, _EZ_OUT)] + ([(done, 260, 0x70, _EZ_OUT)] if done < END else []) + ([(leave, OUT, 255, _EZ_IO)] if leave < END else []), END)
+                    bl = _track(lambda v: "\\blur%.1f" % v, z * 0.14, [(a + 30, 300, 0.0, _EZ_OUT)], END)
+                    letters(4, "S", s0, e, fin, y, acol if raw[i].startswith(EM) else tcol, txts[i], "\\org(%d,%d)" % (round(fin), round(y) + _FAR) + path + al + room + (bl if anim == "own" else ""), shade=False)
+            elif kind == "breathe":
+                big = 1.17
+                def at_(m):
+                    ws = {j: wd[j] * (big if j == r[m] else 1.0) for j in r}
+                    x_ = (width - sum(ws.values()) - gapk * z * (len(r) - 1)) / 2.0
+                    res = {}
+                    for j in r:
+                        res[j] = x_ + ws[j] / 2
+                        x_ += ws[j] + gapk * z
+                    return res
+                pos_ = [at_(m) for m in range(len(r))]
+                D = 300
+                for m, i in enumerate(r):
+                    fin = pos_[-1][i]
+                    path = _track(lambda v: "\\frz%.6f" % -math.degrees((v - fin) / _FAR), pos_[0][i], [(said[r[k_]], D, pos_[k_][i], _EZ_GLIDE) for k_ in range(1, len(r))], END)
+                    on = said[i]
+                    off = said[i + 1] if i + 1 < n else END + 9
+                    grow = [(on, D, 100 * big, _EZ_GLIDE)] if m else []
+                    sc = _track(lambda v: "\\fscx%.2f\\fscy%.2f" % (v, v), 100.0 if m else 100 * big, grow + ([(off, D, 100, _EZ_GLIDE)] if off < END and m < len(r) - 1 else []), END)
+                    al = _track(_alpha, 255, [(t_in + 40 * m, 220, 0x60 if m else 0, _EZ_OUT)] + ([(on, 180, 0, _EZ_OUT)] if m else []) + ([(off, 220, 0x60, _EZ_OUT)] if off < END and m < len(r) - 1 else [])
+                                + ([(leave, OUT, 255, _EZ_IO)] if leave < END else []), END)
+                    org = "\\org(%d,%d)" % (round(fin), round(y) + _FAR)
+                    letters(4, "S", s0, e, fin, y, tcol, txts[i], org + path + sc + al, shtags=org + path + sc + veil(t_in + 40 * m, 255, 220, 0x80))
+                    # the accent comes up only while the word is said
+                    ac = _track(_alpha, 255, [(on, 160, 0, _EZ_OUT)] + ([(off, 220, 255, _EZ_OUT)] if off < END and m < len(r) - 1 else []) + ([(leave, OUT, 255, _EZ_IO)] if leave < END else []), END)
+                    letters(5, "S", s0, e, fin, y, acol, txts[i], org + path + sc + ac, shade=False)
+            else:                                          # glide / marker: letters that turn on a card
+                for m, i in enumerate(r):
+                    if kind == "marker" and key <= i <= key2:
+                        continue                           # the block uncovers this word
+                    lag = t_in + 45 * m if kind == "glide" else said[i]
+                    dy = z * 0.30 if anim == "own" else 0.0
+                    mv = "\\org(%d,%d)" % (round(mid[i]) - _FAR, round(y)) + _track(lambda v: "\\frz%.6f" % -math.degrees(v / _FAR), dy, [(lag, 480, 0.0, _EZ_OUT)], END)
+                    letters(4, "S", s0, e, mid[i], y, tcol, txts[i], mv + veil(lag, 255, 240), shtags=mv + veil(lag, 255, 240, 0x80))
+                padx, padt, padb = z * 0.155, z * 0.17, z * 0.16
+                R = {i: (left[i] - padx, base - ink_h - padt, left[i] + wd[i] + padx, base + padb) for i in r}
+                if kind == "marker":
+                    if not r[0] <= key <= r[-1]:
+                        continue
+                    k2 = min(key2, r[-1])
+                    legs = [(said[key], (R[key][0], R[key][1], R[k2][2], R[key][3]), said[key])]
                 else:
-                    r0 = (r1[0], r1[1], r1[0], r1[3])
-                    mv = _ez(_clip_tag, 0, dur, (r1[0], r1[1] - 2, r1[0], r1[3] + 2), (r1[0], r1[1] - 2, r1[2] + 2, r1[3] + 2), _EZ_IO)
-                put(5, a, b, "B", "\\an5\\pos(%d,%d)\\1c%s&%s%s\\p1" % (cx, yc, acol.rstrip("&"), fade, mv), _pill(w1, h1, h1 * 0.5 if kind == "under" else h1 * 0.22))
-                if kind == "glide":
-                    cl = _ez(_clip_tag, 0, dur, r0, r1, _EZ_IO)
-                    for j in range(n):
-                        if ri[j] == ri[i]:
-                            xa, xb, base, z, s_ = place[j]
-                            y = round(mid(base, z, s_))
-                            put(6, a, b, s_, "\\pos(%d,%d)\\fs%s\\1c%s&%s%s" % (round((xa + xb) / 2), y, _fs_num(z), kt.rstrip("&"), fade, cl), txts[j])
+                    legs = [(said[i] if m else t_in + 90, R[i], said[i]) for m, i in enumerate(r)]
+                hB = legs[0][1][3] - legs[0][1][1]
+                rr = hB * (0.20 if kind == "glide" else 0.10)      # the round corners
+                D = 340 if kind == "glide" else 420
+                x1 = [l_[1][0] for l_ in legs]
+                x2 = [l_[1][2] for l_ in legs]
+                t0 = legs[0][0]
+                # its two edges travel on their own: the front runs ahead, the back follows (it stretches like a drop)
+                def edges(t):
+                    a_, b_ = x1[0], x1[0]
+                    b_ += (x2[0] - x1[0]) * (_bez(_EZ_OUT, max(0.0, min(1.0, (t - t0) / float(D)))))
+                    for m in range(1, len(legs)):
+                        s_ = legs[m][0]
+                        b_ += (x2[m] - x2[m - 1]) * _bez(_EZ_GLIDE, max(0.0, min(1.0, (t - s_ + 40) / float(D * 0.82))))
+                        a_ += (x1[m] - x1[m - 1]) * _bez(_EZ_GLIDE, max(0.0, min(1.0, (t - s_ + 10) / float(D * 0.95))))
+                    return a_, max(b_, a_ + 2 * rr)
+                ts = {t0}
+                for m, l_ in enumerate(legs):
+                    ts.update(int(l_[0] - 40 + 22 * k_) for k_ in range(int((D + 60) / 22) + 2))
+                ts = sorted(t for t in ts if t0 <= t < END)
+                y1, y2 = legs[0][1][1], legs[0][1][3]
+                clip = lambda t: "\\clip(%d,%d,%d,%d)" % (round(edges(t)[0]), round(y1), round(edges(t)[1]), round(y2))
+                cl, was, prev = [clip(t0)], t0, clip(t0)
+                for t in ts[1:]:
+                    now = clip(t)
+                    if now != prev:
+                        cl.append("\\t(%d,%d,%s)" % (was - t0, t - t0, now))
+                    was, prev = t, now
+                # the card: drawn as wide as the line, cut by the travelling edges; round corners ride on them
+                c_ = rr * 0.4477
+                f_ = lambda v: ("%.1f" % v).rstrip("0").rstrip(".")
+                a_abs = s0 + t0 / 1000.0
+                vv = "" if leave >= END else "\\fad(0,%d)" % OUT
+                # body between the round ends
+                bodyc, was, first_ = [], t0, True
+                inner = lambda t: "\\clip(%d,%d,%d,%d)" % (int(edges(t)[0] + rr) - 1, round(y1), max(int(edges(t)[0] + rr), int(edges(t)[1] - rr) + 2), round(y2))
+                prev = inner(t0)
+                bodyc.append(prev)
+                for t in ts[1:]:
+                    now = inner(t)
+                    if now != prev:
+                        bodyc.append("\\t(%d,%d,%s)" % (was - t0, t - t0, now))
+                    was, prev = t, now
+                xa, xb = min(x1) - 4, max(x2) + 4
+                put(5, a_abs, e, "B", "\\an7\\pos(%d,%d)\\1c%s&%s%s\\p1" % (round(xa), round(y1), acol, vv, "".join(bodyc)), "m 0 0 l %s 0 %s %s 0 %s" % (f_(xb - xa), f_(xb - xa), f_(round(y2) - round(y1)), f_(round(y2) - round(y1))))
+                hh = round(y2) - round(y1)
+                endL = "m %s 0 l %s %s b %s %s 0 %s 0 %s l 0 %s b 0 %s %s 0 %s 0" % tuple(f_(v) for v in (rr, rr, hh, c_, hh, hh - c_, hh - rr, rr, c_, c_, rr))
+                endR = "m 0 0 b %s 0 %s %s %s %s l %s %s b %s %s %s %s 0 %s l 0 0" % tuple(f_(v) for v in (rr - c_, rr, c_, rr, rr, rr, hh - rr, rr, hh - c_, rr - c_, hh, hh))
+                for side, cap in ((0, endL), (1, endR)):
+                    fin = edges(END + 999)[side]
+                    fr = lambda t: "\\frz%.6f" % -math.degrees((edges(t)[side] - fin) / _FAR)
+                    seq, was, prev = [fr(t0)], t0, fr(t0)
+                    for t in ts[1:]:
+                        now = fr(t)
+                        if now != prev:
+                            seq.append("\\t(%d,%d,%s)" % (was - t0, t - t0, now))
+                        was, prev = t, now
+                    X = round(fin)
+                    put(5, a_abs, e, "B", "\\an%d\\pos(%d,%d)\\org(%d,%d)\\1c%s&%s%s\\p1" % (7 if side == 0 else 9, X, round(y1), X, round(y1) + _FAR, acol, vv, "".join(seq)), cap)
+                for i in r:
+                    if kind == "marker" and not key <= i <= key2:
+                        continue
+                    letters(6, "S", a_abs, e, mid[i], y, ink, txts[i], vv + "".join(cl), shade=False)
+    styles = [st % ("S", font, size, tcol, tcol, ocol), st % ("B", font, size, acol, acol, acol)]
     return _header(width, height, "\n".join(styles)) + "\n".join(lines) + "\n"
 
 

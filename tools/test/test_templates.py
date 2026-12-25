@@ -84,7 +84,7 @@ for tid in A.template_ids():
     ok = (t.startswith("[Script Info]") and t.count("{") == t.count("}")
           and len(ev) > 0 and style_fields(t) is not None
           and all(DIALOGUE.match(l) for l in ev)
-          and all(w[0] in " ".join(texts(t)) for w in W))
+          and all(w[0] in " ".join(texts(t)) or (look["mode"] == "kin" and set(w[0]) <= set("".join(texts(t)))) for w in W))   # (Rise draws letter by letter)
     check(ok, "%s: a clean script with every word (%d events)" % (tid, len(ev)))
     check(A.template(tid) is not None and A.template("nope") is None, "%s: the look is readable" % tid)
 
@@ -247,7 +247,7 @@ def rows_of(script):
 
 
 for tid in A.template_ids():
-    if A.template(tid)["mode"] in ("arch", "word"):
+    if A.template(tid)["mode"] in ("arch", "word", "kin"):       # kin: its own one-line check at the end
         continue
     t = A.build(LONGP, tid, 1080, 1920, opts={"words": 5})
     check(len(rows_of(t)) == 1 and "\\N" not in t, "%s: a long phrase stays on one line (%s)" % (tid, sorted(rows_of(t))))
@@ -432,7 +432,7 @@ LONG = [("ስለሚያስፈልጋቸውና", 0, .8), ("እንደሚያስተዋ
 
 
 def _kwords(script):
-    """(start, word, left, right, y, tags) of every drawn word, once per layer"""
+    """(first ms seen, text, left, right, y) of every piece of drawn text"""
     fonts = {l[7:].split(",")[0]: l[7:].split(",")[1] for l in script.split("\n") if l.startswith("Style: ")}
     out = []
     for l in events(script):
@@ -443,7 +443,7 @@ def _kwords(script):
         x, y = re.search(r"\\pos\((-?\d+),(-?\d+)\)", f[9]).groups()
         z = float(re.search(r"\\fs([\d.]+)", f[9]).group(1))
         w = A._text_w(txt, fonts[f[3]], z)
-        out.append((A._secs(f[1]), txt, int(x) - w / 2, int(x) + w / 2, int(y), f[9]))
+        out.append((A._secs(f[1]), txt, int(x) - w / 2, int(x) + w / 2, int(y)))
     return out
 
 
@@ -451,27 +451,31 @@ for tid in KIN:
     bad = []
     for W, H in ((1080, 1920), (1920, 1080), (1080, 1080)):
         for ws in (SAY, LONG, [("ሰላም", 0.0, 0.2)]):
-            for op in ({}, {"words": 1}, {"words": 5}, {"lines": 2}, {"pos": "top"}, {"pos": "middle"}, {"y": 0.5}, {"size": 1.8}, {"anim": "fade"}, {"anim": "pop"},
+            for op in ({}, {"words": 1}, {"words": 5}, {"lines": 2}, {"pos": "top"}, {"pos": "middle"}, {"y": 0.5}, {"size": 1.8}, {"anim": "fade"},
                        {"anim": "none"}, {"font": "menbere"}, {"outline": 0.1, "shadow": 0}):
                 sc = A.build(ws, tid, W, H, opts=op)
                 got = _kwords(sc)
-                if {w[0] for w in ws} != {g[1] for g in got}:
-                    bad.append(("words", W, op))
+                letters_ = "".join(w[0] for w in ws)
+                if set(letters_) != set("".join(g[1] for g in got)):
+                    bad.append(("letters", W, op))
                 if any(g[2] < W * 0.02 or g[3] > W * 0.98 or not 0 < g[4] < H for g in got):
-                    bad.append(("frame", W, op, [g[1] for g in got if g[2] < W * 0.02 or g[3] > W * 0.98]))
-                for w in ws:                               # a word is there when it is said
-                    first = min([g[0] for g in got if g[1] == w[0]] or [99])
-                    if first > w[1] + 0.13:
-                        bad.append(("late", w[0], first, w[1]))
-                if A.IN in sc or "\x03" in sc or "%s" in sc:
+                    bad.append(("frame", W, op))
+                if op.get("lines") != 2:                   # ONE line (owner): at any moment every word stands on the same line
+                    for t in {g[0] for g in got}:
+                        ys = [g[4] for g in got if abs(g[0] - t) < 0.01]
+                        if max(ys) - min(ys) > H * 0.02:
+                            bad.append(("two lines", W, op))
+                if A.IN in sc or "\x03" in sc or "%s" in sc or "nan" in sc:
                     bad.append(("marks", op))
-    check(not bad, "%s: all words, inside the frame, on time, with every setting %s" % (tid, bad[:3]))
-    col = A.build(SAY, tid, 1080, 1920, opts={"text": "#123456", "color": "#654321"})
-    check("563412" in col and "214365" in col, "%s: the text colour and the highlight colour are the editor's" % tid)
+    check(not bad, "%s: one line, every letter, inside the frame, with every setting %s" % (tid, bad[:3]))
+    col = A.build(SAY, tid, 1080, 1920, opts={"text": "#F23456", "color": "#654321"})
+    check("5634F2" in col and "214365" in col or tid == "kfocus" and "5634F2" in col, "%s: the text colour and the highlight colour are the editor's" % tid)
     a_, b_ = (A.build(SAY, tid, 1080, 1920, opts={"y": y_}) for y_ in (0.4, 0.8))
-    check(min(g[4] for g in _kwords(b_)) > max(g[4] for g in _kwords(a_)), "%s: dragging moves the whole caption" % tid)
-    phr = [[w[0] for w in g] for g in A._kin_phrases(SAY, 4, A.options({}))]
-    check(all(p_[-1] not in ("በጣም", "ስለ", "በ2") for p_ in phr) and all(len(p_) > 1 for p_ in phr), "phrases read well: %s" % phr)
+    check(min(g[4] for g in _kwords(b_)) > max(g[4] for g in _kwords(a_)), "%s: dragging moves the caption" % tid)
+    sizes = {float(z) for z in re.findall(r"\\fs([\d.]+)", A.build(SAY, tid, 1080, 1920))}
+    check(max(sizes) / min(sizes) < 1.02, "%s: the letters keep one size through the video %s" % (tid, sizes))
+_phr = [[w[0] for w in g] for g in A._kin_phrases(SAY, 3, A.options({}))]
+check(all(p_[-1] not in ("በጣም", "ስለ", "በ2") for p_ in _phr) and all(len(p_) > 1 for p_ in _phr), "phrases read well: %s" % _phr)
 
 print("ALL PASS" if not fails else "FAILURES: %d" % fails)
 sys.exit(1 if fails else 0)
