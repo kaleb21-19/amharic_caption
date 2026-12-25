@@ -858,6 +858,24 @@ def group_cues(words, frame_dur=None, text_chars=None, glyphs=None, max_chars=42
 BG_DB = float(os.environ.get("AMH_BG_DB", "14"))
 BG_WIN = 5.0
 BG_RUN = 3
+BG_TURN = int(os.environ.get("AMH_BG_TURN", "10"))
+
+
+def _own_turn(lv, k, j):
+    """Is the quiet run words[k:j] part of somebody's own turn? The words at
+    the start and end of a quiet guest's answer have the loud host within
+    BG_WIN and looked like background, so real words went missing. Follow the
+    run outwards over words of about the same level: a stretch of BG_TURN
+    words is a person speaking, not a voice between the speaker's words."""
+    if BG_TURN <= 0:
+        return False
+    med = float(np.median(lv[k:j]))
+    a, b = k, j
+    while a > 0 and abs(lv[a - 1] - med) < BG_DB / 2:
+        a -= 1
+    while b < len(lv) and abs(lv[b] - med) < BG_DB / 2:
+        b += 1
+    return b - a >= BG_TURN
 
 
 def drop_background_words(words, wav, sr=16000):
@@ -893,8 +911,8 @@ def drop_background_words(words, wav, sr=16000):
         j = k
         while j < n and quiet[j]:
             j += 1
-        if j - k < BG_RUN:
-            out.extend(words[k:j])   # a short quiet stretch is kept
+        if j - k < BG_RUN or _own_turn(lv, k, j):
+            out.extend(words[k:j])   # a short quiet stretch, or a quiet person
         k = j
     return out
 
