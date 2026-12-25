@@ -983,7 +983,7 @@ async function heroText(first = '', offer = null) {
     '<i>Welcome to Amharic Captions Pro</i>\n\n' +
     'የአማርኛ ንግግርን በራሱ ወደ ካፕሽን ይቀይራል — Premiere፣ After Effects፣ CapCut፣ DaVinci።\n' +
     '<i>Spoken Amharic turned into timed captions, on your own computer.</i>\n\n' +
-    (t.on ? `🎁 <b>${t.minutes} ደቂቃ በነጻ</b> · <i>Try ${t.minutes} minutes free</i>\n\n` : '\n') +
+    (t.on ? (t.week ? `🎁 <b>${freeAm(t)}</b> · <i>${freeEn(t)}</i>\n\n` : `🎁 <b>${t.minutes} ደቂቃ በነጻ</b> · <i>Try ${t.minutes} minutes free</i>\n\n`) : '\n') +
     '👇 ሁሉም ነገር በአፑ ውስጥ ነው · <i>Everything is in the app</i>' + invited
   );
 }
@@ -2789,6 +2789,7 @@ async function handleMessage(msg, env) {
     // ?start=tiktok (the link in the TikTok bio): count where people came from, then the usual home.
     if (privateChat && startArg && startArg[1] === 'tiktok') { try { await addFunnel(uid, 'src_tiktok'); } catch (e) {} }
     if (privateChat && startArg && startArg[1] === 'genna') {
+      if ((await giftWindow()).on) { await openGennaGift(uid, chatId); return; }
       await sendText(chatId, '🎄 <b>የገና ስጦታ ሳጥን · The Genna gift box</b>\n\nሳጥንዎን በአፑ ውስጥ ይክፈቱ። · <i>Open your box in the app.</i>',
         [[{ text: '🎁 ሳጥኑን ይክፈቱ · Open the box', web_app: { url: APP_URL + '#genna' } }]]);
       return;
@@ -3831,7 +3832,10 @@ const GROUP_FAQ = {
     `🏦 ክፍያ በ @AmharicCaptionsBot ብቻ — ለ <b>${ACCT_NAME}</b>።\n` +
     `<i>Pay only through @AmharicCaptionsBot, to ${ACCT_NAME}.</i>`,
   trial: async () => {
-    const mins = trialTerms(await getSettings()).minutes;
+    const t = trialTerms(await getSettings());
+    if (t.week) return '🎁 ' + 'ፕሮግራሙን ይጫኑ፣ ቪዲዮ ያስገቡ፣ «ካፕሽን ፍጠር» ን ይጫኑ — <b>' + freeAm(t) + '</b>። ክፍያ አያስፈልግም።\n' +
+      '<i>Install the program, add a video, press Make captions: ' + freeEn(t) + '. No payment.</i>';
+    const mins = t.minutes;
     return `🎁 ፓነሉን ይጫኑ — <b>${mins} ደቂቃ በነጻ</b> ይሞክሩ (በፕሮግራሙ ውስጥ «በቴሌግራም ይቀበሉ»)፤ ክፍያ አያስፈልግም።\n` +
       `<i>Install the panel and try ${mins} minutes free (press “Get them in Telegram” in it) — no payment.</i>`;
   },
@@ -4079,15 +4083,15 @@ async function postWeeklyJobsDigest() {
   const jobsHome = /^@[A-Za-z0-9_]{4,}$/.test(JOBS_PUBLIC) ? 'https://t.me/' + JOBS_PUBLIC.slice(1) : jobsUrl;
   const share = 'https://t.me/share/url?url=' + encodeURIComponent(jobsHome) +
     '&text=' + encodeURIComponent('Every video editing job in Ethiopia, in one place — free.');
-  const jobsMins = trialTerms(await getSettings()).minutes;
+  const jobsFree = trialTerms(await getSettings());
   const text =
     '📊 <b>የዚህ ሳምንት የኤዲቲንግ ስራዎች · This week in editing jobs</b>\n\n' +
     `💼 <b>${n}</b> ስራዎች ከ <b>${ch}</b> የስራ ቻናሎች ተለጥፈዋል።\n` +
     `<i>${n} video editing jobs from ${ch} job channels, posted as they appeared.</i>\n\n` +
     'አዳዲሶቹ በደቂቃዎች ውስጥ ይለጠፋሉ። ኤዲተር ጓደኛዎን ይጋብዙ!\n' +
     '<i>New ones appear within minutes. Know an editor? Share it.</i>\n\n' +
-    `🎬 ለቪዲዮዎችዎ የአማርኛ ካፕሽን? <b>Amharic Captions Pro</b> — ${jobsMins} ደቂቃ በነጻ፣ ያለ ኢንተርኔት። @AmharicCaptionsBot\n` +
-    `<i>Amharic captions for your videos? Amharic Captions Pro — ${jobsMins} minutes free, works offline.</i>`;
+    `🎬 ለቪዲዮዎችዎ የአማርኛ ካፕሽን? <b>Amharic Captions Pro</b> — ${freeAm(jobsFree)}፣ ያለ ኢንተርኔት። @AmharicCaptionsBot\n` +
+    `<i>Amharic captions for your videos? Amharic Captions Pro — ${freeEn(jobsFree)}, works offline.</i>`;
   const kb = [[{ text: '💼 ስራዎቹን ይመልከቱ · See the jobs', url: jobsUrl }],
               [{ text: '📣 ለጓደኛ ያጋሩ · Share with a friend', url: share }]];
   await safeSend(tg(TOKEN, 'sendMessage', { chat_id: SUPPORT_GROUP, text, parse_mode: 'HTML', disable_web_page_preview: true, reply_markup: { inline_keyboard: kb } }));
@@ -4355,7 +4359,10 @@ const FAQ = {
   trial: {
     btn: '🎁 በነጻ መሞከር እችላለሁ? · Free trial',
     text: async () => {
-      const mins = trialTerms(await getSettings()).minutes;
+      const t = trialTerms(await getSettings());
+      if (t.week) return '🎁 <b>በነጻ መሞከር / Free trial</b>\n\n' + 'ፕሮግራሙን ይጫኑ፣ ቪዲዮ ያስገቡ፣ «ካፕሽን ፍጠር» ን ይጫኑ — <b>' + freeAm(t) + '</b>። ክፍያ አያስፈልግም።\n' +
+      '<i>Install the program, add a video, press Make captions: ' + freeEn(t) + '. No payment.</i>';
+      const mins = t.minutes;
       return '🎁 <b>በነጻ መሞከር / Free trial</b>\n\n' +
         `ፓነሉን ይጫኑ — <b>${mins} ደቂቃ በነጻ</b> ይሞክሩ (በፕሮግራሙ ውስጥ «በቴሌግራም ይቀበሉ» ይጫኑ)፤ ክፍያ አያስፈልግም። ከወደዱት በኋላ ብቻ ይክፈሉ።\n` +
         `<i>Install the panel and try ${mins} minutes free (press “Get them in Telegram” in it) — no payment. Pay only if you like it.</i>`;
@@ -4413,7 +4420,8 @@ const FAQ = {
   phone: {
     btn: '📱 በስልክ ይሰራል? · On my phone?',
     text: async () => {
-      const mins = trialTerms(await getSettings()).minutes;
+      const t = trialTerms(await getSettings());
+      const mins = t.minutes;
       return '📱 <b>በስልክ ይሰራል? / Does it work on my phone?</b>\n\n' +
         '🛠 መሣሪያው <b>በኮምፒውተር ላይ ይሰራል</b> — Windows ወይም Mac።\n' +
         '<i>The tool runs on a computer — Windows or Mac.</i>\n\n' +
@@ -4421,8 +4429,9 @@ const FAQ = {
         '<i>The CapCut phone app cannot import .srt files.</i>\n\n' +
         '💻 ኮምፒውተር ካለዎት፦ በ«Amharic Captions Studio» ካፕሽኖችን ይሥራሉ፤ ከዚያ በኮምፒውተሩ ላይ በCapCut ያስገቡ (Text → Captions → Import)።\n' +
         '<i>If you have a computer: make the captions in “Amharic Captions Studio”, then use CapCut on the computer (Text → Captions → Import).</i>\n\n' +
-        `🎁 በነጻ ይሞክሩ፦ <b>${mins} ደቂቃ በነጻ</b> — ይጫኑ፣ ከዚያ በፕሮግራሙ ውስጥ «በቴሌግራም ይቀበሉ» ይጫኑ።\n` +
-        `<i>Try ${mins} minutes free — install, then press “Get them in Telegram” in the program.</i>`;
+        (t.week ? `🎁 <b>${freeAm(t)}</b> — ይጫኑና ይጀምሩ።\n<i>${freeEn(t)}: install and start.</i>`
+          : `🎁 በነጻ ይሞክሩ፦ <b>${mins} ደቂቃ በነጻ</b> — ይጫኑ፣ ከዚያ በፕሮግራሙ ውስጥ «በቴሌግራም ይቀበሉ» ይጫኑ።\n` +
+        `<i>Try ${mins} minutes free — install, then press “Get them in Telegram” in the program.</i>`);
     },
     kb: () => [[INSTALL_BTN]],
   },
@@ -4544,11 +4553,12 @@ async function nudgeQuietBuyers() {
     const o = await DB.prepare('SELECT 1 AS x FROM orders WHERE uid=? LIMIT 1').bind(uid).first();
     if (o || (await isBuyer(uid))) continue;
     await kvPut('nudge:' + uid, '1', NUDGE_DAYS * 86400);
-    const nudgeMins = trialTerms(await getSettings()).minutes;
+    const nudgeFree = trialTerms(await getSettings());
     const res = await sendText(uid,
       '👋 ቀደም ብለው የክፍያ ገጹን ከፍተው ነበር — ጥያቄ አለዎት? መልሶቹ ከታች ናቸው።\n' +
       '<i>You opened the payment page earlier — any questions? The answers are below.</i>\n\n' +
-      `🎁 መጀመሪያ <b>${nudgeMins} ደቂቃ በነጻ</b> መሞከር ይችላሉ።\n<i>You can try ${nudgeMins} minutes free first.</i>\n\n` +
+      (nudgeFree.week ? `🎁 መጀመሪያ በነጻ ይሞክሩ፦ <b>${freeAm(nudgeFree)}</b>።\n<i>Try it first: ${freeEn(nudgeFree)}.</i>\n\n`
+        : `🎁 መጀመሪያ <b>${nudgeFree.minutes} ደቂቃ በነጻ</b> መሞከር ይችላሉ።\n<i>You can try ${nudgeFree.minutes} minutes free first.</i>\n\n`) +
       '📸 ከፍለው ከሆነ ስክሪንሾቱን እዚሁ ብቻ ይላኩ።\n<i>Already paid? Just send the screenshot here.</i>',
       [[FAQ_BTN], [{ text: '💳 የባንክ አካውንቶች · Bank accounts', callback_data: 'menu:pay' }],
        [{ text: '🎁 በነጻ ልሞክር · Try free', url: `${SITE_URL}/install` }], [SUPPORT_BTN]]);
@@ -5057,8 +5067,11 @@ function gennaTerms(s) {
   const start = day(s.genna_start, '2026-12-30');
   const end = day(s.genna_end, '2027-01-08');
   const today = ymdDash(ymd(todayEatDate()));
-  const on = s.genna_on !== '0';
-  return { on, start, end, open: on && today >= start && today <= end, soon: on && today < start };
+  const inside = today >= start && today <= end;
+  // With the full week on, the same dates carry the 7-day gift and the box stays closed.
+  const gift = s.trial_week === '1' && s.genna_on !== '0';
+  const on = s.genna_on !== '0' && !gift;
+  return { on, start, end, inside, gift, open: on && inside, soon: on && today < start };
 }
 function gennaDraw() {
   const r = crypto.getRandomValues(new Uint32Array(1))[0] % 100;
@@ -5088,7 +5101,8 @@ function gennaView(g) {
 // The box for the app: what this person sees in the Genna section.
 async function gennaInfo(user) {
   const t = gennaTerms(await getSettings());
-  if (!t.on || (!t.open && !t.soon)) return null;
+  if (t.gift && user && (await gennaRow(user.id))) { /* a box opened before the switch keeps its code */ }
+  else if (!t.on || (!t.open && !t.soon)) return null;
   const out = { open: t.open, start: t.start, end: t.end, share: GENNA_SHARE(), link: GENNA_LINK(), box: null, owner: false };
   if (user) {
     out.box = gennaView(await gennaRow(user.id));
@@ -5235,6 +5249,23 @@ async function remindGennaBoxes() {
 async function adminGenna(chatId, messageId) {
   const s = await getSettings();
   const t = gennaTerms(s);
+  if (t.gift) {
+    const n = await DB.prepare(
+      'SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN week_start IS NOT NULL THEN 1 ELSE 0 END), 0) AS used, ' +
+      `COALESCE(SUM(CASE WHEN (SELECT COUNT(DISTINCT date(r.created_at, '+3 hours')) FROM trial_runs r WHERE r.machine_id = g.machine_id AND r.seconds > 0 AND r.refunded = 0 AND r.created_at >= g.week_start) >= 3 THEN 1 ELSE 0 END), 0) AS habit, ` +
+      'COALESCE(SUM(CASE WHEN lower(g.machine_id) IN (SELECT lower(machine_id) FROM customers WHERE revoked = 0) THEN 1 ELSE 0 END), 0) AS bought ' +
+      'FROM trial_grants g WHERE gift_at IS NOT NULL').first();
+    const today = ymdDash(ymd(todayEatDate()));
+    const txt = `🎄 <b>Genna gift: ${WEEK_DAYS} full days</b> — ` + (t.inside ? '🟢 OPEN' : today < t.start ? '🕒 starts ' + t.start : '⚪ ended') + '\n\n' +
+      `📅 ${t.start} → ${t.end} (Ethiopian time)\n\n` +
+      `🎁 Opened the gift: <b>${n.n}</b>\n🎬 Made captions with it: <b>${n.used}</b>\n📆 Used it on 3+ days: <b>${n.habit}</b>\n💰 Bought: <b>${n.bought}</b>\n\n` +
+      'For people who tried it before and have no license. The gift box is closed while the 7 full days are on.\n' +
+      'Change dates: <code>/genna 2026-12-30 2027-01-08</code>';
+    const k = [[{ text: '📣 Send the gift (preview first)', callback_data: 'admin:genna:send' }], [{ text: '⏸ Turn off', callback_data: 'admin:genna:off' }]];
+    const e = messageId ? await editText(chatId, messageId, txt, k) : null;
+    if (!e || !e.ok) await sendText(chatId, txt, k);
+    return;
+  }
   const st = await DB.prepare(
     'SELECT COUNT(*) AS n, SUM(CASE WHEN redeemed_mid IS NOT NULL THEN 1 ELSE 0 END) AS used, ' +
     'SUM(CASE WHEN days >= 30 THEN 1 ELSE 0 END) AS gold FROM genna_boxes').first();
@@ -5719,7 +5750,7 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
   <div class="stats">
     <div class="st"><b>1</b><small class="am">ክሊክ<br>one click</small></div>
     <div class="st"><b>0</b><small class="am">ፋይል ወደ ኢንተርኔት<br>files sent online</small></div>
-    <div class="st"><b id="freeN">30</b><small class="am">ደቂቃ በነጻ<br>free minutes</small></div>
+    <div class="st"><b id="freeN">30</b><small class="am" id="freeL">ደቂቃ በነጻ<br>free minutes</small></div>
   </div>
 
   <div id="mine"></div>
@@ -6396,8 +6427,8 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
       var b2 = el('button', 'btn p', 'ኮዴን አሳይ · Show my code'); b2.onclick = keys; c.appendChild(b2);
     } else if (me.trial && !(me.order && me.order.status === 'pending')) {   /* paid and waiting: the order card says it all */
       c.appendChild(el('div', 'lbl', 'Free trial'));
-      c.appendChild(el('div', 'big', me.trial.ended ? 'አብቅቷል' : me.trial.left + ' ደቂቃ ቀርቷል'));
-      c.appendChild(el('div', 'sub', me.trial.ended ? 'Your free trial has ended' : 'free minutes left' + (me.trial.until ? ' · until ' + me.trial.until : '')));
+      c.appendChild(el('div', 'big', me.trial.ended ? 'አብቅቷል' : me.trial.days ? me.trial.days + ' ቀን በነጻ' : me.trial.left + ' ደቂቃ ቀርቷል'));
+      c.appendChild(el('div', 'sub', me.trial.ended ? 'Your free trial has ended' : me.trial.days ? (me.trial.started ? me.trial.days + ' days left, everything open' : 'Everything open. Starts with your first caption') : 'free minutes left' + (me.trial.until ? ' · until ' + me.trial.until : '')));
     } else return;
     box.appendChild(c);
     news(box);
@@ -6618,7 +6649,8 @@ h1 em{font-style:normal;background:linear-gradient(90deg,#5bf0a2,#b8fbd7);-webki
       if (!j || !j.ok) throw 0;
       info.bot = j.bot; info.site = j.site; info.support = j.support; info.faq = j.faq || []; info.downloads = j.downloads || []; info.videos = j.videos || []; info.news = j.news || null; info.tiktok = j.tiktok || info.tiktok;
       plans = j.plans || []; renderPlans(); cta();
-      if (j.freeMinutes) $('freeN').textContent = j.freeMinutes;
+      if (j.freeDays) { $('freeN').textContent = j.freeDays; $('freeL').innerHTML = 'ቀን በነጻ<br>days free'; }
+      else if (j.freeMinutes) $('freeN').textContent = j.freeMinutes;
       renderMine(j.me);
       if (j.me && j.me.unread) { var bd = el('span', 'nb', String(j.me.unread)); $('bHelp').insertBefore(bd, $('bHelp').querySelector('.chev')); }
       if (sp0() === 'support' || location.hash === '#support') support();
@@ -6648,7 +6680,7 @@ async function appInfo(user) {
       { k: 'm3', am: PLANS.m3.am, en: PLANS.m3.en, etb: PLANS.m3.etb, days: PLANS.m3.days },
       { k: 'm1', am: PLANS.m1.am, en: PLANS.m1.en, etb: PLANS.m1.etb, days: PLANS.m1.days },
     ],
-    freeMinutes: trialTerms(s).minutes,
+    freeMinutes: trialTerms(s).minutes, freeDays: trialTerms(s).week ? WEEK_DAYS : 0,
     rating, reviews,
     support: SUPPORT_URL, site: SITE_URL, bot: BOT_LINK, tiktok: TIKTOK_URL,
     me: null,
@@ -6681,9 +6713,10 @@ async function appInfo(user) {
     me.codes = n;   // gift codes are for a friend: My key shows them apart
   } catch (e) {}
   try {
-    const g = await DB.prepare("SELECT seconds_total, seconds_used, expires_at, status FROM trial_grants WHERE uid = ?").bind(user.id).first();
+    const g = await DB.prepare("SELECT * FROM trial_grants WHERE uid = ?").bind(user.id).first();
     if (g && g.status === 'active') {
       me.trial = { left: Math.max(0, Math.floor((g.seconds_total - g.seconds_used) / 60)), until: g.expires_at ? eatDay(g.expires_at) : null, ended: trialExpired(g) };
+      if (isWeek(g)) { me.trial.days = weekLeftDays(g); me.trial.started = !!g.week_start; }
     }
   } catch (e) {}
   try { me.order = await appOrder(user.id); } catch (e) { me.order = null; }
@@ -7379,7 +7412,7 @@ async function startBroadcast(chatId, messageId, cbId, id, kind = 'all') {
     await answerCb(cbId, 'Already sent, cancelled or expired');
     return;
   }
-  const aud = broadcastAudienceSql(kind === 'buyers' ? 'buyers' : 'all');
+  const aud = kind === 'genna' ? giftAudienceSql() : broadcastAudienceSql(kind === 'buyers' ? 'buyers' : 'all');
   const q = await DB.prepare(
     `INSERT OR IGNORE INTO broadcast_queue (broadcast_id, uid) SELECT ?, uid FROM (${aud.sql})`
   ).bind(id, ...aud.args).run();
@@ -7422,7 +7455,7 @@ async function processBroadcast(limit) {
   const ok = [];
   const bad = [];
   for (const r of results || []) {
-    const res = await sendText(r.uid, b.text);
+    const res = b.kind === 'genna' ? await sendText(r.uid, b.text, GIFT_KB()) : await sendText(r.uid, b.text);
     (res && res.ok ? ok : bad).push(r.uid);
     await sleep(40); // ~25 msg/s, under Telegram's 30/s bulk limit
   }
@@ -8403,7 +8436,11 @@ function trialTerms(s) {
   const d = parseInt(s.trial_days, 10);
   const minutes = Number.isFinite(n) ? Math.min(Math.max(n, 1), 600) : 20;
   const st = parseInt(s.trial_starter_minutes, 10);
-  return { on: s.trial_enabled !== '0', minutes,
+  // 🎁 7 full days instead of minutes (owner switch trial_week, default off)
+  if (s.trial_week === '1') {
+    return { on: s.trial_enabled !== '0', week: true, minutes: WEEK_SECONDS / 60, days: WEEK_DAYS, starter: WEEK_SECONDS / 60 };
+  }
+  return { on: s.trial_enabled !== '0', week: false, minutes,
            days: Number.isFinite(d) ? Math.min(Math.max(d, 1), 365) : 7,
            starter: Math.min(Number.isFinite(st) ? Math.max(st, 0) : TRIAL_STARTER_DEFAULT, minutes) };
 }
@@ -8414,6 +8451,38 @@ function trialTerms(s) {
 // address and hourly limits); Telegram adds the rest of the free minutes.
 // Such a grant has uid 'pc:<mid>' until START in the bot links the account.
 const TRIAL_STARTER_DEFAULT = 5;
+// ── 🎁 7 days free, everything open (2026-12-25, owner) ─────────────────────
+// 78 of 113 people who used the free minutes on one day only tried under two
+// minutes of video: a counter makes people save, not work. With trial_week on,
+// a computer gets a full week that starts with its FIRST caption (the 610 MB
+// model can take a day to arrive), and the program shows days, never minutes.
+// Inside it is still a grant in seconds, so every program since 1.10.7 works
+// with it before it is updated. WEEK_SECONDS is only a fair-use stop.
+const WEEK_DAYS = 7;
+const WEEK_SECONDS = 10 * 3600;
+const WEEK_WAIT_DAYS = 30;        // a new computer must make its first caption within
+const GIFT_WAIT_DAYS = 14;        // an opened Genna gift must be used within
+const WEEK_REFUNDS = 20;
+const isWeek = (g) => !!(g && g.plan === 'week');
+const weekLeftDays = (g) => (g.week_start && g.expires_at
+  ? Math.max(0, Math.ceil((Date.parse(g.expires_at.replace(' ', 'T') + 'Z') - Date.now()) / 86400000)) : WEEK_DAYS);
+async function weekVideos(g) {
+  if (!g.week_start) return 0;
+  const r = await DB.prepare(
+    'SELECT COUNT(*) AS n FROM trial_runs WHERE machine_id = ? AND seconds > 0 AND refunded = 0 AND created_at >= ?'
+  ).bind(g.machine_id, g.week_start).first();
+  return r ? r.n : 0;
+}
+// What the bot promises everywhere: one sentence, from the live setting.
+const freeAm = (t) => (t.week ? `${WEEK_DAYS} ቀን በነጻ፣ ሁሉም ክፍት` : `${t.minutes} ደቂቃ በነጻ`);
+const freeEn = (t) => (t.week ? `${WEEK_DAYS} days free, everything open` : `${t.minutes} minutes free`);
+const howToWork = '🎬 አሁን እየሰሩት ያለውን <b>ሙሉ ቪዲዮ</b> ያስገቡ፣ ከዚያ <b>«ካፕሽን ፍጠር»</b> ን ይጫኑ።\n' +
+  '<i>Take the full video you are working on now and press Make captions.</i>';
+function weekReadyText() {
+  return `✅ <b>${WEEK_DAYS} ቀን በነጻ፣ ሁሉም ክፍት!</b>\n` +
+    `<i>${WEEK_DAYS} days free, everything open!</i>\n\n` + howToWork + '\n\n' +
+    `📅 ${WEEK_DAYS}ቱ ቀናት የሚጀምሩት የመጀመሪያውን ካፕሽን ሲሰሩ ነው።\n<i>The ${WEEK_DAYS} days start with your first caption.</i>`;
+}
 const isPcUid = (u) => typeof u === 'string' && u.startsWith('pc:');
 const trialWho = (g) => (isPcUid(g.uid) ? '🖥 ' + String(g.machine_id).slice(0, 8) + ' (no Telegram yet)' : (g.name || g.uid));
 // Free minutes are valid for a limited time (1.10.20, default 7 days): a
@@ -8441,10 +8510,17 @@ async function giveStarterGrant(mid, hf) {
     "SELECT COUNT(*) AS n FROM trial_grants WHERE created_at > datetime('now', '-1 hour')").first();
   if (hour && hour.n >= TRIAL_FLOOD_HOUR) return false;
   try {
-    await DB.prepare(
-      'INSERT INTO trial_grants (machine_id, uid, name, hf, seconds_total, status, expires_at) ' +
-      "VALUES (?, ?, '', ?, ?, 'active', datetime('now', ?))"
-    ).bind(mid, 'pc:' + mid, hf, terms.starter * 60, '+' + terms.days + ' days').run();
+    if (terms.week) {
+      await DB.prepare(
+        'INSERT INTO trial_grants (machine_id, uid, name, hf, seconds_total, status, expires_at, plan) ' +
+        "VALUES (?, ?, '', ?, ?, 'active', datetime('now', ?), 'week')"
+      ).bind(mid, 'pc:' + mid, hf, WEEK_SECONDS, '+' + WEEK_WAIT_DAYS + ' days').run();
+    } else {
+      await DB.prepare(
+        'INSERT INTO trial_grants (machine_id, uid, name, hf, seconds_total, status, expires_at) ' +
+        "VALUES (?, ?, '', ?, ?, 'active', datetime('now', ?))"
+      ).bind(mid, 'pc:' + mid, hf, terms.starter * 60, '+' + terms.days + ' days').run();
+    }
   } catch (e) { return false; }
   return true;
 }
@@ -8475,9 +8551,22 @@ async function trialMinutesState(mid, hf) {
   if (!g && hf && (await adoptHostGrant(mid, hf))) g = await trialGrant(mid);
   // 1.77.1: starter_minutes = what a new computer gets without Telegram (the
   // panel says "press Make captions" instead of "Telegram first").
-  if (!g) return { mode: 'minutes', status: terms.on ? 'none' : 'off', minutes: terms.minutes, seconds_total: 0, seconds_left: 0, starter_minutes: terms.on ? terms.starter : 0 };
+  if (!g) {
+    return Object.assign({ mode: 'minutes', status: terms.on ? 'none' : 'off', minutes: terms.minutes, seconds_total: 0, seconds_left: 0,
+      starter_minutes: terms.on && !terms.week ? terms.starter : 0 }, terms.week ? { plan: 'week', week_days: WEEK_DAYS } : {});
+  }
   const expired = g.status === 'active' && trialExpired(g);
+  if (isWeek(g)) {
+    // No `starter`: an older program would offer "1 more minute in Telegram".
+    return {
+      mode: 'minutes', status: expired ? 'expired' : g.status, minutes: WEEK_SECONDS / 60, plan: 'week', week_days: WEEK_DAYS,
+      seconds_total: g.seconds_total, seconds_left: expired ? 0 : Math.max(0, g.seconds_total - g.seconds_used),
+      expires: g.expires_at ? eatDay(g.expires_at) : undefined,
+      running: !!g.week_start, days_left: expired ? 0 : weekLeftDays(g), linked: !isPcUid(g.uid), videos: await weekVideos(g),
+    };
+  }
   return {
+    gift: g.status === 'active' && (await giftWindow()).open ? { days: WEEK_DAYS } : undefined,
     mode: 'minutes', status: expired ? 'expired' : g.status, minutes: terms.minutes,
     seconds_total: g.seconds_total, seconds_left: expired ? 0 : Math.max(0, g.seconds_total - g.seconds_used),
     expires: g.expires_at ? eatDay(g.expires_at) : undefined,
@@ -8522,6 +8611,11 @@ const TRIAL_COMPUTER_USED =
   'ውጤቱ ከወደዱት ፈቃዱ አንድ ጊዜ ብቻ ይከፈላል።\n<i>If you liked the result, the license is a one-time payment.</i>';
 function trialStatusText(g) {
   const left = Math.max(0, g.seconds_total - g.seconds_used);
+  if (isWeek(g) && g.status === 'active' && !trialExpired(g) && left > 0) {
+    if (!g.week_start) return weekReadyText();
+    return `🎁 <b>እስከ ${eatDay(g.expires_at)} ድረስ ሁሉም በነጻ ክፍት ነው።</b>\n<i>Everything is open and free until ${eatDay(g.expires_at)}.</i>\n\n` + howToWork;
+  }
+  if (isWeek(g) && g.status === 'active' && !trialExpired(g)) return WEEK_LIMIT_TEXT;
   if (g.status === 'pending') return '⏳ <b>ጥያቄዎ እየተረጋገጠ ነው።</b>\n<i>Your request is being checked — we will tell you here.</i>';
   if (g.status === 'blocked' || g.status === 'refused') {
     return '⛔ <b>ለዚህ ኮምፒውተር ነጻ ደቂቃዎች አልተሰጡም።</b>\n<i>Free minutes are not available for this computer.</i>';
@@ -8530,6 +8624,11 @@ function trialStatusText(g) {
   if (trialExpired(g)) return '⌛ <b>የነጻ ሙከራ ጊዜዎ አብቅቷል።</b>\n<i>Your free trial time has ended.</i>';
   return `🎁 <b>ቀሪ ነጻ ደቂቃዎች፦ ${fmtMin(left)}</b>\n<i>Free minutes left: ${fmtMin(left)} — go back to the program and make your captions.</i>`;
 }
+
+// 10 hours of video in one free week: nobody has come close; a real person
+// who does is worth talking to.
+const WEEK_LIMIT_TEXT = '👏 <b>በዚህ ሳምንት 10 ሰዓት ቪዲዮ ሰርተዋል!</b> የነጻው ሳምንት ገደብ ይህ ነው። ለመቀጠል ይግዙ ወይም ይጻፉልን።\n' +
+  '<i>You captioned 10 hours of video this week! That is the limit of the free week. Buy to continue, or write to us.</i>';
 
 // /start t_<nonce> — the panel's "free minutes" button.
 async function startTrialGrant(uid, chatId, nonce, who) {
@@ -8583,7 +8682,13 @@ async function startTrialGrant(uid, chatId, nonce, who) {
   const why = req.flagged ? 'many free-minute requests from one internet address today'
     : (hour && hour.n >= TRIAL_FLOOD_HOUR ? `${hour.n} new trials in the last hour` : '');
   try {
-    await DB.prepare(
+    if (terms.week) {
+      await DB.prepare(
+        'INSERT INTO trial_grants (machine_id, uid, name, hf, seconds_total, status, expires_at, plan) ' +
+        "VALUES (?, ?, ?, ?, ?, ?, CASE WHEN ? = 'active' THEN datetime('now', ?) ELSE NULL END, 'week')"
+      ).bind(mid, String(uid), String(who || '').slice(0, 64), req.hf || null, WEEK_SECONDS, why ? 'pending' : 'active',
+        why ? 'pending' : 'active', '+' + WEEK_WAIT_DAYS + ' days').run();
+    } else await DB.prepare(
       'INSERT INTO trial_grants (machine_id, uid, name, hf, seconds_total, status, expires_at) ' +
       "VALUES (?, ?, ?, ?, ?, ?, CASE WHEN ? = 'active' THEN datetime('now', ?) ELSE NULL END)"
     ).bind(mid, String(uid), String(who || '').slice(0, 64), req.hf || null, terms.minutes * 60, why ? 'pending' : 'active',
@@ -8609,6 +8714,7 @@ async function startTrialGrant(uid, chatId, nonce, who) {
     return;
   }
   const made = await trialGrant(mid);
+  if (isWeek(made)) { await sendText(chatId, weekReadyText()); return; }
   await sendText(chatId, trialReadyText(terms.minutes, made && made.expires_at ? eatDay(made.expires_at) : ''));
 }
 
@@ -8618,9 +8724,34 @@ async function upgradeStarterGrant(uid, chatId, g, who, terms) {
   if (g.status === 'blocked' || g.status === 'refused') { await sendText(chatId, trialStatusText(g)); return; }
   const byUser = await DB.prepare('SELECT machine_id FROM trial_grants WHERE uid = ?').bind(String(uid)).first();
   if (byUser) {
+    if (isWeek(g) && !trialExpired(g)) {      // the week on this computer goes on; only the link is refused
+      await sendText(chatId, '👤 <b>ይህ ቴሌግራም ከሌላ ኮምፒውተር ጋር ተገናኝቷል</b> — የዚህ ኮምፒውተር ነጻ ቀናት ግን ይቀጥላሉ።\n' +
+        '<i>This Telegram is connected to another computer. The free days on this computer continue.</i>');
+      return;
+    }
     await sendText(chatId,
       '👤 <b>ይህ የቴሌግራም መለያ ነጻ ደቂቃዎቹን አስቀድሞ ተቀብሏል</b> (በሌላ ኮምፒውተር)።\n' +
       '<i>This Telegram account already had its free minutes (on another computer).</i>', trialBuyKb());
+    return;
+  }
+  // The week: START only connects Telegram, the dates stay. Minutes from
+  // before the switch: START gives the full week (it always gave the rest).
+  if (isWeek(g) || terms.week) {
+    try {
+      if (isWeek(g)) {
+        await DB.prepare("UPDATE trial_grants SET uid = ?, name = ?, updated_at = datetime('now') WHERE machine_id = ? AND uid = ?")
+          .bind(String(uid), String(who || '').slice(0, 64), g.machine_id, g.uid).run();
+      } else {
+        await DB.prepare("UPDATE trial_grants SET uid = ?, name = ? WHERE machine_id = ? AND uid = ?")
+          .bind(String(uid), String(who || '').slice(0, 64), g.machine_id, g.uid).run();
+        await openWeek(g.machine_id, WEEK_WAIT_DAYS, false);
+      }
+    } catch (e) { await sendText(chatId, TRIAL_COMPUTER_USED, trialBuyKb()); return; }
+    try { await addFunnel(String(uid), 'trial_grant'); } catch (e) {}
+    const w = await trialGrant(g.machine_id);
+    await sendText(chatId, isWeek(g) && w && (w.week_start || trialExpired(w))
+      ? '✅ <b>ቴሌግራም ተገናኝቷል።</b> ጥያቄ ካለዎት እዚሁ ይጻፉ።\n<i>Telegram is connected. Questions? Write to us here.</i>\n\n' + trialStatusText(w)
+      : weekReadyText());
     return;
   }
   try {
@@ -8642,12 +8773,167 @@ async function upgradeStarterGrant(uid, chatId, g, who, terms) {
     (made && made.expires_at ? `\n\n📅 እስከ <b>${eatDay(made.expires_at)}</b> · <i>use them by ${eatDay(made.expires_at)}.</i>` : ''));
 }
 
+// Turn a grant into a full week that has not started yet. `gift`: the Genna
+// gift, once per computer (gift_at) and never on top of a week.
+async function openWeek(mid, waitDays, gift) {
+  const r = await DB.prepare(
+    "UPDATE trial_grants SET plan = 'week', week_start = NULL, week_step = 0, seconds_total = seconds_used + ?, refunds = 0, nudged = 0, " +
+    "expiry_nudged = 2, expires_at = datetime('now', ?), updated_at = datetime('now')" + (gift ? ", gift_at = datetime('now')" : '') +
+    " WHERE machine_id = ? AND status = 'active' AND plan <> 'week' AND gift_at IS NULL"
+  ).bind(WEEK_SECONDS, '+' + waitDays + ' days', mid).run();
+  return !!(r && r.meta && r.meta.changes > 0);
+}
+// ── 🎄 The Genna gift: 7 full days for people who tried it before ───────────
+// While the full week is on, it replaces the Genna gift box on the box's own
+// dates (/genna). One gift per computer. The program is asked to update first
+// when it is old, but the gift works in the old one too.
+async function giftWindow() {
+  const s = await getSettings();
+  const t = gennaTerms(s);
+  return { on: t.gift && s.trial_enabled !== '0', open: t.gift && s.trial_enabled !== '0' && t.inside, start: t.start, end: t.end };
+}
+async function programIsCurrent(mid) {
+  try {
+    const b = JSON.parse((await kvGet('beacon:' + mid)) || 'null');
+    const rel = await latestRelease();
+    return !!(b && b.v && rel && rel.version && verAtLeast(b.v, rel.version));
+  } catch (e) { return false; }
+}
+async function openGennaGift(uid, chatId) {
+  const w = await giftWindow();
+  const g = await DB.prepare('SELECT * FROM trial_grants WHERE uid = ?').bind(String(uid)).first();
+  const lic = g ? await DB.prepare('SELECT revoked FROM customers WHERE machine_id = ?').bind(g.machine_id).first() : null;
+  if ((lic && !lic.revoked) || (await isBuyer(uid))) {
+    await sendText(chatId, '🔑 <b>እርስዎ ፈቃድ አለዎት</b> — ሁሉም ክፍት ነው። መልካም ገና! 🎄\n<i>You already have a license: everything is open. Merry Genna!</i>');
+    return;
+  }
+  if (g && (isWeek(g) || g.gift_at || g.status !== 'active')) {
+    const over = g.status === 'active' && (trialExpired(g) || g.seconds_used >= g.seconds_total);
+    await sendText(chatId, trialStatusText(g), over ? trialBuyKb() : null);
+    return;
+  }
+  if (!w.open) {
+    await sendText(chatId, '🎄 <b>የገና ስጦታው አሁን ክፍት አይደለም።</b>\n<i>The Genna gift is not open now.</i>', [[INSTALL_BTN], [SUPPORT_BTN]]);
+    return;
+  }
+  if (!g) {
+    await addFunnel(String(uid), 'genna_gift_new');
+    await sendText(chatId,
+      `🎁 <b>ስጦታዎ፦ ${WEEK_DAYS} ቀን በነጻ፣ ሁሉም ክፍት!</b>\n<i>Your gift: ${WEEK_DAYS} days free, everything open!</i>\n\n` +
+      '<b>①</b> በኮምፒውተርዎ ላይ ፕሮግራሙን ያውርዱና ይጫኑ · <i>download and install it on your computer</i>\n' +
+      '<b>②</b> አንድ ሙሉ ቪዲዮ ያስገቡ፣ «ካፕሽን ፍጠር» ን ይጫኑ · <i>add one full video, press Make captions</i>\n\n' +
+      'ኮድ አያስፈልግም። ቀናቱ የሚጀምሩት ከመጀመሪያው ካፕሽን ነው።\n<i>No code needed. The days start with your first caption.</i>',
+      [[INSTALL_BTN], [SUPPORT_BTN]]);
+    return;
+  }
+  if (!(await openWeek(g.machine_id, GIFT_WAIT_DAYS, true))) { await sendText(chatId, trialStatusText((await trialGrant(g.machine_id)) || g)); return; }
+  await addFunnel(String(uid), 'genna_gift_open');
+  log('info', 'genna_gift_open', { uid: String(uid), mid: g.machine_id });
+  const now = await programIsCurrent(g.machine_id);
+  const made = await trialGrant(g.machine_id);
+  await sendText(chatId,
+    `🎁 <b>ስጦታዎ ተከፍቷል፦ ${WEEK_DAYS} ቀን በነጻ፣ ሁሉም ክፍት!</b>\n<i>Your gift is open: ${WEEK_DAYS} days free, everything open!</i>\n\n` +
+    (now ? '' : '<b>①</b> መጀመሪያ ያዘምኑ፦ ፕሮግራሙን ይክፈቱና <b>Update</b> ን ይጫኑ (ካልታየ ከታች ያውርዱት)።\n' +
+      '<i>Update first: open the program and press Update (if you do not see it, download it below).</i>\n<b>②</b> ') +
+    howToWork + '\n\n' +
+    `📅 ቀናቱ የሚጀምሩት ከመጀመሪያው ካፕሽን ነው፤ እስከ <b>${eatDay(made.expires_at)}</b> ይጀምሩ።\n` +
+    `<i>The days start with your first caption. Start by ${eatDay(made.expires_at)}.</i>`,
+    now ? [[SUPPORT_BTN]] : [[INSTALL_BTN], [SUPPORT_BTN]]);
+}
+const GIFT_KB = () => [[{ text: '🎁 ስጦታዬን ክፈት · Open my gift', callback_data: 'gift:open' }]];
+const GIFT_TEXT = '🎄 <b>መልካም ገና! ስጦታ አለዎት።</b>\n' +
+  `<b>${WEEK_DAYS} ቀን ሙሉ ፕሮግራሙ በነጻ።</b>\n\n` +
+  'አሁን እየሰሩት ያለውን አንድ ቪዲዮ ብቻ ይሞክሩ። ካፕሽኑን እኛ እንጽፋለን።\n\n' +
+  `<i>Merry Genna! You have a gift: the full program, free for ${WEEK_DAYS} days. Try just the one video you are working on now. We write the captions.</i>`;
+// Who gets it: everyone the bot knows who has no license, no order waiting or
+// paid, no full week yet, and did not get this message already.
+function giftAudienceSql() {
+  const admins = adminUids();
+  return {
+    sql: "SELECT DISTINCT uid FROM (SELECT uid FROM funnel UNION SELECT uid FROM trial_grants UNION SELECT uid FROM orders) WHERE uid <> '' AND uid NOT LIKE 'pc:%'" +
+      (admins.length ? ` AND uid NOT IN (${admins.map(() => '?').join(',')})` : '') +
+      " AND uid NOT IN (SELECT uid FROM customers WHERE uid IS NOT NULL)" +
+      " AND uid NOT IN (SELECT uid FROM orders WHERE uid IS NOT NULL AND status IN ('approved', 'pending'))" +
+      " AND uid NOT IN (SELECT uid FROM trial_grants WHERE plan = 'week' OR gift_at IS NOT NULL OR status <> 'active'" +
+      ' OR lower(machine_id) IN (SELECT lower(machine_id) FROM customers WHERE revoked = 0))' +
+      " AND uid NOT IN (SELECT q.uid FROM broadcast_queue q JOIN broadcasts b ON b.id = q.broadcast_id WHERE b.kind = 'genna')",
+    args: admins,
+  };
+}
+// Owner: the preview (the real message) and the Send button. Nothing goes out before it.
+async function draftGiftBroadcast(chatId) {
+  const w = await giftWindow();
+  if (!w.open) {
+    await sendText(chatId, '🎄 The gift is not open: ' + (w.on ? `it opens on <b>${w.start}</b>.` : 'turn on <b>7 full days</b> in 🎁 Trial users, and the Genna gift in /genna.'));
+    return;
+  }
+  const aud = giftAudienceSql();
+  const c = await DB.prepare(`SELECT COUNT(*) AS n FROM (${aud.sql})`).bind(...aud.args).first();
+  if (!c || !c.n) { await sendText(chatId, '🎄 No one left to send the gift to.'); return; }
+  const ins = await DB.prepare("INSERT INTO broadcasts (admin_chat, text, status, kind) VALUES (?, ?, 'draft', 'genna')")
+    .bind(String(chatId), GIFT_TEXT).run();
+  const id = ins.meta.last_row_id;
+  await sendText(chatId, GIFT_TEXT, GIFT_KB());
+  await sendText(chatId,
+    `🎄 <b>Preview above.</b> It goes to <b>${c.n}</b> people: no license, no order waiting, not on the full week.\n` +
+    '<i>Nothing has been sent yet. Each person gets it once.</i>',
+    [[{ text: `✅ Send to ${c.n}`, callback_data: `admin:bcast-send:${id}:genna` }], [{ text: '✖ Cancel', callback_data: `admin:bcast-cancel:${id}` }]]);
+}
+// Cron (6-hourly): at most three messages in a free week, by day.
+async function remindWeeks() {
+  try {
+    const eatHour = new Date(Date.now() + 3 * 3600 * 1000).getUTCHours();
+    if (eatHour < 8 || eatHour >= 21) return;
+    const { results } = await DB.prepare(
+      "SELECT g.*, (SELECT MAX(created_at) FROM trial_runs r WHERE r.machine_id = g.machine_id AND r.seconds > 0) AS last_run FROM trial_grants g " +
+      "WHERE g.plan = 'week' AND g.status = 'active' AND g.week_step < 3 AND g.uid NOT LIKE 'pc:%' " +
+      'AND lower(g.machine_id) NOT IN (SELECT lower(machine_id) FROM customers WHERE revoked = 0) AND (' +
+      "(g.week_start IS NULL AND g.gift_at <= datetime('now', '-2 days') AND g.week_step = 0 AND g.expires_at > datetime('now')) " +
+      "OR (g.week_start <= datetime('now', '-2 days') AND g.week_step = 0 AND g.expires_at > datetime('now', '+30 hours')) " +
+      "OR (g.week_start IS NOT NULL AND g.week_step < 2 AND g.expires_at > datetime('now') AND g.expires_at <= datetime('now', '+30 hours')) " +
+      "OR (g.week_start IS NOT NULL AND g.expires_at <= datetime('now') AND g.expires_at > datetime('now', '-4 days'))) " +
+      'ORDER BY g.expires_at LIMIT 40').all();
+    let sent = 0;
+    for (const g of results || []) {
+      if (sent >= 15) break;
+      if (isAdmin(g.uid)) continue;
+      const ended = trialExpired(g);
+      const lastDay30 = !ended && !!g.week_start && Date.parse(g.expires_at.replace(' ', 'T') + 'Z') - Date.now() <= 30 * 3600 * 1000;
+      const step = ended ? 3 : lastDay30 ? 2 : 1;
+      // still working with it: leave them alone
+      if (step === 1 && g.week_start && g.last_run && Date.parse(g.last_run.replace(' ', 'T') + 'Z') > Date.now() - 40 * 3600 * 1000) continue;
+      const done = await DB.prepare('UPDATE trial_grants SET week_step = ? WHERE machine_id = ? AND week_step < ?').bind(step, g.machine_id, step).run();
+      if (!done || !done.meta || done.meta.changes < 1) continue;
+      sent++;
+      const n = await weekVideos(g);
+      const did = n > 1 ? [`በእነዚህ ቀናት <b>${n} ቪዲዮዎች</b> ላይ ካፕሽን ሰርተዋል።\n`, `You captioned <b>${n} videos</b> in these days. `] : ['', ''];
+      if (step === 1 && !g.week_start) {
+        await sendText(g.uid, `🎁 <b>ስጦታዎ ይጠብቅዎታል</b> — ${WEEK_DAYS} ቀን በነጻ፣ ሁሉም ክፍት።\n<i>Your gift is waiting: ${WEEK_DAYS} days free, everything open.</i>\n\n` +
+          howToWork + `\n\n📅 እስከ <b>${eatDay(g.expires_at)}</b> ይጀምሩ · <i>start by ${eatDay(g.expires_at)}</i>`, [[INSTALL_BTN], [SUPPORT_BTN]]);
+      } else if (step === 1) {
+        await sendText(g.uid, '👋 <b>የሆነ ነገር ከበደዎት?</b> ይጻፉልን፤ ቀጣዩን ቪዲዮ አብረን እንጨርሳለን።\n' +
+          '<i>Did something stop you? Write to us and we will finish your next video together.</i>\n\n' +
+          `📅 እስከ <b>${eatDay(g.expires_at)}</b> ድረስ ሁሉም ክፍት ነው · <i>everything is open until ${eatDay(g.expires_at)}</i>`, [[SUPPORT_BTN]]);
+      } else if (step === 2) {
+        await sendText(g.uid, `⏳ <b>ነጻው ጊዜዎ ${eatDay(g.expires_at)} ያበቃል።</b>\n${did[0]}` +
+          `ሳይቋረጥ ለመቀጠል፦ 1 ወር ETB ${money(PLANS.m1.etb)}።\n\n` +
+          `<i>Your free days end on ${eatDay(g.expires_at)}. ${did[1]}To keep going without a break: 1 month ETB ${money(PLANS.m1.etb)}.</i>`, trialBuyKb());
+      } else {
+        await sendText(g.uid, `🎬 <b>ነጻ ቀናትዎ አብቅተዋል።</b>\n${did[0]}ለመቀጠል፦ 1 ወር ETB ${money(PLANS.m1.etb)}።\n\n` +
+          `<i>Your free days have ended. ${did[1]}Keep going: 1 month ETB ${money(PLANS.m1.etb)}.</i>`, trialBuyKb());
+      }
+    }
+    if (sent) log('info', 'week_reminders', { sent });
+  } catch (e) { log('warn', 'week_reminders_failed', { err: String((e && e.message) || e) }); }
+}
+
 // The free minutes ran out: one friendly message with the Buy button.
 async function nudgeTrialDone(mid) {
   const g = await trialGrant(mid);
   if (!g || g.nudged) return;
   const r = await DB.prepare('UPDATE trial_grants SET nudged = 1 WHERE machine_id = ? AND nudged = 0').bind(mid).run();
   if (!r || !r.meta || r.meta.changes < 1) return;
+  if (isWeek(g)) { if (!isPcUid(g.uid)) await sendText(g.uid, WEEK_LIMIT_TEXT, trialBuyKb()); return; }
   await sendText(g.uid,
     '🎬 <b>ነጻ ደቂቃዎችዎን ተጠቅመዋል።</b>\n' +
     `ውጤቱ ከወደዱት፦ 1 ወር ETB ${money(PLANS.m1.etb)} · 3 ወር ETB ${money(PLANS.m3.etb)} · 1 ዓመት ETB ${money(PRICE_ETB)}።\n` +
@@ -8667,6 +8953,10 @@ async function remindTrialWeek() {
     for (const g of results || []) {
       const ended = trialExpired(g);
       if (!ended && g.expiry_nudged >= 1) continue;
+      if (isWeek(await trialGrant(g.machine_id))) {      // a full week has its own messages (remindWeeks)
+        await DB.prepare('UPDATE trial_grants SET expiry_nudged = 2 WHERE machine_id = ?').bind(g.machine_id).run();
+        continue;
+      }
       const tag = ended ? 2 : 1;
       const done = await DB.prepare('UPDATE trial_grants SET expiry_nudged = ? WHERE machine_id = ? AND expiry_nudged < ?')
         .bind(tag, g.machine_id, tag).run();
@@ -8708,16 +8998,17 @@ async function helpStuckUsers() {
       if (isAdmin(g.uid) || (await kvGet('stuck:' + g.machine_id))) continue;
       await kvPut('stuck:' + g.machine_id, '1');
       sent++;
+      const week = isWeek(await trialGrant(g.machine_id));
       const left = fmtMin(g.seconds_total);
       await sendText(g.uid,
-        '🤔 <b>ካፕሽን ገና አልሰሩም?</b> ' + `${left} ነጻ ደቂቃዎችዎ ይጠብቁዎታል።\n\n` +
+        '🤔 <b>ካፕሽን ገና አልሰሩም?</b> ' + (week ? `${WEEK_DAYS} ነጻ ቀናትዎ ይጠብቁዎታል።\n\n` : `${left} ነጻ ደቂቃዎችዎ ይጠብቁዎታል።\n\n`) +
         'ብዙ ሰው የሚቆመው እዚህ ነው፦\n' +
         '1️⃣ <b>Premiere / After Effects</b>፦ Window → Extensions → Amharic Captions\n' +
         '     <b>CapCut / DaVinci</b>፦ ዴስክቶፕ ላይ «Amharic Captions Studio»\n' +
         '2️⃣ ቪዲዮውን ይምረጡ፣ <b>«ካፕሽን ፍጠር»</b> ን ይጫኑ\n' +
         '3️⃣ የመጀመሪያው ጊዜ የአማርኛ ሞዴሉ አንድ ጊዜ ሊወርድ ይችላል — ኢንተርኔት ይክፈቱ፣ ትንሽ ይጠብቁ\n\n' +
         'አሁንም ካልሰራ ይጻፉልን — እንረዳዎታለን። 🙏\n\n' +
-        `<i>No captions yet? Your ${left} free minutes are waiting. Open the panel (Premiere: Window → Extensions; CapCut / DaVinci: “Amharic Captions Studio” on your desktop), pick the video, press Generate. The first time, the Amharic model may download once — keep the internet on. Still stuck? Message us and we will help.</i>`,
+        `<i>No captions yet? Your ${week ? WEEK_DAYS + ' free days' : left + ' free minutes'} are waiting. Open the panel (Premiere: Window → Extensions; CapCut / DaVinci: “Amharic Captions Studio” on your desktop), pick the video, press Generate. The first time, the Amharic model may download once — keep the internet on. Still stuck? Message us and we will help.</i>`,
         [[INSTALL_BTN], [{ text: '💬 ሰው ያናግሩ · Ask a person', url: SUPPORT_URL }]]);
     }
     if (sent) log('info', 'stuck_helped', { sent });
@@ -8817,8 +9108,9 @@ async function adminTrials(chatId, messageId, offset = 0) {
     `${fmtMin(r.seconds_used)}/${fmtMin(r.seconds_total)} · ${state(r)}\n` +
     `   <code>${esc(r.machine_id)}</code> · ${eatTs(r.created_at)}`);
   const text =
-    `🎁 <b>Free trial — ${terms.minutes} free minutes via Telegram</b> · ${terms.on ? '🟢 ON' : '⚪ OFF'}\n` +
-    (terms.starter ? `<i>The first ${terms.starter} of them on the computer itself, before Telegram (🖥).</i>\n\n` : '\n') +
+    (terms.week ? `🎁 <b>Free trial — ${WEEK_DAYS} full days</b> · ${terms.on ? '🟢 ON' : '⚪ OFF'}\n<i>Everything open; the days start with the first caption (limit ${WEEK_SECONDS / 3600} hours of video).</i>\n\n`
+      : `🎁 <b>Free trial — ${terms.minutes} free minutes via Telegram</b> · ${terms.on ? '🟢 ON' : '⚪ OFF'}\n`) +
+    (terms.week ? '' : terms.starter ? `<i>The first ${terms.starter} of them on the computer itself, before Telegram (🖥).</i>\n\n` : '\n') +
     `👥 Got free minutes: <b>${total}</b>\n` +
     `   ├ Still have minutes: ${tot ? tot.live : 0}\n` +
     `   ├ Used all: ${tot ? tot.done : 0}\n` +
@@ -8835,19 +9127,20 @@ async function adminTrials(chatId, messageId, offset = 0) {
     })));
   }
   if (offset + TRIALS_PAGE < total) kb.push([{ text: '⬇ Load more', callback_data: `admin:trials:${offset + TRIALS_PAGE}` }]);
-  kb.push([
+  kb.push([{ text: terms.week ? '↩ Go back to free minutes' : `🎁 Switch to ${WEEK_DAYS} full days`, callback_data: 'admin:tweekq' }]);
+  if (!terms.week) kb.push([
     { text: '− 5 min', callback_data: 'admin:tmin:-5' },
     { text: `${terms.minutes} min`, callback_data: 'admin:trials' },
     { text: '+ 5 min', callback_data: 'admin:tmin:5' },
   ]);
-  kb.push([
+  if (!terms.week) kb.push([
     { text: '− 1', callback_data: 'admin:tstart:-1' },
     { text: terms.starter ? `🖥 first ${terms.starter} min without Telegram` : '🖥 without Telegram: off', callback_data: 'admin:trials' },
     { text: '+ 1', callback_data: 'admin:tstart:1' },
   ]);
   // 1.94.3: how long the free minutes last (8 people a week came back after
   // their week had ended — the minutes are limited anyway)
-  kb.push([
+  if (!terms.week) kb.push([
     { text: '− days', callback_data: 'admin:tdays:-1' },
     { text: `📅 valid ${terms.days} days`, callback_data: 'admin:trials' },
     { text: '+ days', callback_data: 'admin:tdays:1' },
@@ -8860,6 +9153,27 @@ async function adminTrials(chatId, messageId, offset = 0) {
 
 // Approve / refuse / block / unblock / +minutes on one trial; settings.
 async function adminTrialAction(chatId, messageId, cbId, fromUid, act, arg) {
+  if (act === 'tweekq') {
+    const on = trialTerms(await getSettings()).week;
+    await answerCb(cbId, '');
+    await editText(chatId, messageId, on
+      ? '↩ <b>Go back to free minutes?</b>\n\nNew computers get minutes again. People already on their 7 days keep them.'
+      : `🎁 <b>Switch to ${WEEK_DAYS} full days?</b>\n\nNew computers get ${WEEK_DAYS} days with everything open, from their first caption. The bot texts change by themselves. The Genna gift box becomes the ${WEEK_DAYS}-day gift.\n\n<i>Do it after the new program version and the website are out. You can switch back any time.</i>`,
+      [[{ text: '✅ Yes', callback_data: 'admin:tweek:' + (on ? '0' : '1') }, { text: '✖ No', callback_data: 'admin:trials' }]]);
+    return;
+  }
+  if (act === 'tweek') {
+    const on = arg === '1';
+    if (on) {
+      try { await DB.prepare('SELECT plan, week_start, week_step, gift_at FROM trial_grants LIMIT 1').first(); await DB.prepare('SELECT kind FROM broadcasts LIMIT 1').first(); }
+      catch (e) { await answerCb(cbId, 'Run the migration first (0033)'); await sendText(chatId, '⚠️ Not switched: run <code>npm run migrate</code> (0033) first, then deploy.'); return; }
+    }
+    await setSetting('trial_week', on ? '1' : '0');
+    await audit(fromUid, 'trial_week', on ? 'on' : 'off');
+    await answerCb(cbId, on ? `${WEEK_DAYS} full days: ON` : 'Free minutes again');
+    await adminTrials(chatId, messageId, 0);
+    return;
+  }
   if (act === 'tmin') {
     const terms = trialTerms(await getSettings());
     const next = Math.min(Math.max(terms.minutes + (parseInt(arg, 10) || 0), 5), 600);
@@ -8910,9 +9224,9 @@ async function adminTrialAction(chatId, messageId, cbId, fromUid, act, arg) {
     if (g.status !== 'pending') { await answerCb(cbId, 'Already decided: ' + g.status); return; }
     if (act === 'tgok') {
       await upd("UPDATE trial_grants SET status = 'active', expires_at = datetime('now', ?), updated_at = datetime('now') WHERE machine_id = ?",
-        '+' + terms.days + ' days', mid);
+        '+' + (isWeek(g) ? WEEK_WAIT_DAYS : terms.days) + ' days', mid);
       const ok = await trialGrant(mid);
-      await sendText(g.uid, trialReadyText(Math.round(g.seconds_total / 60), ok && ok.expires_at ? eatDay(ok.expires_at) : ''));
+      await sendText(g.uid, isWeek(g) ? weekReadyText() : trialReadyText(Math.round(g.seconds_total / 60), ok && ok.expires_at ? eatDay(ok.expires_at) : ''));
     } else {
       await upd("UPDATE trial_grants SET status = 'refused', updated_at = datetime('now') WHERE machine_id = ?", mid);
       await sendText(g.uid,
@@ -8930,6 +9244,11 @@ async function adminTrialAction(chatId, messageId, cbId, fromUid, act, arg) {
     await upd("UPDATE trial_grants SET status = 'blocked', updated_at = datetime('now') WHERE machine_id = ?", mid);
   } else if (act === 'tgunb') {
     await upd("UPDATE trial_grants SET status = 'active', updated_at = datetime('now') WHERE machine_id = ?", mid);
+  } else if (act === 'tgadd' && (isWeek(g) || terms.week)) {
+    // + a fresh full week: from their next caption
+    await upd("UPDATE trial_grants SET plan = 'week', week_start = NULL, week_step = 0, seconds_total = seconds_used + ?, refunds = 0, nudged = 0, " +
+      "expiry_nudged = 2, expires_at = datetime('now', ?), updated_at = datetime('now') WHERE machine_id = ?", WEEK_SECONDS, '+' + GIFT_WAIT_DAYS + ' days', mid);
+    if (!isPcUid(g.uid)) await sendText(g.uid, weekReadyText());
   } else if (act === 'tgadd') {
     await upd(
       "UPDATE trial_grants SET seconds_total = seconds_total + ?, nudged = 0, expiry_nudged = 0, " +
@@ -8940,7 +9259,7 @@ async function adminTrialAction(chatId, messageId, cbId, fromUid, act, arg) {
       `🎁 <b>+${terms.minutes} ነጻ ደቂቃዎች ተጨምረዋል!</b>\n<i>+${terms.minutes} free minutes were added — go back to the program.</i>`);
   } else { await answerCb(cbId, ''); return; }
   await audit(fromUid, 'trial_' + act, mid);
-  await answerCb(cbId, act === 'tgadd' ? `+${terms.minutes} min` : act === 'tgblk' ? 'Blocked' : 'Unblocked');
+  await answerCb(cbId, act === 'tgadd' ? (isWeek(g) || terms.week ? `+${WEEK_DAYS} days` : `+${terms.minutes} min`) : act === 'tgblk' ? 'Blocked' : 'Unblocked');
   await adminTrialCard(chatId, messageId, mid);
 }
 
@@ -8969,7 +9288,8 @@ async function adminTrialCard(chatId, messageId, mid) {
     : g.status === 'pending' ? '⏳ waiting for your OK'
       : g.status === 'blocked' ? '⛔ blocked'
         : g.status === 'refused' ? '❌ refused'
-          : left <= 0 ? '✅ used all free minutes' : '🟢 has free minutes';
+          : isWeek(g) ? (trialExpired(g) ? '⌛ 7 days ended' : g.week_start ? `🟢 7 full days, ${weekLeftDays(g)} left` : '🎁 7 full days, not started')
+            : left <= 0 ? '✅ used all free minutes' : '🟢 has free minutes';
   const jobs = runs.map((r) => `   ${eatTs(r.created_at)} · ${fmtMin(r.seconds)}${r.refunded ? ' · ↩ given back (failed)' : ''}`);
   const text =
     (isPcUid(g.uid) ? `<b>${esc(trialWho(g))}</b>\n` : `👤 <b><a href="tg://user?id=${esc(g.uid)}">${esc(g.name || g.uid)}</a></b>\n`) +
@@ -8988,7 +9308,7 @@ async function adminTrialCard(chatId, messageId, mid) {
     kb.push([{ text: '✅ Approve', callback_data: 'admin:tgok:' + mid }, { text: '❌ Refuse', callback_data: 'admin:tgno:' + mid }]);
   } else if (!bought) {
     kb.push([
-      { text: `➕ ${terms.minutes} min`, callback_data: 'admin:tgq:tgadd:' + mid },
+      { text: isWeek(g) || terms.week ? `➕ ${WEEK_DAYS} days` : `➕ ${terms.minutes} min`, callback_data: 'admin:tgq:tgadd:' + mid },
       g.status === 'blocked' || g.status === 'refused'
         ? { text: '↩ Unblock', callback_data: 'admin:tgq:tgunb:' + mid }
         : { text: '⛔ Block', callback_data: 'admin:tgq:tgblk:' + mid },
@@ -9005,7 +9325,9 @@ async function adminTrialConfirm(chatId, messageId, act, mid) {
   if (!g || !['tgadd', 'tgblk', 'tgunb'].includes(act)) { await adminTrialCard(chatId, messageId, mid); return; }
   const terms = trialTerms(await getSettings());
   const who = esc(trialWho(g));
-  const q = act === 'tgadd'
+  const q = act === 'tgadd' && (isWeek(g) || terms.week)
+    ? `➕ Give <b>${who}</b> ${WEEK_DAYS} new full days?\n\n<i>They start with the next caption. They get a message.</i>`
+    : act === 'tgadd'
     ? `➕ Give <b>${who}</b> ${terms.minutes} more free minutes?\n\n<i>They get a message: “+${terms.minutes} free minutes were added”.</i>`
     : act === 'tgblk'
       ? `⛔ Block <b>${who}</b>?\n\n<i>Their free minutes stop working (they are not told).</i>`
@@ -9494,6 +9816,12 @@ async function handleCallback(cb) {
     }
     return;
   }
+  if (data === 'gift:open') {      // 🎄 the Genna gift: 7 full days
+    if (!isPrivateChat(chatId, fromUid)) { await answerCb(cbId, '🔒 በግል ቻት ይቀጥሉ · Continue in a private chat'); return; }
+    await answerCb(cbId, '');
+    await openGennaGift(fromUid, chatId);
+    return;
+  }
   if (data === 'gift:start') {
     if (!isPrivateChat(chatId, fromUid)) { await answerCb(cbId, '🔒 በግል ቻት ይቀጥሉ · Continue in a private chat'); return; }
     await answerCb(cbId, '');
@@ -9716,7 +10044,7 @@ async function handleCallback(cb) {
     else if (action === 'usage') await adminUsage(chatId, messageId, parseInt(parts[2] || '7', 10));
     else if (action === 'trials') await adminTrials(chatId, messageId, Math.max(0, parseInt(parts[2] || '0', 10) || 0));
     else if (action === 'trialsold') await adminTrialsOld(chatId, messageId, Math.max(0, parseInt(parts[2] || '0', 10) || 0));
-    else if (['tgok', 'tgno', 'tgblk', 'tgunb', 'tgadd', 'tmin', 'tstart', 'tdays', 'ttoggle'].includes(action)) {
+    else if (['tgok', 'tgno', 'tgblk', 'tgunb', 'tgadd', 'tmin', 'tstart', 'tdays', 'ttoggle', 'tweekq', 'tweek'].includes(action)) {
       await adminTrialAction(chatId, messageId, cbId, fromUid, action, parts[2]);
     }
     else if (action === 'tgcard') { await answerCb(cbId, ''); await adminTrialCard(chatId, messageId, String(parts[2] || '').toLowerCase()); }
@@ -9750,7 +10078,8 @@ async function handleCallback(cb) {
       const a = parts[2];
       if (a === 'on' || a === 'off') { await setSetting('genna_on', a === 'on' ? '1' : '0'); await audit(fromUid, 'genna_' + a); }
       await answerCb(cbId, a === 'post' ? 'Preview' : '');
-      if (a === 'post') await draftGroupPost(chatId, gennaPostDraft(await getSettings()));
+      if (a === 'send') await draftGiftBroadcast(chatId);
+      else if (a === 'post') await draftGroupPost(chatId, gennaPostDraft(await getSettings()));
       else await adminGenna(chatId, messageId);
     }
     else if (action === 'gpost') { await answerCb(cbId, 'Send the post'); await askGroupPost(fromUid, chatId); }
@@ -10147,7 +10476,7 @@ async function botCommands() {
 // commands, so the free minutes it promises are always the live setting.
 function botProfile(settings) {
   const t = trialTerms(settings || {});
-  const free = t.on ? `🎁 ${t.minutes} ደቂቃ በነጻ ይሞክሩ\n` : '';
+  const free = t.on ? (t.week ? `🎁 ${freeAm(t)}\n` : `🎁 ${t.minutes} ደቂቃ በነጻ ይሞክሩ\n`) : '';
   const description =
     '🎬 አማርኛ ካፕሽን ፕሮ — የአማርኛ ካፕሽን በደቂቃዎች\n\n' +
     'ንግግሩ በራሱ ወደ አማርኛ ጽሑፍ ይቀየራል።\n' +
@@ -10532,7 +10861,7 @@ export default {
       if (await rlHit('rl:ip:' + clientIp() + ':treq', 30, 3600)) return json({ error: 'throttled' }, 429);
       let state = await trialMinutesState(mid, hf);
       // A computer-only start still gets a link: Telegram adds the rest.
-      if (state.status !== 'none' && !state.starter) return json(state);
+      if (state.status !== 'none' && !state.starter && !(state.plan === 'week' && state.linked === false)) return json(state);
       // Many links from one internet address in a day: the owner approves.
       // 1.90.2: count COMPUTERS per address, not requests — one person with
       // several videos in the queue asked 30 times in 3 minutes and was held
@@ -10551,6 +10880,24 @@ export default {
       return json(Object.assign(state, { nonce, link: BOT_LINK + '?start=t_' + nonce }));
     }
 
+    // POST /api/trial/gift {mid} → the Genna gift opened in the program (a
+    // computer that had free minutes before; Telegram is not needed).
+    if (request.method === 'POST' && url.pathname === '/api/trial/gift') {
+      let body;
+      try { body = await request.json(); } catch { return json({ error: 'bad json' }, 400); }
+      const mid = String((body && body.mid) || '').trim().toLowerCase();
+      if (!isValidMid(mid)) return json({ error: 'bad mid' }, 400);
+      if (await rlHit('rl:ip:' + clientIp() + ':tgift', 30, 3600)) return json({ error: 'throttled' }, 429);
+      const st = await trialMinutesState(mid, validHostFp(body && body.hf) ? body.hf : '');
+      const opened = st.gift ? await openWeek(mid, GIFT_WAIT_DAYS, true) : false;
+      if (opened) {
+        const g = await trialGrant(mid);
+        try { await addFunnel(String(g.uid), 'genna_gift_open'); } catch (e) {}
+        log('info', 'genna_gift_open', { mid, where: 'program' });
+      }
+      return json(Object.assign(await trialMinutesState(mid), { opened }));
+    }
+
     // POST /api/trial/refund {mid, run_id} → a free caption that failed gives
     // its seconds back (at most TRIAL_REFUNDS per trial, within 3 hours).
     if (request.method === 'POST' && url.pathname === '/api/trial/refund') {
@@ -10562,7 +10909,7 @@ export default {
       const run = await DB.prepare(
         "SELECT * FROM trial_runs WHERE run_id = ? AND machine_id = ? AND created_at > datetime('now', '-3 hours')").bind(runId, mid).first();
       const g = await trialGrant(mid);
-      if (!run || run.refunded || !run.seconds || !g || g.refunds >= TRIAL_REFUNDS) {
+      if (!run || run.refunded || !run.seconds || !g || g.refunds >= (isWeek(g) ? WEEK_REFUNDS : TRIAL_REFUNDS)) {
         return json(Object.assign(await trialMinutesState(mid), { refunded: false }));
       }
       const done = await DB.prepare('UPDATE trial_runs SET refunded = 1 WHERE run_id = ? AND refunded = 0').bind(runId).run();
@@ -10570,6 +10917,12 @@ export default {
         await DB.prepare(
           "UPDATE trial_grants SET seconds_used = MAX(0, seconds_used - ?), refunds = refunds + 1, updated_at = datetime('now') WHERE machine_id = ?"
         ).bind(run.seconds, mid).run();
+        // The very first caption failed: the week has not really started
+        // (twice at most, so a stopped job cannot stretch it for ever).
+        if (isWeek(g) && g.week_start && g.refunds < TRIAL_REFUNDS && (await weekVideos(g)) === 0) {
+          await DB.prepare("UPDATE trial_grants SET week_start = NULL, expires_at = datetime('now', ?) WHERE machine_id = ?")
+            .bind('+' + GIFT_WAIT_DAYS + ' days', mid).run();
+        }
       }
       return json(Object.assign(await trialMinutesState(mid), { refunded: true }));
     }
@@ -10649,8 +11002,10 @@ export default {
           return finish(Object.assign(await trialMinutesState(mid), { charged: false, reason }));
         }
         const give = Math.min(asked, left);
+        // the free week starts with its first caption
+        const start = isWeek(g) ? `week_start = COALESCE(week_start, datetime('now')), expires_at = CASE WHEN week_start IS NULL THEN datetime('now', '+${WEEK_DAYS} days') ELSE expires_at END, ` : '';
         const credit = await DB.prepare(
-          "UPDATE trial_grants SET seconds_used = seconds_used + ?, updated_at = datetime('now') " +
+          'UPDATE trial_grants SET ' + start + "seconds_used = seconds_used + ?, updated_at = datetime('now') " +
           "WHERE machine_id = ? AND status = 'active' AND seconds_total - seconds_used >= ? " +
           "AND (expires_at IS NULL OR expires_at > datetime('now'))").bind(give, mid, give).run();
         if (!credit || !credit.meta || credit.meta.changes < 1) {
@@ -11160,6 +11515,7 @@ export default {
     await remindTgDownload();
     await remindRenewals();
     await remindTrialWeek();
+    await remindWeeks();
     await remindReviews();
     await helpStuckUsers();
     await remindGennaBoxes();
