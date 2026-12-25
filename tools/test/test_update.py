@@ -190,6 +190,53 @@ try:
     assert r["ok"] is True and read(ext, "js/main.js") == "after a crash", r
     ok("a lock left by a closed or crashed window is free again")
 
+    # 1.95.108: Premiere is closed halfway through the download: the update still finishes
+    import http.server
+    import threading
+    import time
+    u, s, z = make_package(os.path.join(base, "u10.zip"), {"js/main.js": "finished alone", "js/big.txt": os.urandom(300000).hex()}, version="1.81.0", rid=rid)
+    blob = pathlib.Path(os.path.join(base, "u10.zip")).read_bytes()
+
+    class Slow(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(blob)))
+            self.end_headers()
+            for i in range(0, len(blob), 40000):
+                self.wfile.write(blob[i:i + 40000])
+                time.sleep(0.1)
+
+        def log_message(self, *_):
+            pass
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Slow)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    p = subprocess.Popen([sys.executable, os.path.join(os.environ.get("AMH_UPDATER_DIR") or ROOT, "amh_update.py"), "apply",
+                          "--url", "http://127.0.0.1:%d/u.zip" % srv.server_port,
+                          "--sha256", s, "--size", str(z), "--ext", ext, "--version", "1.81.0"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    assert p.stdout.readline().startswith(b"[up]")
+    p.stdout.close()                         # the window is gone
+    try:
+        p.wait(timeout=20)
+    except subprocess.TimeoutExpired:
+        p.kill(); p.wait()
+    srv.shutdown()
+    assert read(ext, "js/main.js") == "finished alone", "the update stopped with the window"
+    ok("the program closed halfway: the update finishes by itself")
+
+    # a file held for a moment (an antivirus reading it) is tried again
+    if sys.platform == "win32":
+        import ctypes
+        k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        k32.CreateFileW.restype = ctypes.c_void_p
+        h = k32.CreateFileW(os.path.join(ext, "js", "main.js"), 0x80000000, 1, None, 3, 0, None)   # read, nobody may replace it
+        assert h not in (None, ctypes.c_void_p(-1).value)
+        threading.Timer(1.0, lambda: k32.CloseHandle(ctypes.c_void_p(h))).start()
+        u, s, z = make_package(os.path.join(base, "u11.zip"), {"js/main.js": "after the antivirus"}, version="1.81.1", rid=rid)
+        r = run(u, s, z, ext, "1.81.1")
+        assert r["ok"] is True and read(ext, "js/main.js") == "after the antivirus", r
+        ok("a file held for a second is replaced a moment later")
+
     # not the program folder
     r = run(url, sha, size, os.path.join(base, "nowhere"))
     assert r["ok"] is False and "program folder" in r["error"], r
