@@ -166,7 +166,7 @@
     if (typeof STYLE === 'undefined' || STYLE === 'plain' || !STYLE_OK) throw new Error('no style');
     const dir = dirHint || APP.path.dirname((chosen && chosen.path) || src);
     const vout = uniquePath(dir, baseName() + (opts.suffix || '') + ' (' + STYLE_NAMES[STYLE] + ')', '.mp4');
-    await renderStyled({ cues: styleCues(cues), style: STYLE, opts: styleOpts(STYLE), mode: 'burn', video: src, out: vout, tag: !LICENSED }, onProgress);
+    await renderStyled({ cues: styleCues(cues), style: STYLE, opts: styleOpts(STYLE), mode: 'burn', video: src, out: vout, tag: needsTag() }, onProgress);
     log(tx('ካፕሽኑ የተጻፈበት ቪዲዮ፦ ', 'Video with the captions: ') + vout);
     if (window.__amhMarkDone) window.__amhMarkDone('video');
     return { file: vout };

@@ -43,6 +43,9 @@ BUNDLED = [
      "https://huggingface.co/snapwre/hohe-asr-amharic"),
     ("silero_vad.onnx", "Silero VAD (voice activity detection) — MIT",
      "https://github.com/snakers4/silero-vad"),
+    ("amh_words.lm", "Amharic word model, a reduced copy of lm/am-5gram.bin from hohe-asr-amharic by snapwre "
+     "(the most used words, pairs and triples) — CC BY 4.0, https://creativecommons.org/licenses/by/4.0/",
+     "https://huggingface.co/snapwre/hohe-asr-amharic"),
     ("amh_lm.json.gz", "Amharic word-frequency language model, built from public Amharic text",
      "https://github.com/geezorg/data"),
     ("fonts/NotoSansEthiopic-Bold.ttf", "Noto Sans Ethiopic (caption styles) — SIL Open Font License 1.1, "
