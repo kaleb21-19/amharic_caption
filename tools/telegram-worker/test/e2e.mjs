@@ -337,7 +337,7 @@ async function cb(env, from, data, opts = {}) {
     callback_query: {
       id: 'q' + MSG,
       from: { id: from.id, first_name: 'A', username: from.username || 'admin' },
-      message: { message_id: opts.messageId ?? 500, date: 1755000000, chat: { id: chatId, type: 'private' }, text: 'x' },
+      message: { message_id: opts.messageId ?? 500, date: 1755000000, chat: { id: chatId, type: 'private' }, text: 'x', reply_markup: opts.markup },
       data,
     },
   });
@@ -5739,6 +5739,18 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
     await q("UPDATE settings SET value='x' WHERE key='money_digest_day'");
     n = OUTBOUND.length; await worker.scheduled({ cron: '0 */6 * * *' }, env);
     assert.ok(texts(n, A).some((t) => /Money is waiting/.test(t) && !/#701/.test(t)), 'not reminded again for 5 days; the order still waits');
+    // a test order of the owner: hidden for good, the message keeps its other buttons
+    await order(706, 880000706, 'approved', 3, 'm1', 'TEST-2222', yearEnd(20));
+    await q("UPDATE settings SET value='x' WHERE key='money_digest_day'");
+    n = OUTBOUND.length; await worker.scheduled({ cron: '0 */6 * * *' }, env);
+    const mk = OUTBOUND.slice(n).find((x) => /Money is waiting/.test(x.body.text || '')).body.reply_markup;
+    assert.ok(/admin:codetest:706/.test(JSON.stringify(mk)), 'a test button for each');
+    n = OUTBOUND.length; await cb(env, { id: A }, 'admin:codetest:706', { chatId: A, markup: mk });
+    await q("UPDATE settings SET value='x' WHERE key='money_digest_day'");
+    await worker.scheduled({ cron: '0 */6 * * *' }, env);
+    assert.ok(!texts(n, A).some((t) => /#706/.test(t)) && texts(n, 880000706).length === 0, 'a test order never comes back');
+    const ed = OUTBOUND.slice(n).find((x) => x.method === 'editMessageReplyMarkup');
+    assert.ok(ed && !/codetest:706|admin:coderem/.test(JSON.stringify(ed.body)), 'its button goes');
     // free time over: the code, never "buy"
     await q("INSERT INTO trial_grants (machine_id, uid, seconds_total, seconds_used, status, expires_at) VALUES ('eeeeeeeeeeeeeee1', ?, 1800, 100, 'active', datetime('now','-1 hour'))", String(PAID));
     n = OUTBOUND.length; await worker.scheduled({ cron: '0 */6 * * *' }, env);

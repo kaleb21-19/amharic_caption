@@ -8659,9 +8659,26 @@ async function remindMoneyWaiting() {
         (codes.length > 10 ? `\n… and ${codes.length - 10} more` : '') +
         '\n\n<i>They get their code again with 3 easy steps. Press to see the message first.</i>\n';
       kb.push([{ text: `🔑 Remind them (${codes.length})`, callback_data: 'admin:coderem' }]);
+      // the owner's own test orders: one press and they never come back
+      const tests = codes.slice(0, 9).map((a) => ({ text: `🧪 #${a.order_id} is a test`, callback_data: 'admin:codetest:' + a.order_id }));
+      for (let i = 0; i < tests.length; i += 3) kb.push(tests.slice(i, i + 3));
     }
     for (const adm of adminUids()) await sendText(adm, text, kb);
   } catch (e) { log('warn', 'money_waiting_failed', { err: String((e && e.message) || e) }); }
+}
+// Owner: "this one is a test" - never listed or reminded again (the code itself still works).
+async function adminCodeTest(chatId, messageId, cbId, fromUid, orderId, markup) {
+  const a = await DB.prepare('SELECT code FROM activation_codes WHERE order_id = ?').bind(Number(orderId) || 0).first();
+  if (!a) { await answerCb(cbId, 'Not found'); return; }
+  await kvPut('coderem:' + a.code, JSON.stringify({ n: CODE_REMIND_MAX, at: Date.now(), test: 1 }));
+  await audit(fromUid, 'code_test', '#' + orderId);
+  await answerCb(cbId, `#${orderId}: test, hidden`);
+  const left = (await codesToRemind()).length;
+  const kb = ((markup && markup.inline_keyboard) || [])
+    .map((row) => row.filter((b) => b.callback_data !== 'admin:codetest:' + orderId && !(b.callback_data === 'admin:coderem' && !left))
+      .map((b) => (b.callback_data === 'admin:coderem' ? { text: `🔑 Remind them (${left})`, callback_data: b.callback_data } : b)))
+    .filter((row) => row.length);
+  await editKeyboard(chatId, messageId, kb);
 }
 // Owner: the message first, then Send.
 async function adminCodeRemind(chatId, cbId, fromUid, go) {
@@ -9760,6 +9777,7 @@ async function handleCallback(cb) {
     if (action === 'panel') await adminPanel(chatId, messageId);
     else if (action === 'sec') { await answerCb(cbId, ''); await adminSection(chatId, messageId, String(parts[2] || '')); }
     else if (action === 'audit') await adminAudit(chatId);
+    else if (action === 'codetest') await adminCodeTest(chatId, messageId, cbId, fromUid, parts[2], cb.message && cb.message.reply_markup);
     else if (action === 'coderem') await adminCodeRemind(chatId, cbId, fromUid, parts[2] === 'go');
     else if (action === 'queue' || action === 'pending') await adminQueue(chatId, messageId, cbId, 0);
     else if (action === 'queuep') await adminQueue(chatId, messageId, cbId, parseInt(parts[2] || '0', 10));
