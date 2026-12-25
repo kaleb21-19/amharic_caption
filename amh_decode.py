@@ -16,7 +16,9 @@ Measured 2026-10-01, full product pipeline, tuned on 294 clips and CONFIRMED
 on 498 clips it never saw (greedy -> this decoder, WER %):
     held-out FLEURS 21.65 -> 19.57   WAXAL 26.65 -> 25.41
     tuning   FLEURS 21.13 -> 19.40   WAXAL 26.53 -> 25.90   CV 39.32 -> 35.04
-Stronger LM weights (ALPHA >= 0.5) hurt phone recordings (WAXAL), so the
+Since 2026-12 the word list is amh_words.lm (amh_wordlm.py: words, pairs and
+triples of the Hohe model's own 5-gram); amh_lm.json.gz is the fallback.
+Stronger LM weights (ALPHA >= 0.45) hurt phone recordings (WAXAL), so the
 weight is kept low. Decoding costs ~0.7% of the model's time.
 
 Word timing: the chosen letters are placed back on the audio by CTC forced
@@ -32,11 +34,22 @@ from collections import defaultdict
 
 import numpy as np
 
-ALPHA = float(os.environ.get("AMH_LM_ALPHA", "0.35"))
-GAMMA = float(os.environ.get("AMH_LM_GAMMA", "-3.5"))   # per-word score (see word_score)
+def _env(name):
+    v = os.environ.get(name)
+    return float(v) if v else None
+
+
+# Weights of the language model; unset = the model's own (lm.alpha, lm.gamma).
+ALPHA = _env("AMH_LM_ALPHA")
+GAMMA = _env("AMH_LM_GAMMA")        # per-word score (see word_score)
 BEAM_WIDTH = int(os.environ.get("AMH_BEAM_WIDTH", "16"))
 TOP_K = 8
 UNK_PREFIX = -3.0
+# A greedy word break goes back into an unknown word (keep_greedy_breaks) only
+# when the model was this sure of the space; a hesitant one cut real words the
+# list does not know in two (2026-12: see TESTING.md A4).
+KEEP_BREAK = math.log(max(1e-9, float(os.environ.get("AMH_KEEP_BREAK", "0.9"))))
+KEEP_LONG = int(os.environ.get("AMH_KEEP_LONG", "11"))     # letters
 _PRUNE = -9.0          # a letter with log-prob below this at a frame is not tried
 _NEG = -1e30
 
@@ -44,6 +57,8 @@ _LM = None
 
 
 class _WordLM:
+    alpha, gamma = 0.35, -3.5
+
     def __init__(self, path):
         with gzip.open(path, "rt", encoding="utf-8") as f:
             d = json.load(f)
@@ -64,19 +79,26 @@ class _WordLM:
                 return b
         return self.uni.get(w, self.oov)
 
-    def word_score(self, prev, w, alpha, gamma):
+    def word_score(self, words, w, alpha, gamma):
         """What a finished word adds. A KNOWN word gets how much likelier it
         is than an unknown one (alpha * (log p - log p_oov) >= 0); an UNKNOWN
         word (a name, a new word) gets nothing — so gluing two unknown words
         into one never pays. (It did when every unknown word cost a fixed
         penalty: the decoder dropped the spaces between names.) gamma is the
         same for every word."""
-        return alpha * max(0.0, self.logp(prev, w) - self.oov) + gamma
+        return alpha * max(0.0, self.logp(words[-1] if words else None, w) - self.oov) + gamma
 
 
 def get_lm():
-    """The word LM (loaded once per process), or None if it is missing."""
+    """The word LM (loaded once per process), or None if it is missing: the
+    word-triple model (amh_words.lm), else the older word-pair list."""
     global _LM
+    if _LM is None and os.environ.get("AMH_WORDLM", "1") != "0":
+        try:
+            from amh_wordlm import load
+            _LM = load(os.environ.get("AMH_WORDLM_FILE"))
+        except Exception:
+            _LM = None
     if _LM is None:
         path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "amh_lm.json.gz")
         try:
@@ -103,6 +125,8 @@ def log_softmax(logits):
 def beam_decode(logp, blank, glyphs, skip, space, lm, alpha=ALPHA, gamma=GAMMA, width=BEAM_WIDTH):
     """Best token-id sequence (letters and word spaces, no blanks/repeats) for
     a (T, V) log-prob matrix."""
+    alpha = getattr(lm, "alpha", 0.0) if alpha is None else alpha
+    gamma = getattr(lm, "gamma", 0.0) if gamma is None else gamma
     T, V = logp.shape
     k = min(TOP_K, V)
     # state: (finished words tuple, current word, last token) -> [p_blank, p_nonblank, lm score, token ids]
@@ -142,8 +166,7 @@ def beam_decode(logp, blank, glyphs, skip, space, lm, alpha=ALPHA, gamma=GAMMA, 
                         e = slot((words, cur, c), lms, ids)
                         e[1] = _lse(e[1], src)
                         continue
-                    prev = words[-1] if words else None
-                    add = lm.word_score(prev, cur, alpha, gamma)
+                    add = lm.word_score(words, cur, alpha, gamma)
                     e = slot((words + (cur,), "", c), lms + add, ids + (c,))
                     e[1] = _lse(e[1], src)
                 else:
@@ -160,7 +183,7 @@ def beam_decode(logp, blank, glyphs, skip, space, lm, alpha=ALPHA, gamma=GAMMA, 
     for (words, cur, last), (pb, pnb, lms, ids) in beams.items():
         s = _lse(pb, pnb) + lms
         if cur:
-            s += lm.word_score(words[-1] if words else None, cur, alpha, gamma)
+            s += lm.word_score(words, cur, alpha, gamma)
         if s > best_s:
             best_s, best = s, ids
     return list(best)
@@ -217,7 +240,8 @@ def forced_align(logp, tokens, blank):
 
 
 def keep_greedy_breaks(lp, toks, spans, blank, glyphs, space, lm):
-    """Inside an UNKNOWN word, put back every word break greedy decoding had.
+    """Inside an UNKNOWN word, put back the word breaks greedy decoding was
+    sure of (KEEP_BREAK).
 
     The decoder may join greedy's pieces into a real Amharic word (a common
     fix: "በ ሁሉም" -> "በሁሉም"), but it must never glue names or new words
@@ -244,8 +268,10 @@ def keep_greedy_breaks(lp, toks, spans, blank, glyphs, space, lm):
         text = "".join(glyphs.get(spans[k][0], "") for k in range(a, b + 1))
         if lm.uni.get(text) is not None:
             continue            # a real word: the decoder's join stands
+        # a blob longer than any likely word: every break greedy had goes back
+        sure = KEEP_BREAK if b - a + 1 < KEEP_LONG else _NEG
         for f in breaks:
-            if spans[a][1] < f < spans[b][2]:
+            if spans[a][1] < f < spans[b][2] and lp[f, greedy[f]] >= sure:
                 # the last letter of this word that ends before the break
                 k = max((j for j in range(a, b) if spans[j][2] < f), default=None)
                 if k is not None:
@@ -317,8 +343,8 @@ if __name__ == "__main__":
         def logp(self, prev, w):
             return -2.0 if w == "ሰላም" else -12.0
 
-        def word_score(self, prev, w, alpha, gamma):
-            return alpha * max(0.0, self.logp(prev, w) - self.oov) + gamma
+        def word_score(self, words, w, alpha, gamma):
+            return alpha * max(0.0, self.logp(None, w) - self.oov) + gamma
     lp2 = frames([0, 2, 0, 3, 0, 5, 0])
     lp2[5] = np.log(np.asarray([0.0, 0.0, 0.0, 0.0, 0.52, 0.48], dtype=np.float32) + 1e-6)
     lp2[5, 4], lp2[5, 5] = math.log(0.48), math.log(0.52)   # greedy would pick ማ

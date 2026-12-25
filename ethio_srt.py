@@ -511,6 +511,20 @@ def _masked_token_ids(glyphs):
 # Re-measured on 935 clips: under 0.6 marked only 5% of words (catching 15%
 # of errors); under 0.75 marks ~10%, 61-83% of them wrong, catching 28-53%.
 DOUBT_THRESHOLD = float(os.environ.get("AMH_DOUBT", "0.75"))
+# A word the word list has never seen is wrong more often: it is marked already
+# when its weakest letter is under this. AMH_DOUBT_NEW=0 = the old marks.
+DOUBT_NEW_WORD = float(os.environ.get("AMH_DOUBT_NEW", "0.98"))
+
+
+def _new_word(text):
+    """True for an Amharic word that is not in the word list (never for a
+    number, a one-letter word, or when the list is missing)."""
+    try:
+        from amh_lm import _IS_ETHIOPIC, get_default_lm
+        lm = get_default_lm()
+        return bool(len(text) > 1 and _IS_ETHIOPIC.match(text) and lm.available() and not lm._is_known(text))
+    except Exception:
+        return False
 
 
 class Span(tuple):
@@ -592,7 +606,7 @@ def _attach_doubts(cues, words, units):
     threshold. Words and cues keep their (post-correction) times, so letters
     are matched by time, not by text."""
     import bisect
-    if not units or not any(u[2] < DOUBT_THRESHOLD for u in units):
+    if not units or not any(u[2] < max(DOUBT_THRESHOLD, DOUBT_NEW_WORD) for u in units):
         return [Cue(t, s, e, (), _word_times(t, s, e, words)) for t, s, e in cues]
     starts = [u[0] for u in units]
     doubt_words = []  # (start, text)
@@ -604,8 +618,9 @@ def _attach_doubts(cues, words, units):
             if ue > ws and c < low:
                 low = c
             i += 1
-        if low < DOUBT_THRESHOLD:
-            doubt_words.append((ws, text.strip("።፣፤፥፦፧፨?!.,")))
+        core = text.strip("።፣፤፥፦፧፨?!.,")
+        if low < DOUBT_THRESHOLD or (low < DOUBT_NEW_WORD and _new_word(core)):
+            doubt_words.append((ws, core))
     out = []
     for text, cs, ce in cues:
         d = [w for ws, w in doubt_words if cs - 1e-6 <= ws < ce + 1e-6 and w and w in text]
@@ -632,15 +647,40 @@ def ctc_align(logits, blank_id, frame_dur, text):
     return spans, frame_dur
 
 
+def _split_glued(words, word_units):
+    """"ነውበዚህ" -> "ነው በዚህ": two words said without a breath, written as one.
+    Only when nobody writes the whole as a word and the parts are common words
+    that follow each other (WordLM.unglue)."""
+    try:
+        from amh_decode import get_lm
+        unglue = get_lm().unglue
+    except Exception:
+        return words
+    out = []
+    for (text, s, e), units in zip(words, word_units):
+        parts = unglue(text)
+        if len(parts) == 1 or len(units) != len(text):
+            out.append((text, s, e))
+            continue
+        k = 0
+        for q in parts:
+            seg = units[k:k + len(q)]
+            k += len(q)
+            out.append((q, seg[0][1], seg[-1][2]))
+    return out
+
+
 def _lm_split_words(words, word_units):
     """Word-LM resegmentation of the decoded word stream (see amh_lm.py).
 
-    Only rescues OOV glued tokens (e.g. "አሀይድጠብቁኝ" -> two words) where the
-    bundled Amharic word-LM clearly prefers a split; known words are never
-    touched. Disabled with AMH_LM=0 or when the LM file is absent.
+    OFF since 2026-12 (AMH_LM=1 turns it back on). It dates from before the
+    word-aware decoder, which already places the spaces with the same word
+    list AND the sound; afterwards this step mostly cut real words the list
+    does not know into pieces (ባህሪዎች -> "ባህሪ ዎች", ይገለገላሉ -> "ይገ ለገ ላሉ") -
+    a customer's "unnecessary spaces". Numbers: TESTING.md A4.
     """
-    if os.environ.get("AMH_LM", "1") != "1":
-        return words
+    if os.environ.get("AMH_LM", "0") != "1":
+        return _split_glued(words, word_units)
     try:
         from amh_lm import get_default_lm
         lm = get_default_lm()
@@ -841,6 +881,24 @@ def group_cues(words, frame_dur=None, text_chars=None, glyphs=None, max_chars=42
 BG_DB = float(os.environ.get("AMH_BG_DB", "14"))
 BG_WIN = 5.0
 BG_RUN = 3
+BG_TURN = int(os.environ.get("AMH_BG_TURN", "14"))
+
+
+def _own_turn(lv, k, j):
+    """Is the quiet run words[k:j] part of somebody's own turn? The words at
+    the start and end of a quiet guest's answer have the loud host within
+    BG_WIN and looked like background, so real words went missing. Follow the
+    run outwards over words of about the same level: a stretch of BG_TURN
+    words is a person speaking, not a voice between the speaker's words."""
+    if BG_TURN <= 0:
+        return False
+    med = float(np.median(lv[k:j]))
+    a, b = k, j
+    while a > 0 and abs(lv[a - 1] - med) < BG_DB / 2:
+        a -= 1
+    while b < len(lv) and abs(lv[b] - med) < BG_DB / 2:
+        b += 1
+    return b - a >= BG_TURN
 
 
 def drop_background_words(words, wav, sr=16000):
@@ -876,8 +934,8 @@ def drop_background_words(words, wav, sr=16000):
         j = k
         while j < n and quiet[j]:
             j += 1
-        if j - k < BG_RUN:
-            out.extend(words[k:j])   # a short quiet stretch is kept
+        if j - k < BG_RUN or _own_turn(lv, k, j):
+            out.extend(words[k:j])   # a short quiet stretch, or a quiet person
         k = j
     return out
 
@@ -992,6 +1050,12 @@ def make_cues(mode, group_size, spans, frame_dur, text, glyphs, max_chars=42, wa
     try:
         from amh_correct import rejoin_prefixes
         words = rejoin_prefixes(words)
+    except Exception:
+        pass
+    # One word written as two (እንደ ነበረ -> እንደነበረ), before the number pass.
+    try:
+        from amh_correct import rejoin_split_words
+        words = rejoin_split_words(words)
     except Exception:
         pass
     # Spoken numbers -> digits (ሁለት ሺህ ሀያ ስድስት -> 2026). After the digit

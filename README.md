@@ -185,6 +185,11 @@ format conversion, redistributed here under its CC BY 4.0 terms:
   by badrex (Hugging Face). Converted to CTranslate2 int8 for offline CPU
   inference; weights unchanged. License: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
+- **Word model** — `amh_words.lm`, a reduced copy (most used words, pairs and
+  triples) of `lm/am-5gram.bin` from
+  [`snapwre/hohe-asr-amharic`](https://huggingface.co/snapwre/hohe-asr-amharic).
+  License: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+
 The same credits are shown in-app under the panel's **Credits** link.
 
 ## License

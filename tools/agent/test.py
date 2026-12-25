@@ -42,6 +42,7 @@ def suites(area):
         "update": [("one-tap update", py + ["tools/test/test_update.py"], ROOT)],
         "engine": [("word times", engine_py + ["tools/test/test_word_times.py"], ROOT),
                    ("ethiopian conventions", engine_py + ["tools/test/test_et_conventions.py"], ROOT),
+                   ("spacing", engine_py + ["tools/test/test_spacing.py"], ROOT),
                    ("no speech", engine_py + ["tools/test/test_no_speech.py"], ROOT),
                    ("camera sync", engine_py + ["tools/test/test_sync.py"], ROOT),
                    ("voice cleaning", engine_py + ["tools/test/test_clean.py"], ROOT),
