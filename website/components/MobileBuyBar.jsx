@@ -40,7 +40,7 @@ export default function MobileBuyBar() {
       <div className="buybar-inner">
         <div className="buybar-text">
           <strong><Tx am={PRICES + " ብር"} en={"ETB " + PRICES} /></strong>
-          <span><Tx am="1 ወር · 3 ወር · 1 ዓመት · 30 ደቂቃ በነጻ" en="1 month · 3 months · 1 year · 30 min free" /></span>
+          <span><Tx am="1 ወር · 3 ወር · 1 ዓመት · 7 ቀን በነጻ" en="1 month · 3 months · 1 year · 7 days free" /></span>
         </div>
         <a
           className="btn btn-primary"

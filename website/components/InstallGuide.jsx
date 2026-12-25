@@ -20,8 +20,8 @@ const TG_DL = BOT_URL + "?start=dl";
 const makeCaptions = {
   t: { am: "የመጀመሪያ ካፕሽንዎን ይስሩ", en: "Make your first captions" },
   c: {
-    am: "መጀመሪያ «የአማርኛ ሞዴሉን አውርድ» ይጫኑ። 610 MB ገደማ ነው፤ አንድ ጊዜ ብቻ ይወርዳል፣ ኢንተርኔት ቢቋረጥም ካቆመበት ይቀጥላል። ከዚያ ካፕሽን ይስሩ፤ 30 ደቂቃ ነጻ ነው።",
-    en: "First press “Download the Amharic model”. It is about 610 MB, downloads only once, and continues where it stopped if your internet drops. Then make captions: 30 minutes are free.",
+    am: "መጀመሪያ «የአማርኛ ሞዴሉን አውርድ» ይጫኑ። 610 MB ገደማ ነው፤ አንድ ጊዜ ብቻ ይወርዳል፣ ኢንተርኔት ቢቋረጥም ካቆመበት ይቀጥላል። ከዚያ ካፕሽን ይስሩ፤ የመጀመሪያዎቹ 7 ቀናት ነጻ ናቸው፣ ሁሉም ክፍት።",
+    en: "First press “Download the Amharic model”. It is about 610 MB, downloads only once, and continues where it stopped if your internet drops. Then make captions: the first 7 days are free, everything open.",
   },
 };
 
