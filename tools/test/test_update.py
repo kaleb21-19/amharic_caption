@@ -190,7 +190,7 @@ try:
     assert r["ok"] is True and read(ext, "js/main.js") == "after a crash", r
     ok("a lock left by a closed or crashed window is free again")
 
-    # 1.95.107: Premiere is closed halfway through the download: the update still finishes
+    # 1.95.108: Premiere is closed halfway through the download: the update still finishes
     import http.server
     import threading
     import time

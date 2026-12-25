@@ -401,6 +401,7 @@
   /* 1.95.106: a small docked panel hid Generate below the fold: the step stays
      at the bottom edge until its own place scrolls into view */
   html:not(.amh-studio) #runCard { position: sticky; bottom: calc(-1 * var(--space-4)); z-index: 2; }
+  html:not(.amh-studio) #runCard::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: var(--space-2); background: var(--bg-panel); }
   /* 1.94.71: the moment to buy - the plans and why paying is safe */
   #trialCard .tc-offer, #trialCard .tc-trust { display: none; }
   #trialCard.tc-last .tc-offer, #trialCard.tc-cut .tc-offer { display: block; }
@@ -2197,7 +2198,7 @@
   </div>
   <div class="sel-cap-bar" id="selCapBar" style="display:none;"></div>
   <div class="panel-footer">
-    <span>v<span id="panelVersion">1.95.107</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
+    <span>v<span id="panelVersion">1.95.108</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
     <span class="foot-links">
       <a href="#" id="recentLink" title="Reopen captions you placed" data-i18n="recent.link" data-i18n-title="recent.linkTitle">🕘 Recent</a>
       <a href="#" id="feedbackLink" title="Send us an idea, a problem or a question" data-i18n="fb.link" data-i18n-title="fb.linkTitle">💡 Ideas</a>

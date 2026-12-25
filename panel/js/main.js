@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.107';
+const APP_VERSION = '1.95.108';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -2462,7 +2462,7 @@ async function updateNow() {
     // nothing we can trust for this computer: the website, as before
     UPDATE_WHY = u ? 'sig' : (target ? 'nopkg' : 'start');
     track('update_fail');
-    track('upfail_' + UPDATE_WHY);
+    track(u ? 'upfail_sig' : (target ? 'upfail_nopkg' : 'upfail_start'));
     setUpdateRun('full', L('Version ' + latest.version + ' needs the full download.'));
     return;
   }
@@ -2487,7 +2487,7 @@ async function updateNow() {
   }
   track('update_fail');
   UPDATE_WHY = failBucket(r && r.error);
-  track('upfail_' + UPDATE_WHY);
+  track('upfail_' + failBucket(r && r.error));
   log('Update failed: ' + ((r && r.error) || 'unknown') + ' — nothing was changed.');
   if (r && (r.error === 'runtime' || r.error === 'target')) {
     setUpdateRun('full', L('Version ' + u.version + ' needs the full download.'));
@@ -2529,7 +2529,7 @@ async function checkForUpdate(force) {
 // (signed, same runtime) installs by itself once the panel is idle (no
 // captions running, nothing placed or cut), the same updateNow() as the
 // button; the banner then says to restart. ⋯ -> Automatic updates switches it off.
-// 1.95.107 (14 days: 87 updates started, 71 finished, 5 said why): a version was
+// 1.95.108 (14 days: 87 updates started, 71 finished, 5 said why): a version was
 // marked "tried" BEFORE its download, so one lost connection or Premiere closed
 // halfway ended it for good. Now it is tried again (the download continues where
 // it stopped), up to AUTO_UPDATE_TRIES times; only a failure that another try

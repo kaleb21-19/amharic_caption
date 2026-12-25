@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.107');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.108');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -2540,7 +2540,7 @@ await t('4v2. 1.95.64 captions moved in Premiere (ripple, nudge, delete): the ca
   } finally { p.close(); try { fs.unlinkSync(recFile); } catch (e) {} }
 });
 
-await t('4w. 1.94.78 automatic update: an installable newer version updates by itself when idle; never mid-job; a lost connection is tried again (1.95.107); ⋯ switches it off', async () => {
+await t('4w. 1.94.78 automatic update: an installable newer version updates by itself when idle; never mid-job; a lost connection is tried again (1.95.108); ⋯ switches it off', async () => {
   const p = loadPanel({ realPanel: true });
   try {
     await flush(5);
@@ -2553,7 +2553,7 @@ await t('4w. 1.94.78 automatic update: an installable newer version updates by i
     p.evalVm('runInProgress = false; clearTimeout(AUTO_UPDATE_TIMER); autoUpdateSoon(0);');
     await flush(5);
     assert.strictEqual(p.evalVm('__upd'), 1, 'idle: it updates by itself');
-    // 1.95.107: Premiere closed halfway (nothing came back): tried again, six times at most
+    // 1.95.108: Premiere closed halfway (nothing came back): tried again, six times at most
     assert.strictEqual(p.evalVm('autoUpdateState("9.9.9").n'), 1);
     assert.strictEqual(p.evalVm('autoUpdateSoon(999999)'), true, 'tried again after an unfinished update');
     p.evalVm("clearTimeout(AUTO_UPDATE_TIMER); saveAutoUpdate({ v: '9.9.9', n: 6 });");

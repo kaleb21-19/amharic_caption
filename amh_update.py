@@ -27,7 +27,7 @@ checksum failed). A second run now waits for the first ("[wait]" lines), then
 finds the version already in place. The lock is the operating system's, so a
 run that crashed never blocks the next one.
 
-1.95.107: closing Premiere halfway no longer ends the update. The lines for
+1.95.108: closing Premiere halfway no longer ends the update. The lines for
 the panel had nowhere to go any more, which looked like a lost connection; now
 they are dropped and the update finishes. A file an antivirus holds for a
 moment is tried again for a few seconds before everything is put back.
