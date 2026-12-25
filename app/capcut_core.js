@@ -85,6 +85,8 @@
     const st = { fill: { alpha: 1.0, content: { render_type: 'solid', solid: { alpha: 1.0, color: rgb(color) } } },
       font: { id: '', path: look.fontPath || '' }, range: [a, b], size: look.fontSize };
     if (look.stroke) st.strokes = [{ alpha: 1.0, content: { render_type: 'solid', solid: { alpha: 1.0, color: rgb(look.stroke) } }, width: look.strokeWidth }];
+    if (look.shadow) st.shadows = [{ alpha: look.shadow.alpha, angle: -90, diffuse: look.shadow.diffuse, distance: look.shadow.distance,
+      content: { render_type: 'solid', solid: { color: [0, 0, 0] } } }];
     if (look.bold) st.bold = true;
     return st;
   }
@@ -158,7 +160,11 @@
     return {
       fontPath: fontPath || '', fontSize: ccSize(style, portrait, k, hw),
       color: o.text || pro.text || '#FFFFFF', highlight: o.color || pro.hl || STYLE_HL[style] || '#FFE500',
-      stroke: box ? '' : o.outline_col || pro.edge || '#000000', strokeWidth: 0.08, box,
+      // 1.95.101 (compared inside CapCut 9.6): a Pro look has the MP4's soft shadow,
+      // no hard edge - unless the editor asked for an outline in Customize
+      stroke: box || (PRO[style] && !(o.outline > 0)) ? '' : o.outline_col || pro.edge || '#000000',
+      strokeWidth: PRO[style] ? Math.max(0.02, Math.min(0.2, Math.round((o.outline || 0) * 270) / 100)) : 0.08, box,
+      shadow: PRO[style] && !box && o.shadow !== 0 ? { alpha: 0.6, distance: 4, diffuse: 0.035 } : null,
       boxColor: o.box_col || pro.box || '#000000', boxA: o.box_a || pro.boxA || 0.6,
       bold: !PRO[style],        // a Pro look's weight is its own font file, never made bolder
       popNumbers: o.emph !== 'off', y: Math.round((1 - 2 * centre) * 1000) / 1000, lines: Number(o.lines) === 2 ? 2 : 1,
@@ -210,7 +216,14 @@
     'agbalumo-regular.ttf': [0.771, 0.18], 'tint.ttf': [0.756, 0.289], 'fantuwua.ttf': [0.643, 0.272], 'jiret.ttf': [0.565, 0.28],
     'hiburmono-regular.ttf': [0.6, 0.6], 'yigezubisratgothic.ttf': [0.612, 0.279] };
   const EM_OTHER = [0.8, 0.3];             // the editor's own font: a wide guess, so it breaks early rather than inside a word
-  const fitOf = (fontPath) => (!fontPath || /(^|[\\/])notosansethiopic-bold\.ttf$/i.test(fontPath) ? 0.97 : 0.88);
+  // 1.95.101: the Pro looks' fonts, measured with 700 real phrases: the guess is
+  // at most 1.9 % short in Noto Sans Black / Medium, 4.8 % in the serifs (0.88
+  // broke Bold and Gold on two lines where the MP4 has one)
+  const fitOf = (fontPath) => {
+    const f = String(fontPath || '').split(/[\\/]/).pop().toLowerCase();
+    return !f || f === 'notosansethiopic-bold.ttf' ? 0.97 : /^notosansethiopic-(black|medium)\.ttf$/.test(f) ? 0.95
+      : /^notoserifethiopic-(black|medium)\.ttf$/.test(f) ? 0.92 : 0.88;
+  };
   function fontEm(fontPath) {
     return FONT_EM[String(fontPath || '').split(/[\\/]/).pop().toLowerCase()] || (fontPath ? EM_OTHER : FONT_EM['notosansethiopic-bold.ttf']);
   }
@@ -314,7 +327,11 @@
       // that in 1.95.50); 8 = the outline, as CapCut marks it. Checked in
       // CapCut 9.6: the outline itself comes from the styles' strokes (a
       // caption with 7 drew it too), so before this a box style lost its box.
-      mat.check_flag = 7 | (look.stroke ? 8 : 0) | (look.box ? 16 : 0);
+      mat.check_flag = 7 | (look.stroke ? 8 : 0) | (look.box ? 16 : 0) | (look.shadow ? 32 : 0);
+      if (look.shadow) {
+        Object.assign(mat, { has_shadow: true, shadow_color: '#000000', shadow_alpha: look.shadow.alpha, shadow_angle: -90,
+          shadow_distance: look.shadow.distance, shadow_smoothing: look.shadow.diffuse * 6, shadow_point: { x: 0, y: -1 } });
+      }
       seg.material_id = mat.id;
       seg.extra_material_refs = [an.id];
       seg.target_timerange = { start: Math.round(place.start * US), duration: Math.round((place.end - place.start) * US) };

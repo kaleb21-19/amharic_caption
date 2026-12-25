@@ -3,344 +3,244 @@
 import { useEffect, useState } from "react";
 import Tx from "@/components/Tx";
 import {
-  DL_WIN, DL_WIN_LITE, DL_MAC_ARM, DL_MAC_ARM_LITE, DL_MAC_X64, DL_MAC_X64_LITE, BOT_URL,
+  DL_WIN, DL_WIN_LITE, DL_MAC_ARM, DL_MAC_ARM_LITE, DL_MAC_X64, DL_MAC_X64_LITE, BOT_URL, SUPPORT_URL,
 } from "@/lib/site";
 
-// Install flow as a tabbed guide rather than two long parallel columns.
-// Showing Windows and macOS side by side means every reader scrolls past a set
-// of instructions that can only confuse them — on a phone that is two full
-// screens of wrong-platform text. We detect the visitor's OS, preselect it,
-// and let them switch.
+// The install page, 2026-12-25 rebuild. It answers one question at a time:
+// which file, what to press, where to open it, what if it fails. The visitor's
+// computer is detected, so only one set of steps shows; the switch changes
+// both the download and the steps. A phone cannot install the program, so it
+// is sent to Telegram, where the file can be opened later on the computer.
 //
-// Every string is { am, en } (see components/Tx.jsx). Keep the steps in line
-// with what the installers print (tools/installers/Install.cmd / .command) and
-// with START HERE.html in the zip.
+// Keep the steps in line with what the installers print
+// (tools/installers/Install.cmd / Install.command) and START HERE.html.
 
-const openPanel = {
-  t: { am: "ፓነሉን ይክፈቱ", en: "Open the panel" },
+const TG_DL = BOT_URL + "?start=dl";
+
+const makeCaptions = {
+  t: { am: "የመጀመሪያ ካፕሽንዎን ይስሩ", en: "Make your first captions" },
   c: {
-    am: "Window → Extensions → Amharic Captions Pro። የመጀመሪያ ጊዜ «የአማርኛ ሞዴሉን አውርድ» ን አንድ ጊዜ ይጫኑ (610 MB ገደማ፤ ኢንተርኔት ቢቋረጥ ካቆመበት ይቀጥላል)።",
-    en: "Window → Extensions → Amharic Captions Pro. The first time, press “Download the Amharic model” once (about 610 MB; it continues where it stopped if your internet drops).",
-  },
-  check: {
-    am: "ከመክፈልዎ በፊት 30 ደቂቃ በነጻ ይሞክሩ — በፓነሉ ላይ «በቴሌግራም ይቀበሉ» ይጫኑ። ለመግዛት «ፈቃድ ይግዙ» ይጫኑ።",
-    en: "Try 30 minutes free before you pay — press “Get them in Telegram” in the panel. To buy, press “Buy a license”.",
+    am: "መጀመሪያ «የአማርኛ ሞዴሉን አውርድ» ይጫኑ። 610 MB ገደማ ነው፤ አንድ ጊዜ ብቻ ይወርዳል፣ ኢንተርኔት ቢቋረጥም ካቆመበት ይቀጥላል። ከዚያ ካፕሽን ይስሩ፤ 30 ደቂቃ ነጻ ነው።",
+    en: "First press “Download the Amharic model”. It is about 610 MB, downloads only once, and continues where it stopped if your internet drops. Then make captions: 30 minutes are free.",
   },
 };
 
+const openIt = (quit) => ({
+  t: { am: "ይክፈቱት", en: "Open it" },
+  ways: [
+    { h: "Premiere Pro / After Effects",
+      am: <>ፕሮግራሙን በ<kbd>{quit}</kbd> ሙሉ በሙሉ ዘግተው እንደገና ይክፈቱ። ፕሮጀክት ከከፈቱ በኋላ <kbd>Window → Extensions → Amharic Captions Pro</kbd> ይምረጡ።</>,
+      en: <>Quit it fully with <kbd>{quit}</kbd> and open it again. Open a project, then choose <kbd>Window → Extensions → Amharic Captions Pro</kbd>.</> },
+    { h: "CapCut / DaVinci Resolve",
+      am: <>ዴስክቶፕ ላይ <kbd>Amharic Captions Studio</kbd> ን ይክፈቱና ቪዲዮዎን ወደ መስኮቱ ይጎትቱ። Adobe አያስፈልግም።</>,
+      en: <>Open <kbd>Amharic Captions Studio</kbd> on your desktop and drag your video in. You don&apos;t need Adobe.</> },
+  ],
+});
+
+const modelStopped = [
+  { am: "የሞዴሉ ማውረድ ቆመ", en: "The model download stopped" },
+  {
+    am: "ኢንተርኔትዎ ተቋርጧል። «ማውረዱን ቀጥል» ይጫኑ፤ ካቆመበት ይቀጥላል። ደጋግሞ ካልተሳካ ከማውረጃው በታች ያለውን ሙሉ ፓኬጅ ይጠቀሙ።",
+    en: "Your internet dropped. Press “Resume download” and it continues where it stopped. If it keeps failing, use the full package under the download button.",
+  },
+];
+const notInMenu = (quit) => [
+  { am: "ፓነሉ በExtensions ውስጥ አይታይም", en: "The panel is not in the Extensions menu" },
+  {
+    am: `Premiere ሙሉ በሙሉ አልተዘጋም ወይም ፕሮጀክት አልተከፈተም። በ${quit} ይዝጉት፣ እንደገና ይክፈቱት፣ ፕሮጀክት ይክፈቱ፣ ከዚያ ሜኑውን ይመልከቱ። Premiere ወይም After Effects 2022 ወይም ከዚያ በኋላ ያለ ስሪት ያስፈልጋል።`,
+    en: `Premiere was not fully quit, or no project is open. Quit with ${quit}, open it again, open a project, then look in the menu. You need Premiere or After Effects 2022 or newer.`,
+  },
+];
+
 const OS = {
   win: {
-    id: "win",
     label: "Windows",
-    sub: "Windows 10 / 11",
-    file: "Install.cmd",
+    sub: "10 / 11",
+    files: [{ name: "Windows", size: "133 MB", href: DL_WIN_LITE }],
     steps: [
-      {
-        t: { am: "ያውርዱና Extract ያድርጉ", en: "Download and unzip" },
+      { t: { am: "ዚፑን ይክፈቱ", en: "Unzip the file" },
         c: {
-          am: "የWindows ፋይሉን ያውርዱ፣ ከዚያ ዚፑ ላይ Right-click → Extract All። ዚፑን ሁለቴ መጫን ውስጡን ብቻ ያሳያል — ጫኚው እንዲሰራ መጀመሪያ Extract ማድረግ አለብዎት።",
-          en: "Download the Windows build, then right-click the zip → Extract All. Double-clicking the zip only previews it — you must extract before the installer will run.",
-        },
-        check: {
-          am: "በወጣው ፎልደር ውስጥ ሶስት ነገሮች ያያሉ፦ START HERE.html፣ Install.cmd እና com.amharic.captions።",
-          en: "The extracted folder shows three items: START HERE.html, Install.cmd and com.amharic.captions.",
-        },
-      },
-      {
-        t: { am: "Install.cmd ን ሁለቴ ይጫኑ", en: "Double-click Install.cmd" },
+          am: <>ባወረዱት ፋይል ላይ በቀኝ ጠቅ ያድርጉና <kbd>Extract All</kbd> ይምረጡ። ይህን ሳያደርጉ ጫኚው አይሰራም።</>,
+          en: <>Right-click the file you downloaded and choose <kbd>Extract All</kbd>. The installer does not work without this.</> } },
+      { t: { am: "ጫኚውን ይክፈቱ", en: "Run the installer" },
         c: {
-          am: "አንድ መስኮት ተከፍቶ ሁሉንም ይሰራል፦ ኤክስቴንሽኑን ወደ Adobe ፎልደርዎ ይቀዳል፣ Premiere የሚያስፈልገውን ቅንብር ያበራል። Premiere ወይም After Effects ክፍት ከሆነ እንዲዘጉት ይጠይቅዎታል። የአድሚን ፈቃድ አያስፈልግም።",
-          en: "A window opens and does everything: copies the extension into your Adobe folder and turns on the setting Premiere needs. If Premiere or After Effects is open, it asks you to close it. No administrator rights required.",
-        },
-        check: {
-          am: "INSTALLATION SUCCESSFUL እስኪል ይጠብቁ (አንድ ደቂቃ ገደማ)።",
-          en: "Wait for INSTALLATION SUCCESSFUL (about a minute).",
-        },
-      },
-      {
-        t: { am: "Premiere ን ሙሉ በሙሉ ዘግተው እንደገና ይክፈቱ", en: "Fully quit Premiere (or After Effects), then reopen" },
-        c: {
-          am: "File → Exit። መስኮቱን መዝጋት ብቻ አይበቃም — ፕሮግራሙ ከጀርባ መስራቱን ይቀጥላል፣ አዲሱን ኤክስቴንሽን አያገኝም።",
-          en: "File → Exit. Closing the window is not enough — the app keeps running and will not pick up a new extension.",
-        },
-        check: {
-          am: "መጀመሪያ ፕሮጀክት ይክፈቱ፦ በመነሻ ገጹ ላይ የExtensions ሜኑ አይሰራም።",
-          en: "Open a project first: the Extensions menu stays greyed out on the start screen.",
-        },
-      },
-      openPanel,
+          am: <>በወጣው ፎልደር ውስጥ <kbd>Install.cmd</kbd> ን ሁለቴ ይጫኑና የሚለውን ይከተሉ። <kbd>INSTALLATION SUCCESSFUL</kbd> እስኪል ይጠብቁ፤ አንድ ደቂቃ ገደማ ይወስዳል።</>,
+          en: <>In the extracted folder, double-click <kbd>Install.cmd</kbd> and follow what it says. Wait for <kbd>INSTALLATION SUCCESSFUL</kbd>, about a minute.</> },
+        warn: {
+          am: <>«Windows protected your PC» ካለ <kbd>More info</kbd>፣ ከዚያ <kbd>Run anyway</kbd> ይጫኑ።</>,
+          en: <>If you see “Windows protected your PC”, press <kbd>More info</kbd>, then <kbd>Run anyway</kbd>.</> } },
+      openIt("File → Exit"),
+      makeCaptions,
     ],
     trouble: [
       [
-        { am: "የሞዴሉ ማውረድ ቆመ", en: "The model download stopped" },
-        {
-          am: "ኢንተርኔትዎ ተቋርጧል። «ማውረዱን ቀጥል» ይጫኑ — ካቆመበት ይቀጥላል እንጂ እንደገና አይጀምርም። ደጋግሞ ካልተሳካ ሙሉውን የWindows ፓኬጅ ይጠቀሙ (ከማውረጃ ቁልፎቹ በታች ያለው ሊንክ)።",
-          en: "Your internet dropped. Press Resume download — it continues from where it stopped, it does not start over. If it keeps failing, use the full Windows package instead (link under the download buttons).",
-        },
+        { am: "Install.cmd አላገኘሁም", en: "I can't find Install.cmd" },
+        { am: "ዚፑ አልተከፈተም። ፋይሉ ላይ በቀኝ ጠቅ አድርገው Extract All ይምረጡ፣ ከዚያ የወጣውን ፎልደር ይክፈቱ።",
+          en: "The file is still zipped. Right-click it, choose Extract All, then open the extracted folder." },
       ],
       [
-        { am: "CapCut ወይም DaVinci እጠቀማለሁ", en: "I use CapCut or DaVinci Resolve" },
-        {
-          am: "ዴስክቶፕ ላይ «Make Amharic Captions» ን ይክፈቱ (ወይም ቪዲዮውን በላዩ ላይ ይጣሉ)። ቪዲዮውን ወደ መስኮቱ ይጎትቱ፣ «ካፕሽን ይስሩ» ይጫኑ፣ ቪዲዮውን እያዩ ያስተካክሉ፣ ከዚያ «SRT አስቀምጥ»። .srt ፋይሉ ከቪዲዮው አጠገብ ይቀመጣል — CapCut፦ Text → Captions → Import · DaVinci፦ File → Import → Subtitle።",
-          en: "Open “Make Amharic Captions” on your desktop (or drop the video on it). Drag the video into the window, press “Make captions”, fix them while the video plays, then “Save SRT”. The .srt lands next to your video — CapCut: Text → Captions → Import · DaVinci: File → Import → Subtitle.",
-        },
+        { am: "ጫኚው «ALMOST THERE» ይላል", en: "The installer says “ALMOST THERE”" },
+        { am: "ብዙውን ጊዜ አንቲቫይረሱ አንድ ፋይል አግዷል። በመስኮቱ ላይ የተጻፉትን ደረጃዎች ይከተሉ፤ ወይም Troubleshooting ፎልደር ውስጥ Repair.cmd ላይ በቀኝ ጠቅ አድርገው Run as administrator ይምረጡ፣ ከዚያ Install.cmd ን እንደገና ይክፈቱ።",
+          en: "Usually your antivirus blocked a file. Follow the steps written in that window, or open the Troubleshooting folder, right-click Repair.cmd, choose Run as administrator, then run Install.cmd again." },
       ],
+      notInMenu("File → Exit"),
+      modelStopped,
       [
-        { am: "«Windows protected your PC» የሚል መልዕክት ወጣ", en: "“Windows protected your PC” appears" },
-        {
-          am: "More info → Run anyway ይጫኑ። ጫኚው ዲጂታል ፊርማ (signature) የለውም፤ ለእንደዚህ አይነት ትንሽ ፕሮግራም ይህ የተለመደ ነው።",
-          en: "Click More info → Run anyway. The installer is not digitally signed, which is normal for a tool this size.",
-        },
-      ],
-      [
-        { am: "የሚጫን Install.cmd የለም", en: "There is no Install.cmd to click" },
-        {
-          am: "ዚፑ Extract አልተደረገም። ዚፑ ላይ Right-click → Extract All ያድርጉ፣ ከዚያ የወጣውን ፎልደር ይክፈቱ።",
-          en: "The zip was not extracted. Right-click it → Extract All, then open the extracted folder.",
-        },
-      ],
-      [
-        { am: "ፓነሉ በExtensions ውስጥ አይታይም", en: "The panel does not appear in Extensions" },
-        {
-          am: "Premiere ሙሉ በሙሉ አልተዘጋም ወይም ፕሮጀክት አልተከፈተም። ሙሉ በሙሉ ዘግተው እንደገና ይክፈቱ፣ ፕሮጀክት ይክፈቱ፣ ከዚያ ሜኑውን እንደገና ይመልከቱ።",
-          en: "Premiere was not fully quit, or no project is open. Exit completely, reopen, open a project, then check the menu again.",
-        },
-      ],
-      [
-        { am: "የድሮው ስሪት መከፈቱን ቀጥሏል", en: "An old version keeps loading" },
-        {
-          am: "በProgram Files ውስጥ ባለው የPremiere የጋራ extensions ፎልደር ውስጥ የቆየ ቅጂ ሊኖር ይችላል፤ እሱ ቅድሚያ ይከፈታል። ጫኚው ካገኘው ያስጠነቅቅዎታል። ያንን ቅጂ ይሰርዙት፣ Premiere ን ሙሉ በሙሉ ዘግተው እንደገና ይክፈቱ።",
-          en: "A copy may exist in Premiere's system-wide extensions folder inside Program Files, which loads first; the installer warns you when it finds one. Delete it, quit Premiere fully, reopen.",
-        },
+        { am: "የድሮው ስሪት መከፈቱን ቀጥሏል", en: "An old version keeps opening" },
+        { am: "በProgram Files ውስጥ የቆየ ቅጂ ሊኖር ይችላል። ጫኚው ካገኘው ቦታውን ይነግርዎታል። ያንን ቅጂ ይሰርዙት፣ Premiere ን ሙሉ በሙሉ ዘግተው እንደገና ይክፈቱ።",
+          en: "There may be an older copy in Program Files. The installer tells you where when it finds one. Delete that copy, quit Premiere fully and open it again." },
       ],
     ],
     log: "%TEMP%\\amharic-captions-install.log",
   },
   mac: {
-    id: "mac",
-    label: "macOS",
-    sub: "Apple Silicon & Intel",
-    file: "Install.command",
+    label: "Mac",
+    sub: "",
+    files: [
+      { name: "Apple Silicon (M1+)", size: "179 MB", href: DL_MAC_ARM_LITE },
+      { name: "Intel", size: "201 MB", href: DL_MAC_X64_LITE },
+    ],
     steps: [
-      {
-        t: { am: "ትክክለኛውን ፋይል ያውርዱ", en: "Download the right build" },
+      { t: { am: "ዚፑን ይክፈቱ", en: "Unzip the file" },
         c: {
-          am: "Apple Silicon (M1/M2/M3/M4) እና Intel የተለያዩ ፋይሎች ናቸው። ከታች የእርስዎን ይምረጡ — እርግጠኛ ካልሆኑ Apple ሜኑ → About This Mac ላይ Chip የሚለውን ይመልከቱ።",
-          en: "Apple Silicon (M1/M2/M3/M4) and Intel are different downloads. Pick yours below — if unsure, click the Apple menu → About This Mac and look at the chip.",
-        },
-        check: {
-          am: "ዚፑን ይክፈቱ። START HERE.html፣ Install.command እና com.amharic.captions ያያሉ።",
-          en: "Unzip it. You should see START HERE.html, Install.command and com.amharic.captions.",
-        },
-      },
-      {
-        t: { am: "Install.command ን ሁለቴ ይጫኑ", en: "Double-click Install.command" },
+          am: "ያወረዱትን ፋይል ሁለቴ ይጫኑ። ፎልደር ይወጣል፤ ይክፈቱት።",
+          en: "Double-click the file you downloaded. A folder appears; open it." } },
+      { t: { am: "ጫኚውን ይክፈቱ", en: "Run the installer" },
         c: {
-          am: "Terminal ተከፍቶ በራሱ ይሰራዋል — ምንም መጻፍ አያስፈልግዎትም። macOS ካልፈቀደ ፋይሉ ላይ Right-click → Open ይጫኑ። ሲጠየቁ የMac የይለፍ ቃልዎን ያስገቡ።",
-          en: "Terminal opens and runs it for you — nothing to type. If macOS refuses, right-click the file → Open instead. Enter your Mac password when asked.",
-        },
-        check: {
-          am: "የmacOS «can’t be verified» እገዳንም በራሱ ያነሳል።",
-          en: "It also clears the macOS “can’t be verified” block automatically.",
-        },
-      },
-      {
-        t: { am: "Premiere ን ሙሉ በሙሉ ዘግተው እንደገና ይክፈቱ", en: "Fully quit Premiere (or After Effects), then reopen" },
-        c: {
-          am: "Premiere Pro → Quit (⌘Q)። መስኮቱን መዝጋት ብቻ ፕሮግራሙን አያዘጋውም፤ አዲሱ ፓነል አይከፈትም።",
-          en: "Premiere Pro → Quit (⌘Q). Closing the window leaves it running and the new panel will not load.",
-        },
-        check: {
-          am: "መጀመሪያ ፕሮጀክት ይክፈቱ — ፕሮጀክት እስኪከፈት የExtensions ሜኑ አይሰራም።",
-          en: "Open a project first — the Extensions menu is disabled until one is open.",
-        },
-      },
-      openPanel,
+          am: <><kbd>Install.command</kbd> ን ሁለቴ ይጫኑ። Terminal ተከፍቶ ይሰራዋል። <kbd>INSTALLATION SUCCESSFUL</kbd> እስኪል ይጠብቁ።</>,
+          en: <>Double-click <kbd>Install.command</kbd>. Terminal opens and does the work. Wait for <kbd>INSTALLATION SUCCESSFUL</kbd>.</> },
+        warn: {
+          am: <>macOS ካልፈቀደ <kbd>System Settings → Privacy &amp; Security</kbd> ውስጥ <kbd>Open Anyway</kbd> ይጫኑ። በቆየ macOS ላይ ፋይሉ ላይ በቀኝ ጠቅ አድርገው <kbd>Open</kbd> ይምረጡ።</>,
+          en: <>If macOS blocks it, go to <kbd>System Settings → Privacy &amp; Security</kbd> and press <kbd>Open Anyway</kbd>. On an older macOS, right-click the file and choose <kbd>Open</kbd>.</> } },
+      openIt("⌘Q"),
+      makeCaptions,
     ],
     trouble: [
       [
-        { am: "የሞዴሉ ማውረድ ቆመ", en: "The model download stopped" },
-        {
-          am: "ኢንተርኔትዎ ተቋርጧል። «ማውረዱን ቀጥል» ይጫኑ — ካቆመበት ይቀጥላል እንጂ እንደገና አይጀምርም። ደጋግሞ ካልተሳካ ሙሉውን የMac ፓኬጅ ይጠቀሙ (ከማውረጃ ቁልፎቹ በታች ያለው ሊንክ)።",
-          en: "Your internet dropped. Press Resume download — it continues from where it stopped, it does not start over. If it keeps failing, use the full Mac package instead (link under the download buttons).",
-        },
+        { am: "የእኔ Mac Apple Silicon ነው ወይስ Intel?", en: "Is my Mac Apple Silicon or Intel?" },
+        { am: "የApple ሜኑ → About This Mac ይክፈቱ። «Apple M1»፣ M2 ወይም ከዚያ በላይ ካለ Apple Silicon ነው። Intel ካለ የIntel ፋይሉን ያውርዱ። የተሳሳተው ፋይል ቢጫንም አይሰራም።",
+          en: "Open the Apple menu → About This Mac. If it says Apple M1, M2 or later, it is Apple Silicon. If it says Intel, download the Intel file. The wrong one installs but does not run." },
       ],
       [
-        { am: "CapCut ወይም DaVinci እጠቀማለሁ", en: "I use CapCut or DaVinci Resolve" },
-        {
-          am: "ዴስክቶፕ ላይ ያለውን «Make Amharic Captions» ሁለቴ ይጫኑ — የአማርኛ ካፕሽን መተግበሪያ ይከፈታል። ቪዲዮውን ወደ መስኮቱ ይጎትቱ፣ «ካፕሽን ይስሩ» ይጫኑ፣ ቪዲዮውን እያዩ ያስተካክሉ፣ ከዚያ «SRT አስቀምጥ»። .srt ፋይሉ ከቪዲዮው አጠገብ ይቀመጣል — CapCut፦ Text → Captions → Import · DaVinci፦ File → Import → Subtitle። Terminal መስኮት ብቻ ከታየ የሚጽፈውን ስክሪንሾት ለድጋፍ ይላኩ።",
-          en: "Double-click “Make Amharic Captions” on your Desktop — the Amharic Captions app opens. Drag the video into the window, press “Make captions”, fix them while the video plays, then “Save SRT”. The .srt lands next to your video — CapCut: Text → Captions → Import · DaVinci: File → Import → Subtitle. If only a Terminal window appears, send support a screenshot of what it says.",
-        },
+        { am: "ሁለቴ ስጫን ምንም አይከሰትም", en: "Nothing happens when I double-click" },
+        { am: "macOS በጽሑፍ ማረሚያ ከፍቶት ሊሆን ይችላል። ፋይሉ ላይ በቀኝ ጠቅ አድርገው Open With → Terminal ይምረጡ።",
+          en: "macOS may have opened it in a text editor. Right-click the file and choose Open With → Terminal." },
       ],
-      [
-        { am: "«Apple cannot verify this app» ይላል", en: "“Apple cannot verify this app”" },
-        {
-          am: "Install.command ላይ Right-click → Open → Open። ጫኚው አንዴ ከሰራ እገዳውን በቋሚነት ያነሳል።",
-          en: "Right-click Install.command → Open → Open. The installer clears the quarantine flag permanently once it runs.",
-        },
-      ],
-      [
-        { am: "ሁለቴ ስጫን ምንም አይከሰትም", en: "Nothing happens on double-click" },
-        {
-          am: "macOS በtext editor ከፍቶት ሊሆን ይችላል። Right-click → Open With → Terminal።",
-          en: "macOS may have opened it in a text editor. Right-click → Open With → Terminal.",
-        },
-      ],
-      [
-        { am: "ፓነሉ በExtensions ውስጥ አይታይም", en: "The panel does not appear in Extensions" },
-        {
-          am: "Premiere ሙሉ በሙሉ አልተዘጋም (⌘Q) ወይም ፕሮጀክት አልተከፈተም። ዘግተው እንደገና ይክፈቱ፣ ፕሮጀክት ይክፈቱ፣ እንደገና ይመልከቱ።",
-          en: "Premiere was not fully quit (⌘Q), or no project is open. Quit, reopen, open a project, check again.",
-        },
-      ],
-      [
-        { am: "ለMac ዬ የማይሆን ፋይል አውርጃለሁ", en: "Wrong build for your Mac" },
-        {
-          am: "የIntel ፋይል በApple Silicon ላይ (ወይም በተቃራኒው) ይጫናል ግን አይሰራም። About This Mac ን አይተው ትክክለኛውን ያውርዱ።",
-          en: "An Intel build on Apple Silicon (or the reverse) will install but not run. Check About This Mac and download the matching one.",
-        },
-      ],
+      notInMenu("⌘Q"),
+      modelStopped,
     ],
     log: "/tmp/amharic-captions-install.log",
   },
 };
 
-const downloads = [
-  // One button per computer: the small Lite build. The Amharic model downloads
-  // once inside the app (resumes if the connection drops). Full packages are a
-  // single text link below the cards, for offline / USB installs.
-  { os: "win", kicker: "Windows", name: "Windows 10 / 11", note: "~110 MB", href: DL_WIN_LITE },
-  { os: "mac", kicker: "macOS · Apple Silicon", name: "M1 / M2 / M3 / M4", note: "~160 MB", href: DL_MAC_ARM_LITE },
-  { os: "mac", kicker: "macOS · Intel", name: "Intel Mac", note: "~180 MB", href: DL_MAC_X64_LITE },
-];
-
-function detectOS() {
-  if (typeof navigator === "undefined") return null;
-  const s = `${navigator.platform || ""} ${navigator.userAgent || ""}`.toLowerCase();
-  if (s.includes("win")) return "win";
-  if (s.includes("mac")) return "mac";
-  return null;
+function detect() {
+  const ua = navigator.userAgent || "";
+  // an iPad says it is a Mac; only the touch points give it away
+  if (/android|iphone|ipad|ipod/i.test(ua) || (/mac/i.test(navigator.platform || "") && navigator.maxTouchPoints > 1)) return "phone";
+  if (/mac/i.test(ua)) return "mac";
+  return "win";
 }
 
 export default function InstallGuide() {
-  // Start on Windows for SSR so the markup is deterministic, then correct it on
-  // mount. Most buyers are on Windows, so this is also the better default when
-  // detection fails.
+  // Windows first for the server HTML (most customers), corrected on mount.
   const [os, setOs] = useState("win");
-  const [detected, setDetected] = useState(null);
-
+  const [phone, setPhone] = useState(false);
   useEffect(() => {
-    const d = detectOS();
-    if (d) { setOs(d); setDetected(d); }
+    const d = detect();
+    if (d === "phone") setPhone(true); else setOs(d);
   }, []);
+  const a = OS[os];
 
-  const active = OS[os];
+  const osSwitch = (
+    <div className="i-os" role="group" aria-label="Your computer">
+      {Object.entries(OS).map(([id, o]) => (
+        <button key={id} type="button" aria-pressed={os === id} className={os === id ? "on" : ""} onClick={() => setOs(id)}>
+          {o.label} <span>{o.sub}</span>
+        </button>
+      ))}
+    </div>
+  );
 
   return (
     <>
-      {/* ------------------------------------------------------- downloads */}
-      <section className="section" id="download">
-        <div className="container">
-          <div className="section-head center">
-            <p className="eyebrow"><Tx am="ደረጃ 1" en="Step 1" /></p>
-            <h2><Tx am="ለኮምፒውተርዎ የሚሆነውን ያውርዱ።" en="Download your build." /></h2>
-            {detected && (
-              <p className="section-sub" style={{ marginInline: "auto" }}>
-                <Tx
-                  am={<><strong>{OS[detected].label}</strong> ላይ ያሉ ይመስላል — እሱ ከታች ጎልቶ ታይቷል።</>}
-                  en={<>Looks like you&apos;re on <strong>{OS[detected].label}</strong> — that one is highlighted below.</>}
-                />
-              </p>
+      {/* ------------------------------------------------- title + download */}
+      <section className="h-hero i-hero" id="download">
+        <div className="h-wrap i-hero-in">
+          <div>
+            <h1 className="h-title i-title">
+              <Tx am={<>ያውርዱ፣ ይጫኑ፣<br />ካፕሽን ይስሩ።</>} en="Download, install, make captions." />
+            </h1>
+            <p className="h-lead">
+              <Tx am="መጫኑ ጥቂት ደቂቃ ብቻ ይወስዳል። የቴክኒክ እውቀት አያስፈልግም።" en="Installing takes only a few minutes. No technical skills needed." />
+            </p>
+            <p className="h-note">
+              <Tx am="Windows 10/11 ወይም macOS፣ እና 2 GB ገደማ ነጻ ቦታ ያስፈልጋል።" en="You need Windows 10/11 or macOS, and about 2 GB of free space." />
+            </p>
+          </div>
+
+          <div className="i-get">
+            {phone ? (
+              <>
+                <h2><Tx am="ፕሮግራሙ የሚሰራው በኮምፒውተር ላይ ነው።" en="The program runs on a computer." /></h2>
+                <p><Tx am="ፋይሉን በቴሌግራም ይቀበሉ፤ ከዚያ በኮምፒውተርዎ ላይ ቴሌግራምን ከፍተው ያውርዱት።" en="Get the file in Telegram, then open Telegram on your computer and download it there." /></p>
+                <a className="h-btn h-btn-main" href={TG_DL} target="_blank" rel="noopener"><Tx am="በቴሌግራም ይቀበሉ" en="Get it in Telegram" /></a>
+              </>
+            ) : (
+              <>
+                <h2><Tx am="ኮምፒውተርዎ" en="Your computer" /></h2>
+                {osSwitch}
+                <div className="i-files">
+                  {a.files.map((f, i) => (
+                    <a key={f.name} className={i === 0 ? "h-btn h-btn-main" : "h-btn h-btn-quiet"} href={f.href}>
+                      <Tx am={`ለ${f.name} ያውርዱ`} en={`Download for ${f.name}`} /> <span className="i-size">{f.size}</span>
+                    </a>
+                  ))}
+                  {/* fast, often cheaper data in Ethiopia, and it resumes */}
+                  <a className="h-btn h-btn-quiet" href={TG_DL} target="_blank" rel="noopener"><Tx am="በቴሌግራም ያውርዱ" en="Download in Telegram" /></a>
+                </div>
+              </>
             )}
+            <p className="i-owner">
+              <Tx am="አስቀድመው ጭነዋል? በላዩ ላይ ይጫኑት፤ ፈቃድዎ አይጠፋም።" en="Already have it? Install over it; you keep your license." />
+            </p>
+            <details className="i-full">
+              <summary><Tx am="ኢንተርኔት በሌለው ኮምፒውተር ላይ ልጫን" en="Install on a computer with no internet" /></summary>
+              <p>
+                <Tx am="ሙሉው ፓኬጅ የአማርኛ ሞዴሉን ይዟል። አውርደው በፍላሽ ይውሰዱት፦" en="The full package has the Amharic model inside. Download it and carry it on a USB stick:" />
+              </p>
+              <ul>
+                <li><a href={DL_WIN}>Windows</a> <span>678 MB</span></li>
+                <li><a href={DL_MAC_ARM}>Mac, Apple Silicon</a> <span>723 MB</span></li>
+                <li><a href={DL_MAC_X64}>Mac, Intel</a> <span>744 MB</span></li>
+              </ul>
+            </details>
           </div>
-
-          {/* Telegram is fast and often cheap in Ethiopia, and resumes by itself. */}
-          <a className="btn btn-primary btn-lg dl-tg" href={BOT_URL + "?start=dl"} target="_blank" rel="noopener">
-            <Tx am="📥 በቴሌግራም ያውርዱ — ፈጣን" en="📥 Download in Telegram — fast" />
-          </a>
-          <p className="center dl-tg-note">
-            <Tx am="ወይም ከዚህ በቀጥታ፦" en="Or directly from here:" />
-          </p>
-
-          <div className="dl-grid">
-            {downloads.map((d) => {
-              const mine = detected === d.os;
-              return (
-                <a
-                  key={d.name}
-                  className={mine ? "dl-card is-mine" : "dl-card"}
-                  href={d.href}
-                >
-                  {mine && <span className="dl-flag"><Tx am="የእርስዎ ኮምፒውተር" en="Your system" /></span>}
-                  <span className="dl-kicker">{d.kicker}</span>
-                  <span className="dl-name">{d.name}</span>
-                  <span className="dl-note">{d.note} · .zip</span>
-                  <span className="dl-go"><Tx am="ያውርዱ ↓" en="Download ↓" /></span>
-                </a>
-              );
-            })}
-          </div>
-
-          {/* The panel's "Download" button (existing owners) lands here, so say
-              the one thing an owner who updates needs to know. */}
-          <p className="dl-keep">
-            <Tx
-              am={<><strong>አስቀድመው ተጭነዋል?</strong> በላዩ ላይ ይጫኑት — ፈቃድዎ እንደቀድሞው ይቀጥላል። ምን አዲስ እንዳለ ፓነሉ ሲከፈት ያሳይዎታል።</>}
-              en={<><strong>Already installed?</strong> Install over it — your license stays the same. The panel shows you what&apos;s new when it opens.</>}
-            />
-          </p>
-
-          <p className="center dl-all">
-            <Tx
-              am="የአማርኛ ሞዴሉ (610 MB ገደማ) ፓነሉን ለመጀመሪያ ጊዜ ሲከፍቱ አንድ ጊዜ ይወርዳል።"
-              en="The Amharic model (about 610 MB) downloads once, the first time you open the app."
-            />
-            <br />
-            <Tx am="ያለ ኢንተርኔት ወይም በUSB ፍላሽ ነው የሚጭኑት? ሙሉ ፓኬጆች፦" en="Installing offline or from a USB stick? Full packages:" />{" "}
-            <a href={DL_WIN}>Windows</a> · <a href={DL_MAC_ARM}>Mac Apple Silicon</a> ·{" "}
-            <a href={DL_MAC_X64}>Mac Intel</a>{" "}
-            <Tx am="(እያንዳንዳቸው 650–720 MB ገደማ)።" en="(about 650–720 MB each)." />
-          </p>
         </div>
       </section>
 
       {/* ----------------------------------------------------------- steps */}
-      <section className="section" id="steps" style={{ background: "var(--bg-soft)" }}>
-        <div className="container">
-          <div className="section-head center">
-            <p className="eyebrow"><Tx am="ደረጃ 2" en="Step 2" /></p>
-            <h2><Tx am="ይጫኑት።" en="Install it." /></h2>
-            <p className="section-sub" style={{ marginInline: "auto" }}>
-              <Tx
-                am={<><code>{active.file}</code> ን ሁለቴ ይጫኑ፣ የቀረውን እሱ ይሰራዋል።</>}
-                en={<>Double-click <code>{active.file}</code> and it does the rest.</>}
-              />
-            </p>
+      <section className="h-sec" id="steps" aria-labelledby="st-h">
+        <div className="h-wrap h-split">
+          <div className="h-split-head">
+            <h2 id="st-h" className="h-h2"><Tx am="ካወረዱ በኋላ" en="After the download" /></h2>
+            <p className="h-sub i-sub"><Tx am="ደረጃዎቹ ለዚህ ኮምፒውተር ናቸው፦" en="These steps are for:" /></p>
+            {osSwitch}
           </div>
-
-          <div className="os-switch" role="tablist" aria-label="Choose your operating system">
-            {Object.values(OS).map((o) => (
-              <button
-                key={o.id}
-                role="tab"
-                aria-selected={os === o.id}
-                className={os === o.id ? "os-tab on" : "os-tab"}
-                onClick={() => setOs(o.id)}
-              >
-                <span className="os-tab-label">{o.label}</span>
-                <span className="os-tab-sub">{o.sub}</span>
-              </button>
-            ))}
-          </div>
-
-          <ol className="istep-list">
-            {active.steps.map((s, i) => (
-              <li className="istep" key={s.t.en}>
-                <span className="istep-n" aria-hidden="true" />
-                <div className="istep-body">
+          <ol className="i-steps">
+            {a.steps.map((s, i) => (
+              <li key={s.t.en}>
+                <span className="h-step-n" aria-hidden="true">{i + 1}</span>
+                <div>
                   <h3><Tx am={s.t.am} en={s.t.en} /></h3>
-                  <p><Tx am={s.c.am} en={s.c.en} /></p>
-                  {s.check && <p className="istep-check"><Tx am={s.check.am} en={s.check.en} /></p>}
+                  {s.c && <p><Tx am={s.c.am} en={s.c.en} /></p>}
+                  {s.warn && <p className="i-warn"><Tx am={s.warn.am} en={s.warn.en} /></p>}
+                  {s.ways && (
+                    <div className="i-ways">
+                      {s.ways.map((w) => (
+                        <div key={w.h}><h4>{w.h}</h4><p><Tx am={w.am} en={w.en} /></p></div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </li>
             ))}
@@ -348,34 +248,27 @@ export default function InstallGuide() {
         </div>
       </section>
 
-      {/* -------------------------------------------------- troubleshooting */}
-      <section className="section" id="trouble">
-        <div className="container">
-          <div className="section-head center">
-            <p className="eyebrow"><Tx am="ችግር ካጋጠመዎት" en="If something goes wrong" /></p>
-            <h2>
-              <Tx am={`የ${active.label} ችግሮችና መፍትሄዎች።`} en={`${active.label} troubleshooting.`} />
-            </h2>
+      {/* ------------------------------------------------------------ help */}
+      <section className="h-sec i-last" id="trouble" aria-labelledby="tr-h">
+        <div className="h-wrap h-split">
+          <div className="h-split-head">
+            <h2 id="tr-h" className="h-h2"><Tx am="ችግር ካጋጠመዎት" en="If something goes wrong" /></h2>
+            <p className="h-sub"><Tx am="መልሱን እዚህ ካላገኙ የሚያዩትን ስክሪንሾት ይላኩልን።" en="If the answer isn't here, send us a screenshot of what you see." /></p>
+            <div className="h-ctas">
+              <a className="h-btn h-btn-quiet" href={SUPPORT_URL} target="_blank" rel="noopener"><Tx am="ለድጋፍ ይጻፉ" en="Message support" /></a>
+            </div>
           </div>
-
-          <div className="faq-list">
-            {active.trouble.map(([q, a]) => (
-              <details key={q.en}>
+          <div className="h-faq">
+            {a.trouble.map(([q, ans]) => (
+              <details key={os + q.en}>
                 <summary><Tx am={q.am} en={q.en} /></summary>
-                <p><Tx am={a.am} en={a.en} /></p>
+                <p><Tx am={ans.am} en={ans.en} /></p>
               </details>
             ))}
-            {/* Manual install steps (registry / Terminal) were removed on
-                purpose: a customer editing the registry by hand is more likely
-                to break something than fix it. Support has the log instead. */}
-            <details>
-              <summary><Tx am="የመጫኛ መዝገቡ (log) የት ነው?" en="Where is the install log?" /></summary>
-              <p>
-                <Tx
-                  am={<>ጫኚው ድጋፍ ሊያነበው የሚችል መዝገብ ይጽፋል፦ <code>{active.log}</code>። ከተቸገሩ በቴሌግራም ይላኩልን፤ ምን እንዳልተሳካ እንነግርዎታለን።</>}
-                  en={<>The installer writes a log support can read: <code>{active.log}</code>. Send it on Telegram if you get stuck and we&apos;ll tell you what failed.</>}
-                />
-              </p>
+            {/* No registry / Terminal steps on purpose: support reads the log. */}
+            <details key={os + "log"}>
+              <summary><Tx am="ድጋፍ የመጫኛ መዝገቡን (log) ጠየቀኝ" en="Support asked me for the install log" /></summary>
+              <p><Tx am={<>ፋይሉ እዚህ ነው፦ <kbd>{a.log}</kbd>። በቴሌግራም ይላኩልን።</>} en={<>The file is here: <kbd>{a.log}</kbd>. Send it to us on Telegram.</>} /></p>
             </details>
           </div>
         </div>
