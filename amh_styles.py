@@ -1827,6 +1827,27 @@ def _metrics():
     return _METRICS["faces"]
 
 
+def _outline(font, ch):
+    """A letter's outlines for the Pen look, [[(x, y), ...], ...] in parts of
+    the em (y down, baseline 0), or None (fonts/outlines.json, make_outlines.py)."""
+    if "lines" not in _METRICS:
+        here = os.path.dirname(os.path.abspath(__file__))
+        got = {}
+        for d in (os.path.join(here, "fonts"), os.path.join(here, "tools", "fonts")):
+            f = os.path.join(d, "outlines.json")
+            if os.path.isfile(f):
+                with open(f, encoding="utf-8") as fh:
+                    got = json.load(fh)
+                break
+        _METRICS["lines"] = got
+    fam = _METRICS["lines"].get(font)
+    rings = fam and fam["g"].get(str(ord(ch)))
+    if not rings:
+        return None
+    u = float(fam["em"])
+    return [[(c[k] / u, c[k + 1] / u) for k in range(0, len(c), 2)] for c in rings]
+
+
 def _face(font, bold=True):
     m = _metrics()
     return m.get("%s|%d" % (font, 1 if bold else 0)) or m.get("%s|0" % font)
@@ -2175,6 +2196,8 @@ TEMPLATES = {
     "ksilk": {"name": "Silk", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "silk", "font": "sanssemi", "text": "#FFFFFF", "accent": "#FFDFA3", "words": 3, "wrap": 0.88, "size": 1.42, "size_wide": 1.85}},
     "kgold": {"name": "Key word", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "gold", "font": "sanssemi", "text": "#FFFFFF", "accent": "#FFDFA3", "words": 3, "wrap": 0.88, "size": 1.38, "size_wide": 1.8}},
     "kglide": {"name": "Card", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "glide", "font": "sanssemi", "text": "#FFFFFF", "accent": "#FFFFFF", "pill_text": "#101114", "words": 3, "wrap": 0.88, "size": 1.3, "size_wide": 1.7}},
+    "klight": {"name": "Gold light", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "light", "font": "sanssemi", "text": "#ECBE68", "accent": "#FFFFFF", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
+    "kpen": {"name": "Pen", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "pen", "font": "sanssemi", "text": "#FFFFFF", "accent": "#FFDFA3", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
 
     # clean
     "modern": {"name": "Modern", "look": {
@@ -2823,6 +2846,8 @@ _EZ_IN = (0.4, 0.0, 1.0, 1.0)          # gathers speed (an exit)
 _EZ_GLIDE = (0.45, 0.0, 0.1, 1.0)      # a card on its way
 _EZ_SOFT = (0.35, 0.0, 0.2, 1.0)
 _EZ_CLEAR = (0.2, 0.7, 0.2, 1.0)       # a letter coming into focus
+_EZ_PEN = (0.5, 0.0, 0.25, 1.0)        # a pen on its way round a letter
+_EZ_SHINE = (0.4, 0.0, 0.4, 1.0)       # a light passing by
 _EZ_TAB = {}
 
 
@@ -2908,7 +2933,7 @@ def _kin_phrases(words, size, o, wide=None):
                     c += 14 * max(0.0, wide([w[0].lstrip(EM) for w in g[i:j]]) - 1.0)
                 if j < n:
                     a, b = g[j - 1][0].lstrip(EM), g[j][0].lstrip(EM)
-                    c += (8 if _keep_together(a, b) else 0) + (2.5 if a in _K_NO_END else 0) + (2.5 if b in _K_AFTER else 0)
+                    c += (8 if _keep_together(a, b) else 0) + (8 if b == "በ" + a else 0) + (2.5 if a in _K_NO_END else 0) + (2.5 if b in _K_AFTER else 0)
                     c -= min(0.6, max(0.0, g[j][1] - g[j - 1][2]) * 3)
                 if best[j] is None or c < best[j][0]:
                     best[j] = (c, best[i][1] + [(i, j)])
@@ -3028,6 +3053,8 @@ def _kinetic(words, look, width, height, o):
       silk    letters come into focus one after another
       gold    the same calm line, the word that matters in gold serif letters
       glide   a card slides from word to word, the letters turn on it
+      light   letters of warm metal; a soft light runs over the word being said
+      pen     a hairline draws each letter, then the letter fills
     Two lines only when the editor picks them."""
     portrait = height > width
     kind = look["kin"]
@@ -3037,7 +3064,7 @@ def _kinetic(words, look, width, height, o):
     ink = _ass_color("#FFFFFF" if _dark(acol) else look["pill_text"] or "#101114", BLACK).rstrip("&")
     own_face = font == FONTS["sanssemi"]
     swell = kind == "voice" and own_face                   # another font has one weight: the word only lights up
-    base_f = _VOICE_FAM[500] if kind == "gold" and own_face else font
+    base_f = _VOICE_FAM[{"gold": 500, "light": 700, "pen": 650}[kind]] if kind in ("gold", "light", "pen") and own_face else font
     key_f = _GOLD_FAM if own_face else font
     KEYK = 1.04 if own_face else 1.0
     heavy = len(FAMILY_FILES.get(font, ())) == 2           # a family with its own Bold file is drawn bold
@@ -3099,6 +3126,66 @@ def _kinetic(words, look, width, height, o):
             t += "\\t(0,%d,%s)" % (d, to)
         lines.append("Dialogue: %d,%s,%s,S,,0,0,0,,{%s}%s" % (layer, clock(c0), clock(c1), t, u))
 
+    if kind == "light":                                    # the metal: bright at the top, deep below the middle, a little light again at the foot
+        rgb = [int(tcol[-6:][k:k + 2], 16) for k in (0, 2, 4)]
+        tone = lambda q: "&H00" + "".join("%02X" % int(round(v + (255 - v) * q)) for v in rgb)
+        METAL = [tone(0.78 * (1 - (b + 0.5) / 11.0)) for b in range(11)] + [tone(0.36 * (b + 0.5) / 5.0) for b in range(5)]
+        SHINE = ((0.44, 0.13), (0.34, 0.18), (0.24, 0.26), (0.15, 0.36), (0.07, 0.42))      # half width (em), strength
+    if kind == "pen":
+        STROKES = 12                                       # a letter's line grows in this many strokes
+        ink_at = [next(k for k in range(1001) if _ez(_EZ_PEN, k / 1000.0) >= m / float(STROKES)) / 1000.0 for m in range(STROKES)]
+        dot8 = lambda pts, f=1.0: " ".join("%d %d" % (round(x_ * f), round(y_ * f)) for x_, y_ in pts)
+
+    def stroke(c0, c1, rise, fall, x, y, ds, z):
+        """A hairline (there and back again, so only its edge is drawn)."""
+        if c1 > c0:
+            lines.append("Dialogue: 6,%s,%s,S,,0,0,0,,{\\an7\\pos(%s,%s)\\1a&HFF&\\3c%s&\\3a&H%s&\\bord%.2f%s%s\\p4}%s" % (
+                clock(c0), clock(c1), num(x), num(y), acol, "FF" if rise else "00", z * em * 0.0175,
+                "\\t(0,%d,\\3a&H00&)" % (rise * 10) if rise else "", "\\t(0,%d,\\3a&HFF&)" % (fall * 10) if fall else "", ds))
+
+    def draw_letter(u, x, by, z, t0, k, c0, cend):
+        """The Pen look: the letters of one piece, their line drawn from t0 on
+        (k: 1, or less when the caption is short), then faded as they fill."""
+        E = z * em
+        fill0, fill1 = min(cend, c0 + int(round((t0 + 0.32 * k) * 100))), min(cend, c0 + int(round((t0 + 0.62 * k) * 100)))
+        for ch in u:
+            w_ = unit_w(ch, base_f, z)
+            rings = _outline(base_f, ch) if not heavy else None
+            if rings:
+                parts, whole = [[] for _m in range(STROKES)], []
+                for c in rings:
+                    pts = [(a * E * 8, b * E * 8) for a, b in c]
+                    ln = [0.0]
+                    for a, b in zip(pts, pts[1:]):
+                        ln.append(ln[-1] + math.hypot(b[0] - a[0], b[1] - a[1]))
+                    q, seg = 0, [pts[0]]
+                    for m in range(STROKES):
+                        goal = ln[-1] * (m + 1) / STROKES
+                        while q + 1 < len(pts) - 1 and ln[q + 1] <= goal:
+                            q += 1
+                            seg.append(pts[q])
+                        f = (goal - ln[q]) / ((ln[q + 1] - ln[q]) or 1.0)
+                        end = (pts[q][0] + (pts[q + 1][0] - pts[q][0]) * f, pts[q][1] + (pts[q + 1][1] - pts[q][1]) * f)
+                        seg.append(end)
+                        parts[m].append("m %s l %s" % (dot8(seg[:1]), dot8(seg[1:] + seg[-2::-1])))
+                        seg = [end]
+                    whole.append("m %s l %s" % (dot8(pts[:1]), dot8(pts[1:] + pts[-2::-1])))
+                for m in range(STROKES):
+                    a = max(c0, c0 + int(round((t0 + 0.46 * k * ink_at[m]) * 100)))
+                    # the strokes give way to the whole line in one go: fading apart, their joints would show as beads
+                    if a < fill0:
+                        stroke(a, fill0, 0 if a == c0 else 4, 0, x, by, " ".join(parts[m]), z)
+                stroke(fill0, fill1, 0, fill1 - fill0, x, by, " ".join(whole), z)
+            else:                                          # another font: its hollow letter opens from the left
+                a = max(c0, c0 + int(round(t0 * 100)))
+                fm = _face(base_f, heavy) or f1
+                y0, y1 = int(by - E * 1.3), int(by + E * 0.6)
+                if fill1 > a:
+                    lines.append("Dialogue: 6,%s,%s,S,,0,0,0,,{\\an7\\pos(%s,%s)%s\\fs%s\\1a&HFF&\\3c%s&\\bord%.2f\\clip(%d,%d,%d,%d)\\t(0,%d,\\clip(%d,%d,%d,%d))\\t(%d,%d,\\3a&HFF&)}%s" % (
+                        clock(a), clock(fill1), num(x), num(by - z * fm["ascent"] / float(fm["em"])), "\\fn" + base_f if base_f != font else "", _fs_num(z), acol, z * em * 0.0175,
+                        x - 4, y0, x - 4, y1, max(1, fill0 - a) * 10, x - 4, y0, x + w_ + 4, y1, max(0, fill0 - a) * 10, (fill1 - a) * 10, ch))
+            x += w_
+
     for g, (s0, e) in zip(groups, _spans(groups)):
         raw = [w[0] for w in g]
         txts = [x.lstrip(EM) for x in raw]
@@ -3154,6 +3241,20 @@ def _kinetic(words, look, width, height, o):
             wid = [[] for _u in U]
             cards = []
             space = gapk * z
+            if kind in ("light", "pen"):                   # every word has its place from the start
+                x = (width - line_w([txts[i] for i in r], z)) / 2.0
+                place, begin, pace = {}, {}, {}
+                for i, m, u, q in U:
+                    if m == 0 and i != r[0]:
+                        x += space
+                    place[q] = x
+                    x += unit_w(u, base_f, z)
+                    begin[i] = max(said[i] - 0.12, -0.05)
+                    pace[i] = (min(0.045, 0.34 / (m + 1)), 1.0)     # the wait from letter to letter
+                for i in r:                                # a short caption: the pen writes faster, the word still stands before it goes
+                    lag = pace[i][0]
+                    most_ = max(m for j_, m, _u, _q in U if j_ == i) * lag + 0.62
+                    pace[i] = (lag, max(0.25, min(1.0, (END - gone - 0.12 - begin[i]) / most_)))
             if kind == "glide":
                 stop, x = {}, (width - (line_w([txts[i] for i in r], z) - 0.44 * em * z)) / 2.0
                 for i in r:
@@ -3228,6 +3329,22 @@ def _kinetic(words, look, width, height, o):
                     if over > 0:
                         for _i, _m, _u, q in U:
                             seen[q][-1] = (seen[q][-1][0] - over,) + seen[q][-1][1:]
+                elif kind in ("light", "pen"):
+                    still = {i: True for i in r}
+                    for i, m, u, q in U:
+                        lag, k_ = pace[i]
+                        if not move:
+                            g_ = _ez(_EZ_SOFT, (t - (said[i] if i else 0.0)) / quick)
+                        elif kind == "light":
+                            g_ = _ez(_EZ_CLEAR, (t - begin[i]) / 0.47)
+                        else:
+                            g_ = _ez(_EZ_SOFT, (t - begin[i] - (lag * m + 0.30) * k_) / (0.30 * k_))
+                        still[i] = still[i] and g_ >= 0.999
+                        seen[q].append((place[q], by, g_ * left, (E * 0.12 * (1 - g_) if move and kind == "light" else 0.0) + haze, (base_f, 1.0), None, None))
+                        wid[q].append(unit_w(u, base_f, z))
+                    for i in r:
+                        if ready[i] is None and (still[i] or kind == "light"):
+                            ready[i] = ti
                 else:
                     l_, r_, a_ = card_at(t)
                     x = 0.0
@@ -3278,10 +3395,31 @@ def _kinetic(words, look, width, height, o):
                         sh.append((grid * round((mid - cw / 2) / grid), grid * round((sum(p[1] for p in ps) / len(ps) + E * deep * min(2.0, sw)) / grid),
                                    min(1.0, c * c * dark * min(1.6, sw)), E * blur + (0 if wide else fog * round(ps[0][3] / fog)), calm, None, None))
                     _steps(put, 0 if wide else 1, times[k0:k1 + 1], sh, (tx, z, "&H000000", True))
+            if kind == "pen" and move:
+                for i, m, u, q in U:
+                    lag, k_ = pace[i]
+                    draw_letter(u, place[q], by, z, begin[i] + lag * m * k_, k_, c0, c1 - int(gone * 100))
             for i, k0, k1, qs in draws:
                 q = qs[0]
                 tx = "".join(U[c][2] for c in qs)
                 ts, v = times[k0:k1 + 1], seen[q][k0:k1 + 1]
+                if kind == "light":
+                    hi, lo = int(round(by - E * 0.95)), int(round(by + E * 0.27))
+                    cut = [int(round(hi + (lo - hi) * b / float(len(METAL)))) for b in range(len(METAL) + 1)]
+                    cut[0], cut[-1] = int(by - E * 1.5), int(by + E * 0.8)
+                    for b, col in enumerate(METAL):
+                        if cut[b + 1] > cut[b]:
+                            _chain(put, 5 if b == 7 else 6, ts, [p[:5] + (0, width, (cut[b], cut[b + 1])) for p in v], (tx, z, col, False), 1.4)
+                    if move:
+                        x0, w_ = place[q], sum(wid[c][0] for c in qs)
+                        for half, a_ in SHINE:
+                            run = []
+                            for ti, p in zip(range(k0, k1 + 1), v):
+                                s_ = (T[ti] - begin[i]) / 0.75
+                                mid = x0 - E * 0.6 + (w_ + E * 1.2) * _ez(_EZ_SHINE, s_)
+                                run.append(p[:2] + (p[2] * a_,) + p[3:5] + (max(0, mid - half * E), min(width, mid + half * E), (cut[0], cut[-1])) if 0 < s_ < 1 else None)
+                            _chain(put, 7, ts, run, (tx, z, acol, True), 1.4)
+                    continue
                 col = acol if (kind == "gold" and i in keys) or (kind == "silk" and starred[i]) else tcol
                 _chain(put, 5, ts, v, (tx, z, col, False), 0.35)
                 if kind == "voice" and acol != tcol:       # the editor's highlight colour lights up with the word

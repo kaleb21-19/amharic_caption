@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.109';
+const APP_VERSION = '1.95.110';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -9199,7 +9199,7 @@ const STYLE_LIST = ['plain', 'glide', 'spotlight', 'bounce', 'karaoke', 'fill', 
 const TEMPLATE_LIST = [
   // 1.95.78 the Pro looks: first everywhere (PRO_LOOKS)
   'proclean', 'probold', 'prohighlight', 'prokaraoke', 'prooneword', 'protv', 'procinema', 'progold',
-  'kvoice', 'ksilk', 'kgold', 'kglide',   // the premium looks: every letter moves on its own curve (amh_styles._kinetic)
+  'kvoice', 'ksilk', 'kgold', 'kglide', 'klight', 'kpen',   // the premium looks: every letter moves on its own curve (amh_styles._kinetic)
   'modern', 'minimal', 'subtitle', 'documentary', 'editorial', 'boldpop', 'creator', 'bouncy', 'limepunch',
   'snap', 'comic', 'sweep', 'arch', 'gradient', 'ocean', 'fire', 'hotpink', 'story', 'neonglow', 'flicker',
   'ice', 'retrowave', 'hacker', 'luxgold', 'royal', 'goldword', 'archgold', 'goldbox', 'goldchips', 'glass',
@@ -9207,7 +9207,7 @@ const TEMPLATE_LIST = [
 const TEMPLATE_NAMES = {
   proclean: 'Clean', probold: 'Bold', prohighlight: 'Highlight', prokaraoke: 'Karaoke', prooneword: 'One word',
   protv: 'TV box', procinema: 'Cinema', progold: 'Gold',
-  kvoice: 'Voice', ksilk: 'Silk', kgold: 'Key word', kglide: 'Card',
+  kvoice: 'Voice', ksilk: 'Silk', kgold: 'Key word', kglide: 'Card', klight: 'Gold light', kpen: 'Pen',
   modern: 'Modern', minimal: 'Minimal', subtitle: 'Subtitle', documentary: 'Documentary',
   editorial: 'Editorial', boldpop: 'Bold Pop', creator: 'Creator', bouncy: 'Bouncy', limepunch: 'Lime Punch',
   snap: 'Snap', comic: 'Comic', sweep: 'Sweep', arch: 'Arch', gradient: 'Gradient', ocean: 'Ocean',
@@ -9221,7 +9221,7 @@ const TEMPLATE_NAMES = {
 const TEMPLATE_FONTS = {
   proclean: 'sansmedium', probold: 'sansblack', prohighlight: 'sansblack', prokaraoke: 'sansblack',
   prooneword: 'sansblack', protv: 'sansmedium', procinema: 'serifmedium', progold: 'serifblack',
-  kvoice: 'sanssemi', ksilk: 'sanssemi', kgold: 'sanssemi', kglide: 'sanssemi',
+  kvoice: 'sanssemi', ksilk: 'sanssemi', kgold: 'sanssemi', kglide: 'sanssemi', klight: 'sanssemi', kpen: 'sanssemi',
   modern: 'sansblack', minimal: 'sansmedium', subtitle: 'sansmedium', documentary: 'serifmedium',
   editorial: 'serifmedium', boldpop: 'sansblack', creator: 'sansblack', bouncy: 'sansblack',
   limepunch: 'sanscondblack', snap: 'sansblack', comic: 'washra', sweep: 'sansblack', arch: 'sansblack',
@@ -9274,7 +9274,7 @@ const STYLE_NAMES_AM = {
   brush: 'ብሩሽ', handwritten: 'የእጅ ጽሑፍ',
   proclean: 'ንጹሕ', probold: 'ደማቅ', prohighlight: 'ማድመቂያ', prokaraoke: 'ካራኦኬ', prooneword: 'አንድ ቃል',
   protv: 'የቲቪ ሳጥን', procinema: 'ሲኒማ', progold: 'ወርቅ',
-  kvoice: 'ድምፅ', ksilk: 'ሐር', kgold: 'ቁልፍ ቃል', kglide: 'ካርድ',
+  kvoice: 'ድምፅ', ksilk: 'ሐር', kgold: 'ቁልፍ ቃል', kglide: 'ካርድ', klight: 'የወርቅ ብርሃን', kpen: 'ብዕር',
 };
 function styleLabel(id) {
   const en = (typeof TEMPLATE_NAMES !== 'undefined' && TEMPLATE_NAMES[id]) || STYLE_NAMES[id] || id;
@@ -9547,8 +9547,8 @@ function renderStyleStrip() {
 // 1.95.78 (owner: "too many styles, none perfect"): the eight Pro looks come
 // first - in the Studio and in Premiere / After Effects; every other look is
 // still there under "See all styles" / "More styles"
-// the four premium looks lead, then the eight Pro looks
-const PRO_LOOKS = ['kvoice', 'ksilk', 'kgold', 'kglide',
+// the six premium looks lead, then the eight Pro looks
+const PRO_LOOKS = ['kvoice', 'ksilk', 'kgold', 'kglide', 'klight', 'kpen',
   'proclean', 'probold', 'prohighlight', 'prokaraoke', 'prooneword', 'protv', 'procinema', 'progold'];
 const STUDIO_TOP_STYLES = PRO_LOOKS;
 let STYLE_MORE = false;
