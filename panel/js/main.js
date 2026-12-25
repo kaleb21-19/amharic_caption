@@ -9182,6 +9182,7 @@ const STYLE_LIST = ['plain', 'glide', 'spotlight', 'bounce', 'karaoke', 'fill', 
 const TEMPLATE_LIST = [
   // 1.95.78 the Pro looks: first everywhere (PRO_LOOKS)
   'proclean', 'probold', 'prohighlight', 'prokaraoke', 'prooneword', 'protv', 'procinema', 'progold',
+  'kvoice', 'ksilk', 'kgold', 'kglide',   // the premium looks: every letter moves on its own curve (amh_styles._kinetic)
   'modern', 'minimal', 'subtitle', 'documentary', 'editorial', 'boldpop', 'creator', 'bouncy', 'limepunch',
   'snap', 'comic', 'sweep', 'arch', 'gradient', 'ocean', 'fire', 'hotpink', 'story', 'neonglow', 'flicker',
   'ice', 'retrowave', 'hacker', 'luxgold', 'royal', 'goldword', 'archgold', 'goldbox', 'goldchips', 'glass',
@@ -9189,6 +9190,7 @@ const TEMPLATE_LIST = [
 const TEMPLATE_NAMES = {
   proclean: 'Clean', probold: 'Bold', prohighlight: 'Highlight', prokaraoke: 'Karaoke', prooneword: 'One word',
   protv: 'TV box', procinema: 'Cinema', progold: 'Gold',
+  kvoice: 'Voice', ksilk: 'Silk', kgold: 'Key word', kglide: 'Card',
   modern: 'Modern', minimal: 'Minimal', subtitle: 'Subtitle', documentary: 'Documentary',
   editorial: 'Editorial', boldpop: 'Bold Pop', creator: 'Creator', bouncy: 'Bouncy', limepunch: 'Lime Punch',
   snap: 'Snap', comic: 'Comic', sweep: 'Sweep', arch: 'Arch', gradient: 'Gradient', ocean: 'Ocean',
@@ -9202,6 +9204,7 @@ const TEMPLATE_NAMES = {
 const TEMPLATE_FONTS = {
   proclean: 'sansmedium', probold: 'sansblack', prohighlight: 'sansblack', prokaraoke: 'sansblack',
   prooneword: 'sansblack', protv: 'sansmedium', procinema: 'serifmedium', progold: 'serifblack',
+  kvoice: 'sanssemi', ksilk: 'sanssemi', kgold: 'sanssemi', kglide: 'sanssemi',
   modern: 'sansblack', minimal: 'sansmedium', subtitle: 'sansmedium', documentary: 'serifmedium',
   editorial: 'serifmedium', boldpop: 'sansblack', creator: 'sansblack', bouncy: 'sansblack',
   limepunch: 'sanscondblack', snap: 'sansblack', comic: 'washra', sweep: 'sansblack', arch: 'sansblack',
@@ -9254,6 +9257,7 @@ const STYLE_NAMES_AM = {
   brush: 'ብሩሽ', handwritten: 'የእጅ ጽሑፍ',
   proclean: 'ንጹሕ', probold: 'ደማቅ', prohighlight: 'ማድመቂያ', prokaraoke: 'ካራኦኬ', prooneword: 'አንድ ቃል',
   protv: 'የቲቪ ሳጥን', procinema: 'ሲኒማ', progold: 'ወርቅ',
+  kvoice: 'ድምፅ', ksilk: 'ሐር', kgold: 'ቁልፍ ቃል', kglide: 'ካርድ',
 };
 function styleLabel(id) {
   const en = (typeof TEMPLATE_NAMES !== 'undefined' && TEMPLATE_NAMES[id]) || STYLE_NAMES[id] || id;
@@ -9304,6 +9308,10 @@ function editorStyleNote() {
   const am = typeof AMH_LANG !== 'undefined' && AMH_LANG === 'am';
   if (STYLE === 'prooneword') {
     return am ? 'በ' + name + ' ሙሉ ካፕሽን ይገባል፤ ቃል በቃል በMP4 ብቻ።' : 'Whole captions in ' + name + '; word by word is MP4 only.';
+  }
+  // a premium look IS its movement: say so plainly
+  if (/^k(voice|silk|gold|glide)$/.test(STYLE)) {
+    return am ? 'እንቅስቃሴው በMP4 ብቻ፤ በ' + name + ' ቆሞ ይታያል።' : 'It moves in the MP4 only; still text in ' + name + '.';
   }
   return am ? 'የሚቀያየር የቃል ቀለም በMP4 ብቻ፤ በ' + name + ' የለም።' : 'Moving word colours: MP4 only, not in ' + name + '.';
 }
@@ -9522,7 +9530,9 @@ function renderStyleStrip() {
 // 1.95.78 (owner: "too many styles, none perfect"): the eight Pro looks come
 // first - in the Studio and in Premiere / After Effects; every other look is
 // still there under "See all styles" / "More styles"
-const PRO_LOOKS = ['proclean', 'probold', 'prohighlight', 'prokaraoke', 'prooneword', 'protv', 'procinema', 'progold'];
+// the four premium looks lead, then the eight Pro looks
+const PRO_LOOKS = ['kvoice', 'ksilk', 'kgold', 'kglide',
+  'proclean', 'probold', 'prohighlight', 'prokaraoke', 'prooneword', 'protv', 'procinema', 'progold'];
 const STUDIO_TOP_STYLES = PRO_LOOKS;
 let STYLE_MORE = false;
 // 1.94.92 (owner: "it should show all 55 captions but it shows 13"):
@@ -11341,7 +11351,7 @@ const STYLE_FONTS = [['sans', 'Modern'], ['menbere', 'Rounded'], ['serif', 'Clas
   ['jiret', 'Book'], ['hibur', 'Typewriter'], ['gothic', 'Ornate'],
   // 1.94.81: every other free Amharic font - more weights of the first three,
   // the rest of the Senamirmir family and Google Sans
-  ['sanslight', 'Modern Light'], ['sansmedium', 'Modern Medium'], ['sansblack', 'Modern Black'],
+  ['sanslight', 'Modern Light'], ['sansmedium', 'Modern Medium'], ['sanssemi', 'Modern Semi-bold'], ['sansblack', 'Modern Black'],
   ['sanscond', 'Narrow'], ['sanscondblack', 'Narrow Black'],
   ['seriflight', 'Classic Light'], ['serifmedium', 'Classic Medium'], ['serifblack', 'Classic Black'], ['serifcond', 'Classic Narrow'],
   ['menberethin', 'Rounded Thin'], ['menberelight', 'Rounded Light'], ['menberemedium', 'Rounded Medium'],
@@ -11374,17 +11384,17 @@ function isUserFont(id) {
 // the look's own (Bold stays black in every family that has it); the weights
 // still work for a look, a project or a saved style that uses one.
 const FONT_FAMILIES = [
-  ['sans', 'Modern', { '': 'sans', light: 'sanslight', medium: 'sansmedium', black: 'sansblack' }],
+  ['sans', 'Modern', { '': 'sans', light: 'sanslight', medium: 'sansmedium', semi: 'sanssemi', black: 'sansblack' }],
   ['menbere', 'Rounded', { '': 'menbere', medium: 'menberemedium' }],
   ['serif', 'Classic', { '': 'serif', medium: 'serifmedium', black: 'serifblack' }],
   ['washra', 'Strong', { '': 'washra' }],
   ['abyssinica', 'Traditional', { '': 'abyssinica' }]];
-function fontWeight(id) { const m = /(light|medium|black)$/.exec(String(id || '')); return m ? m[1] : ''; }
+function fontWeight(id) { const m = /(light|medium|semi|black)$/.exec(String(id || '')); return m ? m[1] : ''; }
 function fontFamilyOf(id) { return FONT_FAMILIES.find((f) => Object.keys(f[2]).some((k) => f[2][k] === id)) || null; }
 // the font a family tile gives: the look's own weight (else the one in use), the nearest the family has
 function familyFont(fam, cur, style) {
   const w = fontWeight(TEMPLATE_FONTS[style || STYLE]) || fontWeight(cur);   // the look's weight first: it never drifts
-  const order = { black: ['black', 'medium', ''], medium: ['medium', ''], light: ['light', ''], '': [''] }[w] || [''];
+  const order = { black: ['black', 'medium', ''], medium: ['medium', ''], semi: ['semi', 'medium', ''], light: ['light', ''], '': [''] }[w] || [''];
   for (const k of order) if (fam[2][k]) return fam[2][k];
   return fam[0];
 }
@@ -12117,7 +12127,7 @@ const FONT_FILES = { sans: 'NotoSansEthiopic-Bold.ttf', menbere: 'Menbere-Bold.t
   abyssinica: 'AbyssinicaSIL-Regular.ttf', yebse: 'yebse.ttf', washra: 'washrab.ttf', agbalumo: 'Agbalumo-Regular.ttf',
   tint: 'tint.ttf', fantuwua: 'fantuwua.ttf', jiret: 'jiret.ttf', hibur: 'HiburMono-Regular.ttf', gothic: 'yigezubisratgothic.ttf',
   // 1.94.81
-  sanslight: 'NotoSansEthiopic-Light.ttf', sansmedium: 'NotoSansEthiopic-Medium.ttf', sansblack: 'NotoSansEthiopic-Black.ttf',
+  sanslight: 'NotoSansEthiopic-Light.ttf', sansmedium: 'NotoSansEthiopic-Medium.ttf', sanssemi: 'NotoSansEthiopic-SemiBold.ttf', sansblack: 'NotoSansEthiopic-Black.ttf',
   sanscond: 'NotoSansEthiopic-CondensedBold.ttf', sanscondblack: 'NotoSansEthiopic-CondensedBlack.ttf',
   seriflight: 'NotoSerifEthiopic-Light.ttf', serifmedium: 'NotoSerifEthiopic-Medium.ttf', serifblack: 'NotoSerifEthiopic-Black.ttf',
   serifcond: 'NotoSerifEthiopic-CondensedBold.ttf', menberethin: 'Menbere-Thin.ttf', menberelight: 'Menbere-Light.ttf',

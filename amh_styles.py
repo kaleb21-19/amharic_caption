@@ -118,10 +118,16 @@ FONTS = {
     "menberethin": "Menbere Thin",
     "menberelight": "Menbere Light",
     "menberemedium": "Menbere Medium",
+    "sanssemi": "Noto Sans Ethiopic SemiBold",    # slightly narrow, calm: the premium looks
 }
+# The same letters in small weight steps: a word swells while it is spoken
+# (the Voice look). Never offered in the font list.
+_VOICE_W = tuple(range(350, 801, 50))
+_VOICE_FAM = {w: "Noto Sans Ethiopic " + ("SemiBold" if w == 600 else "V%d" % w) for w in _VOICE_W}
+_GOLD_FAM = "Noto Serif Ethiopic V700"
 # Thin / light / medium weights are drawn as they are: a style's Bold would
 # make libass thicken them and they would look like the regular weight.
-NO_BOLD = {"Noto Sans Ethiopic Light", "Noto Sans Ethiopic Medium", "Noto Serif Ethiopic Light",
+NO_BOLD = {"Noto Sans Ethiopic Light", "Noto Sans Ethiopic Medium", "Noto Sans Ethiopic SemiBold", "Noto Serif Ethiopic Light",
            "Noto Serif Ethiopic Medium", "Menbere Thin", "Menbere Light", "Menbere Medium"}
 
 # ----------------------------------------------- English letters (1.94.37)
@@ -167,7 +173,9 @@ LATIN_PARTNER = {
     "Menbere Thin": None,
     "Menbere Light": None,
     "Menbere Medium": None,
+    _GOLD_FAM: None,
 }
+LATIN_PARTNER.update((f, None) for f in _VOICE_FAM.values())       # they carry English and numbers of the same weight
 # the files of each family libass may be asked for (renders copy only the
 # fonts a caption uses: fewer files for libass to read on every preview)
 FAMILY_FILES = {
@@ -206,7 +214,9 @@ FAMILY_FILES = {
     "Menbere Thin": ("Menbere-Thin.ttf",),
     "Menbere Light": ("Menbere-Light.ttf",),
     "Menbere Medium": ("Menbere-Medium.ttf",),
+    _GOLD_FAM: ("NotoSerifEthiopic-V700.ttf",),
 }
+FAMILY_FILES.update((f, ("NotoSansEthiopic-%s.ttf" % f.rsplit(" ", 1)[1],)) for f in _VOICE_FAM.values())
 
 
 def fonts_used(script):
@@ -502,6 +512,7 @@ FONT_INSTALL = [
     ("NotoSerifEthiopic-Light.ttf", "Noto Serif Ethiopic Light"), ("NotoSerifEthiopic-Medium.ttf", "Noto Serif Ethiopic Medium"),
     ("NotoSerifEthiopic-Black.ttf", "Noto Serif Ethiopic Black"), ("NotoSerifEthiopic-CondensedBold.ttf", "Noto Serif Ethiopic Condensed Bold"),
     ("Menbere-Thin.ttf", "Menbere Thin"), ("Menbere-Light.ttf", "Menbere Light"), ("Menbere-Medium.ttf", "Menbere Medium"),
+    ("NotoSansEthiopic-SemiBold.ttf", "Noto Sans Ethiopic SemiBold"),
     # 1.95.70: for DaVinci - Noto Sans Ethiopic Bold has no digits or Latin letters
     ("AmharicCaptionsSans-Bold.ttf", "Amharic Captions Sans Bold"),
 ]
@@ -2124,7 +2135,7 @@ TEMPLATE_DEFAULT = {
     "hl": "colour",       # how the spoken word is marked
     "anim": "auto",       # entrance animation
     "mode": "line",
-    "kin": "",            # 1.95.103 mode "kin": which moving layout (_kinetic)
+    "kin": "",            # mode "kin": which premium movement (_kinetic)
     "arc": 13.0,          # arch: degrees per word
     "bold": True,
     "rows": 1,            # 2 = the phrase may stack on two animated lines
@@ -2158,15 +2169,12 @@ TEMPLATES = {
     "protv": {"name": "TV box", "look": {"font": "sansmedium", "size": 0.9, "bold": False, "text": "#FFFFFF", "accent": "#FFD27A", "box": "#0B0D12", "box_a": 0.72, "box_r": 0.28, "box_pad": 0.26, "hl": "colour", "mode": "line", "words": 4, "wrap": 0.8, "anim": "fade", "size_wide": 1.05}},
     "procinema": {"name": "Cinema", "look": {"font": "serifmedium", "size": 0.86, "bold": False, "spacing": 0.02, "text": "#F4F1EA", "accent": "#FFFFFF", "outline": "#000000", "outline_w": 0.03, "shadow_w": 0.07, "hl": "none", "mode": "line", "words": 5, "wrap": 0.78, "anim": "fade", "size_wide": 1.0}},
     "progold": {"name": "Gold", "look": {"font": "serifblack", "size": 1.04, "bold": False, "spacing": 0.01, "text": "#F3D38A", "accent": "#FFF6DA", "grad_a": "#FFEDB5", "grad_b": "#C08A2A", "outline": "#1A1000", "outline_w": 0.03, "shadow_w": 0.07, "hl": "colour", "mode": "line", "words": 3, "wrap": 0.8, "anim": "fadeup", "size_wide": 1.35}},
-    # 1.95.103 the moving looks (owner: "one line text only, very elite"): one
-    # line, each with its own movement (see _kinetic), not a new colour.
-    "krise": {"name": "Rise", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "rise", "font": "sanscondblack", "text": "#FFFFFF", "accent": "#FFFFFF", "words": 3, "wrap": 0.84, "size": 1.32, "size_wide": 1.7}},
-    "kfocus": {"name": "Focus", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "focus", "font": "serifcond", "text": "#FFFFFF", "accent": "#FFFFFF", "words": 3, "wrap": 0.84, "size": 1.26, "size_wide": 1.6}},
-    "kglide": {"name": "Glide", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "glide", "font": "sanscondblack", "text": "#FFFFFF", "accent": "#FFFFFF", "pill_text": "#0E0E10", "words": 3, "wrap": 0.84, "size": 1.24, "size_wide": 1.6}},
-    "klight": {"name": "Light", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "light", "font": "sanscondblack", "text": "#FFFFFF", "accent": "#FFFFFF", "words": 4, "wrap": 0.84, "size": 1.26, "size_wide": 1.6}},
-    "kisland": {"name": "Island", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "island", "font": "sanscond", "text": "#FFFFFF", "accent": "#FFD23F", "box": "#0B0C0F", "box_a": 0.9, "words": 3, "wrap": 0.72, "size": 1.0, "size_wide": 1.3}},
-    "kmarker": {"name": "Marker", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "marker", "font": "sanscondblack", "text": "#FFFFFF", "accent": "#5CE1A0", "pill_text": "#0E0E10", "words": 3, "wrap": 0.84, "size": 1.26, "size_wide": 1.6}},
-    "kbreathe": {"name": "Breathe", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "breathe", "font": "sanscondblack", "text": "#FFFFFF", "accent": "#FFD23F", "words": 3, "wrap": 0.78, "size": 1.16, "size_wide": 1.5}},
+    # the premium looks (owner: "one line text only, very elite level"): one
+    # line, calm letters, each with its own movement (see _kinetic)
+    "kvoice": {"name": "Voice", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "voice", "font": "sanssemi", "text": "#FFFFFF", "accent": "#FFFFFF", "words": 3, "wrap": 0.88, "size": 1.42, "size_wide": 1.85}},
+    "ksilk": {"name": "Silk", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "silk", "font": "sanssemi", "text": "#FFFFFF", "accent": "#FFDFA3", "words": 3, "wrap": 0.88, "size": 1.42, "size_wide": 1.85}},
+    "kgold": {"name": "Key word", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "gold", "font": "sanssemi", "text": "#FFFFFF", "accent": "#FFDFA3", "words": 3, "wrap": 0.88, "size": 1.38, "size_wide": 1.8}},
+    "kglide": {"name": "Card", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "glide", "font": "sanssemi", "text": "#FFFFFF", "accent": "#FFFFFF", "pill_text": "#101114", "words": 3, "wrap": 0.88, "size": 1.3, "size_wide": 1.7}},
 
     # clean
     "modern": {"name": "Modern", "look": {
@@ -2805,17 +2813,30 @@ def _tpl_script(words, look, width, height, o):
     return lines, "\n".join(styles)
 
 
-# ── 1.95.103 the moving looks ───────────────────────────────────────────────
-# Every word is its own line with its own place, size and movement, drawn once
-# for the whole phrase (no redraw per word, so nothing can jump). libass only
-# knows straight-line changes: a real ease is cut into short straight pieces
-# (_ez), an eased move is a tiny turn around a point far away (_shift).
+# ── The premium looks: Voice, Silk, Key word, Card ─────────────────────────
+# Every letter is a function of time (where, how clear, how sharp, how heavy).
+# It is sampled on a fine grid and written as the few straight pieces that
+# follow the curve closely (_chain): as smooth as drawing every frame, at a
+# small part of the lines.
 _EZ_OUT = (0.16, 1.0, 0.3, 1.0)        # quick start, long soft landing
-_EZ_IO = (0.6, 0.0, 0.2, 1.0)          # leaves softly, lands softly
-_EZ_IN = (0.6, 0.0, 0.9, 0.4)          # gathers speed (an exit)
-_EZ_GLIDE = (0.3, 0.0, 0.1, 1.0)       # a card on its way: soft start, long landing
-_EZ_SOFT = (0.35, 0.0, 0.4, 1.0)
-_FAR = 120000
+_EZ_IN = (0.4, 0.0, 1.0, 1.0)          # gathers speed (an exit)
+_EZ_GLIDE = (0.45, 0.0, 0.1, 1.0)      # a card on its way
+_EZ_SOFT = (0.35, 0.0, 0.2, 1.0)
+_EZ_CLEAR = (0.2, 0.7, 0.2, 1.0)       # a letter coming into focus
+_EZ_TAB = {}
+
+
+def _ez(c, x):
+    """An eased 0-1 value (looked up: a long video asks for millions)."""
+    if x <= 0:
+        return 0.0
+    if x >= 1:
+        return 1.0
+    tab = _EZ_TAB.get(c)
+    if tab is None:
+        tab = _EZ_TAB[c] = [_bez(c, i / 256.0) for i in range(257)]
+    k = int(x * 256)
+    return tab[k] + (tab[k + 1] - tab[k]) * (x * 256 - k)
 
 
 def _bez(c, x):
@@ -2831,8 +2852,10 @@ def _bez(c, x):
     return 3 * y1 * t * (1 - t) ** 2 + 3 * y2 * t * t * (1 - t) + t ** 3
 
 
-def _clip_tag(r):
-    return "\\clip(%d,%d,%d,%d)" % tuple(round(v) for v in r)
+_K_AFTER = {"ውስጥ", "ላይ", "ጋር", "በኩል", "በፊት", "በኋላ", "ጀምሮ", "ድረስ", "ነው", "ናቸው", "ነበር", "ነበረ", "ነኝ", "ነን", "ግን"}     # they belong to the word before
+# words that carry the sentence, not the meaning: never the gold word
+_K_FILLER = {"በጣም", "ይህ", "ይህን", "ይህንን", "ይሄ", "ይሄን", "ያ", "ያን", "ነገር", "ማለት", "እንዲህ", "እንደዚህ", "ስለዚህ", "እነዚህ", "ከዚያ", "ከዛ",
+             "እዚህ", "እዚያ", "አሁን", "እኔ", "እኛ", "አንተ", "አንቺ", "እናንተ", "እሱ", "እሷ", "እነሱ", "እርስዎ", "አለ", "አንድ", "ደግሞ", "ብቻ", "ሁሉ", "እንዴት", "ምን", "ያለ", "የሆነ"}
 
 
 def _key_word(txts):
@@ -2842,7 +2865,7 @@ def _key_word(txts):
     for i, x in enumerate(txts):
         w = x.lstrip(EM)
         s = float(len(re.sub(r"[^\w]", "", w)))
-        if w in _L_NO_START or w in _L_NO_END or w in ("በጣም", "ነው", "ነበር", "ይህ", "ያ"):
+        if w in _L_NO_START or w in _L_NO_END or w in _K_AFTER or w in _K_FILLER:
             s *= 0.3
         if i == len(txts) - 1 and len(txts) > 2:
             s *= 0.6
@@ -2853,7 +2876,6 @@ def _key_word(txts):
     return best
 
 
-_K_AFTER = {"ውስጥ", "ላይ", "ጋር", "በኩል", "በፊት", "በኋላ", "ጀምሮ", "ድረስ", "ነው", "ናቸው", "ነበር", "ነበረ", "ነኝ", "ነን", "ግን"}     # they belong to the word before
 _K_NO_END = (_L_NO_END - _K_AFTER) | {"በጣም", "ይህ", "ይህን", "ያ", "ያለ", "እጅግ", "ሁሉም", "አንድ"}
 
 
@@ -2923,33 +2945,64 @@ def _kin_rows(txts, wd, sp, max_w, most, block=False):
     return best[1]
 
 
-def _track(tag, start, steps, end, grid=33):
-    """A value that travels: steps = [(ms, how long, to, curve)]. Steps may
-    overlap - they add up, so a word on its way is never stopped or thrown.
-    Written as short straight pieces, only where the value changes."""
-    def val(t):
-        v = prev = start
-        for t0, dur, to, curve in steps:
-            if t > t0:
-                v += (to - prev) * (1.0 if t >= t0 + dur else _bez(curve, (t - t0) / float(dur)))
-            prev = to
-        return v
-    marks = set()
-    for t0, dur, _to, _c in steps:
-        n = max(2, int(round(dur / float(grid))))
-        marks.update(int(round(t0 + dur * i / float(n))) for i in range(n + 1))
-    marks = sorted(m for m in marks if 0 < m <= end + 1)
-    out, was, last = [tag(val(0))], 0, tag(val(0))
-    for m in marks:
-        now = tag(val(m))
-        if now != last:
-            out.append("\\t(%d,%d,%s)" % (was, m, now))
-        was, last = m, now
-    return "".join(out)
+def _steps(put, layer, times, vals, dress):
+    """A shadow's life: it stands still on whole pixels until the next step, so
+    the renderer uses its blurred picture again (blurring it anew for every
+    small move made the export three times slower). Only the fade is smooth."""
+    n = len(times)
+    i = 0
+    while i < n - 1:
+        a = vals[i]
+        if a[2] < 0.01 and vals[i + 1][2] < 0.01:
+            i += 1
+            continue
+        j = i + 1
+        while j < n - 1 and vals[j][0] == a[0] and vals[j][1] == a[1] and vals[j][3] == a[3]:
+            b, k = vals[j + 1][2], (i + j + 1) // 2
+            line = lambda c: a[2] + (b - a[2]) * (times[c] - times[i]) / float(times[j + 1] - times[i])
+            if abs(line(k) - vals[k][2]) > 0.03 or abs(line(j) - vals[j][2]) > 0.03:
+                break
+            j += 1
+        put(layer, times[i], times[j], a, a[:2] + (vals[j][2],) + a[3:], dress)
+        i = j
 
 
-def _alpha(v):
-    return "\\1a&H%02X&" % max(0, min(255, int(round(v))))
+def _chain(put, layer, times, vals, dress, eps):
+    """One letter's life as Dialogue lines. vals[i] at times[i] (hundredths of
+    a second) = (x, y, alpha 0-1, blur, face, clip left, clip right) or None =
+    not there. A line covers as many samples as a straight move, fade and
+    clip follow within eps."""
+    n = len(times)
+    i = 0
+    ta, tb = 0.07 * eps, max(0.6, eps)
+    while i < n - 1:
+        a = vals[i]
+        if a is None or (a[2] < 0.01 and (vals[i + 1] is None or vals[i + 1][2] < 0.01)):
+            i += 1
+            continue
+        j = i + 1
+        while j < n - 1 and j - i < 60:
+            b = vals[j + 1]
+            if b is None or vals[j] is None or vals[j][4] != a[4]:
+                break
+            # the samples between against the straight line: the ones that bend most (middle, quarters, the last)
+            span = float(times[j + 1] - times[i])
+            m = j - i
+            ok = True
+            for k in ({j} if m == 1 else {j, i + (m + 1) // 2, i + (m + 3) // 4, j - m // 4}):
+                q = (times[k] - times[i]) / span
+                v = vals[k]
+                if (abs(a[0] + (b[0] - a[0]) * q - v[0]) > eps or abs(a[1] + (b[1] - a[1]) * q - v[1]) > eps
+                        or abs(a[2] + (b[2] - a[2]) * q - v[2]) > ta or abs(a[3] + (b[3] - a[3]) * q - v[3]) > tb
+                        or (a[5] is not None and (abs(a[5] + (b[5] - a[5]) * q - v[5]) > 0.8 or abs(a[6] + (b[6] - a[6]) * q - v[6]) > 0.8))):
+                    ok = False
+                    break
+            if not ok:
+                break
+            j += 1
+        b = vals[j] or a
+        put(layer, times[i], times[j], a, b, dress)
+        i = j
 
 
 def _units(word):
@@ -2970,273 +3023,311 @@ def _units(word):
 
 
 def _kinetic(words, look, width, height, o):
-    """The whole script of a moving look (look["kin"]). ONE line (owner):
-      rise    letters rise out of the line one after another
-      focus   words come into focus, the line settles
+    """The whole script of a premium look (look["kin"]). ONE line (owner):
+      voice   the line waits in thin letters; each word swells while it is said
+      silk    letters come into focus one after another
+      gold    the same calm line, the word that matters in gold serif letters
       glide   a card slides from word to word, the letters turn on it
-      light   the line waits dimmed; light runs through it, letter by letter
-      island  a dark capsule that opens as the words arrive, always centred
-      marker  the word that matters gets a block of colour as it is said
-      breathe the spoken word grows, the others make room for it
     Two lines only when the editor picks them."""
     portrait = height > width
     kind = look["kin"]
     size, font = _tpl_size(look, width, height, o)
     tcol = (o["text"] or _ass_color(look["text"], WHITE)).rstrip("&")
     acol = (o["color"] or _ass_color(look["accent"], YELLOW)).rstrip("&")
-    ink = _ass_color("#FFFFFF" if _dark(acol) else look["pill_text"] or "#0E0E10", BLACK).rstrip("&")
-    f1 = _face(font)
-    top = f1["ink_top"] / float(f1["em"])
-    down = f1["ascent"] / float(f1["em"]) - 0.5
-    ocol = _ass_color(look["outline"], BLACK)
-    st = "Style: %s,%s,%d,%s,%s,%s,&H00000000,0,0,0,0,100,100,0,0,1,0,0,5,0,0,0,1"
+    ink = _ass_color("#FFFFFF" if _dark(acol) else look["pill_text"] or "#101114", BLACK).rstrip("&")
+    own_face = font == FONTS["sanssemi"]
+    swell = kind == "voice" and own_face                   # another font has one weight: the word only lights up
+    base_f = _VOICE_FAM[500] if kind == "gold" and own_face else font
+    key_f = _GOLD_FAM if own_face else font
+    KEYK = 1.04 if own_face else 1.0
+    heavy = len(FAMILY_FILES.get(font, ())) == 2           # a family with its own Bold file is drawn bold
+    f1 = _face(font, heavy) or _face("Noto Sans Ethiopic SemiBold")
+    em = f1["upm"] / float(f1["em"])                       # the letters' own size, x the ASS size
     ow = o["outline"] if o.get("outline") is not None else look["outline_w"]
+    ocol = _ass_color(o.get("outline_col") or look["outline"], BLACK).rstrip("&")
     sw = o["shadow"] / 0.07 if o.get("shadow") is not None else 1.0
-    anim = {"auto": "own", "none": "none"}.get(o["anim"], "fade")
+    move = o["anim"] == "auto"
+    quick = {"none": 0.02}.get(o["anim"], 0.2)             # the editor's plain entrances: a fade, or nothing
     track = float(look["spacing"])
-    gapk = {"glide": 0.37, "breathe": 0.30}.get(kind, 0.27)
+    gapk = (0.52 if kind == "glide" else 0.30) * em
     max_w = width * float(look["wrap"])
-    tw = lambda x, z: _text_w(x, font, z) + track * z * max(0, len(x) - 1)
-    line_w = lambda tx, z: sum(tw(x, z) for x in tx) + gapk * z * (len(tx) - 1) + (0.34 * z if kind == "marker" and len(tx) > 1 else 0)
+    wide_f = _VOICE_FAM[650] if swell else base_f
+    unit_w = lambda u, f, z: _text_w(u, f, z, heavy) + track * z * len(u)
+
+    def swell_w(u, wt, z):                                 # the width between two weights, so nothing ticks
+        lo = min(750, int(wt // 50) * 50)
+        q = (wt - lo) / 50.0
+        return unit_w(u, _VOICE_FAM[lo], z) * (1 - q) + unit_w(u, _VOICE_FAM[lo + 50], z) * q
+
+    word_w = lambda x, z, k=False: unit_w(x, key_f if k else wide_f, z * (KEYK if k else 1.0))
+    line_w = lambda tx, z, k=(): sum(word_w(x, z, i in k) for i, x in enumerate(tx)) + gapk * z * (len(tx) - 1) + (0.44 * em * z if kind == "glide" else 0)
     two = o["lines"] == 2
     groups = _kin_phrases(words, o["words"] or look["words"], o, None if two else (lambda tx: line_w(tx, size) / max_w))
     lines = []
-    fsp = "\\fsp%.2f" % (track * size) if track else ""
+    clock = lambda c: "%d:%02d:%02d.%02d" % (c // 360000, c // 6000 % 60, c // 100 % 60, c % 100)
+    num = lambda v: ("%.2f" % v).rstrip("0").rstrip(".")
+    al = lambda v: "&H%02X&" % int(round(255 * (1 - max(0.0, min(1.0, v)))))
 
-    def put(layer, a, b, style, tags, body):
-        if b - a > 0.02:
-            lines.append("Dialogue: %d,%s,%s,%s,,0,0,0,,{%s}%s" % (layer, _ts(a), _ts(b), style, tags, body))
+    def put(layer, c0, c1, a, b, dress):
+        u, z, col, soft = dress
+        d = (c1 - c0) * 10
+        face, k = a[4]
+        zz = z * k
+        fm = _face(face, heavy) or f1
+        up = zz * fm["ascent"] / float(fm["em"])           # the baseline is given, libass wants the top
+        still = abs(a[0] - b[0]) < 0.02 and abs(a[1] - b[1]) < 0.02
+        t = "\\an7" + ("\\pos(%s,%s)" % (num(a[0]), num(a[1] - up)) if still else "\\move(%s,%s,%s,%s)" % (num(a[0]), num(a[1] - up), num(b[0]), num(b[1] - up)))
+        if face != font:
+            t += "\\fn" + face
+        t += "\\fs" + _fs_num(zz) + ("\\1c%s&" % col if col != tcol else "") + ("\\1a" + al(a[2]) if a[2] < 0.998 else "")
+        if track:
+            t += "\\fsp%.2f" % (track * z)
+        if ow > 0 and not soft:
+            t += "\\bord%.1f\\3c%s&\\3a%s" % (z * ow, ocol, al(a[2]))
+        if a[3] > 0.2 or b[3] > 0.2:
+            t += "\\blur%.1f" % a[3]
+        if a[5] is not None:
+            t += "\\clip(%d,%d,%d,%d)" % (round(a[5]), a[7][0], round(a[6]), a[7][1])
+        to = ""
+        if al(a[2]) != al(b[2]):
+            to += "\\1a" + al(b[2]) + ("\\3a" + al(b[2]) if ow > 0 and not soft else "")
+        if abs(a[3] - b[3]) >= 0.1:
+            to += "\\blur%.1f" % b[3]
+        if a[5] is not None and (round(a[5]) != round(b[5]) or round(a[6]) != round(b[6])):
+            to += "\\clip(%d,%d,%d,%d)" % (round(b[5]), a[7][0], round(b[6]), a[7][1])
+        if to:
+            t += "\\t(0,%d,%s)" % (d, to)
+        lines.append("Dialogue: %d,%s,%s,S,,0,0,0,,{%s}%s" % (layer, clock(c0), clock(c1), t, u))
 
-    OUT = 110                                              # ms of the exit
     for g, (s0, e) in zip(groups, _spans(groups)):
         raw = [w[0] for w in g]
         txts = [x.lstrip(EM) for x in raw]
+        ends_here = bool(_SENT_END.search(txts[-1]))
+        bare = txts[-1].rstrip("\u1361\u1362\u1363\u1364.,")       # a line ends clean: no full stop or comma
+        if bare:
+            txts[-1] = bare
         n = len(g)
-        END = int(round((e - s0) * 1000))
-        leave = END - OUT if END > 520 else END + 1        # a very short caption just ends
-        key = key2 = _key_word(raw)
-        if key + 1 < n and _NUM_TOK.match(txts[key]) and _keep_together(txts[key], txts[key + 1]):
-            key2 = key + 1
-        said = [0 if i == 0 else max(0, int(round((w[1] - s0) * 1000)) - 50) for i, w in enumerate(g)]
-        over = [int(round((w[2] - s0) * 1000)) for w in g]
-        rows = _kin_rows(raw, [tw(x, size) for x in txts], size * gapk, max_w, 2) if two else [list(range(n))]
-        z = size * min(1.0, max_w / max(line_w([txts[i] for i in r], size) for r in rows))
+        c0, c1 = int(round(s0 * 100)), int(round(e * 100))
+        END = (c1 - c0) / 100.0
+        gone = 0.15 if END > 0.55 else 0.0                 # a very short caption just ends
+        said = [0.0] + [max(0.0, w[1] - s0) for w in g[1:]]
+        done = [max(w[2] - s0, a + 0.2) for w, a in zip(g, said)]
+        # every word can be read: the last one is there at least half a second
+        for q in range(n - 1, 0, -1):
+            said[q] = max(0.07 * q, min(said[q], END - 0.55 - 0.1 * (n - 1 - q)))
+        starred = [x.startswith(EM) for x in raw]
+        keys = set()
+        if kind == "gold":
+            k = _key_word(raw)
+            letters = len(re.sub(r"[^\w]", "", txts[k]))
+            if raw[k].startswith(EM) or _NUM_TOK.match(txts[k]) or (letters >= 3 and txts[k] not in _K_FILLER and (n == 1 or k < n - 1 or not ends_here)):
+                keys.add(k)
+                if k + 1 < n and _NUM_TOK.match(txts[k]) and _keep_together(txts[k], txts[k + 1]):
+                    keys.add(k + 1)
+                keys.update(q for q in range(n) if starred[q])
+        rows = _kin_rows(raw, [word_w(x, size, q in keys) for q, x in enumerate(txts)], size * gapk, max_w, 2) if two else [list(range(n))]
+        z = size * min(1.0, max_w / max(line_w([txts[i] for i in r], size, {q for q, i in enumerate(r) if i in keys}) for r in rows))
+        E = z * em
         _x, cy = _tpl_pos(size, width, height, o, 0.26 if portrait else 0.11)
-        lh = z * (1.5 if kind in ("island", "glide", "marker") else 1.15)
-        ink_h = z * top
+        lh = E * (1.62 if kind == "glide" else 1.36)
+        ink_h = z * f1["ink_top"] / float(f1["em"])
         if o.get("y") is None and o["pos"] in ("middle", "top"):
             first = cy + ink_h / 2 - (lh * (len(rows) - 1) / 2 if o["pos"] == "middle" else 0)
         else:
             first = cy + size * 0.26 - lh * (len(rows) - 1)
+        # the clock: 30 ms steps, landing exactly on the caption's end
+        times = list(range(c0, c1, 3)) + [c1]
+        if len(times) > 2 and times[-1] - times[-2] < 2:
+            del times[-2]
+        T = [(c - c0) / 100.0 for c in times]
+        off = [_ez(_EZ_IN, (t - (END - gone)) / gone) if gone else 0.0 for t in T]
 
-        def letters(layer, st_, a, b, x, y, col, body, tags="", shade=True, shtags=None):
-            """the letters over their soft shadow; tags = the movement both share"""
-            p = "\\fs%s%s" % (_fs_num(z), "\\fsp%.2f" % (track * z) if track else "")
-            if shade and sw > 0:
-                put(1, a, b, "S", "\\pos(%d,%d)%s\\1c&H000000&\\blur%.1f%s" % (round(x), round(y + z * 0.045 * sw), p, max(2.0, z * 0.085), tags if shtags is None else shtags), body)
-            put(layer, a, b, st_, "\\pos(%d,%d)%s\\1c%s&%s%s" % (round(x), round(y), p, col, "\\bord%.1f" % (z * ow) if ow > 0 and shade else "", tags), body)
-
-        for q, r in enumerate(rows):
-            base = first + lh * q
-            y = base - z * down
-            wd = {i: tw(txts[i], z) for i in r}
-            wide_ = lambda i, j: 0.17 * z if kind == "marker" and ((i < key <= j) or (i <= key2 < j)) else 0.0     # air beside the block
-            total = sum(wd.values()) + gapk * z * (len(r) - 1) + sum(wide_(i, i + 1) for i in r[:-1])
-            x = (width - total) / 2.0
-            left = {}
+        for row, r in enumerate(rows):
+            by = first + lh * row
+            U = []                                         # the letters: word, number in the word, text, number in the row
             for i in r:
-                left[i] = x
-                x += wd[i] + gapk * z + wide_(i, i + 1)
-            mid = {i: left[i] + wd[i] / 2 for i in r}
-            t_in = said[r[0]] if q else 0
-            veil = lambda t0, a0, d=200, to=0: _track(_alpha, a0, [(t0, d, to, _EZ_OUT)] + ([(leave, OUT, 255, _EZ_IO)] if leave < END else []), END)
-
-            if anim != "own" and kind in ("rise", "focus"):
+                for m, u in enumerate(_units(txts[i])):
+                    U.append((i, m, u, len(U)))
+            seen = [[] for _u in U]                        # per letter: (x, y, alpha, blur, face)
+            ready = {i: None for i in r}                   # the moment a word stands: from there it is one piece
+            tint = [[] for _u in U]
+            wid = [[] for _u in U]
+            cards = []
+            space = gapk * z
+            if kind == "glide":
+                stop, x = {}, (width - (line_w([txts[i] for i in r], z) - 0.44 * em * z)) / 2.0
                 for i in r:
-                    a = said[i]
-                    letters(4, "S", s0, e, mid[i], y, acol if key <= i <= key2 and kind == "rise" else tcol, txts[i],
-                            veil(a, 255, 1 if anim == "none" else 200), shtags=veil(a, 255, 1 if anim == "none" else 200, 0x80))
-            elif kind == "rise":
-                clip = _clip_tag((0, base - ink_h * 1.32, width, base + ink_h * 0.36))
-                dy = z * 0.98
-                for i in r:
-                    ux = left[i]
-                    us = _units(txts[i])
-                    lag = min(26, 190 / max(1, len(us)))
-                    for m, u in enumerate(us):
-                        uw = _text_w(u, font, z) + track * z * (len(u) - 1)
-                        a = said[i] + int(lag * m)
-                        out_ = [(leave + min(28, 2 * (m + 3 * i)), OUT - 30, -dy, _EZ_IN)] if leave < END else []
-                        cx, cyy = round(ux + uw / 2), round(y)
-                        mv = "\\org(%d,%d)" % (cx - _FAR, cyy) + _track(lambda v: "\\frz%.6f" % -math.degrees(v / _FAR), dy, [(a, 460, 0.0, _EZ_OUT)] + out_, END)
-                        letters(4, "S", s0, e, cx, cyy, acol if key <= i <= key2 else tcol, u, mv + clip,
-                                shtags=mv + _track(_alpha, 255, [(a + 90, 260, 0x80, _EZ_OUT)] + ([(leave, OUT - 30, 255, _EZ_OUT)] if leave < END else []), END))
-                        ux += uw + track * z
-            elif kind == "focus":
-                for i in r:
-                    a = said[i]
-                    bl = _track(lambda v: "\\blur%.1f" % v, z * 0.20, [(a, 420, 0.0, _EZ_OUT)] + ([(leave, OUT, z * 0.10, _EZ_IO)] if leave < END else []), END)
-                    sc = _track(lambda v: "\\fscx%.2f\\fscy%.2f" % (v, v), 109, [(a, 620, 100, _EZ_OUT)], END)
-                    letters(4, "S", s0, e, mid[i], y, tcol, txts[i], bl + sc + veil(a, 255, 360), shtags=sc + veil(a + 60, 255, 360, 0x80))
-            elif kind == "light":
-                for i in r:
-                    us = _units(txts[i])
-                    a, b = said[i], max(over[i], said[i] + 140)
-                    step = (b - a) / float(len(us))
-                    body, shb = [], []
-                    for m, u in enumerate(us):
-                        t = a + step * m
-                        body.append("{%s}%s" % (_track(_alpha, 255, [(0, 240, 0xA0, _EZ_OUT), (max(t, 1), max(170, step * 1.8), 0, _EZ_SOFT)] + ([(leave, OUT, 255, _EZ_IO)] if leave < END else []), END), u))
-                    mv = "\\org(%d,%d)" % (round(mid[i]) - _FAR, round(y)) + _track(lambda v: "\\frz%.6f" % -math.degrees(v / _FAR), z * 0.22 if anim == "own" else 0.0, [(0, 480, 0.0, _EZ_OUT)], END)
-                    letters(4, "S", s0, e, mid[i], y, acol, "".join(body), mv, shade=False)
-                    if sw > 0:
-                        put(1, s0, e, "S", "\\pos(%d,%d)\\fs%s%s\\1c&H000000&\\blur%.1f%s%s" % (round(mid[i]), round(y + z * 0.045 * sw), _fs_num(z), "\\fsp%.2f" % (track * z) if track else "", max(2.0, z * 0.085), mv, veil(0, 255, 240, 0x80)), txts[i])
-            elif kind == "island":
-                # the capsule and every word on it: always centred on what is there so far
-                def spot(m):                                # after the m-th word of the row
-                    have = r[:m + 1]
-                    w_ = sum(wd[j] for j in have) + gapk * z * (len(have) - 1)
-                    return w_, {j: (width - w_) / 2.0 + sum(wd[h] + gapk * z for h in have[:have.index(j)]) + wd[j] / 2 for j in have}
-                px, h_ = z * 0.42, ink_h + z * 0.50
-                yc = round(base - ink_h / 2.0)
-                states = [spot(m) for m in range(len(r))]
-                full = states[-1][0] + 2 * px
-                D = 360
-                # three pieces: round ends that travel, a straight middle that stretches
-                rad = h_ / 2.0
-                half = [w_ / 2.0 + px - rad for w_, _p in states]
-                f_ = lambda v: ("%.1f" % v).rstrip("0").rstrip(".")
-                c = rad * 0.5523
-                capL = "m %s 0 l %s 0 l %s %s l %s %s b %s %s 0 %s 0 %s b 0 %s %s 0 %s 0" % tuple(f_(v) for v in (rad, rad, rad, h_, rad, h_, rad - c, h_, rad + c, rad, rad - c, rad - c, rad))
-                capR = "m 0 0 b %s 0 %s %s %s %s b %s %s %s %s 0 %s l 0 0" % tuple(f_(v) for v in (c, rad, rad - c, rad, rad, rad, rad + c, c, h_, h_))
-                va = int(round(255 * (1 - float(o["box_a"] if o.get("box_a") is not None else look["box_a"]))))
-                bcol = _ass_color(o.get("box_col") or look["box"] or "#0B0C0F", BLACK).rstrip("&")
-                av = _track(_alpha, 255, [(t_in, 160, va, _EZ_OUT)] + ([(leave, OUT, 255, _EZ_IO)] if leave < END else []), END)
-                a0 = t_in
-                hs = [(said[r[m]] - 20, D, half[m], _EZ_GLIDE) for m in range(1, len(r))]
-                grow = _track(lambda v: "\\fscx%.3f" % max(0.1, v), 200 * half[0] / 100.0, [(t, d, 200 * hv / 100.0, cv) for t, d, hv, cv in hs], END)
-                put(2, s0, e, "B", "\\an5\\pos(%d,%d)\\1c%s&%s%s\\p1" % (width / 2, yc, bcol, av, grow), "m 0 0 l 100 0 100 %s 0 %s" % (f_(h_), f_(h_)))
-                for side, cap in ((-1, capL), (1, capR)):
-                    x0 = width / 2.0 + side * half[-1]
-                    trk = _track(lambda v, s_=side: "\\frz%.6f" % -math.degrees(s_ * (v - half[-1]) / _FAR), half[0], hs, END)
-                    put(2, s0, e, "B", "\\an%d\\pos(%d,%d)\\org(%d,%d)\\1c%s&%s%s\\p1" % (6 if side < 0 else 4, round(x0), yc, round(x0), yc + _FAR, bcol, av, trk), cap)
-                room = _track(lambda v: _clip_tag((width / 2.0 - v, yc - h_, width / 2.0 + v, yc + h_)), half[0] + rad * 0.72, [(t, d, hv + rad * 0.72, cv) for t, d, hv, cv in hs], END)
-                for m, i in enumerate(r):
-                    xs = [states[k_][1][i] if k_ >= m else (width + states[k_][0]) / 2.0 + sum(wd[r[q_]] + gapk * z for q_ in range(k_ + 1, m)) + gapk * z + wd[i] / 2 for k_ in range(len(r))]
-                    fin = xs[-1]
-                    a = said[i]
-                    path = _track(lambda v: "\\frz%.6f" % -math.degrees((v - fin) / _FAR), xs[0], [(said[r[k_]] - 20, D, xs[k_], _EZ_GLIDE) for k_ in range(1, len(r))], END)
-                    done = said[i + 1] if i + 1 < n else END + 5
-                    al = _track(_alpha, 255, [(a + 30, 260, 0, _EZ_OUT)] + ([(done, 260, 0x70, _EZ_OUT)] if done < END else []) + ([(leave, OUT, 255, _EZ_IO)] if leave < END else []), END)
-                    bl = _track(lambda v: "\\blur%.1f" % v, z * 0.14, [(a + 30, 300, 0.0, _EZ_OUT)], END)
-                    letters(4, "S", s0, e, fin, y, acol if raw[i].startswith(EM) else tcol, txts[i], "\\org(%d,%d)" % (round(fin), round(y) + _FAR) + path + al + room + (bl if anim == "own" else ""), shade=False)
-            elif kind == "breathe":
-                big = 1.17
-                def at_(m):
-                    ws = {j: wd[j] * (big if j == r[m] else 1.0) for j in r}
-                    x_ = (width - sum(ws.values()) - gapk * z * (len(r) - 1)) / 2.0
-                    res = {}
-                    for j in r:
-                        res[j] = x_ + ws[j] / 2
-                        x_ += ws[j] + gapk * z
-                    return res
-                pos_ = [at_(m) for m in range(len(r))]
-                D = 300
-                for m, i in enumerate(r):
-                    fin = pos_[-1][i]
-                    path = _track(lambda v: "\\frz%.6f" % -math.degrees((v - fin) / _FAR), pos_[0][i], [(said[r[k_]], D, pos_[k_][i], _EZ_GLIDE) for k_ in range(1, len(r))], END)
-                    on = said[i]
-                    off = said[i + 1] if i + 1 < n else END + 9
-                    grow = [(on, D, 100 * big, _EZ_GLIDE)] if m else []
-                    sc = _track(lambda v: "\\fscx%.2f\\fscy%.2f" % (v, v), 100.0 if m else 100 * big, grow + ([(off, D, 100, _EZ_GLIDE)] if off < END and m < len(r) - 1 else []), END)
-                    al = _track(_alpha, 255, [(t_in + 40 * m, 220, 0x60 if m else 0, _EZ_OUT)] + ([(on, 180, 0, _EZ_OUT)] if m else []) + ([(off, 220, 0x60, _EZ_OUT)] if off < END and m < len(r) - 1 else [])
-                                + ([(leave, OUT, 255, _EZ_IO)] if leave < END else []), END)
-                    org = "\\org(%d,%d)" % (round(fin), round(y) + _FAR)
-                    letters(4, "S", s0, e, fin, y, tcol, txts[i], org + path + sc + al, shtags=org + path + sc + veil(t_in + 40 * m, 255, 220, 0x80))
-                    # the accent comes up only while the word is said
-                    ac = _track(_alpha, 255, [(on, 160, 0, _EZ_OUT)] + ([(off, 220, 255, _EZ_OUT)] if off < END and m < len(r) - 1 else []) + ([(leave, OUT, 255, _EZ_IO)] if leave < END else []), END)
-                    letters(5, "S", s0, e, fin, y, acol, txts[i], org + path + sc + ac, shade=False)
-            else:                                          # glide / marker: letters that turn on a card
-                for m, i in enumerate(r):
-                    if kind == "marker" and key <= i <= key2:
-                        continue                           # the block uncovers this word
-                    lag = t_in + 45 * m if kind == "glide" else said[i]
-                    dy = z * 0.30 if anim == "own" else 0.0
-                    mv = "\\org(%d,%d)" % (round(mid[i]) - _FAR, round(y)) + _track(lambda v: "\\frz%.6f" % -math.degrees(v / _FAR), dy, [(lag, 480, 0.0, _EZ_OUT)], END)
-                    letters(4, "S", s0, e, mid[i], y, tcol, txts[i], mv + veil(lag, 255, 240), shtags=mv + veil(lag, 255, 240, 0x80))
-                padx, padt, padb = z * 0.155, z * 0.17, z * 0.16
-                R = {i: (left[i] - padx, base - ink_h - padt, left[i] + wd[i] + padx, base + padb) for i in r}
-                if kind == "marker":
-                    if not r[0] <= key <= r[-1]:
-                        continue
-                    k2 = min(key2, r[-1])
-                    legs = [(said[key], (R[key][0], R[key][1], R[k2][2], R[key][3]), said[key])]
+                    w_ = word_w(txts[i], z)
+                    stop[i] = (x, x + w_)
+                    x += w_ + space
+                pad = E * 0.22
+                top_, bot_ = int(round(by - E * 0.90)), int(round(by + E * 0.27))
+                row_in = said[r[0]] if row else 0.0
+                row_out = said[rows[row + 1][0]] if row + 1 < len(rows) else None
+                def card_at(t):
+                    l_, r_ = stop[r[0]]
+                    for a, b in zip(r, r[1:]):
+                        r_ += (stop[b][1] - stop[a][1]) * _ez(_EZ_GLIDE, (t - said[b] + 0.12) / 0.30)
+                        l_ += (stop[b][0] - stop[a][0]) * _ez(_EZ_GLIDE, (t - said[b] + 0.07) / 0.36)
+                    a_ = _ez(_EZ_OUT, (t - row_in + 0.05) / (0.4 if move else quick))
+                    if row_out is not None:
+                        a_ *= 1 - _ez(_EZ_SOFT, (t - row_out) / 0.2)
+                    return l_ - pad, r_ + pad, a_
+            for ti, t in enumerate(T):
+                left = 1 - off[ti]
+                haze = E * 0.08 * off[ti] if move else 0.0
+                if kind == "voice":
+                    ws, st = [], []
+                    for i, m, u, q in U:
+                        lag = 0.03 * m
+                        up = _ez(_EZ_SOFT, (t - (said[i] - 0.10 if i else -0.06) - lag) / 0.26)
+                        rest = 0.0 if i == n - 1 or starred[i] else _ez(_EZ_SOFT, (t - max(done[i] - 0.04, said[i] + 0.2) - lag) / 0.5)
+                        wt = 350 + 450 * up - 220 * rest
+                        g_ = _ez(_EZ_OUT, (t + 0.05 - 0.014 * q) / 0.45) if move else _ez(_EZ_SOFT, t / quick)
+                        ws.append(swell_w(u, wt, z) if swell else unit_w(u, font, z))
+                        st.append((0.64 + 0.36 * up, g_, _VOICE_FAM[int(round(wt / 50.0)) * 50] if swell else font, up * (1 - rest) if not starred[i] else up))
+                    total = sum(ws) + space * (len(r) - 1)
+                    x = (width - total) / 2.0
+                    for (i, m, u, q), w_, (lit, g_, face, hot) in zip(U, ws, st):
+                        if m == 0 and i != r[0]:
+                            x += space
+                        seen[q].append((x, by, lit * g_ * left, (E * 0.10 * (1 - g_) if move else 0.0) + haze, (face, 1.0), None, None))
+                        tint[q].append(hot)
+                        wid[q].append(w_)
+                        x += w_
+                elif kind in ("silk", "gold"):
+                    open_ = [1.0 if q == 0 else _ez(_EZ_SOFT, (t - said[i] + 0.30) / (0.6 if move else quick)) for q, i in enumerate(r)]
+                    wds = [word_w(txts[i], z, i in keys) for i in r]
+                    x = (width - sum(a * b for a, b in zip(open_, wds)) - space * sum(open_[1:])) / 2.0
+                    still = {i: True for i in r}
+                    for i, m, u, q in U:
+                        k = i in keys
+                        if m == 0 and i != r[0]:
+                            x += space
+                        at = max(said[i] - 0.10, -0.07) if i else -0.07
+                        if row and i == r[0]:
+                            at = said[i] - 0.10
+                        if not move:
+                            g_ = _ez(_EZ_SOFT, (t - said[i]) / quick)
+                        elif kind == "silk":
+                            g_ = _ez(_EZ_CLEAR, (t - at - 0.034 * m) / 0.5)
+                        else:
+                            g_ = _ez(_EZ_CLEAR, (t - at - (0.05 if k else 0.012) * m) / (0.6 if k else 0.4))
+                        still[i] = still[i] and g_ >= 0.999
+                        rise = (0.20 if kind == "silk" else 0.0 if k else 0.10) * E * (1 - g_) if move else 0.0
+                        soft = (0.17 if kind == "silk" else 0.20 if k else 0.10) * E * (1 - g_) if move else 0.0
+                        face = (key_f, KEYK) if k else (base_f, 1.0)
+                        seen[q].append((x, by + rise, min(1.0, g_ * 1.1) * left, soft + haze, face, None, None))
+                        wid[q].append(unit_w(u, face[0], z * face[1]))
+                        x += wid[q][-1]
+                    for i in r:
+                        if ready[i] is None and still[i]:
+                            ready[i] = ti
+                    # a word on its way in never starts outside the picture: the line gives way
+                    over = max((seen[q][-1][0] + wid[q][-1] - width * 0.97) * min(1.0, 5 * seen[q][-1][2]) for _i, _m, _u, q in U)
+                    if over > 0:
+                        for _i, _m, _u, q in U:
+                            seen[q][-1] = (seen[q][-1][0] - over,) + seen[q][-1][1:]
                 else:
-                    legs = [(said[i] if m else t_in + 90, R[i], said[i]) for m, i in enumerate(r)]
-                hB = legs[0][1][3] - legs[0][1][1]
-                rr = hB * (0.20 if kind == "glide" else 0.10)      # the round corners
-                D = 340 if kind == "glide" else 420
-                x1 = [l_[1][0] for l_ in legs]
-                x2 = [l_[1][2] for l_ in legs]
-                t0 = legs[0][0]
-                # its two edges travel on their own: the front runs ahead, the back follows (it stretches like a drop)
-                def edges(t):
-                    a_, b_ = x1[0], x1[0]
-                    b_ += (x2[0] - x1[0]) * (_bez(_EZ_OUT, max(0.0, min(1.0, (t - t0) / float(D)))))
-                    for m in range(1, len(legs)):
-                        s_ = legs[m][0]
-                        b_ += (x2[m] - x2[m - 1]) * _bez(_EZ_GLIDE, max(0.0, min(1.0, (t - s_ + 40) / float(D * 0.82))))
-                        a_ += (x1[m] - x1[m - 1]) * _bez(_EZ_GLIDE, max(0.0, min(1.0, (t - s_ + 10) / float(D * 0.95))))
-                    return a_, max(b_, a_ + 2 * rr)
-                ts = {t0}
-                for m, l_ in enumerate(legs):
-                    ts.update(int(l_[0] - 40 + 22 * k_) for k_ in range(int((D + 60) / 22) + 2))
-                ts = sorted(t for t in ts if t0 <= t < END)
-                y1, y2 = legs[0][1][1], legs[0][1][3]
-                clip = lambda t: "\\clip(%d,%d,%d,%d)" % (round(edges(t)[0]), round(y1), round(edges(t)[1]), round(y2))
-                cl, was, prev = [clip(t0)], t0, clip(t0)
-                for t in ts[1:]:
-                    now = clip(t)
-                    if now != prev:
-                        cl.append("\\t(%d,%d,%s)" % (was - t0, t - t0, now))
-                    was, prev = t, now
-                # the card: drawn as wide as the line, cut by the travelling edges; round corners ride on them
-                c_ = rr * 0.4477
-                f_ = lambda v: ("%.1f" % v).rstrip("0").rstrip(".")
-                a_abs = s0 + t0 / 1000.0
-                vv = "" if leave >= END else "\\fad(0,%d)" % OUT
-                # body between the round ends
-                bodyc, was, first_ = [], t0, True
-                inner = lambda t: "\\clip(%d,%d,%d,%d)" % (int(edges(t)[0] + rr) - 1, round(y1), max(int(edges(t)[0] + rr), int(edges(t)[1] - rr) + 2), round(y2))
-                prev = inner(t0)
-                bodyc.append(prev)
-                for t in ts[1:]:
-                    now = inner(t)
-                    if now != prev:
-                        bodyc.append("\\t(%d,%d,%s)" % (was - t0, t - t0, now))
-                    was, prev = t, now
-                xa, xb = min(x1) - 4, max(x2) + 4
-                put(5, a_abs, e, "B", "\\an7\\pos(%d,%d)\\1c%s&%s%s\\p1" % (round(xa), round(y1), acol, vv, "".join(bodyc)), "m 0 0 l %s 0 %s %s 0 %s" % (f_(xb - xa), f_(xb - xa), f_(round(y2) - round(y1)), f_(round(y2) - round(y1))))
-                hh = round(y2) - round(y1)
-                endL = "m %s 0 l %s %s b %s %s 0 %s 0 %s l 0 %s b 0 %s %s 0 %s 0" % tuple(f_(v) for v in (rr, rr, hh, c_, hh, hh - c_, hh - rr, rr, c_, c_, rr))
-                endR = "m 0 0 b %s 0 %s %s %s %s l %s %s b %s %s %s %s 0 %s l 0 0" % tuple(f_(v) for v in (rr - c_, rr, c_, rr, rr, rr, hh - rr, rr, hh - c_, rr - c_, hh, hh))
-                for side, cap in ((0, endL), (1, endR)):
-                    fin = edges(END + 999)[side]
-                    fr = lambda t: "\\frz%.6f" % -math.degrees((edges(t)[side] - fin) / _FAR)
-                    seq, was, prev = [fr(t0)], t0, fr(t0)
-                    for t in ts[1:]:
-                        now = fr(t)
-                        if now != prev:
-                            seq.append("\\t(%d,%d,%s)" % (was - t0, t - t0, now))
-                        was, prev = t, now
-                    X = round(fin)
-                    put(5, a_abs, e, "B", "\\an%d\\pos(%d,%d)\\org(%d,%d)\\1c%s&%s%s\\p1" % (7 if side == 0 else 9, X, round(y1), X, round(y1) + _FAR, acol, vv, "".join(seq)), cap)
-                for i in r:
-                    if kind == "marker" and not key <= i <= key2:
-                        continue
-                    letters(6, "S", a_abs, e, mid[i], y, ink, txts[i], vv + "".join(cl), shade=False)
-    styles = [st % ("S", font, size, tcol, tcol, ocol), st % ("B", font, size, acol, acol, acol)]
-    return _header(width, height, "\n".join(styles)) + "\n".join(lines) + "\n"
+                    l_, r_, a_ = card_at(t)
+                    x = 0.0
+                    still = {i: True for i in r}
+                    for i, m, u, q in U:
+                        if m == 0:
+                            x = stop[i][0]
+                        g_ = _ez(_EZ_OUT, (t - row_in + 0.05 - 0.012 * q) / 0.42) if move else _ez(_EZ_SOFT, (t - row_in) / quick)
+                        seen[q].append((x, by, g_ * left, (E * 0.10 * (1 - g_) if move else 0.0) + haze, (font, 1.0), None, None))
+                        still[i] = still[i] and g_ >= 0.999
+                        wid[q].append(unit_w(u, font, z))
+                        x += wid[q][-1]
+                    for i in r:
+                        if ready[i] is None and still[i]:
+                            ready[i] = ti
+            # what is drawn: (from, to, letters) - each letter on its own until its word stands, then the word
+            last = len(T) - 1
+            draws = []
+            for i in r:
+                word = [q for j_, _m, _u, q in U if j_ == i]
+                k0 = last if ready[i] is None or len(word) == 1 else ready[i]
+                if k0 > 0:
+                    draws += [(i, 0, k0, [q]) for q in word]
+                if k0 < last:
+                    draws.append((i, k0, last, word))
+            if sw > 0:                                     # two soft shadows: one close, one wide and faint (never an edge)
+                whole = kind in ("voice", "glide")         # these stand centred: one still wide piece (a big soft picture is what costs time)
+                every = [q for _i, _m, _u, q in U]
+                parts = [(True, 0, last, every)] if whole else [(True, 0, last, [q for j_, _m, _u, q in U if j_ == i]) for i in r]
+                parts += [(False, 0, last, [q for j_, _m, _u, q in U if j_ == i]) for i in r] if whole else [(False, a, b, qs) for _i, a, b, qs in draws]
+                for wide, k0, k1, qs in parts:
+                    calm = (_VOICE_FAM[600], 1.0) if swell else seen[qs[0]][0][4]
+                    deep, blur, dark = (0.045, 0.20, 0.38) if wide else (0.035, 0.11, 0.50)
+                    tx, gap = "", ""
+                    for q in qs:
+                        if tx and U[q][1] == 0:            # the look's own word gap
+                            gap = "{\\fsp%.2f}\u00a0{\\fsp%.2f}" % (space - _text_w("\u00a0", calm[0], z, heavy), track * z)
+                            tx += gap
+                        tx += U[q][2]
+                    cw = sum(unit_w(U[q][2], calm[0], z * calm[1]) for q in qs) + space * (tx.count(gap) if gap else 0)
+                    sh = []
+                    grid = max(1, int(round(E * (0.03 if wide else 0.012))))
+                    fog = max(1.0, E * 0.04)
+                    for ti in range(k0, k1 + 1):
+                        ps = [seen[q][ti] for q in qs]
+                        c = sum(p[2] for p in ps) / len(ps)
+                        mid = (ps[0][0] + ps[-1][0] + wid[qs[-1]][ti]) / 2.0
+                        sh.append((grid * round((mid - cw / 2) / grid), grid * round((sum(p[1] for p in ps) / len(ps) + E * deep * min(2.0, sw)) / grid),
+                                   min(1.0, c * c * dark * min(1.6, sw)), E * blur + (0 if wide else fog * round(ps[0][3] / fog)), calm, None, None))
+                    _steps(put, 0 if wide else 1, times[k0:k1 + 1], sh, (tx, z, "&H000000", True))
+            for i, k0, k1, qs in draws:
+                q = qs[0]
+                tx = "".join(U[c][2] for c in qs)
+                ts, v = times[k0:k1 + 1], seen[q][k0:k1 + 1]
+                col = acol if (kind == "gold" and i in keys) or (kind == "silk" and starred[i]) else tcol
+                _chain(put, 5, ts, v, (tx, z, col, False), 0.35)
+                if kind == "voice" and acol != tcol:       # the editor's highlight colour lights up with the word
+                    _chain(put, 6, ts, [p[:2] + (p[2] * hot,) + p[3:] for p, hot in zip(v, tint[q])], (tx, z, acol, True), 0.35)
+                if kind == "glide":
+                    w_ = sum(wid[c][0] for c in qs)
+                    dark = []
+                    for ti, p in zip(range(k0, k1 + 1), v):
+                        l_, r_, a_ = card_at(T[ti])
+                        on = p[0] < r_ + 2 * E and p[0] + w_ > l_ - 2 * E     # early: the clip shows nothing yet
+                        dark.append(p[:2] + (min(p[2], a_ * (1 - off[ti])), p[3], p[4], l_, r_, (top_, bot_)) if on else None)
+                    _chain(put, 8, ts, dark, (tx, z, ink, True), 0.35)
+            if kind == "glide":
+                # the card: two halves that meet on a whole pixel, each riding its own edge on the letters' curve
+                hh = bot_ - top_
+                rad = min(hh / 2.0, E * float(o["box_r"] if o.get("box_r") is not None else 0.26))
+                card_col = _ass_color(o["box_col"], WHITE).rstrip("&") if o.get("box_col") else acol
+                top_a = float(o["box_a"]) if o.get("box_a") is not None else 1.0
+                C = []
+                for ti, t in enumerate(T):
+                    l_, r_, a_ = card_at(t)
+                    C.append((l_, r_, a_ * (1 - off[ti]) * top_a))
+                span = int(width)
+                pill = _pill(2 * span, hh, rad)
+                a = 0
+                while a < len(T) - 1:
+                    b = a + 1
+                    while b < len(T) - 1:
+                        q = [(times[k] - times[a]) / float(times[b + 1] - times[a]) for k in range(a + 1, b + 1)]
+                        if any(abs(C[a][c] + (C[b + 1][c] - C[a][c]) * q_ - C[a + 1 + k_][c]) > (0.35, 0.35, 0.02)[c] for k_, q_ in enumerate(q) for c in (0, 1, 2)):
+                            break
+                        b += 1
+                    (l0, r0, a0), (l1, r1, a1) = C[a], C[b]
+                    if max(a0, a1) > 0.01:
+                        m0, m1 = int(round((l0 + r0) / 2)), int(round((l1 + r1) / 2))
+                        for side in (0, 1):
+                            x0, x1 = (l0, l1) if side == 0 else (r0 - 2 * span, r1 - 2 * span)
+                            cut = lambda m: "\\clip(%d,%d,%d,%d)" % ((-span, top_ - 2, m, bot_ + 2) if side == 0 else (m, top_ - 2, 2 * span, bot_ + 2))
+                            to = (cut(m1) if m1 != m0 else "") + ("\\1a" + al(a1) if al(a1) != al(a0) else "")
+                            lines.append("Dialogue: 7,%s,%s,S,,0,0,0,,{\\an7%s\\1c%s&\\1a%s%s%s\\p1}%s" % (
+                                clock(times[a]), clock(times[b]),
+                                "\\pos(%s,%d)" % (num(x0), top_) if abs(x0 - x1) < 0.02 else "\\move(%s,%d,%s,%d)" % (num(x0), top_, num(x1), top_),
+                                card_col, al(a0), cut(m0), "\\t(0,%d,%s)" % ((times[b] - times[a]) * 10, to) if to else "", pill))
+                    a = b
+    st = "Style: S,%s,%d,%s,%s,&H00000000,&H00000000,%d,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1" % (font, size, tcol, tcol, 1 if heavy else 0)
+    return _header(width, height, st) + "\n".join(lines) + "\n"
 
 
 TAG_TEXT = "Amharic Captions Pro"
@@ -3268,6 +3359,34 @@ def plan(cues):
         _CUE_ENDS = frozenset(round(m[2], 3) for w, m in zip(words, moved) if round(w[2], 3) in _CUE_ENDS)
         _CUE_SIG = _words_sig(moved)
     return t0, dur, moved
+
+
+def _exact_layer(size, w, h, script):
+    """The transparent layer exactly as the preview shows it. ffmpeg's own
+    alpha=1 squares every half-transparent value (a 50 % shadow comes out at
+    25 %) and leaves a dark rim on soft edges; so the caption is drawn on black
+    and on white, and what differs between the two is the transparency (the
+    colour is then divided by it; ffmpeg 8's unpremultiply does nothing here). Only
+    the strip the captions stand on is worked on."""
+    top, bottom = h, 0
+    for l in script.split("\n"):
+        if not l.startswith("Dialogue"):
+            continue
+        ys = [float(v) for m in re.findall(r"\\(?:pos|move)\(([^)]*)\)", l) for v in m.split(",")[1:4:2]]
+        z = max([float(v) for v in re.findall(r"\\fs([\d.]+)", l)] or [0])
+        if not ys or "\\an7" not in l:                       # the free version's tag, or anything unknown: the whole frame
+            top, bottom = 0, h
+            break
+        top, bottom = min(top, min(ys) - 0.25 * z), max(bottom, max(ys) + 1.9 * z)
+    y0 = max(0, int(top) // 2 * 2)
+    bh = max(2, (min(h, int(bottom) + 2) - y0) // 2 * 2)
+    strip = "" if bh >= h - 2 else ",crop=%d:%d:0:%d" % (w, bh, y0)
+    draw = "format=gbrp,subtitles=c.ass:fontsdir=fonts" + strip
+    back = ",pad=%d:%d:0:%d:color=black@0" % (w, h, y0) if strip else ""
+    # two inputs: ffmpeg draws them at the same time
+    return ["-f", "lavfi", "-i", "color=c=black:%s,%s" % (size, draw), "-f", "lavfi", "-i", "color=c=white:%s,%s" % (size, draw),
+            "-filter_complex", "[0:v]split[b][k];[1:v][k]blend=all_mode=difference,negate,split[m][n];[n]extractplanes=g[a];"
+            "[b][m]blend=all_mode=divide[c];[c][a]alphamerge%s[o]" % back, "-map", "[o]"]
 
 
 def _overlay_codec(job):
@@ -3373,10 +3492,14 @@ def render(job, progress=None):
     captions_only = script
     if job.get("tag"):
         script += _tag_line(w, h, 0, dur) + "\n"
+    # the premium looks are made of soft shadows and fades: their Premiere layer is drawn exactly
+    exact = mode not in ("burn", "script", "preview") and (template(style) or {}).get("mode") == "kin"
+    if exact:                                  # without this line the renderer assumes TV colours: white comes out light grey (235)
+        script = script.replace("[Script Info]\n", "[Script Info]\nYCbCr Matrix: None\n", 1)
     if mode == "script":
         with open(job["out"], "w", encoding="utf-8") as f:
             f.write(script)
-        return {"t0": 0.0, "duration": round(dur, 3), "out": job["out"]}
+        return {"t0": 0.0, "duration": round(dur, 3), "out": job["out"], "fonts": sorted(fonts_used(script) or [])}
     used_video = False          # preview over the real footage (falls back to the gradient)
     tmp = tempfile.mkdtemp(prefix="amh_style_")
     try:
@@ -3419,9 +3542,12 @@ def render(job, progress=None):
                     else ["-loop", "0", "-f", "gif"])
             out = os.path.splitext(out)[0] + (".webp" if webp else ".gif")
         else:
-            cmd = [job["ffmpeg"], "-y", "-v", "error", "-f", "lavfi",
-                   "-i", "color=c=black@0.0:s=%dx%d:r=%s:d=%.3f,format=rgba" % (w, h, ("%.5f" % fps).rstrip("0").rstrip("."), dur),
-                   "-vf", "subtitles=c.ass:fontsdir=fonts:alpha=1"] + _overlay_codec(job)
+            size = "s=%dx%d:r=%s:d=%.3f" % (w, h, ("%.5f" % fps).rstrip("0").rstrip("."), dur)
+            if exact:
+                cmd = [job["ffmpeg"], "-y", "-v", "error"] + _exact_layer(size, w, h, script) + _overlay_codec(job)
+            else:
+                cmd = [job["ffmpeg"], "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=black@0.0:%s,format=rgba" % size,
+                       "-vf", "subtitles=c.ass:fontsdir=fonts:alpha=1"] + _overlay_codec(job)
         cmd += ["-progress", "pipe:1", "-nostats", out]
         proc = subprocess.Popen(cmd, cwd=tmp, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                 universal_newlines=True, encoding="utf-8", errors="replace")

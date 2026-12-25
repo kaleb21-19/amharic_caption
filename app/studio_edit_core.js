@@ -1479,14 +1479,14 @@
     yebse: 'Ethiopic Yebse', washra: 'Ethiopic WashRa Bold', agbalumo: 'Agbalumo', tint: 'Ethiopic Tint', fantuwua: 'Ethiopic Fantuwua',
     jiret: 'Ethiopia Jiret', hibur: 'Hibur Mono', gothic: 'Ethiopic Yigezu Bisrat Gothic',
     // 1.94.81: the other free Amharic fonts
-    sanslight: 'Noto Sans Ethiopic Light', sansmedium: 'Noto Sans Ethiopic Medium', sansblack: 'Noto Sans Ethiopic Black',
+    sanslight: 'Noto Sans Ethiopic Light', sansmedium: 'Noto Sans Ethiopic Medium', sanssemi: 'Noto Sans Ethiopic SemiBold', sansblack: 'Noto Sans Ethiopic Black',
     sanscond: 'Noto Sans Ethiopic Condensed', sanscondblack: 'Noto Sans Ethiopic Condensed Black',
     seriflight: 'Noto Serif Ethiopic Light', serifmedium: 'Noto Serif Ethiopic Medium', serifblack: 'Noto Serif Ethiopic Black',
     serifcond: 'Noto Serif Ethiopic Condensed', menberethin: 'Menbere Thin', menberelight: 'Menbere Light', menberemedium: 'Menbere Medium',
     washrasb: 'Ethiopic WashRa SemiBold', zelan: 'Ethiopic Zelan', hiwua: 'Ethiopic Hiwua', wookianos: 'Ethiopic Wookianos',
     goffer: 'Ethiopic Yigezu Bisrat Goffer', gsans: 'Google Sans' };
   // thin / light / medium weights: libass would thicken them for Bold, so never Bold
-  const TNOBOLD = { sanslight: 1, sansmedium: 1, seriflight: 1, serifmedium: 1, menberethin: 1, menberelight: 1, menberemedium: 1 };
+  const TNOBOLD = { sanslight: 1, sansmedium: 1, sanssemi: 1, seriflight: 1, serifmedium: 1, menberethin: 1, menberelight: 1, menberemedium: 1 };
   const TPRESETS = {
     title: { size: 0.085, anim: 'pop' },
     lower: { size: 0.05, anim: 'slide' },

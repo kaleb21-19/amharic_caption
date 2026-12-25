@@ -187,6 +187,8 @@ check("\\N" in A.build(W, "boldpop", 1080, 1920, opts={"lines": 2}), "two lines:
 for tid in A.template_ids():
     t = A.build(W, tid, 1080, 1920)
     p = pos_of(t)
+    if A.template(tid)["mode"] == "kin":       # letters at their own top left corner: checked at the end
+        continue
     if p is None:
         check(tid in ("chips",), "%s: placed by us" % tid)
         continue
@@ -423,59 +425,112 @@ check(all(g[-1][0] not in A._L_NO_END for g in _g[:-1]), "a caption never ends o
 _c = A._even_chunks([("ዛሬ", 0, 1), ("ስለ", 1, 2), ("ህይወታችን", 2, 3), ("እንነጋገራለን።", 3, 4)], 3)
 check([w[0] for w in _c[0]] != ["ዛሬ", "ስለ"], "a long caption is not cut after ስለ: %s" % [[w[0] for w in g] for g in _c])
 
-# ── 1.95.103 the moving looks (every word its own line, real easing) ─────────
+# ── the premium looks (every letter moves on its own curve; owner: "one line only") ──
 KIN = [t for t in A.template_ids() if A.template(t)["mode"] == "kin"]
-check(len(KIN) >= 6 and len(set(A.template(t)["kin"] for t in KIN)) == len(KIN), "every moving look has its own layout, no recolours: %s" % KIN)
+check(KIN == ["kvoice", "ksilk", "kgold", "kglide"] and len(set(A.template(t)["kin"] for t in KIN)) == 4, "four premium looks, each its own movement: %s" % KIN)
+check(all("'%s'" % t in _js[_js.index("const PRO_LOOKS"):][:200] for t in KIN), "the panel offers them first")
+check(all(os.path.isfile(os.path.join(REPO, "panel", "img", "styles", t + x)) for t in KIN for x in (".jpg", ".webp")), "each has its picture and its moving picture")
 SAY = [("ዛሬ", .1, .42), ("ስለ", .42, .68), ("ህይወታችን", .68, 1.3), ("በጣም", 1.42, 1.75), ("አስፈላጊ", 1.75, 2.3), ("ነገር", 2.3, 2.62), ("እነግራችኋለሁ።", 2.62, 3.4),
        ("በ2", 3.6, 3.95), ("ዓመት", 3.95, 4.3), ("ውስጥ", 4.3, 4.6), ("ስኬታማ", 4.6, 5.1), ("ትሆናላችሁ!", 5.1, 5.8)]
 LONG = [("ስለሚያስፈልጋቸውና", 0, .8), ("እንደሚያስተዋውቋቸው", .8, 1.6), ("እየተንቀሳቀሱባቸው", 1.6, 2.4), ("ኢንተርናሽናል", 2.4, 3.0)]
+MIXED = [("በ2026", 0, .5), ("TikTok", .5, 1), ("ላይ", 1, 1.3), ("5,000", 1.4, 1.9), ("ብር", 1.9, 2.2)]
 
 
-def _kwords(script):
-    """(first ms seen, text, left, right, y) of every piece of drawn text"""
-    fonts = {l[7:].split(",")[0]: l[7:].split(",")[1] for l in script.split("\n") if l.startswith("Style: ")}
+def _kpieces(script, layer=5):
+    """The letters: (start, end, text, x0, x1 at the start and the end, the baseline then, alpha then)"""
+    base = [l for l in script.split("\n") if l.startswith("Style: ")][0][7:].split(",")
+    heavy = base[7] == "1"
     out = []
     for l in events(script):
         f = l.split(",", 9)
-        if "\\p1" in f[9]:
+        if int(f[0].split(":")[1]) != layer:
             continue
-        txt = re.sub(r"\{[^}]*\}", "", f[9])
-        x, y = re.search(r"\\pos\((-?\d+),(-?\d+)\)", f[9]).groups()
-        z = float(re.search(r"\\fs([\d.]+)", f[9]).group(1))
-        w = A._text_w(txt, fonts[f[3]], z)
-        out.append((A._secs(f[1]), txt, int(x) - w / 2, int(x) + w / 2, int(y)))
+        tag, txt = re.match(r"\{([^}]*)\}(.*)$", f[9]).groups()
+        fam = (re.search(r"\\fn([^\\]+)", tag) or [0, base[1]])[1]
+        z = float(re.search(r"\\fs([\d.]+)", tag).group(1))
+        m = re.search(r"\\(?:pos|move)\(([^)]*)\)", tag).group(1).split(",")
+        xs, ys = [float(v) for v in m[0::2][:2]], [float(v) for v in m[1::2][:2]]
+        fm, w = A._face(fam, heavy), A._text_w(txt, fam, z, heavy)
+        dy = z * fm["ascent"] / float(fm["em"])
+        al = re.findall(r"\\1a&H([0-9A-F]{2})&", tag)
+        out.append((A._secs(f[1]), A._secs(f[2]), txt, xs[0], xs[-1] + w, ys[-1] + dy, 255 - int(al[0], 16) if al else 255, z))
     return out
 
 
+_strip = lambda t: re.sub("[\u1361-\u1364.,\\s]", "", t)
 for tid in KIN:
     bad = []
     for W, H in ((1080, 1920), (1920, 1080), (1080, 1080)):
-        for ws in (SAY, LONG, [("ሰላም", 0.0, 0.2)]):
+        for ws in (SAY, LONG, MIXED, [("ሰላም", 0.0, 0.2)]):
             for op in ({}, {"words": 1}, {"words": 5}, {"lines": 2}, {"pos": "top"}, {"pos": "middle"}, {"y": 0.5}, {"size": 1.8}, {"anim": "fade"},
                        {"anim": "none"}, {"font": "menbere"}, {"outline": 0.1, "shadow": 0}):
                 sc = A.build(ws, tid, W, H, opts=op)
-                got = _kwords(sc)
-                letters_ = "".join(w[0] for w in ws)
-                if set(letters_) != set("".join(g[1] for g in got)):
+                got = _kpieces(sc)
+                if set(_strip("".join(w[0] for w in ws))) != set(_strip("".join(g[2] for g in got))):
                     bad.append(("letters", W, op))
-                if any(g[2] < W * 0.02 or g[3] > W * 0.98 or not 0 < g[4] < H for g in got):
+                seen = [g for g in got if g[6] > 25]
+                if any(g[3] < W * 0.015 or g[4] > W * 0.985 or not 0 < g[5] < H for g in seen):
                     bad.append(("frame", W, op))
-                if op.get("lines") != 2:                   # ONE line (owner): at any moment every word stands on the same line
-                    for t in {g[0] for g in got}:
-                        ys = [g[4] for g in got if abs(g[0] - t) < 0.01]
-                        if max(ys) - min(ys) > H * 0.02:
-                            bad.append(("two lines", W, op))
-                if A.IN in sc or "\x03" in sc or "%s" in sc or "nan" in sc:
+                if op.get("lines") != 2:                   # ONE line (owner): at any moment every settled letter stands on the same line
+                    for t in range(5, 60, 7):
+                        ys = [g[5] for g in got if g[0] <= t / 10.0 < g[1]]
+                        if ys and max(ys) - min(ys) > H * 0.03:
+                            bad.append(("two lines", W, op, t))
+                # a caption is only written while its own words are on: nothing before the first word, nothing doubled
+                if any(b <= a for a, b, *_r in got) or A.EM in sc or A.IN in sc or "nan" in sc or "%s" in sc:
                     bad.append(("marks", op))
     check(not bad, "%s: one line, every letter, inside the frame, with every setting %s" % (tid, bad[:3]))
-    col = A.build(SAY, tid, 1080, 1920, opts={"text": "#F23456", "color": "#654321"})
-    check("5634F2" in col and "214365" in col or tid == "kfocus" and "5634F2" in col, "%s: the text colour and the highlight colour are the editor's" % tid)
-    a_, b_ = (A.build(SAY, tid, 1080, 1920, opts={"y": y_}) for y_ in (0.4, 0.8))
-    check(min(g[4] for g in _kwords(b_)) > max(g[4] for g in _kwords(a_)), "%s: dragging moves the caption" % tid)
-    sizes = {float(z) for z in re.findall(r"\\fs([\d.]+)", A.build(SAY, tid, 1080, 1920))}
-    check(max(sizes) / min(sizes) < 1.02, "%s: the letters keep one size through the video %s" % (tid, sizes))
-_phr = [[w[0] for w in g] for g in A._kin_phrases(SAY, 3, A.options({}))]
-check(all(p_[-1] not in ("በጣም", "ስለ", "በ2") for p_ in _phr) and all(len(p_) > 1 for p_ in _phr), "phrases read well: %s" % _phr)
+    # the same letter is never drawn twice at one time (gaps or doubles would flicker)
+    p_ = _kpieces(A.build(SAY[:3], tid, 1080, 1920))
+    one = sorted((g[0], g[1]) for g in p_ if g[2] == "ህ")
+    check(one and all(abs(a[1] - b[0]) < 0.001 for a, b in zip(one, one[1:])), "%s: a letter's pieces meet exactly" % tid)
+    # smooth: between two frames nothing jumps
+    jumps = [abs(b[3] - a[3]) for a, b in zip(sorted(p_), sorted(p_)[1:]) if a[2] == b[2] == "ህ"]
+    check(max(jumps or [0]) < 60, "%s: no jump inside a movement (%.0f px)" % (tid, max(jumps or [0])))
+    a_, b_ = A.build(SAY, tid, 1080, 1920, opts={"y": 0.3}), A.build(SAY, tid, 1080, 1920, opts={"y": 0.7})
+    check(min(g[5] for g in _kpieces(b_)) > max(g[5] for g in _kpieces(a_)), "%s: dragging moves the caption" % tid)
+    red = A.build(SAY, tid, 1080, 1920, opts={"text": "#FF0000"})
+    check("&H000000FF" in red.split("Dialogue")[0], "%s: the text colour is one choice" % tid)
+    # Premiere draws one clip per caption: alone it looks as it does inside the whole video
+    solo = A.build([(w, a - .1, b - .1) for w, a, b in SAY[:3]], tid, 1080, 1920)
+    mid = lambda sc: sorted((g[2], round(g[3]), round(g[5])) for g in _kpieces(sc) if g[0] <= 0.75 < g[1])
+    check(mid(solo) and mid(solo) == mid(A.build([(w, a - .1, b - .1) for w, a, b in SAY], tid, 1080, 1920)), "%s: a caption alone (its own clip in Premiere) sits as it does in the whole video" % tid)
+    # calm: no thick edge, a soft shadow that never re-blurs while it moves (it stands on whole steps)
+    check("\\bord" not in solo and all("\\move" not in l for l in events(solo) if l[10] in "01"), "%s: shadow only, and quick to draw" % tid)
+    check(len(events(A.build(SAY, tid, 1080, 1920))) < 2000, "%s: a light script (%d lines for 6 s)" % (tid, len(events(A.build(SAY, tid, 1080, 1920)))))
+_v = A.build(SAY[:3], "kvoice", 1080, 1920)
+check("V350" in _v and "V800" in _v, "Voice: a word waits in thin letters and swells to heavy ones")
+check(set(A.fonts_used(_v)) >= {"NotoSansEthiopic-V350.ttf", "NotoSansEthiopic-V800.ttf", "NotoSansEthiopic-SemiBold.ttf"}, "a render gets the weight steps it uses")
+_a = A._ass_color("#FFDFA3", "").rstrip("&")
+check(_a in A.build(MIXED, "kgold", 1080, 1920) and _a not in A.build([("ሲለው", 0, .5), ("የተለያየ", .5, 1.1), ("ነበር።", 1.1, 1.5)], "ksilk", 1080, 1920), "Key word: the number is gold; Silk stays white")
+check(_a not in A.build([("ነገር", 0, .4), ("ግን", .4, .8)], "kgold", 1080, 1920), "Key word: nothing is gold when no word matters (ነገር ግን)")
+
+# the layer Premiere gets shows what the preview shows (alpha=1 alone: grey white, half the shadow, a dark rim)
+_ff = os.environ.get("AMH_FFMPEG") or ""
+if os.path.isfile(_ff):
+    import subprocess
+    import tempfile
+    _keep, _last = A.build, []
+    A.build = lambda *a, **k: (_last.append(_keep(*a, **k)), _last[-1])[1]
+    with tempfile.TemporaryDirectory() as _t:
+        _o = os.path.join(_t, "o.mov")
+        try:
+            A.render({"cues": [("ሶስት ልጆች ነበሩት", 0.5, 2.5)], "style": "ksilk", "width": 540, "height": 960, "fps": 30, "ffmpeg": _ff,
+                      "fonts": os.path.join(REPO, "tools", "fonts"), "out": _o})
+        finally:
+            A.build = _keep
+        with open(os.path.join(_t, "c.ass"), "w", encoding="utf-8") as fh:
+            fh.write(_last[-1].replace("[Script Info]\n", "[Script Info]\nYCbCr Matrix: None\n", 1))
+        shutil.copytree(os.path.join(REPO, "tools", "fonts"), os.path.join(_t, "fonts"), ignore=shutil.ignore_patterns("*.py", "*.txt", "*.json"))
+        grab = lambda args: subprocess.run([_ff, "-v", "error"] + args + ["-f", "rawvideo", "-"], cwd=_t, capture_output=True).stdout
+        _l = grab(["-i", _o, "-vf", "select=eq(n\\,45)", "-frames:v", "1", "-pix_fmt", "rgba"])
+        _v = grab(["-f", "lavfi", "-i", "color=c=0xC8783C:s=540x960:r=30:d=3,format=gbrp", "-vf", "subtitles=c.ass:fontsdir=fonts,select=eq(n\\,45)",
+                   "-frames:v", "1", "-pix_fmt", "rgb24"])
+        _n = 540 * 960
+        _bad = max((abs(_l[4 * i + c] * _l[4 * i + 3] / 255.0 + _v[c] * (1 - _l[4 * i + 3] / 255.0) - _v[3 * i + c]) for i in range(_n) if _l[4 * i + 3] for c in (0, 1, 2)), default=255)
+        check(len(_v) == 3 * _n and _bad < 6, "Premiere's layer over a picture = the preview, to the pixel (worst difference %.1f of 255)" % _bad)
+else:
+    print("  (skipped: no ffmpeg - the Premiere layer against the preview)")
 
 print("ALL PASS" if not fails else "FAILURES: %d" % fails)
 sys.exit(1 if fails else 0)

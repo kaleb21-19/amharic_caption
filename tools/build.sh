@@ -141,7 +141,7 @@ cp "$ROOT/amh_update.py" "$RT/amh_update.py"
 cp "$ROOT/amh_styles.py" "$RT/amh_styles.py"
 mkdir -p "$RT/fonts"
 cp "$ROOT"/tools/fonts/*.ttf "$ROOT"/tools/fonts/OFL*.txt "$ROOT"/tools/fonts/FONTLOG*.txt "$ROOT"/tools/fonts/TRADEMARKS*.md "$ROOT/tools/fonts/metrics.json" "$RT/fonts/"
-echo "  [ok] amh_styles.py + 30 Amharic fonts (Noto, Menbere, Abyssinica, Agbalumo, Hibur Mono, Senamirmir, Google Sans; all OFL)"
+echo "  [ok] amh_styles.py + 31 Amharic fonts (Noto, Menbere, Abyssinica, Agbalumo, Hibur Mono, Senamirmir, Google Sans; all OFL)"
 
 # ffmpeg
 FF="${STAGE}/${TARGET}/${FFSUFFIX}"

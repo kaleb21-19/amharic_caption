@@ -105,9 +105,13 @@ def render_one(ffmpeg, fonts, style, out, w, h, dur=None, cues=None, raw=False, 
     job = {"cues": words, "style": style, "width": w, "height": h, "fps": 25,
            "out": out, "ffmpeg": ffmpeg, "fonts": fonts, "mode": "burn",
            "video": bg, "duration": dur}
+    was = A._kin_phrases
+    if raw:                                    # the picture's two words are one caption, not two
+        A._kin_phrases = lambda ws, *a, **k: [list(ws)]
     try:
         A.render(job)
     finally:
+        A._kin_phrases = was
         if os.path.isfile(bg):
             os.remove(bg)
     return out

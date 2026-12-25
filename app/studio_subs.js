@@ -43,9 +43,11 @@
     serif: ['NotoSerifEthiopic-Regular.ttf', 'NotoSerifEthiopic-Bold.ttf'], abyssinica: ['AbyssinicaSIL-Regular.ttf'],
     yebse: ['yebse.ttf'], washra: ['washrab.ttf'], agbalumo: ['Agbalumo-Regular.ttf'], tint: ['tint.ttf'], fantuwua: ['fantuwua.ttf'],
     jiret: ['jiret.ttf'], hibur: ['HiburMono-Regular.ttf'], gothic: ['yigezubisratgothic.ttf'] };
-  function fontUrls(id) {
+  // used = the files the script itself names (amh_styles.fonts_used): every
+  // weight a look draws with, or the preview showed Menbere in their place
+  function fontUrls(id, used) {
     const out = [];
-    (FILES[id] || []).concat(FILES.sans, FILES.menbere).forEach((f) => {
+    (used || []).concat(FILES[id] || [], FILES.sans, FILES.menbere).forEach((f) => {
       if (fontsIn[f]) return;
       const p = path.join(fontsDir(), f);
       try { if (fs.existsSync(p)) { out.push(APP.call('media', [p])); fontsIn[f] = 1; } } catch (e) {}
@@ -92,11 +94,11 @@
     if (!cues.length) return null;
     const out = path.join(os.tmpdir(), 'amh_live_' + Date.now() + '.ass');
     try {
-      await renderStyled({ cues: styleCues(cues), style: STYLE, opts: placed(st), mode: 'script', width: w, height: h, fps: 30,
+      const r = await renderStyled({ cues: styleCues(cues), style: STYLE, opts: placed(st), mode: 'script', width: w, height: h, fps: 30,
         duration: Math.max(0.1, E.total(st.clips)), out, tag: typeof needsTag === 'function' ? needsTag() : true });
       const text = fs.readFileSync(out, 'utf8');
       const m = /^; amh-bottom: ([\d.]+)/m.exec(text);
-      return { text, w, h, y: m ? Number(m[1]) : null };
+      return { text, w, h, y: m ? Number(m[1]) : null, fonts: (r && r.fonts) || [] };
     } finally { try { fs.unlinkSync(out); } catch (e) {} }
   }
   async function refresh() {
@@ -129,7 +131,7 @@
         stage.appendChild(canvas);
         fontsIn = {};
       }
-      const fonts = fontUrls(styleOpts(STYLE).font);
+      const fonts = fontUrls(styleOpts(STYLE).font, s.fonts);
       if (!jas) {
         jas = new JASSUB({ canvas, subContent: s.text, fonts, defaultFont: 'menbere', queryFonts: false,
           workerUrl: VENDOR + 'worker/worker.js', wasmUrl: VENDOR + 'wasm/jassub-worker.wasm', modernWasmUrl: VENDOR + 'wasm/jassub-worker-modern.wasm' });
