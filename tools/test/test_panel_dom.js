@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.105');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.106');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -1116,7 +1116,7 @@ await t('4w. 7 full days: days not minutes, no tag, the Genna gift, one card aft
     p.evalVm(`LICENSED = false; setTrialState(${week({ status: 'none', seconds_left: 0, seconds_total: 0, running: false, days_left: 0, ends: undefined })}); updateLicenseUI();`);
     assert.strictEqual(p.els('freeMinBox').style.display, '');
     assert.strictEqual(say('freeMinTitle'), '7 days free, everything open');
-    assert.strictEqual(say('freeMinNote'), 'Add a full video and press Make captions. No payment.');
+    assert.strictEqual(say('freeMinNote'), 'Choose your full video and press Generate Captions. No payment.');
     assert.ok(p.els('freeMinBox').classList.contains('fm-first'), 'no Telegram button first');
     assert.strictEqual(p.evalVm('needsTag()'), true);
     // running
@@ -1247,14 +1247,14 @@ await t('4f. 1.77 the first video without Telegram: first minutes here, the job 
   } finally { p.close(); }
 });
 
-await t('4g. 1.77.1 a new computer: the box says "press Make captions", not "Telegram first"', async () => {
+await t('4g. 1.77.1 a new computer: the box says "press Generate Captions", not "Telegram first"', async () => {
   const p = loadPanel({});
   try {
     await flush(5);
     p.evalVm('LICENSED = false; setTrialState({ mode: "minutes", status: "none", minutes: 30, seconds_total: 0, seconds_left: 0, starter_minutes: 5 }); updateLicenseUI();');
     assert.strictEqual(p.els('freeMinBox').style.display, '');
     assert.ok(p.els('freeMinBox').classList.contains('fm-first'), 'Telegram button hidden');
-    assert.strictEqual(p.els('freeMinTitle').textContent, 'Free: press Make captions — the first 5 minutes start right here');
+    assert.strictEqual(p.els('freeMinTitle').textContent, 'Free: press Generate Captions — the first 5 minutes start right here');
     assert.strictEqual(p.els('freeMinNote').textContent, 'Then 25 more free minutes in Telegram — one tap.');
     p.evalVm('AMH_LANG = "am"; renderFreeMinBox();');
     assert.strictEqual(p.els('freeMinTitle').textContent, 'ነጻ፦ «ካፕሽን ፍጠር»ን ይጫኑ — የመጀመሪያዎቹ 5 ደቂቃዎች እዚሁ ይጀምራሉ');
@@ -4252,24 +4252,30 @@ await t('5d2. 1.94.71 Make captions with no free minutes left: the buy offer ope
   } finally { p.close(); }
 });
 
-await t('5d3. 1.94.72 before the first captions (trial users, once): three audio tips; the button goes on with the job', async () => {
+await t('5d3. 1.94.72 the first captions (trial users, once): three tips beside the progress, the job never waits', async () => {
   const p = loadPanel({ fetch: trialServer() });
   try {
     await flush(10);
-    p.evalVm("LICENSED = false; saveSettings({ audioTipSeen: false }); globalThis.__went = 0;");
-    assert.strictEqual(p.evalVm('audioTipFirst(() => { __went++; })'), false, 'the first time: the tips, the job waits');
-    const card = p.els('audioTipCard');
-    assert.ok(card.classList.contains('show'), 'the tips card shows');
-    p.els('audioTipGo').fire('click');
-    assert.strictEqual(p.evalVm('__went'), 1, 'the button runs the job');
-    assert.ok(!card.classList.contains('show'), 'and closes');
-    assert.strictEqual(p.evalVm('audioTipFirst(() => { __went++; })'), true, 'never again on this computer');
-    p.evalVm("saveSettings({ audioTipSeen: false }); LICENSED = true;");
-    assert.strictEqual(p.evalVm('audioTipFirst(null)'), true, 'a paying user never sees it');
+    p.evalVm("modelUi('running', 1)"); assert.ok(p.els('modelCard').classList.contains('dl-going'), 'Pause is quiet while the model downloads');
+    p.evalVm("modelUi('paused')"); assert.ok(!p.els('modelCard').classList.contains('dl-going'), 'Resume is the green button again');
+    // 1.95.106: the panel's first job starts at once; the tips stand under its progress
+    const tips = p.els('runTips');
+    tips.style.display = 'none';
+    p.evalVm("LICENSED = true; saveSettings({ audioTipSeen: false }); setBusy(true); setBusy(false);");
+    assert.ok(tips.style.display === 'none' && !p.evalVm('loadSettings().audioTipSeen'), 'a paying user never sees them');
+    p.evalVm("LICENSED = false; runFailed = false; cancelRequested = false; setBusy(true);");
+    assert.strictEqual(tips.style.display, '', 'the first job: the tips show while it works');
+    p.evalVm("cancelRequested = true; setBusy(false);");
+    assert.strictEqual(tips.style.display, 'none', 'and go when it stops');
+    p.evalVm("cancelRequested = false; setBusy(true);");
+    assert.strictEqual(tips.style.display, '', 'a cancelled job leaves them for the next one');
+    p.evalVm("setBusy(false); setBusy(true);");
+    assert.strictEqual(tips.style.display, 'none', 'never again after the first captions');
+    p.evalVm("setBusy(false); saveSettings({ audioTipSeen: false });");
     // 1.95.105: the Studio's first job never waits; its tips stand beside the progress
     p.evalVm("LICENSED = false; globalThis.__done = false; globalThis.__due = audioTipInline(); audioTipWait().then(() => { __done = true; });");
     await flush(3);
-    assert.ok(p.evalVm('__done') && !card.classList.contains('show'), 'the Studio job starts at once, no window over it');
+    assert.ok(p.evalVm('__done'), 'the Studio job starts at once, no window over it');
     assert.ok(p.evalVm('__due && audioTipInline() && !audioTipDue()'), 'the tips show while it works, this once');
     const app = (f) => require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'app', f), 'utf8');
     assert.ok((app('studio_script.js').match(/ tipsTo\(card\);/g) || []).length === 2 && app('studio_script.js').includes('tg.click()'), 'tips and the Telegram way out where the customer waits');
@@ -4277,7 +4283,7 @@ await t('5d3. 1.94.72 before the first captions (trial users, once): three audio
     assert.ok(/captionsReady\(.*\n\s+firstLook\(\);/.test(app('studio_edit.js').replace(/\r/g, '')) && app('studio_edit.js').includes('if (!c || playing || time() > 0.05) return;'), 'ready: the first caption is on the picture, a moved playhead stays');
     assert.ok(app('studio_subs.js').includes('fontUrls(styleOpts(STYLE).font, s.fonts)') && app('studio_subs.js').includes('fonts: (made && made.fonts) || []'), 'the player loads the font of the look (Bold was thin before the export)');
     const html = fs.readFileSync(path.join(REPO, 'panel', 'index.html'), 'utf8');
-    assert.ok(/Mute the music track first/.test(html) && /Enter = right/.test(html), 'the tips');
+    assert.ok(/mute the music track/.test(html) && /Enter = right/.test(html) && !/audioTipCard/.test(html), 'the tips, and no window');
   } finally { p.close(); }
 });
 
