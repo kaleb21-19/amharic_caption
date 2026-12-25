@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.106');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.107');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -2540,7 +2540,7 @@ await t('4v2. 1.95.64 captions moved in Premiere (ripple, nudge, delete): the ca
   } finally { p.close(); try { fs.unlinkSync(recFile); } catch (e) {} }
 });
 
-await t('4w. 1.94.78 automatic update: an installable newer version updates by itself when idle, once per version; never mid-job; ⋯ switches it off', async () => {
+await t('4w. 1.94.78 automatic update: an installable newer version updates by itself when idle; never mid-job; a lost connection is tried again (1.95.107); ⋯ switches it off', async () => {
   const p = loadPanel({ realPanel: true });
   try {
     await flush(5);
@@ -2553,7 +2553,32 @@ await t('4w. 1.94.78 automatic update: an installable newer version updates by i
     p.evalVm('runInProgress = false; clearTimeout(AUTO_UPDATE_TIMER); autoUpdateSoon(0);');
     await flush(5);
     assert.strictEqual(p.evalVm('__upd'), 1, 'idle: it updates by itself');
-    assert.strictEqual(p.evalVm('autoUpdateSoon(0)'), false, 'once per version - the button offers it after that');
+    // 1.95.107: Premiere closed halfway (nothing came back): tried again, six times at most
+    assert.strictEqual(p.evalVm('autoUpdateState("9.9.9").n'), 1);
+    assert.strictEqual(p.evalVm('autoUpdateSoon(999999)'), true, 'tried again after an unfinished update');
+    p.evalVm("clearTimeout(AUTO_UPDATE_TIMER); saveAutoUpdate({ v: '9.9.9', n: 6 });");
+    assert.strictEqual(p.evalVm('autoUpdateSoon(0)'), false, 'six tries: the button offers it after that');
+    p.evalVm('localStorage.setItem(AUTO_UPDATE_KEY, JSON.stringify("9.9.9"))');
+    assert.strictEqual(p.evalVm('autoUpdateState("9.9.9").n'), 1, "an older version's mark counts as one try");
+    // the model download has the line to itself
+    p.evalVm('modelChild = {}; __upd = 0; autoUpdateSoon(0);');
+    await flush(5);
+    assert.strictEqual(p.evalVm('__upd'), 0, 'never beside the model download');
+    // why it failed decides: the connection is tried again, a full disk is not
+    const fails = async (why, n) => {
+      p.evalVm(`modelChild = null; clearTimeout(AUTO_UPDATE_TIMER); saveAutoUpdate({ v: '9.9.9', n: ${n} }); UPDATE_RUN = null;
+        updateNow = async () => { UPDATE_WHY = '${why}'; UPDATE_RUN = { state: 'failed', text: '' }; }; autoUpdateSoon(0);`);
+      await flush(5);
+      const r = p.evalVm('JSON.stringify({ stop: !!autoUpdateState("9.9.9").stop, again: !!AUTO_UPDATE_TIMER })');
+      p.evalVm('clearTimeout(AUTO_UPDATE_TIMER); AUTO_UPDATE_TIMER = 0;');
+      return JSON.parse(r);
+    };
+    assert.deepStrictEqual(await fails('net', 0), { stop: false, again: true }, 'no connection: again in a while');
+    assert.deepStrictEqual(await fails('locked', 0), { stop: false, again: true });
+    assert.deepStrictEqual(await fails('disk', 0), { stop: true, again: false }, 'a full disk: the button');
+    assert.deepStrictEqual(await fails('checksum', 0), { stop: false, again: true }, 'a broken file: once more');
+    assert.deepStrictEqual(await fails('checksum', 1), { stop: true, again: false }, 'not a third time');
+    p.evalVm('UPDATE_RUN = null; UPDATE_WHY = "";');
     // older or the same version: nothing
     p.evalVm("localStorage.removeItem(AUTO_UPDATE_KEY); localStorage.setItem(UPDATE_LATEST_KEY, JSON.stringify({ version: APP_VERSION, url: 'x' }));");
     assert.strictEqual(p.evalVm('autoUpdateSoon(0)'), false, 'up to date: nothing');

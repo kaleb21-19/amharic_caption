@@ -26,6 +26,11 @@ once: both wrote the same download file (it ended 128 KB too long, the
 checksum failed). A second run now waits for the first ("[wait]" lines), then
 finds the version already in place. The lock is the operating system's, so a
 run that crashed never blocks the next one.
+
+1.95.107: closing Premiere halfway no longer ends the update. The lines for
+the panel had nowhere to go any more, which looked like a lost connection; now
+they are dropped and the update finishes. A file an antivirus holds for a
+moment is tried again for a few seconds before everything is put back.
 """
 import argparse
 import hashlib
@@ -89,9 +94,32 @@ def own_target():
     return ""
 
 
+def line(text):
+    """One line for the panel. The window may be closed: the update goes on."""
+    try:
+        sys.stdout.write(text + "\n")
+        sys.stdout.flush()
+    except (OSError, ValueError):
+        try:
+            sys.stdout = open(os.devnull, "w")
+        except OSError:
+            pass
+
+
 def say(obj):
-    sys.stdout.write(json.dumps(obj) + "\n")
-    sys.stdout.flush()
+    line(json.dumps(obj))
+
+
+def replace_file(tmp, dst):
+    """os.replace; on Windows a file held for a moment (antivirus) is tried again."""
+    for wait in (0.2, 0.5, 1, 2, 0):
+        try:
+            os.replace(tmp, dst)
+            return
+        except PermissionError:
+            if not wait or sys.platform != "win32" or os.path.isdir(dst):
+                raise
+            time.sleep(wait)
 
 
 def sha256_of(path):
@@ -131,8 +159,7 @@ def fetch(url, dest, size):
                             break
                         f.write(b)
                         got += len(b)
-                        sys.stdout.write("[up] %d %d\n" % (got, size or 0))
-                        sys.stdout.flush()
+                        line("[up] %d %d" % (got, size or 0))
             if not size or os.path.getsize(dest) >= size:
                 return
         except Exception as e:  # dropped connection: wait, continue where it stopped
@@ -198,8 +225,7 @@ def apply(args):
             if time.time() - t0 > LOCK_WAIT:
                 return {"ok": False, "error": "busy"}
             if not said:
-                sys.stdout.write("[wait] another window is updating\n")
-                sys.stdout.flush()
+                line("[wait] another window is updating")
                 said = True
             time.sleep(1)
         if said and installed_version(ext) == args.version:
@@ -270,7 +296,7 @@ def _apply(args, ext):
                 done.append((dst, bak))
             else:
                 done.append((dst, None))
-            os.replace(tmp, dst)
+            replace_file(tmp, dst)
     except Exception as e:
         for dst, bak in reversed(done):      # put every file back
             try:

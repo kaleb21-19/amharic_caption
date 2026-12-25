@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.106';
+const APP_VERSION = '1.95.107';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -2460,8 +2460,9 @@ async function updateNow() {
   const signed = !!u && await updateSignatureOk(u);
   if (!signed) {
     // nothing we can trust for this computer: the website, as before
+    UPDATE_WHY = u ? 'sig' : (target ? 'nopkg' : 'start');
     track('update_fail');
-    track(u ? 'upfail_sig' : (target ? 'upfail_nopkg' : 'upfail_start'));
+    track('upfail_' + UPDATE_WHY);
     setUpdateRun('full', L('Version ' + latest.version + ' needs the full download.'));
     return;
   }
@@ -2485,7 +2486,8 @@ async function updateNow() {
     return;
   }
   track('update_fail');
-  track('upfail_' + failBucket(r && r.error));
+  UPDATE_WHY = failBucket(r && r.error);
+  track('upfail_' + UPDATE_WHY);
   log('Update failed: ' + ((r && r.error) || 'unknown') + ' — nothing was changed.');
   if (r && (r.error === 'runtime' || r.error === 'target')) {
     setUpdateRun('full', L('Version ' + u.version + ' needs the full download.'));
@@ -2513,7 +2515,8 @@ async function checkForUpdate(force) {
         localStorage.setItem(UPDATE_CHECKED_KEY, String(now));
       } catch (e) {}
     }
-    // Offline / server error: nothing stored, so the next panel open retries.
+    // Offline / server error: nothing stored, asked again in a while (Premiere stays open for days).
+    else if (!force) setTimeout(checkForUpdate, 30 * 60 * 1000);
   }
   renderUpdateBanner();
   autoUpdateSoon();
@@ -2525,29 +2528,52 @@ async function checkForUpdate(force) {
 // weeks old - few press a button. Now a version the one-tap update can install
 // (signed, same runtime) installs by itself once the panel is idle (no
 // captions running, nothing placed or cut), the same updateNow() as the
-// button; the banner then says to restart. Each version is tried by itself
-// ONCE (a failure leaves the usual button). ⋯ -> Automatic updates switches it off.
-const AUTO_UPDATE_KEY = 'amh.update.auto';      // the version already tried by itself
+// button; the banner then says to restart. ⋯ -> Automatic updates switches it off.
+// 1.95.107 (14 days: 87 updates started, 71 finished, 5 said why): a version was
+// marked "tried" BEFORE its download, so one lost connection or Premiere closed
+// halfway ended it for good. Now it is tried again (the download continues where
+// it stopped), up to AUTO_UPDATE_TRIES times; only a failure that another try
+// cannot help (AUTO_UPDATE_FINAL) leaves it to the button.
+const AUTO_UPDATE_KEY = 'amh.update.auto';      // {v: version, n: tries so far, stop: true = leave it to the button}
+const AUTO_UPDATE_TRIES = 6;
+const AUTO_UPDATE_AGAIN_MS = 10 * 60 * 1000;
+const AUTO_UPDATE_FINAL = ['sig', 'nopkg', 'runtime', 'denied', 'disk'];
+let UPDATE_WHY = '';                             // the last failure's bucket
+function autoUpdateState(version) {
+  const s = readJson(AUTO_UPDATE_KEY);           // (a plain string: an older version's mark, one try)
+  if (s === version) return { v: version, n: 1 };
+  return s && s.v === version ? { v: version, n: Number(s.n) || 0, stop: !!s.stop } : { v: version, n: 0 };
+}
+function saveAutoUpdate(s) { try { localStorage.setItem(AUTO_UPDATE_KEY, JSON.stringify(s)); } catch (e) {} }
 let AUTO_UPDATE_TIMER = 0;
 function autoUpdateOn() { try { return loadSettings().autoUpdate !== false; } catch (e) { return true; } }
 function busyForUpdate() {
   return !!(runInProgress || runStartInProgress || reviewPlacing || (TEXTCUT && TEXTCUT.busy) || (CLEAN && CLEAN.cutting) || QFIX.busy ||
+    modelChild ||                                  // the first captions need the model: never share the line with it
     (UPDATE_RUN && UPDATE_RUN.state === 'running'));
 }
 function autoUpdateSoon(waitMs) {
-  if (!autoUpdateOn() || UPDATE_RUN) return false;
+  const idle = () => autoUpdateOn() && (!UPDATE_RUN || UPDATE_RUN.state === 'failed');
+  if (!idle()) return false;
   const latest = readJson(UPDATE_LATEST_KEY);
   if (!latest || !/^\d+\.\d+\.\d+$/.test(String(latest.version || '')) || !versionNewer(latest.version, APP_VERSION) || !updateOffered(latest)) return false;
-  if (readJson(AUTO_UPDATE_KEY) === latest.version) return false;       // tried by itself already: the button offers it
+  const was = autoUpdateState(latest.version);
+  if (was.stop || was.n >= AUTO_UPDATE_TRIES) return false;              // the button offers it
   clearTimeout(AUTO_UPDATE_TIMER);
   AUTO_UPDATE_TIMER = setTimeout(async () => {
     AUTO_UPDATE_TIMER = 0;
-    if (!autoUpdateOn() || UPDATE_RUN) return;
+    if (!idle()) return;
     if (busyForUpdate()) { autoUpdateSoon(60000); return; }              // after the job
-    try { localStorage.setItem(AUTO_UPDATE_KEY, JSON.stringify(latest.version)); } catch (e) {}
+    const st = { v: latest.version, n: autoUpdateState(latest.version).n + 1 };
+    saveAutoUpdate(st);
     track('update_auto');
     log('🔄 Updating to ' + latest.version + ' by itself (⋯ → Automatic updates turns this off).');
+    UPDATE_WHY = '';
     await updateNow();
+    if (!UPDATE_WHY) return;
+    // a wrong file starts from zero: one more time at most (data costs money)
+    if (AUTO_UPDATE_FINAL.indexOf(UPDATE_WHY) >= 0 || (UPDATE_WHY === 'checksum' && st.n >= 2)) saveAutoUpdate(Object.assign(st, { stop: true }));
+    else autoUpdateSoon(AUTO_UPDATE_AGAIN_MS);                           // the connection: it continues later
   }, waitMs === undefined ? 20000 : waitMs);
   return true;
 }
