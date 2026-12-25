@@ -88,11 +88,11 @@
     return false;
   }
   // open CapCut (the app finds it) — the end of every change
-  function openBtn(out) {
+  function openBtn(out, again) {
     let here = {};
     try { here = (window.__amhAppExport && window.__amhAppExport.editors && window.__amhAppExport.editors()) || {}; } catch (e) {}
     if (here.capcut === false) return;
-    out.appendChild(btn('st-btn primary', '✂️ ' + tx('CapCutን ክፈት', 'Open CapCut'), '', () => { try { APP.call('openEditor', ['capcut']); } catch (e) {} }));
+    out.appendChild(btn(again ? 'st-btn' : 'st-btn primary', '✂️ ' + tx('CapCutን ክፈት', 'Open CapCut'), '', () => { try { APP.call('openEditor', ['capcut']); } catch (e) {} }));
   }
   function readDraft(dir) {
     try { return JSON.parse(fs.readFileSync(path.join(dir, 'draft_content.json'))); } catch (e) { return null; }
@@ -248,6 +248,7 @@
   // stays when the Studio updates); the Studio's own copy if that fails
   // (1.95.47: asked once - looking at the font folder took 13 s every time)
   const fontMemo = {};
+  let uiFontNew = false;      // the font CapCut's own windows need came with this send
   function fontPath(id) {
     const k = String(id || 'sans');
     if (!fontMemo[k]) fontMemo[k] = fontPath0(id).then((p) => { if (!p) delete fontMemo[k]; return p; });
@@ -261,7 +262,7 @@
     }
     const names = FONT_FILES[id] || FONT_FILES.sans;
     let dir = '';
-    try { const r = typeof installFonts === 'function' ? await installFonts() : null; dir = (r && r.dir) || ''; } catch (e) {}
+    try { const r = typeof installFonts === 'function' ? await installFonts() : null; dir = (r && r.dir) || ''; if (((r && r.installed) || []).indexOf('0 Amharic') >= 0) uiFontNew = true; } catch (e) {}
     const own = typeof RUNTIME !== 'undefined' && RUNTIME ? path.join(RUNTIME, 'fonts') : '';
     for (const d of [dir, own]) {
       if (!d) continue;
@@ -532,7 +533,8 @@
       const o = typeof styleOpts === 'function' ? styleOpts(style) : {};
       const cv = nd.draft.canvas_config;
       const look = withAnim(C.lookFor(style, o, await fontPath(o.font || 'sans'), cv.height > cv.width, window.__amhSubs && window.__amhSubs.state().capY, cv.height / cv.width));
-      const built = C.buildTrackAll(nd.draft, items, look);
+      // short one-line captions as the look shows them, each a text to edit
+      const built = C.buildTrackAll(nd.draft, items.map((it) => ({ video: it.video, cues: C.phraseCues(it.cues, style, look) })), look);
       const draft = C.addTrack(nd.draft, built);
       const dir = path.join(root, name);
       if (fs.existsSync(dir)) throw new Error(dir);
@@ -547,10 +549,26 @@
       await writeCover(s0 ? s0.path : video, s0 ? s0.in + Math.min(0.5, (s0.out - s0.in) / 2) : 0.5, dir);
       wait.remove();
       // 1.95.68: the captions first, in plain words; the edit's details folded
-      say('✓ ' + tx('በCapCut ዝግጁ ነው — ' + built.placed + ' ካፕሽኖች', 'Ready in CapCut — ' + built.placed + ' captions'), 'st-ok st-ccdone');
-      say(tx('CapCutን ይክፈቱ — «' + name + '» በፕሮጀክቶችዎ (Projects) ውስጥ አለ። (CapCut ክፍት ከሆነ ወደ መነሻ ገጹ ይመለሱ።)',
-        'Open CapCut — «' + name + '» is in your Projects. (CapCut already open? Go back to its home screen.)'));
-      openBtn(out);
+      // one click: CapCut opens by itself. It has no way to be told WHICH project
+      // to open (9.6: --draft_path ends on its home page), so the picture and the
+      // name of the one to click are shown here
+      const wasOpen = await capcutRunning();
+      let opened = false;
+      try { opened = APP.call('openEditor', ['capcut']) !== false; } catch (e) {}
+      say('✓ ' + (opened ? tx('CapCut እየተከፈተ ነው — ' + built.placed + ' ካፕሽኖች', 'CapCut is opening — ' + built.placed + ' captions')
+        : tx('በCapCut ዝግጁ ነው — ' + built.placed + ' ካፕሽኖች', 'Ready in CapCut — ' + built.placed + ' captions')), 'st-ok st-ccdone');
+      const pick = el('div', 'st-ccpick');
+      const cover = path.join(dir, 'draft_cover.jpg');
+      if (fs.existsSync(cover)) { const im = el('img'); im.alt = ''; try { im.src = APP.call('media', [cover]); pick.appendChild(im); } catch (e) {} }
+      const how = el('div');
+      how.appendChild(el('b', '', tx('በCapCut ውስጥ ይህን ፕሮጀክት ይጫኑ', 'In CapCut, click this project')));
+      how.appendChild(el('div', 'st-sub', name));
+      pick.appendChild(how);
+      out.appendChild(pick);
+      say(tx('ካፕሽን ይጫኑ፦ ቃሉን፣ ፎንቱን፣ ቀለሙንና እንቅስቃሴውን በCapCut ውስጥ ይቀይራሉ።', 'Click a caption there to change its words, font, colour or animation.'));
+      if (wasOpen && uiFontNew) say(tx('CapCut ክፍት ነበር፦ አማርኛው በጽሑፍ ሳጥኑ ውስጥ እንዲታይ አንድ ጊዜ ዘግተው ይክፈቱት።', 'CapCut was already open: close it and open it once, so Amharic shows in its text box too.'), 'st-warn');
+      else if (wasOpen) say(tx('CapCut ሌላ ፕሮጀክት ላይ ከሆነ መጀመሪያ ያንን ይዝጉ።', 'If CapCut shows another project, close that one first.'));
+      openBtn(out, opened);
       if (edit) {
         const moving = plan.segs.filter((s) => s.kf.length > 1).length;
         const more = E.sendNote ? E.sendNote(plan, st, tx('am', 'en') === 'am') : null;
@@ -582,7 +600,7 @@
     const k = card('✂️', tx('ካፕሽን ወደ CapCut', 'Captions to CapCut'),
       tx('ቪዲዮዎና የአማርኛ ካፕሽኖቹ እንደ አዲስ CapCut ፕሮጀክት — በ«' + sname + '» ስታይል፣ እንደሚታረም ጽሑፍ',
         'Your video and its Amharic captions as a new CapCut project — in the «' + sname + '» style, as text you can edit'));
-    const go = btn('st-btn primary st-ccgo', '✂️ ' + tx('ወደ CapCut ላክ', 'Send to CapCut'), '', () => k.run());
+    const go = btn('st-btn primary st-ccgo', '✂️ ' + tx('በCapCut ክፈት', 'Open in CapCut'), '', () => k.run());
     k.h.appendChild(go);
     // the CapCut animation: a choice for later, not a step (folded)
     const opt = el('details', 'st-ccopt');

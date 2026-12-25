@@ -55,6 +55,9 @@ BUNDLED = [
      "digits of Lato Bold, under its own name — SIL Open Font License 1.1, Copyright 2022 The Noto Project Authors, "
      "Copyright (c) 2011-2015 by tyPoland Lukasz Dziedzic; the full licenses are in runtime/fonts/OFL.txt and OFL-Lato.txt",
      "https://github.com/notofonts/ethiopic"),
+    ("fonts/AmharicForCapCut-Regular.ttf", "0 Amharic (Amharic in CapCut's own windows): Noto Sans Ethiopic Regular "
+     "under its own name — SIL Open Font License 1.1, Copyright 2022 The Noto Project Authors; the full license is in runtime/fonts/OFL.txt",
+     "https://github.com/notofonts/ethiopic"),
     ("fonts/NotoSerifEthiopic-Bold.ttf", "Noto Serif Ethiopic (caption styles) — SIL Open Font License 1.1, "
      "Copyright 2022 The Noto Project Authors; static weights made from the variable font, "
      "the full license is in runtime/fonts/OFL-NotoSerifEthiopic.txt",

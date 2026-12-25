@@ -81,9 +81,9 @@
     });
     return { text, ranges, words: parts.map((w) => w.replace(/\*/g, '')).filter(Boolean) };
   }
-  function styleEntry(look, color, a, b) {
+  function styleEntry(look, color, a, b, font) {
     const st = { fill: { alpha: 1.0, content: { render_type: 'solid', solid: { alpha: 1.0, color: rgb(color) } } },
-      font: { id: '', path: look.fontPath || '' }, range: [a, b], size: look.fontSize };
+      font: { id: '', path: font || look.fontPath || '' }, range: [a, b], size: look.fontSize };
     if (look.stroke) st.strokes = [{ alpha: 1.0, content: { render_type: 'solid', solid: { alpha: 1.0, color: rgb(look.stroke) } }, width: look.strokeWidth }];
     if (look.shadow) st.shadows = [{ alpha: look.shadow.alpha, angle: -90, diffuse: look.shadow.diffuse, distance: look.shadow.distance,
       content: { render_type: 'solid', solid: { color: [0, 0, 0] } } }];
@@ -95,7 +95,7 @@
     let at = 0;
     t.ranges.forEach(([a, b]) => {
       if (a > at) styles.push(styleEntry(look, look.color, at, a));
-      styles.push(styleEntry(look, look.highlight || look.color, a, b));
+      styles.push(styleEntry(look, look.highlight || look.color, a, b, look.hlFont));
       at = b;
     });
     if (at < t.text.length || !styles.length) styles.push(styleEntry(look, look.color, at, t.text.length));
@@ -135,8 +135,7 @@
     klight: { text: '#ECBE68', hl: '#FFFFFF' }, kpen: { text: '#FFFFFF', hl: '#FFDFA3' } };
   const STYLE_SIZE = {
     proclean: [0.0599, 0.063], probold: [0.0703, 0.087], prohighlight: [0.0677, 0.0843], prokaraoke: [0.0677, 0.0843],
-    // One word comes as whole captions, so it takes Bold's size (its own is for a single word)
-    prooneword: [0.0703, 0.087], protv: [0.0583, 0.063], procinema: [0.0557, 0.0593], progold: [0.0667, 0.0806],
+    prooneword: [0.0975, 0.114], protv: [0.0583, 0.063], procinema: [0.0557, 0.0593], progold: [0.0667, 0.0806],
     kvoice: [0.0922, 0.1111], ksilk: [0.0922, 0.1111], kgold: [0.0896, 0.1083], kglide: [0.0844, 0.1019], klight: [0.0884, 0.1062], kpen: [0.0884, 0.1062],
     glide: [0.0729, 0.0657], spotlight: [0.0703, 0.062], bounce: [0.0729, 0.0657], karaoke: [0.0651, 0.0602],
     fill: [0.0651, 0.0602], highlight: [0.0729, 0.0657], bold: [0.0755, 0.0676], podcast: [0.0521, 0.05], reveal: [0.0651, 0.0602],
@@ -173,6 +172,8 @@
       popNumbers: o.emph !== 'off', y: Math.round((1 - 2 * centre) * 1000) / 1000, lines: Number(o.lines) === 2 ? 2 : 1,
       room: lineRoom(ccSize(style, portrait, k, hw), hw > 0 ? hw : (portrait ? 16 / 9 : 9 / 16), fitOf(fontPath)),
       em: fontEm(fontPath),
+      // Key word: the word that matters is gold AND in the serif, as in the MP4
+      hlFont: style === 'kgold' && /NotoSansEthiopic-SemiBold\.ttf$/i.test(fontPath || '') ? String(fontPath).replace(/NotoSansEthiopic-SemiBold\.ttf$/i, 'NotoSerifEthiopic-Black.ttf') : '',
     };
   }
   // two balanced lines (1.50): the space nearest the middle becomes a line
@@ -302,18 +303,107 @@
       category_name: a.catName, panel: '', material_type: 'sticker', anim_adjust_params: null, request_id: '' };
   }
 
+  // ── short captions, as the look shows them ─────────────────────────────────
+  // The MP4 shows 3 - 5 words at a time on one line; CapCut got the whole
+  // caption, on two or three lines. Each phrase is now ONE CapCut text: its
+  // words, font and colours are changed there like any caption. (One text per
+  // spoken word looks closer to the MP4 but a word fix then means many clips.)
+  // words: amh_styles.TEMPLATES (a test compares them).
+  const PHRASE = { kvoice: 3, ksilk: 3, kgold: 3, kglide: 3, klight: 3, kpen: 3, proclean: 4, probold: 3, prohighlight: 3, prokaraoke: 3,
+    prooneword: 1, protv: 4, procinema: 5, progold: 3 };
+  // the looks whose colour is part of the look: it goes on the phrase's key word
+  const KEYED = { kgold: 1, probold: 1, prohighlight: 1, prokaraoke: 1, protv: 1, progold: 1 };
+  const SENT_END = /[\u1362\u1367?!]$/;
+  const set = (s) => s.split(' ').reduce((o, w) => { o[w] = 1; return o; }, {});
+  const K_AFTER = set('ውስጥ ላይ ጋር በኩል በፊት በኋላ ጀምሮ ድረስ ነው ናቸው ነበር ነበረ ነኝ ነን ግን');   // they belong to the word before
+  const K_NO_END = set('በ ለ የ ከ ስለ እንደ ወደ በጣም ይህ ይህን ያ ያለ እጅግ ሁሉም አንድ');                // ... and these to the word after
+  const K_SMALL = set('እና ግን ነገር ወይም ስለዚህ ደግሞ እንግዲህ ማለት');
+  const NUM_TOK = /^(?:እስከ|በ|ከ|የ|ለ)?\d[\d.,:\-]*$/;
+  const bare = (w) => String(w).replace(/\*/g, '');
+  function keyWord(words) {
+    let best = -1, score = 0;
+    words.forEach((x, i) => {
+      const w = bare(x).replace(/[^\u1200-\u135A\w]/g, '');
+      let s = w.length;
+      if (K_AFTER[w] || K_NO_END[w] || K_SMALL[w]) s *= 0.3;
+      if (i === words.length - 1 && words.length > 2) s *= 0.6;
+      if (/\d/.test(w)) s += 50;
+      if (s > score) { best = i; score = s; }
+    });
+    return best;
+  }
+  // cues -> the same words in short cues that each fit one line of the look.
+  // The first starts and the last ends exactly where the caption did.
+  function phraseCues(cues, style, look) {
+    const max0 = PHRASE[style];
+    if (!max0) return cues || [];
+    const two = look && look.lines === 2 && max0 > 1;
+    const max = two ? max0 * 2 : max0, room = ((look && look.room) || 0) * (two ? 2 : 1), em = (look && look.em) || FONT_EM['notosansethiopic-bold.ttf'];
+    const out = [];
+    (cues || []).forEach((c) => {
+      const ws = String(c.text || '').replace(/~[^~]*~/g, '').split(/\s+/).filter((w) => bare(w));
+      const n = ws.length;
+      if (!n) return;
+      const a = Number(c.start), b = Number(c.end);
+      let wt = Array.isArray(c.wt) && c.wt.length === n ? c.wt : null;
+      const real = !!wt;
+      if (!wt) {                                  // no word times: shared out by the letters
+        const len = ws.map((w) => bare(w).length + 1), all = len.reduce((x, y) => x + y, 0);
+        let at = a;
+        wt = len.map((l) => { const s = at; at += (b - a) * l / all; return [s, at]; });
+      }
+      const best = [{ c: 0, cut: [] }];
+      for (let j = 1; j <= n; j++) {
+        for (let i = Math.max(0, j - max - (max > 1 ? 1 : 0)); i < j; i++) {
+          const m = j - i;
+          if (!best[i]) continue;
+          let k = best[i].c + 1 + (m > max ? 3 : 0) + (m === 1 && n > 1 && max > 1 ? 2.2 : 0) + Math.abs(m - max + 0.5) * 0.3;
+          if (room > 0 && m > 1) k += 60 * Math.max(0, textEm(ws.slice(i, j).map(bare).join(' '), em) / room - 1) + (textEm(ws.slice(i, j).map(bare).join(' '), em) > room ? 20 : 0);
+          for (let q = i; q < j - 1; q++) if (SENT_END.test(bare(ws[q]))) k += 30;       // never past a sentence's end
+          if (j < n) {
+            const x = bare(ws[j - 1]), y = bare(ws[j]);
+            if (max > 1) k += (NUM_TOK.test(x) ? 8 : 0) + (K_NO_END[x] ? 2.5 : 0) + (K_AFTER[y] ? 2.5 : 0);
+            k -= Math.min(0.6, Math.max(0, wt[j][0] - wt[j - 1][1]) * 3);
+          }
+          if (!best[j] || k < best[j].c) best[j] = { c: k, cut: best[i].cut.concat([[i, j]]) };
+        }
+      }
+      const cut = best[n].cut;
+      cut.forEach(([i, j], p) => {
+        const from = p ? Math.max(a, Math.min(b, wt[i][0])) : a;
+        // on screen until the next phrase, unless the speaker stops for long
+        const nx = p < cut.length - 1 ? Math.max(a, Math.min(b, wt[j][0])) : b;
+        const to = p < cut.length - 1 && nx - wt[j - 1][1] > 0.6 ? Math.min(nx, wt[j - 1][1] + 0.3) : nx;
+        const w = ws.slice(i, j);
+        if (KEYED[style] && look && look.popNumbers && w.length > 1 && !w.some((x) => /^\*.*\*$/.test(x))) { const q = keyWord(w); if (q >= 0) w[q] = '*' + bare(w[q]) + '*'; }
+        const o = Object.assign({}, c, { start: from, end: to, text: w.join(' ') });
+        if (real) o.wt = wt.slice(i, j); else delete o.wt;
+        out.push(o);
+      });
+    });
+    return out;
+  }
+  // a single word wider than the line is drawn smaller: CapCut would break it
+  // inside the word
+  function sized(text, look) {
+    if (!(look.room > 0)) return look;
+    const w = Math.max.apply(null, String(text).split('\n').map((l) => textEm(l, look.em)));
+    return w > look.room ? Object.assign({}, look, { fontSize: Math.floor(look.fontSize * look.room / w * 10) / 10 }) : look;
+  }
+
   // Build the new track (+ its texts and animations) for these captions.
   // cues: [{ start, end, text, wt }] in the video FILE's seconds.
-  function buildTrack(draft, videoPath, cues, look, opts) {
+  function buildTrack(draft, videoPath, cues, look0, opts) {
     const rand = opts && opts.rand;
     const pl = placements(draft, videoPath);
     const texts = [], animations = [], segs = [];
     let skipped = 0;
     let order = 14000 + 100 * (((draft && draft.tracks) || []).filter((t) => t.type === 'text').length);
     (cues || []).forEach((c) => {
-      const t = styledText(c.text, look);
+      const t = styledText(c.text, look0);
       if (!t.text) return;
-      t.text = fitLines(t.text, look);
+      t.text = fitLines(t.text, look0);
+      const look = sized(t.text, look0);
       const place = placeCue(pl, Number(c.start), Number(c.end));
       if (!place || place.end - place.start < 0.05) { skipped++; return; }
       const mat = clone(TEMPLATE.text), seg = clone(TEMPLATE.segment), an = clone(TEMPLATE.animation);
@@ -865,7 +955,7 @@
     for (let i = 2; ; i++) { const n = clean + ' (' + i + ')'; if (low.indexOf(n.toLowerCase()) < 0) return n; }
   }
 
-  const api = { editDraft, ccTitleSize, titleTrack, TITLES_NAME, clipPlace, ccSize, STYLE_SIZE, PRO, CC_ANIMS, ccAnimEntry, twoLines, fitLines, lineRoom, fontEm, textEm, FONT_EM, newDraft, freeName, TEMPLATE, NAME, uuid, rgb, placements, placeCue, styledText, contentOf, lookFor, buildTrack, buildTrackAll, videosOf, addTrack, chosenAnims, spreadAnims, fitAnims, sentMap, userEdits, keepEdits, wordPairs, textOf, expectedSent, removeOurs, ourTracks, summary, normPath };
+  const api = { phraseCues, keyWord, PHRASE, editDraft, ccTitleSize, titleTrack, TITLES_NAME, clipPlace, ccSize, STYLE_SIZE, PRO, CC_ANIMS, ccAnimEntry, twoLines, fitLines, lineRoom, fontEm, textEm, FONT_EM, newDraft, freeName, TEMPLATE, NAME, uuid, rgb, placements, placeCue, styledText, contentOf, lookFor, buildTrack, buildTrackAll, videosOf, addTrack, chosenAnims, spreadAnims, fitAnims, sentMap, userEdits, keepEdits, wordPairs, textOf, expectedSent, removeOurs, ourTracks, summary, normPath };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AmhCapCut = api;
 })(typeof window !== 'undefined' ? window : this);

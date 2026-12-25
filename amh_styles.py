@@ -515,7 +515,10 @@ FONT_INSTALL = [
     ("NotoSansEthiopic-SemiBold.ttf", "Noto Sans Ethiopic SemiBold"),
     # 1.95.70: for DaVinci - Noto Sans Ethiopic Bold has no digits or Latin letters
     ("AmharicCaptionsSans-Bold.ttf", "Amharic Captions Sans Bold"),
+    # Amharic readable in CapCut's own text box and lists (tools/fonts/make_capcut_font.py)
+    ("AmharicForCapCut-Regular.ttf", "0 Amharic"),
 ]
+WIN_ONLY_FONTS = {"0 Amharic"}
 
 
 def install_fonts(src):
@@ -546,6 +549,8 @@ def install_fonts(src):
         except Exception:
             reg = None
     for fname, name in FONT_INSTALL:
+        if name in WIN_ONLY_FONTS and sys.platform != "win32":
+            continue
         s = os.path.join(src, fname)
         if not os.path.isfile(s):
             continue
