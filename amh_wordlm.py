@@ -14,6 +14,15 @@ import numpy as np
 
 OOV = -15.5            # natural log-prob below which a word counts as unknown
 
+# Two known words written as one ("ነውበዚህ") are split when the pair is at least
+# this likely (natural log). On the tuning sets nearly every pair above it was a
+# true pair; real words the list does not know (አርጎትን, መደብለብ) score lower.
+SPLIT_MIN = float(os.environ.get("AMH_SPLIT", "-22"))
+# Beginnings and endings of ONE word that also occur alone in the list.
+_NOT_FIRST = set("እንደ ባለ የሚ እየ ስለ በስተ እንዲ ያለ አለ እስከ ወደ ከነ እነ እን እንዳ እስኪ ሊያ ሲያ".split())
+_NOT_LAST = set("ዎች ዎቹ ዎችን ዎቹን ዎችና ዎቻችን ያን ያዊ ያው ኛው ኛዋ ኛ ዋን ንና ውን ውና ዋና በት ባት ለት ላት ችን ችው ቸው ቸውን "
+                "ናል ኋል ሻል ሃል ሀል ታል ዋል ትን ትም ንም ውም ዋም ያት ያችን ታቸው".split())
+
 
 class _Known:
     """`word in lm.uni` / `lm.uni.get(word)`, as with the older list."""
@@ -94,6 +103,20 @@ class WordLM:
         e = self._find(self.k3, c * self.n + i)
         return -self.p3[e] / 12.0 if e >= 0 else v + self.b2[c] / 24.0 - 5
 
+    def unglue(self, w):
+        """[w], or the two words that were glued into w."""
+        if len(w) < 4 or w in self.uni:
+            return [w]
+        best, parts = SPLIT_MIN, [w]
+        for k in range(2, len(w) - 1):
+            a, b = w[:k], w[k:]
+            if a in _NOT_FIRST or b in _NOT_LAST or a not in self.uni or b not in self.uni:
+                continue
+            p = self.logp((), a) + self.logp((a,), b)
+            if p > best:
+                best, parts = p, [a, b]
+        return parts
+
     def word_score(self, words, w, alpha, gamma):
         """What a finished word adds; an unknown word (a name) is neutral, so
         gluing two unknown words into one never pays."""
@@ -127,7 +150,10 @@ if __name__ == "__main__":
     checks = [("ነው" in lm.uni, "ነው is known"), ("ዘብቀጨ" not in lm.uni, "a made-up word is not"),
               ("ኢትዮ" in lm.prefixes and "ጨጨጨ" not in lm.prefixes, "word beginnings"),
               (lm.logp(("አዲስ",), "አበባ") > lm.logp((), "አበባ") + 3, "አበባ is far likelier after አዲስ"),
-              (lm.word_score(("አዲስ",), "ዘብቀጨ", 0.35, -3.0) == -3.0, "an unknown word is neutral")]
+              (lm.word_score(("አዲስ",), "ዘብቀጨ", 0.35, -3.0) == -3.0, "an unknown word is neutral"),
+              (lm.unglue("ነውበዚህ") == ["ነው", "በዚህ"], "two glued words are split"),
+              (all(lm.unglue(w) == [w] for w in ("ባህሪዎች", "ባለጣሪያ", "ኮሪያው", "እንደመጫወት", "ለማንጠልጠል")),
+               "one long word stays whole")]
     for ok, msg in checks:
         print(("  ok    " if ok else "  FAIL  ") + msg)
     print("\nALL PASS" if all(c[0] for c in checks) else "\nFAILURES")

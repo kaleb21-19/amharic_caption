@@ -647,6 +647,29 @@ def ctc_align(logits, blank_id, frame_dur, text):
     return spans, frame_dur
 
 
+def _split_glued(words, word_units):
+    """"ነውበዚህ" -> "ነው በዚህ": two words said without a breath, written as one.
+    Only when nobody writes the whole as a word and the parts are common words
+    that follow each other (WordLM.unglue)."""
+    try:
+        from amh_decode import get_lm
+        unglue = get_lm().unglue
+    except Exception:
+        return words
+    out = []
+    for (text, s, e), units in zip(words, word_units):
+        parts = unglue(text)
+        if len(parts) == 1 or len(units) != len(text):
+            out.append((text, s, e))
+            continue
+        k = 0
+        for q in parts:
+            seg = units[k:k + len(q)]
+            k += len(q)
+            out.append((q, seg[0][1], seg[-1][2]))
+    return out
+
+
 def _lm_split_words(words, word_units):
     """Word-LM resegmentation of the decoded word stream (see amh_lm.py).
 
@@ -657,7 +680,7 @@ def _lm_split_words(words, word_units):
     a customer's "unnecessary spaces". Numbers: TESTING.md A4.
     """
     if os.environ.get("AMH_LM", "0") != "1":
-        return words
+        return _split_glued(words, word_units)
     try:
         from amh_lm import get_default_lm
         lm = get_default_lm()

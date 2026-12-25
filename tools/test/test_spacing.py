@@ -51,6 +51,16 @@ for word in ("ባህሪዎች", "ይገለገላሉ", "ማጆርካን"):
     got = [w[0] for w in es.get_words(spans, 0.02, GLYPHS)]
     check(got == [word], "%s stays one word: %s" % (word, got))
 
+# ... and two words said without a breath are still written as two, on time
+word = "ነውበዚህ"
+for ch in word:
+    if ch not in IDS:
+        IDS[ch] = len(GLYPHS)
+        GLYPHS[IDS[ch]] = ch
+got = es.get_words([(IDS[ch], 10 * k, 10 * k) for k, ch in enumerate(word)], 0.02, GLYPHS)
+check([w[0] for w in got] == ["ነው", "በዚህ"], "two glued words are split: %s" % got)
+check(got[0][1] == 0.0 and abs(got[-1][1] - 0.4) < 0.05, "the second word starts when it is said")
+
 # 2. one word written as two is put back together
 check(joined("ሰው እንደ ነበረ ሰማሁ") == "ሰው እንደነበረ ሰማሁ", "a split word the list knows is joined")
 check(joined("መግለጫው ን ሰጡ") == "መግለጫውን ሰጡ", "a lone word ending goes back to its word")
