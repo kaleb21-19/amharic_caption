@@ -65,15 +65,15 @@ const faqs = [
   {
     q: { am: "የትኞቹ የAdobe ስሪቶች ይሰራሉ?", en: "Which Adobe versions work?" },
     a: {
-      am: "Premiere Pro 2022 (v22) እና ከዚያ በኋላ ያሉት፣ በWindows 10/11 እና macOS (Intel ወይም Apple Silicon)። After Effects 2022 እና ከዚያ በኋላ ያሉትም ይሰራሉ — ካፕሽኖቹ በኮምፖዚሽንዎ ውስጥ እንደ አንድ ቴክስት ሌየር ይገባሉ። ፓነሉ በ2021–2023 ስሪቶች ላይ አይከፈትም፤ እዚያ የ.srt መስሪያውን ይጠቀሙ።",
-      en: "Premiere Pro 2022 (v22) and newer, on Windows 10/11 and macOS (Intel or Apple Silicon). After Effects 2022 and newer is supported too — captions arrive as one text layer in your composition. The panel does not load on 2021–2023 versions; use the drag-and-drop .srt tool there instead.",
+      am: "Premiere Pro 2022 (v22) እና ከዚያ በኋላ ያሉት፣ በWindows 10/11 እና macOS (Intel ወይም Apple Silicon)። After Effects 2022 እና ከዚያ በኋላ ያሉትም ይሰራሉ። ስሪትዎ 2021 ወይም ከዚያ በፊት ከሆነ ፓነሉ አይከፈትም፤ በእሱ ፋንታ ዴስክቶፕ ላይ ያለውን Amharic Captions Studio ይጠቀሙ።",
+      en: "Premiere Pro 2022 (v22) and newer, on Windows 10/11 and macOS (Intel or Apple Silicon). After Effects 2022 and newer works too. The panel does not open in 2021 or older versions; use Amharic Captions Studio on your desktop instead.",
     },
   },
   {
     q: { am: "በCapCut ወይም DaVinci Resolve ይሰራል?", en: "Does it work with CapCut or DaVinci Resolve?" },
     a: {
-      am: "አዎ — በስታይሉ፣ እንደሚታረሙ ካፕሽኖች። ዴስክቶፕ ላይ «Make Amharic Captions» ይክፈቱ (Amharic Captions Studio)፣ ቪዲዮዎን ይጎትቱ። CapCut፦ «ወደ CapCut ላክ» — ቪዲዮውና ካፕሽኖቹ ከአኒሜሽናቸው ጋር በአዲስ የCapCut ፕሮጀክት ውስጥ ይገባሉ፤ እያንዳንዱ ካፕሽን የሚታረም ጽሑፍ ነው። DaVinci፦ «ወደ DaVinci ላክ»፣ ከዚያ በDaVinci Workspace → Scripts → Amharic Captions — ካፕሽኖቹ እንደ Text+ ይገባሉ፤ ነፃው DaVinciም ይሰራል። .srt ፋይልም ማስቀመጥ ይቻላል። የCapCut የስልክ መተግበሪያ አይደገፍም — CapCut ኮምፒውተር ላይ ይጠቀሙ።",
-      en: "Yes — styled, as editable captions. Open “Make Amharic Captions” on your desktop (Amharic Captions Studio) and drag your video in. CapCut: “Send to CapCut” — the video and the captions, with their animation, arrive in a new CapCut project; every caption is an editable text. DaVinci: “Send to DaVinci”, then in DaVinci Workspace → Scripts → Amharic Captions — the captions arrive as Text+; the free DaVinci works too. You can still save an .srt as well. The CapCut phone app isn't supported — use CapCut on a computer.",
+      am: "አዎ — በስታይሉ፣ እንደሚታረሙ ካፕሽኖች። ዴስክቶፕ ላይ Amharic Captions Studio ይክፈቱ፣ ቪዲዮዎን ይጎትቱ። CapCut፦ «ወደ CapCut ላክ» — ቪዲዮውና ካፕሽኖቹ ከአኒሜሽናቸው ጋር በአዲስ የCapCut ፕሮጀክት ውስጥ ይገባሉ፤ እያንዳንዱ ካፕሽን የሚታረም ጽሑፍ ነው። DaVinci፦ «ወደ DaVinci ላክ»፣ ከዚያ በDaVinci Workspace → Scripts → Amharic Captions — ካፕሽኖቹ እንደ Text+ ይገባሉ፤ ነፃው DaVinciም ይሰራል። .srt ፋይልም ማስቀመጥ ይቻላል። የCapCut የስልክ መተግበሪያ አይደገፍም — CapCut ኮምፒውተር ላይ ይጠቀሙ።",
+      en: "Yes — styled, as editable captions. Open Amharic Captions Studio on your desktop and drag your video in. CapCut: “Send to CapCut” — the video and the captions, with their animation, arrive in a new CapCut project; every caption is an editable text. DaVinci: “Send to DaVinci”, then in DaVinci Workspace → Scripts → Amharic Captions — the captions arrive as Text+; the free DaVinci works too. You can still save an .srt as well. The CapCut phone app isn't supported — use CapCut on a computer.",
     },
   },
   {

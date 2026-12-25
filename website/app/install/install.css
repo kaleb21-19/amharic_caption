@@ -1,0 +1,42 @@
+/* Install page: home.css plus the download box and the vertical steps. */
+.home .i-hero-in { display: grid; gap: 40px; }
+.home .i-title { font-size: clamp(2.1rem, 1.5rem + 2.8vw, 3.5rem); max-width: 14ch; }
+
+.home .i-get { padding: clamp(20px, 3vw, 32px); border-radius: 12px; border: 1px solid var(--h-line); background: var(--h-raised); }
+.home .i-get h2 { font-size: 1.1rem; line-height: 1.5; font-weight: 600; }
+.home .i-get p { margin-top: 8px; font-size: .97rem; line-height: 1.75; }
+.home .i-files { display: grid; gap: 10px; margin-top: 20px; }
+.home .i-get .h-btn { width: 100%; gap: 10px; }
+.home .i-get > .h-btn { margin-top: 20px; }
+.home .i-size { font-size: .85rem; font-weight: 500; opacity: .75; }
+.home .i-get .i-owner { margin-top: 20px; font-size: .92rem; }
+.home .i-full { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--h-line); font-size: .92rem; }
+.home .i-full summary { cursor: pointer; padding: 6px 0; color: #c3d2c9; }
+.home .i-full ul { list-style: none; margin: 10px 0 0; padding: 0; }
+.home .i-full li { display: flex; justify-content: space-between; padding: 8px 0; }
+.home .i-full a { color: var(--h-paper); text-decoration: underline; text-underline-offset: 3px; }
+
+/* the computer switch: one segmented control, a green ring on the chosen one */
+.home .i-os { display: inline-flex; gap: 4px; margin-top: 14px; padding: 4px; border-radius: 999px; border: 1px solid var(--h-line); }
+.home .i-os button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: transparent; color: var(--h-sage);
+  font: 600 .95rem/1 var(--font-inter), system-ui, sans-serif; cursor: pointer; }
+.home .i-os button span { font-weight: 400; font-size: .85rem; }
+.home .i-os button:hover { color: var(--h-paper); }
+.home .i-os button.on { color: var(--h-paper); box-shadow: inset 0 0 0 2px var(--h-green); }
+.home .i-os button:focus-visible, .home .i-full a:focus-visible { outline: 2px solid var(--h-green); outline-offset: 3px; }
+.home .i-sub { margin-bottom: 0; }
+
+.home .i-steps { list-style: none; margin: 0; padding: 0; }
+.home .i-steps > li { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 18px; padding: 26px 0; border-bottom: 1px solid var(--h-line); }
+.home .i-steps > li:first-child { padding-top: 0; }
+.home .i-steps h3 { font-size: 1.1rem; line-height: 34px; font-weight: 600; }
+.home .i-steps h4 { margin: 0; font: 600 .97rem/1.5 var(--font-inter), system-ui, sans-serif; color: var(--h-paper); }
+.home .i-steps p { margin-top: 6px; font-size: .97rem; line-height: 1.75; max-width: 58ch; }
+.home .i-steps .i-warn { margin-top: 12px; padding-left: 14px; border-left: 2px solid #f0b429; }
+.home .i-ways { display: grid; gap: 20px; margin-top: 8px; }
+.home kbd { font-family: var(--font-inter), system-ui, sans-serif; font-size: .95em; font-weight: 600; color: var(--h-paper); overflow-wrap: anywhere; }
+.home .i-last { padding-bottom: var(--h-gap); }
+
+html:not([data-lang="en"]) .home :is(.i-steps p, .i-get p) { line-height: 1.85; }
+@media (min-width: 720px) { .home .i-ways { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; } }
+@media (min-width: 960px) { .home .i-hero-in { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); gap: 64px; align-items: start; } }

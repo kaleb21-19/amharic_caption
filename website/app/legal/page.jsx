@@ -15,7 +15,6 @@ export default function LegalPage() {
     <>
       <section className="page-hero">
         <div className="container">
-          <p className="eyebrow"><Tx am="ህጋዊ ውሎች" en="Legal" /></p>
           <h1><Tx am="ፈቃድ፣ ግላዊነት እና ተመላሽ ገንዘብ።" en="License, privacy & refunds." /></h1>
           <p className="hero-sub l-en" lang="en">
             The short version: local transcription, one license per computer, and a clear
@@ -36,7 +35,7 @@ export default function LegalPage() {
               <li>ካፕሽኖቹ ረቂቅ ናቸው፤ ከማተምዎ በፊት መገምገምና ማስተካከል የእርስዎ ኃላፊነት ነው።</li>
               <li>ፕሮግራሙ በኮምፒውተርዎ ላይ ካልሰራና ልናስተካክለው ካልቻልን፣ በገዙ በ14 ቀን ውስጥ ከጠየቁ ሙሉ ገንዘብዎ ይመለሳል።</li>
               <li>መረጃዎ እንዲሰረዝ በቴሌግራም <a href={CONTACT_URL} target="_blank" rel="noopener">@AmharicCaptionPro</a> ላይ መጠየቅ ይችላሉ።</li>
-              <li>የግብዣ ፕሮግራም ሲኖር፦ ጓደኛዎ በሊንክዎ ሲገዛ ሽልማቱ ከተጠባባቂው ጊዜ (አሁን 14 ቀን) በኋላ በባንክ ይላካል። ፕሮግራሙ በማንኛውም ጊዜ ሊቀየር ወይም ሊቆም ይችላል፤ ቀደም ብሎ የተገኘ ሽልማት ግን ይከፈላል።</li>
+              <li>የግብዣ ፕሮግራም ሲኖር፦ ጓደኛዎ በሊንክዎ ሲገዛ ነጻ ቀናት በፈቃድዎ ላይ ይጨመራሉ፤ ፈቃድዎ ማብቂያ ከሌለው ለሌላ ሰው የሚሰጡት የስጦታ ኮድ ይደርስዎታል። ፕሮግራሙ በማንኛውም ጊዜ ሊቀየር ወይም ሊቆም ይችላል፤ ቀደም ብሎ የተገኘ ሽልማት ግን ይሰጣል።</li>
             </ul>
           </div>
           <div className="legal-toc">
@@ -229,6 +228,12 @@ export default function LegalPage() {
               Telegram username you typed (optional), so we can reply. It is
               not stored on our server.
             </li>
+            <li>
+              <strong>Support chat in the Telegram app.</strong> Messages and
+              pictures you send us in the support chat of our Telegram app, and
+              our replies, are stored with your Telegram account ID so both
+              sides can read the conversation. Ask us to delete them at any time.
+            </li>
           </ul>
 
           <h3>What is stored and where</h3>
@@ -245,7 +250,7 @@ export default function LegalPage() {
             programme, we also store who invited whom (Telegram account ids),
             the rewards, and the payout account you enter (bank, account number
             and name) so rewards can be paid. We do not sell your data. Service
-            providers include Cloudflare, Vercel (website hosting), and Telegram
+            providers include Cloudflare, our website hosts, and Telegram
             (ordering and support).
           </p>
 
@@ -321,14 +326,22 @@ export default function LegalPage() {
             </li>
             <li>
               A reward is earned when the referred customer&rsquo;s payment is
-              approved. It becomes payable after the waiting period (currently
-              14 days, the refund window) and is sent by bank transfer, usually
-              once a month, to the payout account you register in the bot.
+              approved. It is free license time, added to your own license
+              (currently 30 days when the friend buys 1 year, 14 days for 3
+              months and 7 days for 1 month). If your license has no end date,
+              you get a gift code for the same number of days to give to
+              another person. These rewards cannot be exchanged for cash.
             </li>
             <li>
-              If the referred license is refunded or revoked before the reward
-              is paid, the reward is cancelled. Rewards earned before the
-              programme ends are still paid.
+              Partners, and cash rewards earned under the earlier rules, are
+              paid by bank transfer after the waiting period (currently 14
+              days, the refund window), usually once a month, to the payout
+              account registered in the bot.
+            </li>
+            <li>
+              If the referred license is refunded or revoked before a cash
+              reward is paid, that reward is cancelled. Rewards earned before
+              the programme ends are still given.
             </li>
             <li>
               Rewards obtained through fake accounts, self-referral or other
