@@ -1357,6 +1357,9 @@ def _build_template(words, style, width, height, font=FONT, opts=None):
     if o.get("color"):
         look = dict(look, acc_b="")
     ws = _mark_emphasis([(_clean(w[0]), float(w[1]), float(w[2])) for w in words if _clean(w[0])], o["emph"])
+    if look["mode"] == "kin":
+        script = _latin_partners(_kinetic(ws, look, width, height, o))
+        return script.replace("[Events]\n", "; amh-bottom: %.4f\n[Events]\n" % caption_bottom(script, style, width, height, o), 1)
     lines, st = _tpl_script(ws, look, width, height, o)
     if o["lines"] == 2 and look["mode"] in ("line", "reveal") and int(look.get("rows") or 1) < 2:
         lines = [_two_lines(x) for x in lines]
@@ -2121,6 +2124,8 @@ TEMPLATE_DEFAULT = {
     "hl": "colour",       # how the spoken word is marked
     "anim": "auto",       # entrance animation
     "mode": "line",
+    "font2": "",          # 1.95.103 kin: the small words' font ("" = the same)
+    "kin": "",            # 1.95.103 mode "kin": which moving layout (_kinetic)
     "arc": 13.0,          # arch: degrees per word
     "bold": True,
     "rows": 1,            # 2 = the phrase may stack on two animated lines
@@ -2154,6 +2159,15 @@ TEMPLATES = {
     "protv": {"name": "TV box", "look": {"font": "sansmedium", "size": 0.9, "bold": False, "text": "#FFFFFF", "accent": "#FFD27A", "box": "#0B0D12", "box_a": 0.72, "box_r": 0.28, "box_pad": 0.26, "hl": "colour", "mode": "line", "words": 4, "wrap": 0.8, "anim": "fade", "size_wide": 1.05}},
     "procinema": {"name": "Cinema", "look": {"font": "serifmedium", "size": 0.86, "bold": False, "spacing": 0.02, "text": "#F4F1EA", "accent": "#FFFFFF", "outline": "#000000", "outline_w": 0.03, "shadow_w": 0.07, "hl": "none", "mode": "line", "words": 5, "wrap": 0.78, "anim": "fade", "size_wide": 1.0}},
     "progold": {"name": "Gold", "look": {"font": "serifblack", "size": 1.04, "bold": False, "spacing": 0.01, "text": "#F3D38A", "accent": "#FFF6DA", "grad_a": "#FFEDB5", "grad_b": "#C08A2A", "outline": "#1A1000", "outline_w": 0.03, "shadow_w": 0.07, "hl": "colour", "mode": "line", "words": 3, "wrap": 0.8, "anim": "fadeup", "size_wide": 1.35}},
+    # 1.95.103 the moving looks (owner: "the caption text template first"): each
+    # has its own layout and its own movement (see _kinetic), not a new colour.
+    "kbig": {"name": "Big word", "look": {"font": "sansblack", "font2": "sansmedium", "bold": False, "text": "#FFFFFF", "accent": "#FFD23F", "mode": "kin", "kin": "big", "words": 4, "wrap": 0.82, "size": 1.0, "size_wide": 1.4, "anim": "auto"}},
+    "keditorial": {"name": "Editorial", "look": {"font": "serifblack", "font2": "sansmedium", "bold": False, "text": "#FFFFFF", "accent": "#F2D9A6", "mode": "kin", "kin": "serif", "words": 4, "wrap": 0.8, "size": 1.0, "size_wide": 1.45, "anim": "auto"}},
+    "klyrics": {"name": "Lyrics", "look": {"font": "sansblack", "bold": False, "text": "#FFFFFF", "accent": "#FFFFFF", "mode": "kin", "kin": "lyric", "words": 5, "wrap": 0.8, "size": 1.16, "size_wide": 1.5, "anim": "auto"}},
+    "kglide": {"name": "Glide", "look": {"font": "sansblack", "bold": False, "text": "#FFFFFF", "accent": "#FFFFFF", "pill_text": "#111111", "mode": "kin", "kin": "glide", "words": 3, "wrap": 0.8, "size": 1.12, "size_wide": 1.5, "anim": "auto"}},
+    "kpaper": {"name": "Paper", "look": {"font": "sansblack", "bold": False, "text": "#111111", "accent": "#E5372C", "box": "#FFFFFF", "box_a": 1.0, "box_r": 0.0, "mode": "kin", "kin": "paper", "words": 4, "wrap": 0.76, "size": 1.0, "size_wide": 1.35, "anim": "auto"}},
+    "kblock": {"name": "Poster", "look": {"font": "sansblack", "bold": False, "text": "#FFFFFF", "accent": "#5CE1A0", "mode": "kin", "kin": "block", "words": 4, "wrap": 0.7, "size": 1.0, "size_wide": 1.15, "anim": "auto"}},
+    "kline": {"name": "Underline", "look": {"font": "sansblack", "bold": False, "text": "#FFFFFF", "accent": "#FFD23F", "mode": "kin", "kin": "under", "words": 3, "wrap": 0.82, "size": 1.12, "size_wide": 1.5, "anim": "auto"}},
 
     # clean
     "modern": {"name": "Modern", "look": {
@@ -2790,6 +2804,357 @@ def _tpl_script(words, look, width, height, o):
             halo.append(head[:-2] + ",G" + sep + mark + "{\\blur%.1f}" % blur + text[len(mark):])
         lines = halo + lines
     return lines, "\n".join(styles)
+
+
+# ── 1.95.103 the moving looks ───────────────────────────────────────────────
+# Every word is its own line with its own place, size and movement, drawn once
+# for the whole phrase (no redraw per word, so nothing can jump). libass only
+# knows straight-line changes: a real ease is cut into short straight pieces
+# (_ez), an eased move is a tiny turn around a point far away (_shift).
+_EZ_OUT = (0.16, 1.0, 0.3, 1.0)        # quick start, long soft landing
+_EZ_IO = (0.6, 0.0, 0.2, 1.0)          # leaves softly, lands softly
+_FAR = 120000
+
+
+def _bez(c, x):
+    x1, y1, x2, y2 = c
+    lo, hi = 0.0, 1.0
+    for _ in range(24):
+        t = (lo + hi) / 2
+        if 3 * x1 * t * (1 - t) ** 2 + 3 * x2 * t * t * (1 - t) + t ** 3 < x:
+            lo = t
+        else:
+            hi = t
+    t = (lo + hi) / 2
+    return 3 * y1 * t * (1 - t) ** 2 + 3 * y2 * t * t * (1 - t) + t ** 3
+
+
+def _ez(tag, t0, dur, a, b, curve=_EZ_OUT, n=8):
+    """tag(value) moving from a to b (numbers or lists) with a real ease."""
+    many = isinstance(a, (list, tuple))
+    val = lambda k: tag([p + (q - p) * k for p, q in zip(a, b)]) if many else tag(a + (b - a) * k)
+    t0 = max(0, t0)
+    out = [val(0.0)]
+    for i in range(1, n + 1):
+        out.append("\\t(%d,%d,%s)" % (round(t0 + dur * (i - 1) / float(n)), round(t0 + dur * i / float(n)), val(_bez(curve, i / float(n)))))
+    return "".join(out)
+
+
+def _shift_y(x, y, t0, dur, dy, curve=_EZ_OUT):
+    """Starts dy pixels lower and rises to its place."""
+    return "\\org(%d,%d)" % (x - _FAR, y) + _ez(lambda v: "\\frz%.6f" % -math.degrees(v / _FAR), t0, dur, dy, 0.0, curve)
+
+
+def _shift_x(x, y, t0, dur, dx, curve=_EZ_IO):
+    """Starts dx pixels to the right and glides to its place."""
+    return "\\org(%d,%d)" % (x, y + _FAR) + _ez(lambda v: "\\frz%.6f" % -math.degrees(v / _FAR), t0, dur, dx, 0.0, curve)
+
+
+def _clip_tag(r):
+    return "\\clip(%d,%d,%d,%d)" % tuple(round(v) for v in r)
+
+
+def _key_word(txts):
+    """The word a phrase turns on: a starred word or a number first, else the
+    longest word that carries meaning (a closing verb counts less)."""
+    best, score = 0, -1.0
+    for i, x in enumerate(txts):
+        w = x.lstrip(EM)
+        s = float(len(re.sub(r"[^\w]", "", w)))
+        if w in _L_NO_START or w in _L_NO_END or w in ("በጣም", "ነው", "ነበር", "ይህ", "ያ"):
+            s *= 0.3
+        if i == len(txts) - 1 and len(txts) > 2:
+            s *= 0.6
+        if x.startswith(EM):
+            s += 100
+        if s > score:
+            best, score = i, s
+    return best
+
+
+_K_NO_END = _L_NO_END | {"በጣም", "ይህ", "ይህን", "ያ", "ያለ", "እጅግ", "ሁሉም", "አንድ"}
+
+
+def _kin_phrases(words, size, o, wide=None):
+    """The phrases of a moving look: whole captions when the editor's captions
+    are known, else sentences cut where they read well (never one word left
+    alone, never after በጣም / ስለ, a number with its unit)."""
+    if o.get("_ends") or size < 2:
+        return _phrases(words, size, o)
+    runs, cur = [], []
+    for w in words:
+        if cur and (w[1] - cur[-1][2] > GAP_HOLD or _SENT_END.search(cur[-1][0])):
+            runs.append(cur)
+            cur = []
+        cur.append(w)
+    if cur:
+        runs.append(cur)
+    out = []
+    for g in runs:
+        n = len(g)
+        best = [(0.0, [])] + [None] * n
+        for j in range(1, n + 1):
+            for i in range(max(0, j - size - 1), j):
+                m = j - i
+                c = best[i][0] + 1.0 + (3.0 if m > size else 0) + (2.2 if m == 1 and n > 1 else 0) + abs(m - size + 0.5) * 0.3
+                if wide:                                   # one line: a phrase too wide would be drawn smaller than the others
+                    c += 8 * max(0.0, wide([w[0].lstrip(EM) for w in g[i:j]]) - 1.0)
+                if j < n:
+                    a, b = g[j - 1][0].lstrip(EM), g[j][0].lstrip(EM)
+                    c += (8 if _keep_together(a, b) else 0) + (2.5 if a in _K_NO_END else 0)
+                    c -= min(0.6, max(0.0, g[j][1] - g[j - 1][2]) * 3)
+                if best[j] is None or c < best[j][0]:
+                    best[j] = (c, best[i][1] + [(i, j)])
+        out.extend(g[i:j] for i, j in best[n][1])
+    return out
+
+
+def _kin_rows(txts, wd, sp, max_w, most, block=False):
+    """The phrase on 1..most rows: every row fits, the rows are even, and no
+    row breaks a date / amount or ends on ስለ, starts on እና."""
+    n = len(txts)
+    best = None
+    for mask in range(1 << (n - 1)):
+        rows, cur = [], [0]
+        for i in range(1, n):
+            if mask >> (i - 1) & 1:
+                rows.append(cur)
+                cur = []
+            cur.append(i)
+        rows.append(cur)
+        if len(rows) > most:
+            continue
+        ws = [sum(wd[i] for i in r) + sp * (len(r) - 1) for r in rows]
+        if block:                                          # every row is drawn equally wide: no row may turn tiny
+            cost = 1.6 * math.log(max(ws) / min(ws)) + (0.0 if len(rows) > 1 else 1.1) + 0.06 * len(rows)
+        else:
+            cost = sum(max(0.0, w - max_w) for w in ws) * 10 / max_w + (max(ws) - min(ws)) / max_w + 0.05 * len(rows)
+            cost += max(ws) / max_w * 0.9
+        for a, b in zip(rows, rows[1:]):
+            l_, r_ = txts[a[-1]].lstrip(EM), txts[b[0]].lstrip(EM)
+            cost += (2.0 if _keep_together(l_, r_) else 0) + ((0.12 if block else 0.8) if l_ in _K_NO_END else 0) + (0.8 if r_ in _L_NO_START else 0)
+        if best is None or cost < best[0]:
+            best = (cost, rows)
+    return best[1]
+
+
+def _kinetic(words, look, width, height, o):
+    """The whole script of a moving look (look["kin"])."""
+    h, portrait = float(height), height > width
+    kind = look["kin"]
+    size, font = _tpl_size(look, width, height, o)
+    own = look["font"] not in (look["font2"] or "", "sansblack", "serifblack")     # the editor's own font: used for every word
+    small = font if own or not look["font2"] else FONTS[look["font2"]]
+    tcol = o["text"] or _ass_color(look["text"], WHITE)
+    acol = o["color"] or _ass_color(look["accent"], YELLOW)
+    box = _ass_color_a(look["box"] or "#FFFFFF", 1.0, WHITE)
+    f1, f2 = _face(font), _face(small)
+    top = lambda f: f["ink_top"] / float(f["em"])
+    st = "Style: %s,%s,%d,%s,%s,%s,&H00000000,0,0,0,0,100,100,0,0,1,0,0,5,0,0,0,1"
+    ocol = _ass_color(look["outline"], BLACK)
+    styles = [st % ("S", font, size, tcol, tcol, ocol), st % ("T", small, size, tcol, tcol, ocol), st % ("B", font, size, box, box, box)]
+    ow = o["outline"] if o.get("outline") is not None else look["outline_w"]
+    sw = o["shadow"] if o.get("shadow") is not None else 0.06
+    on_card = kind == "paper"
+    fx = {"auto": "own", "none": "none", "slide": "rise", "fadeup": "rise", "drop": "rise", "pop": "pop", "zoom": "pop", "snap": "pop",
+          "bounce": "pop"}.get(o["anim"], "fade")
+    lines = []
+    max_w = width * float(look["wrap"])
+    one = kind in ("glide", "under") and o["lines"] != 2
+    gapk = 0.42 if kind == "glide" else 0.26               # the space between words (x their size)
+    groups = _kin_phrases(words, o["words"] or look["words"], o, (lambda tx: (
+        sum(_text_w(x, font, size) for x in tx) + gapk * size * (len(tx) - 1)) / max_w) if one else None)
+
+    def put(layer, a, b, style, tags, body):
+        if b - a > 0.02:
+            lines.append("Dialogue: %d,%s,%s,%s,,0,0,0,,{%s}%s" % (layer, _ts(a), _ts(b), style, tags, body))
+
+    def face(st_):
+        return f1 if st_ == "S" else f2
+
+    def mid(base, sz, st_):
+        """the \\an5 y whose letters stand on `base`"""
+        f = face(st_)
+        return base - sz * (f["ascent"] / float(f["em"]) - 0.5)
+
+    def word(x, cx, base, sz, st_, col, t, e, how, row=None, dur=420, extra="", layer=4):
+        """One word: a soft shadow and the letters, entering at time t."""
+        y = round(mid(base, sz, st_))
+        cx = round(cx)
+        out = "\\fad(0,90)" if how != "keep" else ""
+        base_t = "\\pos(%d,%d)\\fs%s%s" % (cx, y, _fs_num(sz), out)
+        if how in ("rise", "own"):
+            mv = _shift_y(cx, y, 0, dur, sz * 0.62)
+            clip = _clip_tag(row) if row else ""
+            sh = _ez(lambda v: "\\1a&H%02X&" % round(v), 60, 260, 255, 0x78, n=4)
+        elif how == "pop":
+            mv = _ez(lambda v: "\\fscx%.1f\\fscy%.1f" % (v, v), 0, 320, 72, 100)
+            clip, sh = "", _ez(lambda v: "\\1a&H%02X&" % round(v), 0, 160, 255, 0x78, n=3)
+        elif how == "focus":
+            mv = _ez(lambda v: "\\blur%.1f" % v, 0, 380, sz * 0.16, 0) + _ez(lambda v: "\\1a&H%02X&" % round(v), 0, 300, 255, 0, n=5)
+            clip, sh = "", _ez(lambda v: "\\1a&H%02X&" % round(v), 60, 300, 255, 0x78, n=4)
+        elif how == "fade":
+            mv = _ez(lambda v: "\\1a&H%02X&" % round(v), 0, 200, 255, 0, n=4)
+            clip, sh = "", _ez(lambda v: "\\1a&H%02X&" % round(v), 0, 200, 255, 0x78, n=4)
+        else:
+            mv, clip, sh = "", "", "\\1a&H78&"
+        if sw > 0 and not on_card:
+            smv = re.sub(r"\\blur[\d.]+|\\1a&H..&|\\t\(\d+,\d+,\)", "", mv) if how == "focus" else (re.sub(r"\\1a&H..&|\\t\(\d+,\d+,\)", "", mv) if how == "fade" else mv)
+            smv = re.sub(r"\\t\(\d+,\d+,\)", "", smv)
+            put(1, t, e, st_, "\\pos(%d,%d)\\fs%s%s\\1c&H000000&\\blur%.1f%s%s" % (cx, round(y + sz * sw), _fs_num(sz), out, max(2.0, sz * 0.085), smv, sh) + extra, x)
+        put(layer, t, e, st_, base_t + "\\1c%s&" % col.rstrip("&") + ("\\bord%.1f" % (sz * ow) if ow > 0 and not on_card else "") + mv + clip + extra, x)
+
+    for g, (s0, e) in zip(groups, _spans(groups)):
+        raw = [w[0] for w in g]
+        txts = [x.lstrip(EM) for x in raw]
+        n = len(g)
+        key = key2 = _key_word(raw)
+        if key + 1 < n and _NUM_TOK.match(txts[key]) and _keep_together(txts[key], txts[key + 1]):
+            key2 = key + 1                                 # "በ2 ዓመት" is one thing
+        at = [s0 if i == 0 else max(s0, w[1] - 0.05) for i, w in enumerate(g)]
+        # rows: [[(word, size, style)]], then their places
+        if kind == "big":
+            hot_ = list(range(key, key2 + 1))
+            order = [r for r in (list(range(0, key)), hot_, list(range(key2 + 1, n))) if r]
+            ks = size * 1.9
+            ks = min(ks, ks * max_w / max(1.0, sum(_text_w(txts[i], font, ks) for i in hot_) + gapk * ks * (len(hot_) - 1)))
+            ss = min(size * 0.92, ks * 0.72)
+            rows = [[(i, ks, "S") if key <= i <= key2 else (i, ss, "T") for i in r] for r in order]
+        elif kind == "serif":
+            sz = lambda i: size * (1.42 if key <= i <= key2 else 0.96)
+            wd = [_text_w(x, font if key <= i <= key2 else small, sz(i)) for i, x in enumerate(txts)]
+            rows = [[(i, sz(i), "S" if key <= i <= key2 else "T") for i in r] for r in _kin_rows(raw, wd, size * 0.26, max_w, 2)]
+        elif kind == "block":
+            wd = [_text_w(x, font, size) for x in txts]
+            order = _kin_rows(raw, wd, size * 0.24, max_w, 3 if n > 3 else 2 if n > 1 else 1, True)
+            full = [sum(wd[i] for i in r) + size * 0.24 * (len(r) - 1) for r in order]
+            bw = min([max_w] + [f * 2.3 for f in full])
+            rows = [[(i, size * bw / f, "S") for i in r] for r, f in zip(order, full)]
+        else:
+            wd = [_text_w(x, font, size) for x in txts]
+            most = 1 if one else 2
+            rows = [[(i, size, "S") for i in r] for r in _kin_rows(raw, wd, size * gapk, max_w, most)]
+        fnt = lambda s_: font if s_ == "S" else small
+        rw = [sum(_text_w(txts[i], fnt(s_), z) for i, z, s_ in r) + sum(gapk * z for _i, z, _s in r[1:]) for r in rows]
+        k = min(1.0, max_w / max(rw))
+        if k < 1:
+            rows = [[(i, z * k, s_) for i, z, s_ in r] for r in rows]
+            rw = [w * k for w in rw]
+        tops = [max(z * top(face(s_)) for _i, z, s_ in r) for r in rows]
+        gap = size * k * {"paper": 0.46, "block": 0.24, "lyric": 0.46, "big": 0.30, "serif": 0.38}.get(kind, 0.4)
+        block = sum(tops) + gap * (len(rows) - 1)
+        _x, cy = _tpl_pos(size, width, height, o, 0.26 if portrait else 0.10)
+        if o["pos"] == "middle" and o.get("y") is None:
+            y0 = cy - block / 2
+        elif o["pos"] == "top" and o.get("y") is None:
+            y0 = cy - size * 0.3
+        else:
+            y0 = cy + size * 0.3 - block
+        place, bases = {}, []
+        left0 = (width - max(rw)) / 2.0
+        yy = y0
+        for r, w, tp in zip(rows, rw, tops):
+            yy += tp
+            x = left0 if kind in ("lyric", "paper") else (width - w) / 2.0
+            for q, (i, z, s_) in enumerate(r):
+                ww = _text_w(txts[i], fnt(s_), z)
+                x += gapk * z if q else 0
+                place[i] = (x, x + ww, yy, z, s_)
+                x += ww
+            bases.append(yy)
+            yy += gap
+        ri = {i: q for q, r in enumerate(rows) for i, _z, _s in r}
+        mask = lambda i: (0, bases[ri[i]] - tops[ri[i]] * 1.22, width, bases[ri[i]] + tops[ri[i]] * 0.30)
+        ms = lambda t, a: int(round((t - a) * 1000))
+
+        if kind in ("big", "block", "serif"):
+            for i in range(n):
+                xa, xb, base, z, s_ = place[i]
+                hot = (key <= i <= key2) if kind != "block" else ri[i] == ri[key]
+                how = fx if fx != "own" else ("focus" if kind == "serif" else "rise")
+                ex = ""
+                if kind == "serif" and key <= i <= key2 and fx == "own":
+                    ex = _ez(lambda v: "\\fsp%.2f" % v, 0, 700, z * 0.10, 0)
+                word(txts[i], (xa + xb) / 2, base, z, s_, acol if hot else tcol, at[i], e, how, mask(i), 460 if hot else 400, ex)
+        elif kind == "lyric":
+            for q, r in enumerate(rows):
+                for i, z, s_ in r:
+                    xa, xb, base, z, s_ = place[i]
+                    y = round(mid(base, z, s_))
+                    c = round((xa + xb) / 2)
+                    mv = "" if fx == "none" else _shift_y(c, y, 70 * q, 520, size * 0.35)
+                    dim = _ez(lambda v: "\\1a&H%02X&" % round(v), 70 * q, 260, 255, 0x96, n=4)
+                    shd = _ez(lambda v: "\\1a&H%02X&" % round(v), 70 * q, 260, 255, 0x88, n=4)
+                    b_ = "\\pos(%d,%d)\\fs%s\\fad(0,120)" % (c, y, _fs_num(z))
+                    if sw > 0:
+                        put(1, s0, e, s_, "\\pos(%d,%d)\\fs%s\\fad(0,120)\\1c&H000000&\\blur%.1f" % (c, round(y + z * sw), _fs_num(z), max(2.0, z * 0.1)) + mv + shd, txts[i])
+                    put(2, s0, e, s_, b_ + "\\1c%s&" % tcol.rstrip("&") + dim + mv, txts[i])
+                    a, b = ms(g[i][1], s0), max(ms(g[i][2], s0), ms(g[i][1], s0) + 160)
+                    y1, y2 = base - tops[q] * 1.3, base + tops[q] * 0.4
+                    put(3, s0, e, s_, b_ + "\\1c%s&" % acol.rstrip("&") + mv + _clip_tag((xa - 4, y1, xa - 4, y2)) +
+                        "\\t(%d,%d,%s)" % (max(0, a - 40), b, _clip_tag((xa - 4, y1, xb + 6, y2))), txts[i])
+        elif kind == "paper":
+            for q, r in enumerate(rows):
+                xa, xb = place[r[0][0]][0], place[r[-1][0]][1]
+                t = min(at[i] for i, _z, _s in r)
+                t = s0 if q == 0 else max(s0, t - 0.06)
+                px, pt, pb = size * k * 0.30, size * k * 0.20, size * k * 0.20
+                R = (xa - px, bases[q] - tops[q] - pt, xb + px, bases[q] + pb)
+                bw, bh = R[2] - R[0], R[3] - R[1]
+                op, was = "", R[0]                         # the paper grows with the words
+                for i, _z, _s in r:
+                    to = place[i][1] + px + 1
+                    a = 0 if i == r[0][0] else max(0, ms(at[i], t) - 60)
+                    nx = ms(at[i + 1], t) - 60 if i != r[-1][0] else a + 340
+                    seg = _ez(_clip_tag, a, max(60, min(340, nx - a)), (R[0], R[1], was, R[3] + 1), (R[0], R[1], to, R[3] + 1), _EZ_OUT)
+                    op += seg if not op else seg[seg.index("\\t("):]
+                    was = to
+                op = "" if fx == "none" else op
+                put(2, t, e, "B", "\\an7\\pos(%d,%d)\\fad(0,90)%s\\p1" % (round(R[0]), round(R[1]), op), _pill(bw, bh, size * look["box_r"]) if look["box_r"] else "m 0 0 l %d 0 %d %d 0 %d" % (round(bw), round(bw), round(bh), round(bh)))
+                for i, z, s_ in r:
+                    a, b, base, z, s_ = place[i]
+                    t1 = max(t + 0.08, at[i])
+                    hold = max(120, ms(g[i + 1][1] if i + 1 < n else e + 1, t1))
+                    col = "\\1c%s&\\t(%d,%d,\\1c%s&)" % (acol.rstrip("&"), hold, hold + 160, tcol.rstrip("&"))
+                    word(txts[i], (a + b) / 2, base, z, s_, acol, t1, e, "rise" if fx == "own" else fx, (0, R[1], width, R[3]), 380, col)
+        else:                                              # glide / under: something travels from word to word
+            for i in range(n):
+                xa, xb, base, z, s_ = place[i]
+                col = acol if kind == "under" and raw[i].startswith(EM) else tcol
+                t = min(at[i], s0 + 0.045 * i)
+                word(txts[i], (xa + xb) / 2, base, z, s_, col, t, e, "rise" if fx == "own" else fx, mask(i), 420)
+            kt = _ass_color("#FFFFFF" if _dark(acol) else look["pill_text"] or "#111111", BLACK)
+            def spot(i):
+                xa, xb, base, z, _s = place[i]
+                tp = tops[ri[i]]
+                if kind == "under":
+                    return (xa, base + tp * 0.30, xb, base + tp * 0.30 + max(4.0, z * 0.09))
+                return (xa - z * 0.19, base - tp - z * 0.17, xb + z * 0.19, base + z * 0.17)
+            for i in range(n):
+                a = s0 + 0.12 if i == 0 else max(s0 + 0.12, g[i][1] - 0.08)
+                b = e if i == n - 1 else max(s0 + 0.12, g[i + 1][1] - 0.08)
+                if b - a <= 0.02:
+                    continue
+                r1 = spot(i)
+                r0 = spot(i - 1) if i and ri[i] == ri[i - 1] else None
+                w1, h1 = r1[2] - r1[0], r1[3] - r1[1]
+                cx, yc = round((r1[0] + r1[2]) / 2), round((r1[1] + r1[3]) / 2)
+                fade = "\\fad(0,90)" if i == n - 1 else ""
+                dur = 300
+                if r0:
+                    mv = _shift_x(cx, yc, 0, dur, (r0[0] + r0[2] - r1[0] - r1[2]) / 2) + _ez(lambda v: "\\fscx%.2f" % v, 0, dur, 100 * (r0[2] - r0[0]) / w1, 100, _EZ_IO)
+                else:
+                    r0 = (r1[0], r1[1], r1[0], r1[3])
+                    mv = _ez(_clip_tag, 0, dur, (r1[0], r1[1] - 2, r1[0], r1[3] + 2), (r1[0], r1[1] - 2, r1[2] + 2, r1[3] + 2), _EZ_IO)
+                put(5, a, b, "B", "\\an5\\pos(%d,%d)\\1c%s&%s%s\\p1" % (cx, yc, acol.rstrip("&"), fade, mv), _pill(w1, h1, h1 * 0.5 if kind == "under" else h1 * 0.22))
+                if kind == "glide":
+                    cl = _ez(_clip_tag, 0, dur, r0, r1, _EZ_IO)
+                    for j in range(n):
+                        if ri[j] == ri[i]:
+                            xa, xb, base, z, s_ = place[j]
+                            y = round(mid(base, z, s_))
+                            put(6, a, b, s_, "\\pos(%d,%d)\\fs%s\\1c%s&%s%s" % (round((xa + xb) / 2), y, _fs_num(z), kt.rstrip("&"), fade, cl), txts[j])
+    return _header(width, height, "\n".join(styles)) + "\n".join(lines) + "\n"
 
 
 TAG_TEXT = "Amharic Captions Pro"

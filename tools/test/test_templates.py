@@ -423,5 +423,55 @@ check(all(g[-1][0] not in A._L_NO_END for g in _g[:-1]), "a caption never ends o
 _c = A._even_chunks([("ዛሬ", 0, 1), ("ስለ", 1, 2), ("ህይወታችን", 2, 3), ("እንነጋገራለን።", 3, 4)], 3)
 check([w[0] for w in _c[0]] != ["ዛሬ", "ስለ"], "a long caption is not cut after ስለ: %s" % [[w[0] for w in g] for g in _c])
 
+# ── 1.95.103 the moving looks (every word its own line, real easing) ─────────
+KIN = [t for t in A.template_ids() if A.template(t)["mode"] == "kin"]
+check(len(KIN) >= 6 and len(set(A.template(t)["kin"] for t in KIN)) == len(KIN), "every moving look has its own layout, no recolours: %s" % KIN)
+SAY = [("ዛሬ", .1, .42), ("ስለ", .42, .68), ("ህይወታችን", .68, 1.3), ("በጣም", 1.42, 1.75), ("አስፈላጊ", 1.75, 2.3), ("ነገር", 2.3, 2.62), ("እነግራችኋለሁ።", 2.62, 3.4),
+       ("በ2", 3.6, 3.95), ("ዓመት", 3.95, 4.3), ("ውስጥ", 4.3, 4.6), ("ስኬታማ", 4.6, 5.1), ("ትሆናላችሁ!", 5.1, 5.8)]
+LONG = [("ስለሚያስፈልጋቸውና", 0, .8), ("እንደሚያስተዋውቋቸው", .8, 1.6), ("እየተንቀሳቀሱባቸው", 1.6, 2.4), ("ኢንተርናሽናል", 2.4, 3.0)]
+
+
+def _kwords(script):
+    """(start, word, left, right, y, tags) of every drawn word, once per layer"""
+    fonts = {l[7:].split(",")[0]: l[7:].split(",")[1] for l in script.split("\n") if l.startswith("Style: ")}
+    out = []
+    for l in events(script):
+        f = l.split(",", 9)
+        if "\\p1" in f[9]:
+            continue
+        txt = re.sub(r"\{[^}]*\}", "", f[9])
+        x, y = re.search(r"\\pos\((-?\d+),(-?\d+)\)", f[9]).groups()
+        z = float(re.search(r"\\fs([\d.]+)", f[9]).group(1))
+        w = A._text_w(txt, fonts[f[3]], z)
+        out.append((A._secs(f[1]), txt, int(x) - w / 2, int(x) + w / 2, int(y), f[9]))
+    return out
+
+
+for tid in KIN:
+    bad = []
+    for W, H in ((1080, 1920), (1920, 1080), (1080, 1080)):
+        for ws in (SAY, LONG, [("ሰላም", 0.0, 0.2)]):
+            for op in ({}, {"words": 1}, {"words": 5}, {"lines": 2}, {"pos": "top"}, {"pos": "middle"}, {"y": 0.5}, {"size": 1.8}, {"anim": "fade"}, {"anim": "pop"},
+                       {"anim": "none"}, {"font": "menbere"}, {"outline": 0.1, "shadow": 0}):
+                sc = A.build(ws, tid, W, H, opts=op)
+                got = _kwords(sc)
+                if {w[0] for w in ws} != {g[1] for g in got}:
+                    bad.append(("words", W, op))
+                if any(g[2] < W * 0.02 or g[3] > W * 0.98 or not 0 < g[4] < H for g in got):
+                    bad.append(("frame", W, op, [g[1] for g in got if g[2] < W * 0.02 or g[3] > W * 0.98]))
+                for w in ws:                               # a word is there when it is said
+                    first = min([g[0] for g in got if g[1] == w[0]] or [99])
+                    if first > w[1] + 0.13:
+                        bad.append(("late", w[0], first, w[1]))
+                if A.IN in sc or "\x03" in sc or "%s" in sc:
+                    bad.append(("marks", op))
+    check(not bad, "%s: all words, inside the frame, on time, with every setting %s" % (tid, bad[:3]))
+    col = A.build(SAY, tid, 1080, 1920, opts={"text": "#123456", "color": "#654321"})
+    check("563412" in col and "214365" in col, "%s: the text colour and the highlight colour are the editor's" % tid)
+    a_, b_ = (A.build(SAY, tid, 1080, 1920, opts={"y": y_}) for y_ in (0.4, 0.8))
+    check(min(g[4] for g in _kwords(b_)) > max(g[4] for g in _kwords(a_)), "%s: dragging moves the whole caption" % tid)
+    phr = [[w[0] for w in g] for g in A._kin_phrases(SAY, 4, A.options({}))]
+    check(all(p_[-1] not in ("በጣም", "ስለ", "በ2") for p_ in phr) and all(len(p_) > 1 for p_ in phr), "phrases read well: %s" % phr)
+
 print("ALL PASS" if not fails else "FAILURES: %d" % fails)
 sys.exit(1 if fails else 0)
