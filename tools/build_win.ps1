@@ -147,6 +147,11 @@ if (Test-Path "$ROOT\tools\vad\silero_vad.onnx") {
     Copy-Item "$ROOT\tools\vad\silero_vad.onnx" (Join-Path $BNAME "runtime\silero_vad.onnx")
     Copy-Item "$ROOT\amh_vad.py" (Join-Path $BNAME "runtime\amh_vad.py")
     Write-Host "  [ok] silero_vad.onnx + amh_vad.py"
+    # Clean silence: where a pause really is (its own, newer Silero - MIT)
+    foreach ($f in @("tools\vad\silero_vad6.onnx", "tools\vad\silero_vad6.LICENSE.txt", "amh_pauses.py")) {
+        Copy-Item "$ROOT\$f" (Join-Path $BNAME "runtime")
+    }
+    Write-Host "  [ok] silero_vad6.onnx + amh_pauses.py"
 } else {
     if (-not $AllowDegraded) { Write-Host "  [FAIL] Silero VAD model missing (use -AllowDegraded only for a non-release build)"; exit 1 }
     Write-Host "  [warn] tools\vad\silero_vad.onnx missing - VAD disabled (whole-clip transcribe)"

@@ -2254,7 +2254,50 @@ function amh_fadeProbe() {
 // same timing after it (later clips move left like a ripple) and the music
 // plays on without a jump. Picture and the voice are cut as before. If
 // Premiere does not accept the shorter end, that track is cut the old way.
-function amhBedAt(track, a, b, eps, keep) {
+// 1.95.110: a sound whose own picture is on the timeline with it (B-roll with
+// its sound, a second camera) is not music: its picture is cut, so it must be
+// cut too, or the two no longer fit. A second microphone is not music either:
+// the panel listens to the other sounds first (amh_cutSounds, amh_pauses.py)
+// and names the ones that are somebody talking (args.voices, amhKeepSet).
+function amhHasPicture(seq, path, s, e, eps) {
+    var key = amhCleanupKey(path);
+    for (var v = 0; v < seq.videoTracks.numTracks; v++) {
+        var cl = seq.videoTracks[v].clips;
+        for (var k = amhCleanupFirstAfter(cl, s + eps); k < cl.numItems; k++) {
+            if (Number(cl[k].start.seconds) >= e - eps) { break; }
+            var item = null;
+            try { item = cl[k].projectItem; } catch (e1) {}
+            if (amhCleanupKey(amhMediaPath(item)) === key) { return true; }
+        }
+    }
+    return false;
+}
+// The sounds on the open sequence that are not the captions' own:
+// [{ path, start, end, ss }], for the panel to listen to. Changes nothing.
+function amh_cutSounds(argsJSON) {
+    return amhGuard(function () {
+        var args = JSON.parse(argsJSON);
+        var seq = app && app.project ? app.project.activeSequence : null;
+        if (!seq) { return amhErr("No active sequence. Open one first."); }
+        var own = {}, out = [];
+        for (var m = 0; m < (args.media || []).length; m++) { own[amhCleanupKey(args.media[m])] = true; }
+        for (var i = 0; i < seq.audioTracks.numTracks; i++) {
+            var cl = seq.audioTracks[i].clips;
+            for (var k = 0; k < cl.numItems && out.length < 400; k++) {
+                var it = cl[k], item = null;
+                try { item = it.projectItem; } catch (e) {}
+                if (amhNestedSequence(item)) { continue; }
+                var mp = amhMediaPath(item);
+                if (!mp || own[amhCleanupKey(mp)]) { continue; }
+                try { if (it.disabled === true) { continue; } } catch (e2) {}
+                var ss = amhSec(it.inPoint);
+                out.push({ path: mp, start: Number(it.start.seconds), end: Number(it.end.seconds), ss: ss === null ? 0 : ss });
+            }
+        }
+        return amhOk({ sounds: out });
+    });
+}
+function amhBedAt(track, a, b, eps, keep, seq) {
     var cl = track.clips;
     var k = amhCleanupFirstAfter(cl, a + eps);
     if (k >= cl.numItems) { return null; }
@@ -2265,7 +2308,8 @@ function amhBedAt(track, a, b, eps, keep) {
     try { item = it.projectItem; } catch (e1) {}
     if (amhNestedSequence(item)) { return null; }              // a nested sequence may hold the voice
     var mp = amhMediaPath(item);
-    if (!mp || keep[amhCleanupKey(mp)]) { return null; }      // the voice (or unknown): cut it
+    if (!mp || keep[amhCleanupKey(mp)]) { return null; }      // a voice (or unknown): cut it
+    if (amhHasPicture(seq, mp, s, e, eps)) { return null; }   // its picture is cut: cut it too
     return it;
 }
 // shorten the music clip's end by len; true when Premiere took it
@@ -2299,7 +2343,7 @@ function amhCleanupOne(seq, a, b, fps, fade, keep) {
     if (keep) {
         for (var bi = 0; bi < aN; bi++) {
             var bd = null;
-            try { bd = amhBedAt(seq.audioTracks[bi], a, b, eps, keep); } catch (e) {}
+            try { bd = amhBedAt(seq.audioTracks[bi], a, b, eps, keep, seq); } catch (e) {}
             if (bd) { beds[bi] = bd; }
         }
     }
@@ -2421,6 +2465,7 @@ function amhKeepSet(args) {
     if (!args.keepMusic || !args.media || !args.media.length) { return null; }
     var k = {};
     for (var m = 0; m < args.media.length; m++) { k[amhCleanupKey(args.media[m])] = true; }
+    for (var v = 0; v < (args.voices || []).length; v++) { k[amhCleanupKey(args.voices[v])] = true; }   // other microphones
     return k;
 }
 function amh_cleanupSome(argsJSON) {
@@ -2433,13 +2478,23 @@ function amh_cleanupSome(argsJSON) {
         var fps = Number(args.fps) > 0 ? Number(args.fps) : amhCleanupFps();
         var cuts = args.cuts || [];
         var removed = 0, moved = 0, total = 0, faded = 0, fadeErr = "", kept = 0, keepErr = "", keep = amhKeepSet(args);
+        var made = [], stop = "";
         for (var n = cuts.length - 1; n >= 0; n--) {          // last first: earlier times stay valid
             var r = amhCleanupOne(seq, Number(cuts[n][0]), Number(cuts[n][1]), fps, !!args.fade, keep);
+            // 1.95.110: only what Premiere really took out counts (the captions
+            // follow this list); a cut it did not make ends the clean-up here
+            if (r.left || !r.removed) {
+                stop = (r.left ? "Premiere made the cut lines but kept the piece between them at " : "Premiere did not cut at ") +
+                       Number(cuts[n][0]).toFixed(2) + "-" + Number(cuts[n][1]).toFixed(2) + " s. The cuts after it are done; nothing before it was cut." +
+                       (r.left ? " Select that piece on the timeline and press Shift+Delete." : "");
+                break;
+            }
+            made.unshift([Number(cuts[n][0]), Number(cuts[n][1])]);
             removed += r.removed; moved += r.moved; total += r.len; kept += r.kept;
             if (r.fades) { faded += r.fades.faded; if (r.fades.error && !fadeErr) { fadeErr = r.fades.error; } }
             if (r.keepError && !keepErr) { keepErr = r.keepError; }
         }
-        return amhOk({ cuts: cuts.length, removed: removed, moved: moved, removedSeconds: Math.round(total * 1000) / 1000,
+        return amhOk({ cuts: made.length, made: made, stopped: stop, removed: removed, moved: moved, removedSeconds: Math.round(total * 1000) / 1000,
                        faded: faded, fadeError: fadeErr, musicKept: kept, musicError: keepErr });
     });
 }
@@ -2603,8 +2658,8 @@ function amh_cleanupCut(argsJSON) {
         if (!p.ok) { return JSON.stringify(p); }
         var s = JSON.parse(amh_cleanupSome(JSON.stringify({ sequenceID: p.sequenceID, fps: p.fps, cuts: p.list })));
         if (!s.ok) { return JSON.stringify(s); }
-        return amhOk({ sequence: p.sequence, original: p.original, cuts: p.list.length,
-                       removedSeconds: s.removedSeconds, removed: s.removed, moved: s.moved, list: p.list });
+        return amhOk({ sequence: p.sequence, original: p.original, cuts: s.cuts, stopped: s.stopped,
+                       removedSeconds: s.removedSeconds, removed: s.removed, moved: s.moved, list: s.made });
     });
 }
 

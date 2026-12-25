@@ -1470,4 +1470,15 @@ test('1.95.45 Clean up with hidden jumps: the one file is read once and split (n
   const gs = E.editGraph(talk, media, '9:16', 30, [], { only: 'v', res: 720, win: pl[3] }).graph;
   assert.strictEqual((gs.match(/\[0:v\]/g) || []).length, 1);
 });
+test('1.95.110 heardOnEdit: what was heard in the files, on the edit\'s own clock (cuts, order, speed, a photo)', () => {
+  const media = { a: { audio: true, video: true, dur: 60 }, b: { audio: true, dur: 30 }, p: { image: true } };
+  const clips = [{ id: '1', m: 'b', in: 10, out: 14 }, { id: '2', m: 'p', in: 0, out: 3 }, { id: '3', m: 'a', in: 20, out: 30, speed: 2 }];
+  const r = E.heardOnEdit(clips, media, { a: { speech: [[0, 22], [26, 40]], breaths: [[25, 25.5]] }, b: { speech: [[11, 12]], breaths: [] } });
+  assert.strictEqual(r.len, 12);
+  assert.deepStrictEqual(r.speech, [[1, 2], [7, 8], [10, 12]]);
+  assert.deepStrictEqual(r.breaths, [[9.5, 9.75]]);
+  assert.deepStrictEqual(r.solid, [[4, 7]]);
+  const core = require('../../panel/js/core.js');
+  assert.deepStrictEqual(core.pausesFrom(r, { minLen: 0.8, solid: r.solid }).map((c) => [c.start, c.end]), [[0, 0.85], [2.15, 3.85], [8.15, 9.85]]);
+});
 console.log('ALL PASS  (' + passed + ' tests)');

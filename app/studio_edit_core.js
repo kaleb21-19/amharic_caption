@@ -101,6 +101,24 @@
     const L = layout(out);
     return out.filter((c, i) => !(L[i].s >= a - 1e-3 && L[i].e <= b + 1e-3));
   }
+  // 1.95.110: what was heard in the files (runtime/amh_pauses.py: speech and
+  // breaths, file seconds) on the edit's own clock -> { len, speech, breaths,
+  // solid } for pausesFrom. solid: a photo or a silent video is never a pause.
+  function heardOnEdit(clips, media, heard) {
+    const out = { len: total(clips), speech: [], breaths: [], solid: [] };
+    layout(clips).forEach((c) => {
+      const m = media[c.m], h = heard[c.m];
+      if (!m || m.image || !m.audio || !h) { out.solid.push([c.s, c.e]); return; }
+      const k = sp(c);
+      const put = (list, to) => list.forEach(([a, b]) => {
+        const s = Math.max(a, c.in), e = Math.min(b, c.out);
+        if (e > s) to.push([c.s + (s - c.in) / k, c.s + (e - c.in) / k]);
+      });
+      put(h.speech || [], out.speech);
+      put(h.breaths || [], out.breaths);
+    });
+    return out;
+  }
   // move a range of the edit [a, b] so it starts at edit time t (1.34: drag a
   // sentence in the Script view). t inside the range: nothing changes.
   function moveRange(clips, a, b, t, idGen) {
@@ -4093,7 +4111,7 @@
       left: left.length ? t('በMP4 ብቻ፦ ', 'In the MP4 only: ') + left.join(' · ') : '' };
   }
 
-  const api = { capcutPlan, sendExtras, sendTitles, sendNote, MIN, layout, total, locate, sourceToEdit, splitAt, removeClip, trimClip, rollCut, moveClip, dropIndex, cutRange, moveRange, rangeState, insertClips, keptSegs, mapTime, followClips,
+  const api = { capcutPlan, sendExtras, sendTitles, sendNote, MIN, layout, total, locate, sourceToEdit, splitAt, removeClip, trimClip, rollCut, moveClip, dropIndex, cutRange, heardOnEdit, moveRange, rangeState, insertClips, keptSegs, mapTime, followClips,
     sumX, inAny, matchColour, picClip, stretches, joinCams, CAM_PACE, camShots, camOff, applyCams, words, deriveCaptions, syncBack, FORMATS, videoShape, fmtForShape, trimRange, nextCut, stripTile, boxHits, capsOptsFor, canvasSize, placement, faceNear, faceOn, hideJumps, HIDE_BY, planZooms, fixColour, MANY, exportPlan, editGraph, ovLen, ovEnd, ovAt, ovMove, ovTrim,
     TFONTS, TPRESETS, assColor, textAnchor, textAss, setFontInfo, fontInfo, textSize, addFont, fontFacts,
     TITLE_ANIMS, TITLE_LOOKS, TITLE_BG, titleOf, titleLook, LOUD, MUS_DEFAULT, musicGain, CLEAN_BLOCK, cleanBlocks, speechRanges, duckSpans, duckAt, DUCK_RATE, duckRaw, musicLevel,
