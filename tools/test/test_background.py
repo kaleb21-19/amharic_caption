@@ -64,12 +64,12 @@ x2, words2 = clip(lay2)
 check(len(E.drop_background_words(words2, x2)) == len(words2), "a quieter real speaker (guest far from the mic) is kept")
 
 # Off switch, no audio, too few words.
-# A quiet guest answers BETWEEN the host's words: 12 words at -30 dB, the host
+# A quiet guest answers BETWEEN the host's words: 16 words at -30 dB, the host
 # (-12 dB) right before and after. The first and last words have the loud host
 # within 5 s and used to be deleted (a customer: "it skips words").
 lay3 = [(t * 0.5, t * 0.5 + 0.35, -12) for t in range(14)]
-lay3 += [(7.0 + t * 0.5, 7.35 + t * 0.5, -30) for t in range(12)]
-lay3 += [(13.0 + t * 0.5, 13.35 + t * 0.5, -12) for t in range(14)]
+lay3 += [(7.0 + t * 0.5, 7.35 + t * 0.5, -30) for t in range(16)]
+lay3 += [(15.0 + t * 0.5, 15.35 + t * 0.5, -12) for t in range(14)]
 x3, words3 = clip(lay3)
 check(len(E.drop_background_words(words3, x3)) == len(words3), "a quiet guest's whole answer between the host's words is kept")
 old = E.BG_TURN

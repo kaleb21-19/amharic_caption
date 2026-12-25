@@ -88,6 +88,8 @@ the same PR that moves or renames the code. Keep this file under ~120 lines.
 - `ethio_srt.py` :: `def require_license` — engine refuses without a license / trial ticket
 - `amh_license.py` :: `def engine_auth` — lease / ticket verification for this machine
 - `amh_decode.py` :: `def ` — word-aware CTC decoder (+ forced alignment)
+- `amh_wordlm.py` :: `class WordLM` — the decoder's language model (tools/lm/amh_words.lm, made by tools/build_word_lm.py)
+- `tools/test/accuracy_eval.py` :: `def main` — accuracy scorer: extra spaces, glued, skipped, made-up words (sets: accuracy_sets.py)
 - `tools/model.lock` :: — the only allowed model.bin hash
 
 ## Bot + license server — tools/telegram-worker/

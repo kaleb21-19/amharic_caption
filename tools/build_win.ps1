@@ -132,7 +132,10 @@ Copy-Item "$ROOT\tools\fonts\*.ttf", "$ROOT\tools\fonts\OFL*.txt", "$ROOT\tools\
 if (Test-Path "$ROOT\tools\lm\amh_lm.json.gz") {
     Copy-Item "$ROOT\amh_lm.py" (Join-Path $BNAME "runtime\amh_lm.py")
     Copy-Item "$ROOT\tools\lm\amh_lm.json.gz" (Join-Path $BNAME "runtime\amh_lm.json.gz")
-    Write-Host "  [ok] amh_lm.py + amh_lm.json.gz"
+    # The word-aware decoder's language model (tools/build_word_lm.py).
+    Copy-Item "$ROOT\amh_wordlm.py" (Join-Path $BNAME "runtime\amh_wordlm.py") -ErrorAction Stop
+    Copy-Item "$ROOT\tools\lm\amh_words.lm" (Join-Path $BNAME "runtime\amh_words.lm") -ErrorAction Stop
+    Write-Host "  [ok] amh_lm.py + amh_lm.json.gz + amh_wordlm.py + amh_words.lm"
 } else {
     if (-not $AllowDegraded) { Write-Host "  [FAIL] Amharic word-LM missing (use -AllowDegraded only for a non-release build)"; exit 1 }
     Write-Host "  [warn] tools\lm\amh_lm.json.gz missing - word-LM disabled"

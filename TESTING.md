@@ -69,6 +69,8 @@ point `AMH_MODEL_DIR` there for the tests that need the model.
 | `"$PY" tools/test/test_long.py` | long-audio windows, resume after a crash, punctuation | 1 s |
 | `"$PY" ctc_beam.py` | beam decoder self-check | 8 s |
 | `"$PY" amh_decode.py` | word-aware decoder: beam + word list, forced alignment | 1 s |
+| `"$PY" amh_wordlm.py` | the decoder's language model file loads, knows words, uses the word before | 1 s |
+| `"$PY" tools/test/test_spacing.py` | no spaces inside words, separate words stay separate, orange marks | 2 s |
 | `"$PY" amh_correct.py` | number / spelling corrections | 1 s |
 | `"$PY" amh_lm.py` | word list: glued words split, known words stay whole | 1 s |
 | `"$PY" tools/test/test_model_download.py` | Lite: resumable, SHA-256-verified model download against a flaky local server | 30 s |

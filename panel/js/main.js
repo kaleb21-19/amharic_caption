@@ -5592,7 +5592,7 @@ let _engineHash = null;
 function engineHash() {
   if (_engineHash) return _engineHash;
   const h = crypto.createHash('sha1');
-  for (const f of ['ethio_srt.py', 'ctc_beam.py', 'amh_correct.py', 'amh_decode.py', 'amh_vad.py', 'amh_lm.py', 'amh_lm.json.gz']) {
+  for (const f of ['ethio_srt.py', 'ctc_beam.py', 'amh_correct.py', 'amh_decode.py', 'amh_vad.py', 'amh_lm.py', 'amh_lm.json.gz', 'amh_wordlm.py', 'amh_words.lm']) {
     try {
       const base = RUNTIME || DEV_RUNTIME;
       const p = f === 'ethio_srt.py' ? engineFileIn(base, 'ethio_srt') : path.join(base, f);
@@ -14449,6 +14449,7 @@ function setup() {
     log('License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).');
     log('Model page: https://huggingface.co/snapwre/hohe-asr-amharic');
     log('Converted to CTranslate2 int8 for offline CPU inference; no other changes.');
+    log('Word model: a reduced copy of the same project\'s Amharic 5-gram (CC BY 4.0).');
     log('');
     log('Caption styles fonts, all SIL Open Font License 1.1:');
     log('Noto Sans Ethiopic and Noto Serif Ethiopic (https://github.com/notofonts/ethiopic),');

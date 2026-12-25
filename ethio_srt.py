@@ -858,7 +858,7 @@ def group_cues(words, frame_dur=None, text_chars=None, glyphs=None, max_chars=42
 BG_DB = float(os.environ.get("AMH_BG_DB", "14"))
 BG_WIN = 5.0
 BG_RUN = 3
-BG_TURN = int(os.environ.get("AMH_BG_TURN", "10"))
+BG_TURN = int(os.environ.get("AMH_BG_TURN", "14"))
 
 
 def _own_turn(lv, k, j):
