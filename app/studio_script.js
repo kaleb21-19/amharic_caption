@@ -170,6 +170,7 @@
         stop.addEventListener('click', () => { ed.stopCaptions(); });
         card.appendChild(stop);
       }
+      tipsTo(card);
       capTick = setTimeout(renderSoon, 1000);
     } else if (st.state === 'model') {
       const tot = typeof MODEL_TOTAL_BYTES !== 'undefined' ? MODEL_TOTAL_BYTES : 0, got = typeof MODEL_UI !== 'undefined' ? Number(MODEL_UI.done) || 0 : 0;
@@ -185,6 +186,22 @@
         go.addEventListener('click', () => { retryModelNow(); renderSoon(); });
         card.appendChild(go);
       }
+      // 1.95.103: Pause, and the way out of a slow download (Telegram, the model
+      // inside) stood only on the home - the customer waits here
+      const mb0 = document.getElementById('modelBtn'), tg = document.getElementById('modelTg'), tgBox = document.getElementById('modelTgBox');
+      if (mb0 && (ms === 'running' || ms === 'waiting')) {
+        const pause = el('button', 'st-btn st-capcard-b', tx('ለአፍታ አቁም', 'Pause')); pause.type = 'button';
+        pause.addEventListener('click', () => { mb0.click(); renderSoon(); });
+        card.appendChild(pause);
+      }
+      if (tg && tgBox && tgBox.style.display !== 'none' && tg.textContent) {
+        const why = document.getElementById('modelTgWhy');
+        card.appendChild(el('div', 'st-capcard-s st-capcard-why', (why && why.textContent) || ''));
+        const get = el('button', 'st-btn st-capcard-b', tg.textContent); get.type = 'button';
+        get.addEventListener('click', () => tg.click());
+        card.appendChild(get);
+      }
+      tipsTo(card);
       capTick = setTimeout(renderSoon, 1000);
     } else {
       card.appendChild(el('div', 'st-capcard-t', '⚠ ' + (st.msg || tx('ጽሑፍ አልተሰራም።', 'The text was not made.'))));
@@ -209,6 +226,16 @@
       card.appendChild(row);
     }
     into.appendChild(card);
+  }
+  // 1.95.103: the first job's three tips, read while it works (never a window over it)
+  function tipsTo(card) {
+    if (typeof audioTipInline !== 'function' || !audioTipInline()) return;
+    const box = el('div', 'st-tips');
+    box.appendChild(el('b', '', tx('ውጤቱን የሚያሻሽሉ ሶስት ነገሮች', 'Three things that make the result better')));
+    [tx('ግልጽ ድምፅና ቅርብ ማይክራፎን።', 'A clear voice and a close microphone.'),
+      tx('ከንግግሩ ስር ከፍ ያለ ሙዚቃ ካለ፣ ሙዚቃ የሌለበትን ቪዲዮ ይምረጡ።', 'Loud music under the speech? Choose the video without music, if you have it.'),
+      tx('ሲያልቅ አጠራጣሪ ቃላት ይደምቃሉ — አንድ በአንድ ያረጋግጡ።', 'Afterwards the doubtful words light up — check them one by one.')].forEach((t) => box.appendChild(el('div', '', t)));
+    card.appendChild(box);
   }
   if (list) new MutationObserver(renderSoon).observe(list, { childList: true });
 

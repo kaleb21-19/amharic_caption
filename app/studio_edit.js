@@ -3723,7 +3723,7 @@
     clips.forEach((c) => { const m = media[c.m]; if (m && m.audio && !m.image && !(SRC[c.m] || []).length && ids.indexOf(c.m) < 0) ids.push(c.m); });
     if (!ids.length) { capAll = { state: 'err', nosound: true, msg: tx('በዚህ ኤዲት ውስጥ ድምፅ ያለው ቪዲዮ የለም።', 'There is no video with sound in this edit.') }; showCard(); return; }
     capAll = { state: 'run', t0: Date.now(), n: ids.length, done: 0 };
-    capSoon();
+    showCard();
     for (const id of ids) {
       // the Amharic model downloads first (one time): wait for it, then go on
       if (!(await modelWait())) return;
@@ -3770,9 +3770,6 @@
   // what the 📝 card shows: null = nothing to show (there are captions)
   function capCard() {
     if (!built) return null;
-    // 1.95.74: the clock starts with the work, not while the first tips wait for their button
-    const tips = document.getElementById('audioTipCard');
-    if (tips && tips.classList.contains('show')) { if (capAll) capAll.t0 = Date.now(); Object.keys(CAPJOBS).forEach((k) => { if (CAPJOBS[k].busy) CAPJOBS[k].t0 = Date.now(); }); }
     const words = ((typeof reviewCues !== 'undefined' && reviewCues) || []).some((q) => String(q.text || '').trim());
     // 1.95.37: captions came after all (an .srt, another file): an old error is over
     if (words && capAll && capAll.state === 'err') capAll = null;
