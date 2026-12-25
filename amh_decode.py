@@ -37,6 +37,10 @@ GAMMA = float(os.environ.get("AMH_LM_GAMMA", "-3.5"))   # per-word score (see wo
 BEAM_WIDTH = int(os.environ.get("AMH_BEAM_WIDTH", "16"))
 TOP_K = 8
 UNK_PREFIX = -3.0
+# A greedy word break goes back into an unknown word (keep_greedy_breaks) only
+# when the model was this sure of the space; a hesitant one cut real words the
+# list does not know in two (2026-12: see TESTING.md A4).
+KEEP_BREAK = math.log(max(1e-9, float(os.environ.get("AMH_KEEP_BREAK", "0.9"))))
 _PRUNE = -9.0          # a letter with log-prob below this at a frame is not tried
 _NEG = -1e30
 
@@ -217,7 +221,8 @@ def forced_align(logp, tokens, blank):
 
 
 def keep_greedy_breaks(lp, toks, spans, blank, glyphs, space, lm):
-    """Inside an UNKNOWN word, put back every word break greedy decoding had.
+    """Inside an UNKNOWN word, put back the word breaks greedy decoding was
+    sure of (KEEP_BREAK).
 
     The decoder may join greedy's pieces into a real Amharic word (a common
     fix: "በ ሁሉም" -> "በሁሉም"), but it must never glue names or new words
@@ -245,7 +250,7 @@ def keep_greedy_breaks(lp, toks, spans, blank, glyphs, space, lm):
         if lm.uni.get(text) is not None:
             continue            # a real word: the decoder's join stands
         for f in breaks:
-            if spans[a][1] < f < spans[b][2]:
+            if spans[a][1] < f < spans[b][2] and lp[f, greedy[f]] >= KEEP_BREAK:
                 # the last letter of this word that ends before the break
                 k = max((j for j in range(a, b) if spans[j][2] < f), default=None)
                 if k is not None:

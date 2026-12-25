@@ -389,6 +389,42 @@ def rejoin_prefixes(words):
     return out
 
 
+JOIN_MARGIN = float(os.environ.get("AMH_JOIN", "6"))      # nats; 0 = off
+JOIN_GAP = float(os.environ.get("AMH_JOIN_GAP", "0.3"))    # seconds
+
+
+_LONE_SUFFIXES = set("ንምናው")
+
+
+def rejoin_split_words(words):
+    """Put back together ONE word written as two, when there is no pause
+    between the pieces:
+      * "እንደ ነበረ" -> "እንደነበረ": the word list knows the joined word and finds it
+        clearly likelier than the two pieces;
+      * "መግለጫው ን" -> "መግለጫውን": a lone ን ም ና ው is an ending, never a word.
+    Number words are left to numbers_to_digits. AMH_JOIN=0 disables both."""
+    if JOIN_MARGIN <= 0 or len(words) < 2:
+        return words
+    from amh_lm import get_default_lm
+    lm = get_default_lm()
+    if not lm.available():
+        return words
+    out = [tuple(words[0])]
+    for w in words[1:]:
+        p = out[-1]
+        if (len(w[0]) == 1 and w[0] in _LONE_SUFFIXES and len(p[0]) > 1
+                and w[1] - p[2] <= JOIN_GAP and _is_ethiopic(p[0][-1])):
+            out[-1] = (p[0] + w[0], p[1], w[2]) + tuple(p[3:])
+            continue
+        if w[1] - p[2] <= JOIN_GAP and _num_kind(p[0]) is None and _num_kind(w[0]) is None:
+            g = lm.join_gain(p[0], w[0])
+            if g is not None and g >= JOIN_MARGIN:
+                out[-1] = (p[0] + w[0], p[1], w[2]) + tuple(p[3:])
+                continue
+        out.append(tuple(w))
+    return out
+
+
 def numbers_to_digits(words):
     """Rewrite spelled-out numbers in an aligned [(word, start, end, ...)]
     stream as digits. A merged number spans its first word's start to its

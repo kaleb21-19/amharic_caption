@@ -511,6 +511,20 @@ def _masked_token_ids(glyphs):
 # Re-measured on 935 clips: under 0.6 marked only 5% of words (catching 15%
 # of errors); under 0.75 marks ~10%, 61-83% of them wrong, catching 28-53%.
 DOUBT_THRESHOLD = float(os.environ.get("AMH_DOUBT", "0.75"))
+# A word the word list has never seen is wrong more often: it is marked already
+# when its weakest letter is under this. AMH_DOUBT_NEW=0 = the old marks.
+DOUBT_NEW_WORD = float(os.environ.get("AMH_DOUBT_NEW", "0.98"))
+
+
+def _new_word(text):
+    """True for an Amharic word that is not in the word list (never for a
+    number, a one-letter word, or when the list is missing)."""
+    try:
+        from amh_lm import _IS_ETHIOPIC, get_default_lm
+        lm = get_default_lm()
+        return bool(len(text) > 1 and _IS_ETHIOPIC.match(text) and lm.available() and not lm._is_known(text))
+    except Exception:
+        return False
 
 
 class Span(tuple):
@@ -592,7 +606,7 @@ def _attach_doubts(cues, words, units):
     threshold. Words and cues keep their (post-correction) times, so letters
     are matched by time, not by text."""
     import bisect
-    if not units or not any(u[2] < DOUBT_THRESHOLD for u in units):
+    if not units or not any(u[2] < max(DOUBT_THRESHOLD, DOUBT_NEW_WORD) for u in units):
         return [Cue(t, s, e, (), _word_times(t, s, e, words)) for t, s, e in cues]
     starts = [u[0] for u in units]
     doubt_words = []  # (start, text)
@@ -604,8 +618,9 @@ def _attach_doubts(cues, words, units):
             if ue > ws and c < low:
                 low = c
             i += 1
-        if low < DOUBT_THRESHOLD:
-            doubt_words.append((ws, text.strip("።፣፤፥፦፧፨?!.,")))
+        core = text.strip("።፣፤፥፦፧፨?!.,")
+        if low < DOUBT_THRESHOLD or (low < DOUBT_NEW_WORD and _new_word(core)):
+            doubt_words.append((ws, core))
     out = []
     for text, cs, ce in cues:
         d = [w for ws, w in doubt_words if cs - 1e-6 <= ws < ce + 1e-6 and w and w in text]
@@ -635,11 +650,13 @@ def ctc_align(logits, blank_id, frame_dur, text):
 def _lm_split_words(words, word_units):
     """Word-LM resegmentation of the decoded word stream (see amh_lm.py).
 
-    Only rescues OOV glued tokens (e.g. "አሀይድጠብቁኝ" -> two words) where the
-    bundled Amharic word-LM clearly prefers a split; known words are never
-    touched. Disabled with AMH_LM=0 or when the LM file is absent.
+    OFF since 2026-12 (AMH_LM=1 turns it back on). It dates from before the
+    word-aware decoder, which already places the spaces with the same word
+    list AND the sound; afterwards this step mostly cut real words the list
+    does not know into pieces (ባህሪዎች -> "ባህሪ ዎች", ይገለገላሉ -> "ይገ ለገ ላሉ") -
+    a customer's "unnecessary spaces". Numbers: TESTING.md A4.
     """
-    if os.environ.get("AMH_LM", "1") != "1":
+    if os.environ.get("AMH_LM", "0") != "1":
         return words
     try:
         from amh_lm import get_default_lm
@@ -992,6 +1009,12 @@ def make_cues(mode, group_size, spans, frame_dur, text, glyphs, max_chars=42, wa
     try:
         from amh_correct import rejoin_prefixes
         words = rejoin_prefixes(words)
+    except Exception:
+        pass
+    # One word written as two (እንደ ነበረ -> እንደነበረ), before the number pass.
+    try:
+        from amh_correct import rejoin_split_words
+        words = rejoin_split_words(words)
     except Exception:
         pass
     # Spoken numbers -> digits (ሁለት ሺህ ሀያ ስድስት -> 2026). After the digit
