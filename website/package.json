@@ -9,7 +9,7 @@
     "build:yegara": "node scripts/yegara.mjs"
   },
   "dependencies": {
-    "next": "16.4.3",
+    "next": "16.5.3",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },

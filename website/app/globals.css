@@ -116,10 +116,9 @@ body {
   line-height: 1.75;
 }
 
-/* Display type is the serif; interface type is the sans. Serif headlines carry
-   the voice, Inter carries everything you actually operate. */
+/* One Latin face everywhere (2026-12-25): the home page dropped the serif. */
 h1, h2 {
-  font-family: var(--font-serif), Georgia, "Times New Roman", serif;
+  font-family: var(--font-inter), system-ui, sans-serif;
   font-weight: 600;
   /* Serifs need far less negative tracking than a grotesque — over-tightening
      a serif closes its apertures and it stops reading as classic. */
@@ -760,7 +759,7 @@ code {
   margin-bottom: var(--s-5);
 }
 .price-now {
-  font-family: var(--font-serif), Georgia, serif;
+  font-family: var(--font-inter), system-ui, sans-serif;
   font-size: clamp(2.4rem, 1.9rem + 2.2vw, 3.4rem);
   font-weight: 700;
   letter-spacing: -0.015em;
@@ -895,6 +894,8 @@ code {
 }
 .page-hero h1 { font-size: clamp(1.9rem, 1.5rem + 2vw, 3rem); }
 .page-hero .hero-sub { margin-bottom: 0; }
+/* the title lines up with the legal text under it */
+.page-hero .container { max-width: var(--max-narrow); }
 
 /* prose (install / legal) */
 .prose { max-width: var(--max-narrow); }
@@ -1579,7 +1580,7 @@ html:not([data-lang="en"]) .works-label { letter-spacing: 0; text-transform: non
 .stats-row li:nth-child(3) { border-left: 0; }
 @media (max-width: 719px) { .stats-row li:nth-child(n+3) { border-top: 1px solid var(--line-soft); } }
 @media (min-width: 720px) { .stats-row { grid-template-columns: repeat(4, minmax(0, 1fr)); } .stats-row li:nth-child(3) { border-left: 1px solid var(--line-soft); } }
-.stats-row strong { font-family: var(--font-serif), Georgia, serif; font-size: clamp(2rem, 1.4rem + 2.4vw, 3.2rem); line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
+.stats-row strong { font-family: var(--font-inter), system-ui, sans-serif; font-size: clamp(2rem, 1.4rem + 2.4vw, 3.2rem); line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
   background: linear-gradient(180deg, #fff, var(--brand)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .stats-row li > span { color: var(--muted); font-size: var(--t-sm); }
 
@@ -1666,7 +1667,7 @@ html:not([data-lang="en"]) .works-label { letter-spacing: 0; text-transform: non
 .bv-ring::before, .bv-ring::after { content: ""; position: absolute; inset: -1px; border-radius: 50%; border: 1px solid var(--brand); animation: ring 3s ease-out infinite; }
 .bv-ring::after { animation-delay: 1.5s; }
 @keyframes ring { from { transform: scale(1); opacity: .7; } to { transform: scale(1.7); opacity: 0; } }
-.bv-ring span { font-family: var(--font-serif), Georgia, serif; font-size: 2.2rem; font-weight: 700; line-height: 1; }
+.bv-ring span { font-family: var(--font-inter), system-ui, sans-serif; font-size: 2.2rem; font-weight: 700; line-height: 1; }
 .bv-ring small { font-size: 11px; color: var(--muted); }
 
 /* ---- how it works */
@@ -1719,7 +1720,7 @@ html:not([data-lang="en"]) .works-label { letter-spacing: 0; text-transform: non
   background: linear-gradient(90deg, var(--brand), #ffd400); color: var(--on-brand); font-size: var(--t-xs); font-weight: 800; }
 .plan2-term { color: var(--ink-dim); font-weight: 700; }
 .plan2-price { display: flex; align-items: baseline; justify-content: center; gap: 8px; margin: 6px 0 2px; }
-.plan2-price strong { font-family: var(--font-serif), Georgia, serif; font-size: clamp(2.6rem, 2rem + 2vw, 3.4rem); line-height: 1; color: var(--ink); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.plan2-price strong { font-family: var(--font-inter), system-ui, sans-serif; font-size: clamp(2.6rem, 2rem + 2vw, 3.4rem); line-height: 1; color: var(--ink); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .plan2-price span { color: var(--muted); font-weight: 700; }
 .plan2-sub { color: var(--muted); font-size: var(--t-sm); margin-bottom: 18px; }
 .plan2 .btn { margin-top: auto; }

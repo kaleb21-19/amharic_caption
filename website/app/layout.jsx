@@ -1,5 +1,5 @@
 import "./globals.css";
-import { Inter, Source_Serif_4, Noto_Sans_Ethiopic } from "next/font/google";
+import { Inter, Noto_Sans_Ethiopic } from "next/font/google";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import MobileBuyBar from "@/components/MobileBuyBar";
@@ -13,16 +13,7 @@ const LANG_BOOT = `try{if(localStorage.getItem("${LANG_KEY}")==="en"){var r=docu
 
 // Type system. Self-hosted from this deploy — no third-party CDN.
 //
-// DISPLAY — Source Serif 4. Adobe's own open-source serif, which is a real
-// argument and not a decoration: this product lives inside Adobe Premiere, so
-// its headlines are set in the type Adobe designed. A serif also does what a
-// generic UI sans cannot — it reads as considered and editorial rather than
-// like every other SaaS landing page, which is what "classic and professional"
-// actually requires. Loaded at 600/700 only: headlines never need nine weights.
-//
-// UI — Inter, for everything a person reads at small sizes: body copy, buttons,
-// labels, the panel mock. Inter is built for screen UI at 13-16px, where a
-// serif turns muddy. Serif for the voice, sans for the interface.
+// LATIN — Inter, headlines and small text alike.
 //
 // AMHARIC — Noto Sans Ethiopic. Ge'ez must never fall back to a Latin face.
 // The site is Amharic by default (English via the toggle), headlines included;
@@ -31,13 +22,6 @@ const LANG_BOOT = `try{if(localStorage.getItem("${LANG_KEY}")==="en"){var r=docu
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
-  display: "swap",
-});
-const serif = Source_Serif_4({
-  subsets: ["latin"],
-  weight: ["600", "700"],
-  style: ["normal"],
-  variable: "--font-serif",
   display: "swap",
 });
 // preload:false is deliberate. This file is 193KB and data is expensive in
@@ -120,7 +104,7 @@ export default function RootLayout({ children }) {
     <html
       lang="am"
       suppressHydrationWarning
-      className={`${inter.variable} ${serif.variable} ${ethiopic.variable}`}
+      className={`${inter.variable} ${ethiopic.variable}`}
       style={{ backgroundColor: "#080d0c" }}
     >
       <head>
