@@ -402,7 +402,7 @@
       : L.pos === 'safe' ? (tall ? 0.70 : 0.84) - h / 2 : (tall ? 0.76 : 0.90) - h / 2;
     const c = L.color || [1, 1, 1], o = { StyledText: luaStr(t), Font: luaStr(L.font || 'Amharic Captions Sans'), Style: luaStr(L.style || 'Bold'),
       Size: n6(em * (L.dv || 1) / W), Red1: n6(c[0]), Green1: n6(c[1]), Blue1: n6(c[2]), Center: '{ 0.5, ' + n6(1 - mid) + ' }' };
-    if (L.box) { const b = L.boxColor || [0, 0, 0]; Object.assign(o, { Enabled4: '1', Red4: n6(b[0]), Green4: n6(b[1]), Blue4: n6(b[2]), Alpha4: '0.6' }); }
+    if (L.box) { const b = L.boxColor || [0, 0, 0]; Object.assign(o, { Enabled4: '1', Red4: n6(b[0]), Green4: n6(b[1]), Blue4: n6(b[2]), Alpha4: n6(L.boxA || 0.6) }); }
     else if (L.outline !== false) Object.assign(o, { Enabled2: '1', Thickness2: '0.08', Softness2: '1', Red2: '0', Green2: '0', Blue2: '0' });
     return o;
   }

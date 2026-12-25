@@ -246,6 +246,7 @@
   }
   // opts (1.45): { focus: 'capcut' | 'davinci', run } — that editor's card
   // first, marked, and its main action started (the top bar's Send button)
+  let askedCheck = '';
   function openExport(opts) {
     opts = opts && opts.focus ? opts : {};
     if (typeof reviewOpen === 'undefined' || !reviewOpen) return;
@@ -284,19 +285,22 @@
     };
     // 1. subtitles
     const a = card('📝', tx('ንዑስ ጽሑፍ (.srt)', 'Subtitles (.srt)'), tx('ከዚህ ኤዲት ጋር የሚሄድ — ለ CapCut፣ DaVinci፣ YouTube', 'Matches this edit — for CapCut, DaVinci, YouTube'));
-    const saveSrt = () => {
+    const saveSrt = (to) => {
+      const at = to || a.out;
       let r = null;
-      try { r = X.srt(); } catch (e) { a.out.textContent = e.message; return; }
+      try { r = X.srt(); } catch (e) { at.textContent = e.message; return; }
       const here = X.editors ? X.editors() : {};
       const eds = (X.EDITORS || []).filter((ed) => here[ed.id]).map((ed) => btn('st-btn', ed.icon + ' ' + tx('በ ' + ed.name + ' ክፈት', 'Open in ' + ed.name), '', () => {
         try { APP.call('copyText', [r.file]); } catch (e) {}
         try { APP.call('openEditor', [ed.id]); } catch (e) {}
-        a.out.appendChild(el('div', 'st-sub', tx(ed.name + ' እየተከፈተ ነው — የፋይሉ ቦታ ተቀድቷል፤ በማስገቢያው ላይ ይለጥፉት።',
+        at.appendChild(el('div', 'st-sub', tx(ed.name + ' እየተከፈተ ነው — የፋይሉ ቦታ ተቀድቷል፤ በማስገቢያው ላይ ይለጥፉት።',
           ed.name + ' is opening — the file location is copied; paste it in the import window.')));
       }));
-      done(a.out, r.file, eds);
+      done(at, r.file, eds);
       saveProject(true);
     };
+    // 1.95.100: CapCut / DaVinci not on this computer: the .srt on that same card
+    window.__amhSrtInstead = (to) => saveSrt(to);
     a.h.appendChild(btn('st-btn primary', tx('አስቀምጥ', 'Save'), '', () => saveSrt()));
     // 2. the video: the whole edit (clips, format, reframes), with the
     // captions drawn in when a caption style is chosen
@@ -351,7 +355,17 @@
         const nm = opts.focus === 'capcut' ? 'CapCut' : 'DaVinci';
         ttl.textContent = (opts.focus === 'capcut' ? '✂️ ' : '🎞️ ') + tx('ወደ ' + nm + ' ላክ', 'Send to ' + nm);
         box.appendChild(btn('st-link st-other-ways', tx('ሌሎች መንገዶች — ቪዲዮ፣ .srt፣ ፋይሎች', 'Other ways — video, .srt, files'), '', () => openExport()));
-        f.run();
+        // 1.95.100: words still marked to check go into CapCut / DaVinci as they
+        // are - said once per video, on the card, whose own Send button goes on
+        const left = typeof reviewDoubtCount === 'function' ? reviewDoubtCount() : 0;
+        const who = (window.__amhAppChosen && window.__amhAppChosen() || {}).path || '';
+        if (left && window.__amhCheck && askedCheck !== who) {
+          askedCheck = who;
+          const row = el('div', 'st-row st-askcheck');
+          row.appendChild(el('span', '', tx(left + ' የሚፈተሹ ቃላት አሉ', left + (left === 1 ? ' word to check' : ' words to check'))));
+          row.appendChild(btn('st-btn', tx('መጀመሪያ ይፈትሹ', 'Check them first'), '', () => { closeSheet(); window.__amhCheck.start(); }));
+          f.out.appendChild(row);
+        } else f.run();
       }
     }
   }
@@ -645,6 +659,7 @@
     // 1.95.49: B-roll and music go too; what is left is said once here
     edNote.appendChild(el('div', 'st-sub', tx('በMP4 ብቻ፦ የቃላት እንቅስቃሴ (Bounce፣ Karaoke…)፣ የርዕሶች እንቅስቃሴ' + (ed === 'capcut' ? '' : 'ና ከጀርባቸው ያለው ሳጥን') + '፣ የምስሎች እንቅስቃሴና ከጀርባቸው ያለው ብዥታ' + (ed === 'capcut' ? '' : '፣ ከላይ ያሉ ፎቶዎች') + '።',
       'In the MP4 only: the word movement (Bounce, Karaoke…), the titles\' animation' + (ed === 'capcut' ? '' : ' and the box behind them') + ', the pictures\' animation and the blur behind them' + (ed === 'capcut' ? '' : ', photos on top') + '.')));
+    if (typeof setStyleNote === 'function') setStyleNote($('styleNote'));
     sendB.textContent = ed === 'capcut' ? '✂️ ' + tx('ወደ CapCut ላክ', 'Send to CapCut') : '🎞️ ' + tx('ወደ DaVinci ላክ', 'Send to DaVinci');
     sendB.title = ed === 'capcut' ? tx('ካፕሽኖቹ በስታይሉ፣ እንደሚታረሙ ጽሑፎች በCapCut ፕሮጀክት ውስጥ', 'The captions, styled, as editable texts in a CapCut project')
       : tx('ኤዲቱ እንደ DaVinci Timeline፣ ካፕሽኖቹ በስታይሉ እንደሚታረሙ Text+', 'Your edit as a DaVinci timeline, the captions styled as editable Text+');

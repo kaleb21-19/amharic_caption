@@ -515,4 +515,27 @@ test('1.95.69: the breaks reach CapCut, the ★ ranges stay on their words, the 
   m.content = m.content.replace('ፈላስፋ', 'ፈላስፋዎች');
   assert.strictEqual(C.userEdits(d, sent).length, 1, 'a real word change is still kept');
 });
+test('1.95.100 the eight Pro looks reach CapCut as they are: colours, box, weight, size', () => {
+  const py = require('fs').readFileSync(require('path').join(__dirname, '../../amh_styles.py'), 'utf8');
+  const V = require('../../app/davinci_core.js');
+  assert.strictEqual(Object.keys(C.PRO).length, 8);
+  assert.deepStrictEqual(V.PRO, C.PRO, 'DaVinci has the same table');
+  for (const id of Object.keys(C.PRO)) {
+    const line = py.match(new RegExp('^    "' + id + '": .*$', 'm'))[0], p = C.PRO[id];
+    const v = (k) => (line.match(new RegExp('"' + k + '": "?([^",}]+)')) || [])[1];
+    assert.deepStrictEqual([p.text, p.hl], [v('text'), v('accent')], id);
+    assert.deepStrictEqual([p.box, p.box && p.boxA], [v('box'), v('box') && Number(v('box_a'))], id + ' box');
+    if (p.edge) assert.strictEqual(p.edge, v('outline'));
+    assert.deepStrictEqual(V.STYLE_SIZE[id], C.STYLE_SIZE[id], id + ' size');
+    if (id !== 'prooneword') assert.ok(Math.abs(C.STYLE_SIZE[id][0] - v('size') * 0.065) < 0.0012 && Math.abs(C.STYLE_SIZE[id][1] - v('size_wide') * 0.06) < 0.0012, id + ' size as in the MP4');
+  }
+  const mat = (id, o) => C.buildTrack(project(), 'C:/Users/me/Videos/talk.mp4', [{ start: 12, end: 14, text: 'ሰላም *ቡና*' }], C.lookFor(id, o || {}, '', true)).texts[0];
+  const gold = JSON.parse(mat('progold').content).styles;
+  assert.deepStrictEqual([gold[0].fill.content.solid.color, gold[0].bold], [C.rgb('#F3D38A'), undefined], 'gold letters, their own weight');
+  const tv = mat('protv');
+  assert.deepStrictEqual([tv.background_color, tv.background_alpha, tv.check_flag & 24], ['#0B0D12', 0.72, 16], 'TV box keeps its box');
+  assert.strictEqual(mat('protv', { box_col: '#112233' }).background_color, '#112233', 'and the editor\'s own box colour');
+  assert.strictEqual(C.lookFor('progold', { text: '#FF0000' }, '', true).color, '#FF0000', 'Customize wins');
+});
+
 console.log('ALL PASS  (' + passed + ' tests)');
