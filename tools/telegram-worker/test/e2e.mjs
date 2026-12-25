@@ -337,7 +337,7 @@ async function cb(env, from, data, opts = {}) {
     callback_query: {
       id: 'q' + MSG,
       from: { id: from.id, first_name: 'A', username: from.username || 'admin' },
-      message: { message_id: opts.messageId ?? 500, date: 1755000000, chat: { id: chatId, type: 'private' }, text: 'x' },
+      message: { message_id: opts.messageId ?? 500, date: 1755000000, chat: { id: chatId, type: 'private' }, text: 'x', reply_markup: opts.markup },
       data,
     },
   });
@@ -5690,6 +5690,77 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
   await cb(env, { id: A }, 'admin:ref-pay', { chatId: A });
   assert.ok(!OUTBOUND.at(-1).body.text.includes(String(INV)), 'no cash payout');
   ok('invite friends: a forever inviter gets a 30-day gift code (once) instead of cash; it gives a new computer 30 days from activation, never their own forever computer');
+}
+
+{
+  // 💰 Paid but not working yet (2026-12-26): nobody who paid is deleted, forgotten or asked to buy again.
+  const { env } = fresh();
+  const A = Number(ADMIN_ID), PAID = 880000701, WAIT = 880000702, GIFT = 880000703, DONE = 880000704;
+  const q = (sql, ...a) => env.DB.prepare(sql).bind(...a).run();
+  const texts = (from, uid) => OUTBOUND.slice(from).filter((x) => x.method === 'sendMessage' && String(x.body.chat_id) === String(uid)).map((x) => x.body.text);
+  const order = async (id, uid, status, days, plan, code, exp) => {
+    await q("INSERT INTO orders (id, uid, username, machine_id, ref, photo_key, chat_id, status, amount_etb, plan, created_at) VALUES (?,?,?,?,'','',?,?,500,?,datetime('now',?))",
+      id, String(uid), 'u' + id, 'code-' + String(code).replace('-', '').toLowerCase(), String(uid), status, plan, `-${days} days`);
+    if (exp) {
+      await q("INSERT INTO activation_codes (code, order_id, uid, expiry, created_at) VALUES (?,?,?,?,datetime('now',?))", code, id, String(uid), exp, `-${days} days`);
+      await q("INSERT INTO sales (order_id, machine_id, amount_etb, status, plan) VALUES (?,?,500,'sold',?)", id, 'code-' + id, plan);
+    }
+  };
+  await order(701, PAID, 'approved', 40, 'y1', 'PAYD-2222', yearEnd(325));
+  await order(702, WAIT, 'pending', 40, 'm1', 'WAYT-2222');
+  await order(703, GIFT, 'approved', 40, 'm1', 'GYFT-2222', yearEnd(200));
+  await env.AMH_KV.put('gift:ord:703', JSON.stringify({ from: 'Hana' }));
+  await order(704, DONE, 'approved', 40, 'm1', 'DUNE-2222', yearEnd(200));
+  await q("UPDATE activation_codes SET redeemed_mid='dddddddddddddddd' WHERE order_id=704");
+  await order(705, 880000705, 'rejected', 40, 'm1', 'REJT-2222');
+  const hours = Date.prototype.getUTCHours;
+  try {
+    Date.prototype.getUTCHours = () => 2;
+    let n = OUTBOUND.length;
+    await worker.scheduled({ cron: '0 */6 * * *' }, env);
+    assert.deepEqual(rows(env, 'SELECT id FROM orders ORDER BY id').map((x) => x.id), [701, 702, 703], 'waiting orders and unused codes stay; finished ones go after 30 days');
+    assert.ok(!texts(n, A).some((t) => /Money is waiting/.test(t)), 'not at night');
+    Date.prototype.getUTCHours = () => 10;
+    n = OUTBOUND.length;
+    await worker.scheduled({ cron: '0 */6 * * *' }, env);
+    await worker.scheduled({ cron: '0 */6 * * *' }, env);
+    const m = texts(n, A).filter((t) => /Money is waiting/.test(t));
+    assert.equal(m.length, 1, 'the owner: once a day');
+    assert.ok(/<b>1<\/b> order sent a payment and waits for your answer \(the oldest: 40 days\)/.test(m[0]) && /#701 @u701/.test(m[0]) && !/#703|#704/.test(m[0]), 'who waits: ' + m[0]);
+    assert.equal(texts(n, PAID).length, 0, 'no message to a buyer without the owner');
+    // the button: the message first, then Send; twice is once
+    n = OUTBOUND.length; await cb(env, { id: A }, 'admin:coderem', { chatId: A });
+    assert.ok(texts(n, A).some((t) => /XXXX-XXXX/.test(t)) && texts(n, PAID).length === 0, 'preview only');
+    await cb(env, { id: A }, 'admin:coderem:go', { chatId: A });
+    await cb(env, { id: A }, 'admin:coderem:go', { chatId: A });
+    const got = texts(n, PAID);
+    assert.ok(got.length === 1 && got[0].includes('PAYD-2222') && /not active yet/.test(got[0]), 'the buyer gets the code, once');
+    assert.equal(texts(n, GIFT).length + texts(n, WAIT).length, 0, 'gift givers and waiting orders: nothing');
+    await q("UPDATE settings SET value='x' WHERE key='money_digest_day'");
+    n = OUTBOUND.length; await worker.scheduled({ cron: '0 */6 * * *' }, env);
+    assert.ok(texts(n, A).some((t) => /Money is waiting/.test(t) && !/#701/.test(t)), 'not reminded again for 5 days; the order still waits');
+    // a test order of the owner: hidden for good, the message keeps its other buttons
+    await order(706, 880000706, 'approved', 3, 'm1', 'TEST-2222', yearEnd(20));
+    await q("UPDATE settings SET value='x' WHERE key='money_digest_day'");
+    n = OUTBOUND.length; await worker.scheduled({ cron: '0 */6 * * *' }, env);
+    const mk = OUTBOUND.slice(n).find((x) => /Money is waiting/.test(x.body.text || '')).body.reply_markup;
+    assert.ok(/admin:codetest:706/.test(JSON.stringify(mk)), 'a test button for each');
+    n = OUTBOUND.length; await cb(env, { id: A }, 'admin:codetest:706', { chatId: A, markup: mk });
+    await q("UPDATE settings SET value='x' WHERE key='money_digest_day'");
+    await worker.scheduled({ cron: '0 */6 * * *' }, env);
+    assert.ok(!texts(n, A).some((t) => /#706/.test(t)) && texts(n, 880000706).length === 0, 'a test order never comes back');
+    const ed = OUTBOUND.slice(n).find((x) => x.method === 'editMessageReplyMarkup');
+    assert.ok(ed && !/codetest:706|admin:coderem/.test(JSON.stringify(ed.body)), 'its button goes');
+    // free time over: the code, never "buy"
+    await q("INSERT INTO trial_grants (machine_id, uid, seconds_total, seconds_used, status, expires_at) VALUES ('eeeeeeeeeeeeeee1', ?, 1800, 100, 'active', datetime('now','-1 hour'))", String(PAID));
+    n = OUTBOUND.length; await worker.scheduled({ cron: '0 */6 * * *' }, env);
+    assert.ok(texts(n, PAID).some((t) => t.includes('PAYD-2222')) && !texts(n, PAID).some((t) => /ETB/.test(t)), 'paid: their code instead of the prices');
+  } finally { Date.prototype.getUTCHours = hours; }
+  // a 1-month gift opened after its order is gone gives a month, not a year
+  await q('DELETE FROM orders WHERE id=703');
+  const g = await (await api(env, '/api/redeem', { method: 'POST', body: { code: 'GYFT-2222', mid: 'abababababababab' }, headers: { 'CF-Connecting-IP': '203.0.113.240' } })).json();
+  assert.ok(g.ok && row(env, "SELECT expiry FROM customers WHERE machine_id='abababababababab'").expiry === yearEnd(30), 'a month: ' + JSON.stringify(g));
+  ok('paid but not working: waiting orders and unused codes are never deleted; the owner hears once a day; reminders only by the owner; the code instead of "buy"; a late gift keeps its plan');
 }
 
 // Across EVERY scenario: nothing may be silently refused by Telegram (a refused
