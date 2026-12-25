@@ -479,6 +479,15 @@
       });
     });
   }
+  // the project's picture on CapCut's home: CapCut draws its own only after the
+  // project was opened once, so a new one was a black tile among the others.
+  // A frame of the video's first clip; without it the project is still fine.
+  function writeCover(video, at, dir) {
+    return new Promise((resolve) => {
+      execFile(FFMPEG, ['-hide_banner', '-y', '-ss', String(Math.max(0, at || 0)), '-i', video, '-frames:v', '1', '-vf', 'scale=480:-2', '-q:v', '3',
+        path.join(dir, 'draft_cover.jpg')], { timeout: 15000 }, (err) => resolve(!err));
+    });
+  }
   let making = false;
   async function newProject(video, out) {
     if (making) return;
@@ -534,11 +543,13 @@
         fs.writeFileSync(f, files[rel], { encoding: 'utf8' });
       });
       saveSent(dir, draft);
+      const s0 = edit ? plan.segs[0] : null;
+      await writeCover(s0 ? s0.path : video, s0 ? s0.in + Math.min(0.5, (s0.out - s0.in) / 2) : 0.5, dir);
       wait.remove();
       // 1.95.68: the captions first, in plain words; the edit's details folded
       say('✓ ' + tx('በCapCut ዝግጁ ነው — ' + built.placed + ' ካፕሽኖች', 'Ready in CapCut — ' + built.placed + ' captions'), 'st-ok st-ccdone');
-      say(tx('CapCutን ይክፈቱ — «' + name + '» በፕሮጀክቶችዎ መጀመሪያ ላይ ነው። (CapCut ክፍት ከሆነ ወደ መነሻ ገጹ ይመለሱ።)',
-        'Open CapCut — «' + name + '» is first in your projects. (CapCut already open? Go back to its home screen.)'));
+      say(tx('CapCutን ይክፈቱ — «' + name + '» በፕሮጀክቶችዎ (Projects) ውስጥ አለ። (CapCut ክፍት ከሆነ ወደ መነሻ ገጹ ይመለሱ።)',
+        'Open CapCut — «' + name + '» is in your Projects. (CapCut already open? Go back to its home screen.)'));
       openBtn(out);
       if (edit) {
         const moving = plan.segs.filter((s) => s.kf.length > 1).length;

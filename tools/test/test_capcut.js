@@ -553,4 +553,13 @@ test('1.95.101 a Pro look in CapCut: soft shadow, no hard edge, and one line whe
   assert.ok(room(F) > room('C:/x/NotoSerifEthiopic-Black.ttf') && room('C:/x/NotoSerifEthiopic-Black.ttf') > room('C:/x/Other.ttf'));
 });
 
+test('every Pro look\'s own font is measured, and a short phrase stays on one line', () => {
+  // Voice, Silk, Key word and Card use SemiBold: it had no row and broke early
+  const semi = C.lookFor('kgold', {}, 'C:/x/NotoSansEthiopic-SemiBold.ttf', true, undefined, 1920 / 1080);
+  assert.deepStrictEqual(semi.em, C.FONT_EM['notosansethiopic-semibold.ttf']);
+  assert.ok(semi.em[0] < C.FONT_EM['notosansethiopic-medium.ttf'][0]);
+  assert.strictEqual(C.fitLines('ነገር ግን ጣፋጭ', semi), 'ነገር ግን ጣፋጭ');
+  ['Medium', 'Black', 'SemiBold'].forEach((w) => assert.ok(C.FONT_EM['notosansethiopic-' + w.toLowerCase() + '.ttf'], w));
+});
+
 console.log('ALL PASS  (' + passed + ' tests)');

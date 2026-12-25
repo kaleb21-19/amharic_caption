@@ -210,7 +210,7 @@
   // the font's average / Noto's. Fonts other than Noto Sans keep a wider
   // margin (their letters follow Noto's within about 10 %).
   const FONT_EM = { 'notosansethiopic-bold.ttf': [0.715, 0.26], 'notosansethiopic-regular.ttf': [0.662, 0.26],
-    'notosansethiopic-light.ttf': [0.648, 0.26], 'notosansethiopic-medium.ttf': [0.678, 0.26], 'notosansethiopic-black.ttf': [0.752, 0.26],
+    'notosansethiopic-light.ttf': [0.648, 0.26], 'notosansethiopic-medium.ttf': [0.678, 0.26], 'notosansethiopic-semibold.ttf': [0.655, 0.232], 'notosansethiopic-black.ttf': [0.752, 0.26],
     'notosansethiopic-condensedbold.ttf': [0.598, 0.179], 'notosansethiopic-condensedblack.ttf': [0.624, 0.176],
     'notoserifethiopic-bold.ttf': [0.752, 0.26], 'notoserifethiopic-regular.ttf': [0.693, 0.26], 'notoserifethiopic-light.ttf': [0.661, 0.26],
     'notoserifethiopic-medium.ttf': [0.709, 0.26], 'notoserifethiopic-black.ttf': [0.794, 0.26], 'notoserifethiopic-condensedbold.ttf': [0.633, 0.227],
@@ -221,10 +221,11 @@
   const EM_OTHER = [0.8, 0.3];             // the editor's own font: a wide guess, so it breaks early rather than inside a word
   // 1.95.101: the Pro looks' fonts, measured with 700 real phrases: the guess is
   // at most 1.9 % short in Noto Sans Black / Medium, 4.8 % in the serifs (0.88
-  // broke Bold and Gold on two lines where the MP4 has one)
+  // broke Bold and Gold on two lines where the MP4 has one). SemiBold (Voice,
+  // Silk, Key word, Card) was missing: 1335 phrases, at most 2.5 % short
   const fitOf = (fontPath) => {
     const f = String(fontPath || '').split(/[\\/]/).pop().toLowerCase();
-    return !f || f === 'notosansethiopic-bold.ttf' ? 0.97 : /^notosansethiopic-(black|medium)\.ttf$/.test(f) ? 0.95
+    return !f || f === 'notosansethiopic-bold.ttf' ? 0.97 : /^notosansethiopic-(black|medium|semibold)\.ttf$/.test(f) ? 0.95
       : /^notoserifethiopic-(black|medium)\.ttf$/.test(f) ? 0.92 : 0.88;
   };
   function fontEm(fontPath) {
