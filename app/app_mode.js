@@ -166,7 +166,7 @@
     if (typeof STYLE === 'undefined' || STYLE === 'plain' || !STYLE_OK) throw new Error('no style');
     const dir = dirHint || APP.path.dirname((chosen && chosen.path) || src);
     const vout = uniquePath(dir, baseName() + (opts.suffix || '') + ' (' + STYLE_NAMES[STYLE] + ')', '.mp4');
-    await renderStyled({ cues: styleCues(cues), style: STYLE, opts: styleOpts(STYLE), mode: 'burn', video: src, out: vout, tag: !LICENSED }, onProgress);
+    await renderStyled({ cues: styleCues(cues), style: STYLE, opts: styleOpts(STYLE), mode: 'burn', video: src, out: vout, tag: needsTag() }, onProgress);
     log(tx('ካፕሽኑ የተጻፈበት ቪዲዮ፦ ', 'Video with the captions: ') + vout);
     if (window.__amhMarkDone) window.__amhMarkDone('video');
     return { file: vout };
@@ -484,7 +484,7 @@
       tip.removeAttribute('data-i18n'); tip.setAttribute('data-app-tip', '1');
       tip.textContent = tx('ከንግግሩ ስር ከፍ ያለ ሙዚቃ አለ? ካለዎት ሙዚቃ የሌለበትን ቪዲዮ ይምረጡ።', 'Loud music under the speech? Choose the video without music, if you have it.');
     }
-    // 1.95.103: choosing a video starts the download by itself: say that, not "First step"
+    // 1.95.104: choosing a video starts the download by itself: say that, not "First step"
     const swap = (key, am, en) => {
       const e = document.querySelector('[data-i18n="' + key + '"], [data-i18n-html="' + key + '"]') || document.querySelector('[data-app-m="' + key + '"]');
       if (!e) return;

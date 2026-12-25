@@ -387,6 +387,8 @@
   #tcMore { display: none; }
   #trialCard.tc-more #tcMore { display: block; }
   #trialCard.tc-more #tcBuy { display: none; }
+  /* the free days: one Telegram button, not two */
+  #trialCard.tc-week.tc-more .tc-group, #trialCard.tc-week.tc-more #tcGroup, #trialCard.tc-week #tcBuy { display: none; }
   /* 1.94.72: three tips before the first captions (trial users, once) */
   #audioTipCard {
     position: fixed; inset: 0; z-index: var(--z-dialog);
@@ -451,6 +453,9 @@
   #freeMinNote { display: none; }
   #freeMinBox.fm-first #freeMinNote { display: block; }
   #freeMinBox.fm-first .fm-hint, #freeMinBox.fm-first #freeMinBtn { display: none !important; }
+  /* the Genna gift: its own line instead of the Telegram hint */
+  #freeMinBox.fm-gift #freeMinNote { display: block; }
+  #freeMinBox.fm-gift .fm-hint { display: none; }
   #trialGate { margin-top: var(--space-4); padding: var(--space-5); border: 2px solid var(--color-accent); border-radius: var(--radius); font-size: var(--font-size-sm); line-height: 1.5; position: relative; }
   #trialGate .tg-title { font-weight: var(--font-weight-bold); font-size: var(--font-size-md); margin-bottom: var(--space-3); padding-right: var(--space-6); }
   #trialGate ol { margin: 0 0 var(--space-2) var(--space-6); padding: 0; }
@@ -2110,7 +2115,7 @@
       <div class="fm-title">🎁 <span id="freeMinTitle">Try 20 minutes free</span></div>
       <div class="hint" id="freeMinNote"></div>
       <div class="hint fm-hint" data-i18n="fm.hint">One tap in our Telegram bot, then come back here — it updates by itself. Use the minutes on any videos.</div>
-      <button type="button" id="freeMinBtn" class="btn btn-primary" data-i18n="fm.button">Get them in Telegram</button>
+      <button type="button" id="freeMinBtn" class="btn btn-primary">Get them in Telegram</button>
       <div class="hint" id="freeMinWait" style="display:none;margin-top:var(--space-3);font-weight:var(--font-weight-semibold);"></div>
     </div>
 
@@ -2196,7 +2201,7 @@
   </div>
   <div class="sel-cap-bar" id="selCapBar" style="display:none;"></div>
   <div class="panel-footer">
-    <span>v<span id="panelVersion">1.95.103</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
+    <span>v<span id="panelVersion">1.95.104</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
     <span class="foot-links">
       <a href="#" id="recentLink" title="Reopen captions you placed" data-i18n="recent.link" data-i18n-title="recent.linkTitle">🕘 Recent</a>
       <a href="#" id="feedbackLink" title="Send us an idea, a problem or a question" data-i18n="fb.link" data-i18n-title="fb.linkTitle">💡 Ideas</a>

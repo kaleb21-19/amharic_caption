@@ -186,7 +186,7 @@
         go.addEventListener('click', () => { retryModelNow(); renderSoon(); });
         card.appendChild(go);
       }
-      // 1.95.103: Pause, and the way out of a slow download (Telegram, the model
+      // 1.95.104: Pause, and the way out of a slow download (Telegram, the model
       // inside) stood only on the home - the customer waits here
       const mb0 = document.getElementById('modelBtn'), tg = document.getElementById('modelTg'), tgBox = document.getElementById('modelTgBox');
       if (mb0 && (ms === 'running' || ms === 'waiting')) {
@@ -214,8 +214,8 @@
       const again = el('button', 'st-btn primary', '📝 ' + tx('እንደገና ይሞክሩ', 'Try again')); again.type = 'button';
       again.addEventListener('click', () => { ed.transcribeAll(); });
       row.appendChild(again);
-      if (/free minutes first|ነጻ ደቂቃዎችዎን ያግኙ/i.test(st.msg || '') && window.__amhGetFreeMinutes) {
-        const fm = el('button', 'st-btn primary', '🎁 ' + tx('ነጻ ደቂቃ ያግኙ', 'Get free minutes')); fm.type = 'button';
+      if (/free minutes first|ነጻ ደቂቃዎችዎን ያግኙ|🎁/i.test(st.msg || '') && window.__amhGetFreeMinutes) {
+        const fm = el('button', 'st-btn primary', '🎁 ' + (/ስጦታ|gift/i.test(st.msg) ? tx('ስጦታዬን ክፈት', 'Open my gift') : /🎁 (Start|ጀምር)/.test(st.msg) ? tx('ነጻ ቀናቴን ጀምር', 'Start my free days') : tx('ነጻ ደቂቃ ያግኙ', 'Get free minutes'))); fm.type = 'button';
         fm.addEventListener('click', () => window.__amhGetFreeMinutes());
         row.insertBefore(fm, row.firstChild);
       } else if (/minutes|ደቂቃ|license|ፈቃድ/i.test(st.msg || '') && window.__amhOpenLicense) {
@@ -227,7 +227,7 @@
     }
     into.appendChild(card);
   }
-  // 1.95.103: the first job's three tips, read while it works (never a window over it)
+  // 1.95.104: the first job's three tips, read while it works (never a window over it)
   function tipsTo(card) {
     if (typeof audioTipInline !== 'function' || !audioTipInline()) return;
     const box = el('div', 'st-tips');

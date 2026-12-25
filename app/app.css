@@ -1352,7 +1352,7 @@ html.amh-studio #review .st-expgo.st-qbusy > .st-btn.primary:hover { background:
   html.amh-studio #review .st-thead:has(> .st-pill.warn:not([style*="none"])) .st-viewsw button .amh-ic { display: none; }
 }
 
-/* 1.95.103 the first screen: ONE green button (Choose a video). The model, the
+/* 1.95.104 the first screen: ONE green button (Choose a video). The model, the
    sample, the free minutes and the licence stay, as calm rows under it. */
 html.amh-studio #modelCard { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; column-gap: 18px; row-gap: 4px; align-items: center;
   border: 1px solid #2a3833 !important; border-radius: 12px; background: #131b18; padding: 14px 16px; margin: 14px 0 0; }

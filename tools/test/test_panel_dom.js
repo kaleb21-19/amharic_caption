@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.103');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.104');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -1096,6 +1096,85 @@ await t('4d. Generate without free minutes: a clear card under Generate, one tap
     // A license hides the card.
     p.evalVm('showTrialGate("none", null); LICENSED = true; updateLicenseUI();');
     assert.strictEqual(p.els('trialGate').style.display, 'none', 'licensed: no card');
+  } finally { p.close(); }
+});
+
+await t('4w. 7 full days: days not minutes, no tag, the Genna gift, one card after the first captions', async () => {
+  const week = (x) => JSON.stringify(Object.assign({ mode: 'minutes', status: 'active', plan: 'week', week_days: 7, minutes: 600, seconds_total: 36000, seconds_left: 35000,
+    expires: '2027-01-08', ends: new Date(Date.now() + 5.5 * 86400e3).toISOString(), running: true, days_left: 6, linked: false, videos: 1 }, x || {}));
+  const posts = [];
+  let giftAnswer = null;
+  const p = loadPanel({ fetch: async (url, init) => {
+    if (String(url).includes('/api/trial/gift')) { posts.push(JSON.parse(init.body)); return { ok: true, json: async () => JSON.parse(giftAnswer) }; }
+    return { ok: true, json: async () => ({}) };
+  } });
+  const say = (id) => p.els(id).textContent;
+  const noMinutes = () => { for (const id of ['licenseStatus', 'freeMinTitle', 'freeMinNote', 'freeMinBtn', 'trialGateTitle', 'trialGateBtn', 'tcMoreText', 'tcLeftText', 'tcLastTitle']) assert.ok(!/minute|ደቂቃ/.test(say(id)) || p.els(id).parentNode === null, id + ': ' + say(id)); };
+  try {
+    await flush(5);
+    // a new computer: press Make captions, nothing else
+    p.evalVm(`LICENSED = false; setTrialState(${week({ status: 'none', seconds_left: 0, seconds_total: 0, running: false, days_left: 0, ends: undefined })}); updateLicenseUI();`);
+    assert.strictEqual(p.els('freeMinBox').style.display, '');
+    assert.strictEqual(say('freeMinTitle'), '7 days free, everything open');
+    assert.strictEqual(say('freeMinNote'), 'Add a full video and press Make captions. No payment.');
+    assert.ok(p.els('freeMinBox').classList.contains('fm-first'), 'no Telegram button first');
+    assert.strictEqual(p.evalVm('needsTag()'), true);
+    // running
+    p.evalVm(`setTrialState(${week()}); updateLicenseUI();`);
+    assert.strictEqual(say('licenseStatus'), '🎁 6 days left, everything open.');
+    assert.strictEqual(p.els('freeMinBox').style.display, 'none');
+    assert.strictEqual(p.evalVm('needsTag()'), false, 'the full program: no tag');
+    p.evalVm('globalThis.__keep = TRIAL_MIN; TRIAL_MIN = null;');
+    assert.strictEqual(p.evalVm('needsTag()'), false, 'offline inside the week: no tag');
+    p.evalVm('TRIAL_MIN = __keep;');
+    p.evalVm(`setTrialState(${week({ days_left: 1 })}); updateLicenseUI();`);
+    assert.strictEqual(say('licenseStatus'), '🎁 Last day of your free days. Everything is open.');
+    // the card: once, says what is next, connects Telegram
+    p.evalVm(`setTrialState(${week()}); TRIAL_CARD_DUE = { remaining: 35000, cut: null, seconds: 40 }; showTrialCardIfDue();`);
+    assert.ok(p.els('trialCard').classList.contains('show') && p.els('trialCard').classList.contains('tc-more'));
+    assert.strictEqual(say('tcMoreText'), 'Looks good? Now do your full video. 6 days left, everything open. Connect Telegram and we help you if you get stuck.');
+    assert.strictEqual(say('tcMore'), 'Connect Telegram — 1 tap');
+    p.evalVm('hideTrialCard(); TRIAL_CARD_DUE = { remaining: 35000, cut: null, seconds: 40 }; showTrialCardIfDue();');
+    assert.ok(!p.els('trialCard').classList.contains('show'), 'never again');
+    // ended
+    p.evalVm(`setTrialState(${week({ status: 'expired', seconds_left: 0, days_left: 0, videos: 6 })}); updateLicenseUI();`);
+    assert.strictEqual(p.evalVm('needsTag()'), true, 'the tag is back');
+    p.evalVm('TRIAL_MIN = null;'); assert.strictEqual(p.evalVm('needsTag()'), true, 'also offline'); p.evalVm(`setTrialState(${week({ status: 'expired', seconds_left: 0, videos: 6 })});`);
+    assert.strictEqual(p.evalVm('assertCanRun()'), false);
+    assert.strictEqual(say('tcLastTitle'), 'You captioned 6 videos in your free days');
+    p.evalVm('hideTrialCard();');
+    // the limit
+    p.evalVm(`setTrialState(${week({ seconds_left: 0 })}); updateLicenseUI(); assertCanRun();`);
+    assert.strictEqual(say('tcLastTitle'), 'You captioned 10 hours of video');
+    p.evalVm('hideTrialCard();');
+    // the Genna gift for someone whose minutes ended: offered instead of Buy, opened here, the job starts
+    p.evalVm('setTrialState({ mode: "minutes", status: "expired", minutes: 30, seconds_total: 1800, seconds_left: 0, gift: { days: 7 } }); updateLicenseUI(); globalThis.__runs = 0;');
+    assert.strictEqual(p.els('trialBanner').style.display, 'none', 'no Buy wall');
+    assert.strictEqual(p.els('runBtn').disabled, false, 'Make captions can be pressed');
+    assert.strictEqual(say('freeMinTitle'), 'Merry Genna! 7 days free, everything open');
+    assert.strictEqual(say('freeMinBtn'), '🎁 Open my gift');
+    assert.strictEqual(p.evalVm('assertCanRun(() => { globalThis.__runs++; })'), false);
+    assert.strictEqual(say('trialGateTitle'), '🎄 Merry Genna! 7 days free, everything open');
+    noMinutes();
+    giftAnswer = week({ opened: true, running: false, days_left: 7 });
+    p.els('trialGateBtn').fire('click');
+    await flush(10);
+    assert.ok(posts.length === 1 && posts[0].mid, 'asked the server once');
+    assert.strictEqual(p.evalVm('__runs'), 1, 'the captions start by themselves');
+    assert.strictEqual(p.els('trialGate').style.display, 'none');
+    // Amharic: every new text is translated
+    p.evalVm('AMH_LANG = "am";');
+    for (const s of ['7 days free, everything open', '🎄 Merry Genna! 7 days free, everything open', '3 days left, everything open.', '🎁 3 days left, everything open.', 'Last day of your free days. Everything is open.',
+      '7 days free, everything open. They start with your first captions.', '🎁 Your gift is open: 7 days free, everything open. They start with your first captions.', '🎁 Open my gift', '🎁 Start my free days — 1 tap',
+      'Connect Telegram — 1 tap', 'Looks good? Now do your full video.', 'You captioned 6 videos in your free days', '✓ Telegram is connected. 6 days left, everything open.',
+      'You have a gift: 7 days free. Press 🎁 Open my gift.', 'You captioned 10 hours of video, the limit of the free days. Buy a license to keep going.']) {
+      assert.ok(/[ሀ-፿]/.test(p.evalVm('L(' + JSON.stringify(s) + ')')), 'Amharic: ' + s);
+    }
+    p.evalVm('AMH_LANG = "en";');
+    // the switch is off: minutes and Telegram as before
+    p.evalVm('setTrialState({ mode: "minutes", status: "none", minutes: 30, seconds_total: 0, seconds_left: 0 }); updateLicenseUI();');
+    assert.strictEqual(say('freeMinTitle'), 'Try 30 minutes free'); assert.strictEqual(say('freeMinBtn'), 'Get them in Telegram');
+    assert.ok(!p.els('freeMinBox').classList.contains('fm-gift'));
   } finally { p.close(); }
 });
 
@@ -4187,7 +4266,7 @@ await t('5d3. 1.94.72 before the first captions (trial users, once): three audio
     assert.strictEqual(p.evalVm('audioTipFirst(() => { __went++; })'), true, 'never again on this computer');
     p.evalVm("saveSettings({ audioTipSeen: false }); LICENSED = true;");
     assert.strictEqual(p.evalVm('audioTipFirst(null)'), true, 'a paying user never sees it');
-    // 1.95.103: the Studio's first job never waits; its tips stand beside the progress
+    // 1.95.104: the Studio's first job never waits; its tips stand beside the progress
     p.evalVm("LICENSED = false; globalThis.__done = false; globalThis.__due = audioTipInline(); audioTipWait().then(() => { __done = true; });");
     await flush(3);
     assert.ok(p.evalVm('__done') && !card.classList.contains('show'), 'the Studio job starts at once, no window over it');
