@@ -1206,7 +1206,11 @@ async function pendingCount() {
 // Auto-prune: keep only the last 30 days of orders + funnel events. Called on
 // every admin action + the cron trigger so history stays small.
 async function pruneOld() {
-  const o = await DB.prepare("DELETE FROM orders WHERE created_at < datetime('now', '-30 days')").run();
+  // Never an order that still waits for the owner, nor one whose paid code was
+  // not used yet (2026-12-26: two orders with payment screenshots were days
+  // from being deleted unanswered; a code needs its order for the plan).
+  const o = await DB.prepare("DELETE FROM orders WHERE created_at < datetime('now', '-30 days') AND status <> 'pending' " +
+    'AND id NOT IN (SELECT order_id FROM activation_codes WHERE redeemed_mid IS NULL AND revoked = 0)').run();
   const f = await DB.prepare("DELETE FROM funnel WHERE ts < datetime('now', '-30 days')").run();
   // key_activations stores raw source IPs for spread detection — keep a 30-day
   // window, then drop them (run_set ttl; privacy: do not hold IPs indefinitely).
@@ -8557,6 +8561,7 @@ async function remindWeeks() {
       const done = await DB.prepare('UPDATE trial_grants SET week_step = ? WHERE machine_id = ? AND week_step < ?').bind(step, g.machine_id, step).run();
       if (!done || !done.meta || done.meta.changes < 1) continue;
       sent++;
+      if (step >= 2 && await codeInsteadOfBuy(g.uid)) continue;
       const n = await weekVideos(g);
       const did = n > 1 ? [`በእነዚህ ቀናት <b>${n} ቪዲዮዎች</b> ላይ ካፕሽን ሰርተዋል።\n`, `You captioned <b>${n} videos</b> in these days. `] : ['', ''];
       if (step === 1 && !g.week_start) {
@@ -8579,12 +8584,114 @@ async function remindWeeks() {
   } catch (e) { log('warn', 'week_reminders_failed', { err: String((e && e.message) || e) }); }
 }
 
+// ── 💰 Paid, but not working yet (2026-12-26) ──────────────────────────────
+// Real data: four people paid, got their code and never typed it in; one of
+// them kept using the free minutes for three weeks. Two orders with payment
+// screenshots waited 18 days. Nobody was told. Now the owner gets one message
+// a day while money waits, with a button that reminds the buyers; and a buyer
+// with an unused code never gets a "buy" message, but the code.
+const CODE_REMIND_MAX = 3;
+const CODE_REMIND_DAYS = 5;
+async function unusedCodes(uid) {
+  let rows = [];
+  try {
+    rows = (await DB.prepare(
+      'SELECT a.code, a.uid, a.expiry, a.order_id, a.created_at, o.username FROM activation_codes a LEFT JOIN orders o ON o.id = a.order_id ' +
+      "WHERE a.redeemed_mid IS NULL AND a.revoked = 0 AND a.order_id > 0 AND a.uid <> '' " +
+      "AND (a.expiry = '00000000' OR a.expiry > ?) AND a.uid NOT IN (SELECT uid FROM customers WHERE revoked = 0 AND uid IS NOT NULL) " +
+      (uid ? 'AND a.uid = ? ' : "AND a.created_at <= datetime('now', '-1 day') ") + 'ORDER BY a.created_at DESC LIMIT 40')
+      .bind(...[ymd(todayEatDate())].concat(uid ? [String(uid)] : [])).all()).results || [];
+  } catch (e) { return []; }                              // 0019 not applied
+  const out = [];
+  for (const a of rows) if (!isAdmin(a.uid) && !(await giftOf(a.order_id))) out.push(a);
+  return out;
+}
+function codeReminderText(a) {
+  const until = a.expiry && a.expiry !== '00000000' ? lastDay(a.expiry) : '';
+  return '🔑 <b>ከፍለዋል፣ ግን ፕሮግራሙ ገና አልነቃም።</b>\n<i>You paid, but the program is not active yet.</i>\n\n' +
+    `የማግበሪያ ኮድዎ · Your activation code:\n<code>${esc(a.code)}</code>\n\n` +
+    '<b>①</b> በኮምፒውተርዎ ላይ ፕሮግራሙን ይክፈቱ · <i>open the program on your computer</i>\n' +
+    '<b>②</b> ኮዱን <b>«የፈቃድ ቁልፍ»</b> ላይ ይጻፉ · <i>type the code into “License key”</i>\n' +
+    '<b>③</b> <b>«አግብር»</b> ን ይጫኑ · <i>press Activate</i>\n\n' +
+    (until ? `📅 ፈቃድዎ እስከ <b>${until}</b> ይሰራል · <i>your license works until ${until}</i>\n\n` : '') +
+    'ከከበደዎት ይጻፉልን፤ እኛ እናነቃልዎታለን።\n<i>Need help? Write to us and we will do it with you.</i>';
+}
+const CODE_REMIND_KB = () => [[INSTALL_BTN], [SUPPORT_BTN]];
+// True when this person already paid: they got their code instead of a "buy" message.
+async function codeInsteadOfBuy(uid) {
+  const a = (await unusedCodes(uid))[0];
+  if (!a) return false;
+  await sendText(uid, codeReminderText(a), CODE_REMIND_KB());
+  return true;
+}
+async function codesToRemind() {
+  const out = [];
+  for (const a of await unusedCodes()) {
+    let st = null;
+    try { st = JSON.parse((await kvGet('coderem:' + a.code)) || 'null'); } catch (e) {}
+    if (st && (st.n >= CODE_REMIND_MAX || Date.now() - st.at < CODE_REMIND_DAYS * 86400000)) continue;
+    a.sent = (st && st.n) || 0;
+    out.push(a);
+  }
+  return out;
+}
+// Cron (6-hourly), once a day by day: what waits for the owner.
+async function remindMoneyWaiting() {
+  try {
+    const eat = new Date(Date.now() + 3 * 3600 * 1000);
+    const day = eat.toISOString().slice(0, 10);
+    if (eat.getUTCHours() < 8 || eat.getUTCHours() >= 21) return;
+    if ((await getSettings()).money_digest_day === day) return;
+    const p = await DB.prepare("SELECT COUNT(*) AS n, CAST(julianday('now') - julianday(MIN(created_at)) AS INTEGER) AS d FROM orders " +
+      "WHERE status = 'pending' AND created_at <= datetime('now', '-3 hours')").first();
+    const codes = await codesToRemind();
+    if (!(p && p.n) && !codes.length) return;
+    await setSetting('money_digest_day', day);
+    const kb = [];
+    let text = '💰 <b>Money is waiting</b>\n';
+    if (p && p.n) {
+      text += `\n📥 <b>${p.n}</b> order${p.n > 1 ? 's' : ''} sent a payment and wait${p.n > 1 ? '' : 's'} for your answer` + (p.d > 0 ? ` (the oldest: ${p.d} day${p.d > 1 ? 's' : ''})` : '') + '.\n';
+      kb.push([{ text: `📥 Answer the orders (${p.n})`, callback_data: 'admin:queue' }]);
+    }
+    if (codes.length) {
+      text += `\n🔑 <b>${codes.length}</b> paid but never activated:\n` + codes.slice(0, 10).map((a) =>
+        `• #${a.order_id} ${a.username ? '@' + esc(a.username) : '<code>' + esc(a.uid) + '</code>'} · since ${String(a.created_at).slice(0, 10)}` + (a.sent ? ` · reminded ${a.sent}×` : '')).join('\n') +
+        (codes.length > 10 ? `\n… and ${codes.length - 10} more` : '') +
+        '\n\n<i>They get their code again with 3 easy steps. Press to see the message first.</i>\n';
+      kb.push([{ text: `🔑 Remind them (${codes.length})`, callback_data: 'admin:coderem' }]);
+    }
+    for (const adm of adminUids()) await sendText(adm, text, kb);
+  } catch (e) { log('warn', 'money_waiting_failed', { err: String((e && e.message) || e) }); }
+}
+// Owner: the message first, then Send.
+async function adminCodeRemind(chatId, cbId, fromUid, go) {
+  const codes = await codesToRemind();
+  if (!codes.length) { await answerCb(cbId, 'No one to remind now'); return; }
+  if (!go) {
+    await answerCb(cbId, 'Preview');
+    await sendText(chatId, codeReminderText(Object.assign({}, codes[0], { code: 'XXXX-XXXX' })), CODE_REMIND_KB());
+    await sendText(chatId, `🔑 <b>Preview above.</b> It goes to <b>${codes.length}</b>, each with their own code.\n<i>Nothing has been sent yet.</i>`,
+      [[{ text: `✅ Send to ${codes.length}`, callback_data: 'admin:coderem:go' }]]);
+    return;
+  }
+  await answerCb(cbId, 'Sending…');
+  let ok = 0;
+  for (const a of codes) {
+    await kvPut('coderem:' + a.code, JSON.stringify({ n: a.sent + 1, at: Date.now() }), 200 * 86400);   // first: a second press never sends twice
+    const r = await sendText(a.uid, codeReminderText(a), CODE_REMIND_KB());
+    if (r && r.ok) ok++;
+  }
+  await audit(fromUid, 'code_reminders', `${ok}/${codes.length}`);
+  await sendText(chatId, `🔑 Sent to <b>${ok}</b> of ${codes.length}.` + (ok < codes.length ? ' The others blocked the bot.' : ''));
+}
+
 // The free minutes ran out: one friendly message with the Buy button.
 async function nudgeTrialDone(mid) {
   const g = await trialGrant(mid);
   if (!g || g.nudged) return;
   const r = await DB.prepare('UPDATE trial_grants SET nudged = 1 WHERE machine_id = ? AND nudged = 0').bind(mid).run();
   if (!r || !r.meta || r.meta.changes < 1) return;
+  if (!isPcUid(g.uid) && await codeInsteadOfBuy(g.uid)) return;
   if (isWeek(g)) { if (!isPcUid(g.uid)) await sendText(g.uid, WEEK_LIMIT_TEXT, trialBuyKb()); return; }
   await sendText(g.uid,
     '🎬 <b>ነጻ ደቂቃዎችዎን ተጠቅመዋል።</b>\n' +
@@ -8613,6 +8720,7 @@ async function remindTrialWeek() {
       const done = await DB.prepare('UPDATE trial_grants SET expiry_nudged = ? WHERE machine_id = ? AND expiry_nudged < ?')
         .bind(tag, g.machine_id, tag).run();
       if (!done || !done.meta || done.meta.changes < 1) continue;
+      if (ended && await codeInsteadOfBuy(g.uid)) continue;
       const left = fmtMin(g.seconds_total - g.seconds_used);
       if (ended) {
         await sendText(g.uid,
@@ -9652,6 +9760,7 @@ async function handleCallback(cb) {
     if (action === 'panel') await adminPanel(chatId, messageId);
     else if (action === 'sec') { await answerCb(cbId, ''); await adminSection(chatId, messageId, String(parts[2] || '')); }
     else if (action === 'audit') await adminAudit(chatId);
+    else if (action === 'coderem') await adminCodeRemind(chatId, cbId, fromUid, parts[2] === 'go');
     else if (action === 'queue' || action === 'pending') await adminQueue(chatId, messageId, cbId, 0);
     else if (action === 'queuep') await adminQueue(chatId, messageId, cbId, parseInt(parts[2] || '0', 10));
     else if (action === 'history') await adminHistory(chatId, messageId, cbId, 0);
@@ -10829,6 +10938,9 @@ export default {
       if (gift || extend) {
         const go = await DB.prepare('SELECT plan FROM orders WHERE id=?').bind(ac.order_id).first();
         let gp = go && go.plan;
+        // the order was deleted after 30 days: the sales record keeps the plan
+        // (without it a 1-month gift opened late became a full year)
+        if (!gp) { try { const sp = await DB.prepare('SELECT plan FROM sales WHERE order_id=?').bind(ac.order_id).first(); gp = sp && sp.plan; } catch (e) { /* 0028 */ } }
         if (gift && gift.ref) {
           const rw = await DB.prepare('SELECT days FROM referral_rewards WHERE order_id = ?').bind(-ac.order_id).first();
           gp = null; ac._days = (rw && rw.days) || REF_DAYS.y1;
@@ -11152,6 +11264,7 @@ export default {
     }
     try { await postWeeklyJobsDigest(); } catch (e) { log('error', 'jobs_digest_failed', { err: String((e && e.message) || e) }); }
     await nudgeQuietBuyers();
+    await remindMoneyWaiting();
     await trialDigest();
     await remindTgDownload();
     await remindRenewals();
