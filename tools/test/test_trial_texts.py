@@ -13,7 +13,7 @@ pins a number goes stale the moment he changes it again, so this test checks:
      old numbers on purpose are exempt — see DEV_DOCS below);
   3. the panel builds that promise from the LIVE number (never a literal, and
      the translations use a (\d+) pattern);
-  4. the in-zip guide says where the free minutes come from (the Telegram bot),
+  4. the in-zip guide says that trying is free (no number: the bot's switch decides),
       and still lists all three license prices (1.94.16: ETB 900 was missing).
 
 The bot's own texts are computed from the setting; that side is covered by
@@ -129,14 +129,12 @@ def main():
         problems.append("panel/js/i18n.js no longer maps the trial title as a pattern - "
                         "a literal number there would not follow the setting")
 
-    # the in-zip guide must say where the free minutes come from
+    # the in-zip guide must say that trying is free
     guide = text_of(os.path.join(REPO, "tools", "installers", "START HERE.html"))
-    trial_lines = [l for l in guide.splitlines() if "ደቂቃ በነጻ" in l or "minutes free" in l]
-    if not trial_lines:
+    # (2026-12-25: minutes or 7 full days is a live switch in the bot, so the
+    # zip names neither - it only says the start is free)
+    if "በነጻ ይሞክሩ" not in guide or "Try it free first" not in guide:
         problems.append("tools/installers/START HERE.html no longer mentions the free trial")
-    elif not any("ቴሌግራም" in l or "Telegram" in l for l in trial_lines):
-        problems.append("START HERE.html promises free minutes without saying they come "
-                        "from the Telegram bot")
 
     # all three plans must be visible in the in-zip guide, in both languages
     for price in ("500 ብር", "1,200 ብር", "2,500 ብር", "ETB 500", "ETB 1,200", "ETB 2,500"):

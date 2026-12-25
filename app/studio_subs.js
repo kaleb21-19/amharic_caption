@@ -93,7 +93,7 @@
     const out = path.join(os.tmpdir(), 'amh_live_' + Date.now() + '.ass');
     try {
       await renderStyled({ cues: styleCues(cues), style: STYLE, opts: placed(st), mode: 'script', width: w, height: h, fps: 30,
-        duration: Math.max(0.1, E.total(st.clips)), out, tag: typeof LICENSED !== 'undefined' ? !LICENSED : true });
+        duration: Math.max(0.1, E.total(st.clips)), out, tag: typeof needsTag === 'function' ? needsTag() : true });
       const text = fs.readFileSync(out, 'utf8');
       const m = /^; amh-bottom: ([\d.]+)/m.exec(text);
       return { text, w, h, y: m ? Number(m[1]) : null };

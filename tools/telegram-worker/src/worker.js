@@ -8561,7 +8561,7 @@ async function trialMinutesState(mid, hf) {
     return {
       mode: 'minutes', status: expired ? 'expired' : g.status, minutes: WEEK_SECONDS / 60, plan: 'week', week_days: WEEK_DAYS,
       seconds_total: g.seconds_total, seconds_left: expired ? 0 : Math.max(0, g.seconds_total - g.seconds_used),
-      expires: g.expires_at ? eatDay(g.expires_at) : undefined,
+      expires: g.expires_at ? eatDay(g.expires_at) : undefined, ends: g.expires_at ? g.expires_at.replace(' ', 'T') + 'Z' : undefined,
       running: !!g.week_start, days_left: expired ? 0 : weekLeftDays(g), linked: !isPcUid(g.uid), videos: await weekVideos(g),
     };
   }
