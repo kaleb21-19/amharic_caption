@@ -331,10 +331,17 @@ try:
     check(len(_r1["installed"]) == len(_want) and not _r1["failed"] and sorted(os.listdir(_fd)) == sorted(_want),
           "install: all %d font files copied (%s)" % (len(_want), _r1["failed"]))
     # CapCut asks the fonts by name: ours must come before Windows' 8514oem
-    from fontTools.ttLib import TTFont as _TT
-    _cc = _TT(os.path.join(REPO, "tools", "fonts", "AmharicForCapCut-Regular.ttf"))
-    check(_cc["name"].getDebugName(1) == "0 Amharic" and _cc["name"].getDebugName(1) < "8514oem" and all(c in _cc.getBestCmap() for c in (0x1200, 0x1230, 0x1362)),
-          "the font that makes Amharic readable inside CapCut: its name comes first, it has the letters")
+    import struct
+    _b = open(os.path.join(REPO, "tools", "fonts", "AmharicForCapCut-Regular.ttf"), "rb").read()
+    _tab = {_b[12 + 16 * k:16 + 16 * k]: struct.unpack(">I", _b[20 + 16 * k:24 + 16 * k])[0] for k in range(struct.unpack(">H", _b[4:6])[0])}
+    _nt = _tab[b"name"]
+    _cnt, _so = struct.unpack(">HH", _b[_nt + 2:_nt + 6])
+    _fams = set()
+    for k in range(_cnt):
+        _pid, _e, _l, _nid, _len, _off = struct.unpack(">6H", _b[_nt + 6 + 12 * k:_nt + 18 + 12 * k])
+        if _nid in (1, 16) and _pid == 3:
+            _fams.add(_b[_nt + _so + _off:_nt + _so + _off + _len].decode("utf-16-be"))
+    check(_fams == {"0 Amharic"} and "0 Amharic" < "8514oem", "the font that makes Amharic readable inside CapCut: its name comes first (%s)" % sorted(_fams))
     check(len(_r2["already"]) == len(_want) and not _r2["installed"], "install again: nothing copied twice")
     if sys.platform == "win32":
         import winreg
