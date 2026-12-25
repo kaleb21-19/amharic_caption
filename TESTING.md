@@ -92,6 +92,8 @@ Local setup notes:
   `skip` and the rest still runs. `tools/make_style_gallery.py` makes the same renders
   for the eye: `--out <dir>` for the gallery, `--only duo` to redo one look, `--thumbs`
   for the panel's pictures.
+- `test_pauses.py` (Clean silence's finder; `python tools/agent/test.py engine`) needs
+  numpy + onnxruntime: the installed product's Python. It is not run in CI.
 - The bot suite needs `npm install` once in `tools/telegram-worker`.
 
 ### Slow tests — need the real model (run after engine / SRT-maker changes)
