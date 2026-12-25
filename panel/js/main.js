@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.104';
+const APP_VERSION = '1.95.105';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -4247,7 +4247,7 @@ function renderFreeMinBox() {
   box.classList.toggle('fm-first', !!first);
   // 1.88: in the Studio, captions are made from the editor (📝 Transcribe)
   const studioUi = typeof document !== 'undefined' && document.documentElement.classList.contains('amh-studio');
-  // 1.95.104: they start by themselves when a video is chosen
+  // 1.95.105: they start by themselves when a video is chosen
   if (title && first) title.textContent = L((studioUi ? 'Free: choose a video — the first ' : 'Free: press Make captions — the first ') + first + ' minutes start right here');
   const note = document.getElementById('freeMinNote');
   if (note) note.textContent = first ? L('Then ' + Math.max(1, trialMinutes() - first) + ' more free minutes in Telegram — one tap.') : '';
@@ -5669,7 +5669,7 @@ let _engineHash = null;
 function engineHash() {
   if (_engineHash) return _engineHash;
   const h = crypto.createHash('sha1');
-  for (const f of ['ethio_srt.py', 'ctc_beam.py', 'amh_correct.py', 'amh_decode.py', 'amh_vad.py', 'amh_lm.py', 'amh_lm.json.gz']) {
+  for (const f of ['ethio_srt.py', 'ctc_beam.py', 'amh_correct.py', 'amh_decode.py', 'amh_vad.py', 'amh_lm.py', 'amh_lm.json.gz', 'amh_wordlm.py', 'amh_words.lm']) {
     try {
       const base = RUNTIME || DEV_RUNTIME;
       const p = f === 'ethio_srt.py' ? engineFileIn(base, 'ethio_srt') : path.join(base, f);
@@ -7064,7 +7064,7 @@ function audioTipFirst(resume) {
   showAudioTip(resume || null);
   return false;
 }
-// the Studio's first job (1.95.104): it starts at once, as the home promises -
+// the Studio's first job (1.95.105): it starts at once, as the home promises -
 // the tips are read beside the progress. (They were a window over it: behind it
 // stood "Making captions… 0:00" and nothing ran until its button was found.)
 let AUDIO_TIP_INLINE = false;
@@ -14561,6 +14561,7 @@ function setup() {
     log('License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).');
     log('Model page: https://huggingface.co/snapwre/hohe-asr-amharic');
     log('Converted to CTranslate2 int8 for offline CPU inference; no other changes.');
+    log('Word model: a reduced copy of the same project\'s Amharic 5-gram (CC BY 4.0).');
     log('');
     log('Caption styles fonts, all SIL Open Font License 1.1:');
     log('Noto Sans Ethiopic and Noto Serif Ethiopic (https://github.com/notofonts/ethiopic),');

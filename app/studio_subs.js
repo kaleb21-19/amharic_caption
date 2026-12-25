@@ -45,7 +45,7 @@
     jiret: ['jiret.ttf'], hibur: ['HiburMono-Regular.ttf'], gothic: ['yigezubisratgothic.ttf'] };
   function fontUrls(id, used) {
     const out = [];
-    // 1.95.104: the script says which files it needs (the export uses the same
+    // 1.95.105: the script says which files it needs (the export uses the same
     // list): the weights (Modern Black ...), the editor's own fonts and the
     // numbers' partner font were missing - Bold was thin here, heavy in the export
     (used || []).concat((FILES[id] || []).concat(FILES.sans, FILES.menbere).map((f) => path.join(fontsDir(), f))).forEach((p) => {

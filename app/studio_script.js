@@ -186,7 +186,7 @@
         go.addEventListener('click', () => { retryModelNow(); renderSoon(); });
         card.appendChild(go);
       }
-      // 1.95.104: Pause, and the way out of a slow download (Telegram, the model
+      // 1.95.105: Pause, and the way out of a slow download (Telegram, the model
       // inside) stood only on the home - the customer waits here
       const mb0 = document.getElementById('modelBtn'), tg = document.getElementById('modelTg'), tgBox = document.getElementById('modelTgBox');
       if (mb0 && (ms === 'running' || ms === 'waiting')) {
@@ -227,7 +227,7 @@
     }
     into.appendChild(card);
   }
-  // 1.95.104: the first job's three tips, read while it works (never a window over it)
+  // 1.95.105: the first job's three tips, read while it works (never a window over it)
   function tipsTo(card) {
     if (typeof audioTipInline !== 'function' || !audioTipInline()) return;
     const box = el('div', 'st-tips');

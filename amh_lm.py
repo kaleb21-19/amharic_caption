@@ -173,6 +173,16 @@ class AmharicLM:
             return parts
         return [word]
 
+    def join_gain(self, a, b):
+        """How much likelier "ab" is as ONE word than as "a b" (nats), or None
+        when it must stay two: the joined form has to be a word people write."""
+        w = a + b
+        if len(w) < 3 or not self._is_known(w) or not _IS_ETHIOPIC.match(w):
+            return None
+        if (self._count(w) or 0) < self.min_part_count:
+            return None
+        return self.unigram_score(w) - (self.unigram_score(a) + self._bigram(a, b))
+
     def _bigram(self, prev, w):
         b = self.bigram.get(self._join(prev, w))
         if b is not None:

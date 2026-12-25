@@ -3653,7 +3653,7 @@
   // text next to the video, offer ▶ (nothing said it before: the card
   // changed quietly and a new editor did not know what to do next)
   let readyEl = null, readyT = 0;
-  // 1.95.104: the player stood at 0:00, before the first word: the news said
+  // 1.95.105: the player stood at 0:00, before the first word: the news said
   // "captions are ready" over a picture without one. Now it shows the first
   // caption in its style (only when nobody has moved the playhead)
   function firstLook() {

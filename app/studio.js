@@ -1009,7 +1009,7 @@
   const dropCard = drop && drop.closest ? drop.closest('.card') : null;
   if (dropCard) {
     dropCard.classList.add('st-dropcard'); dropCard.after(recent);
-    // 1.95.104: one green button on the home. Choosing a video starts the
+    // 1.95.105: one green button on the home. Choosing a video starts the
     // model's download by itself, so its card is a calm row under the start card
     const mc = $('modelCard');
     if (mc) dropCard.after(mc);

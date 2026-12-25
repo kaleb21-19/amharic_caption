@@ -52,7 +52,7 @@ process.env.AMH_CAPTIONS_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'amh_panel_
 // uses: a full real cache — 200 entries — pushed the test's entry out)
 const CACHE_FILE = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'amh_test_cache_')), 'amh_transcript_cache.json');
 process.env.AMH_CACHE_FILE = CACHE_FILE;
-const ENGINE_FILES = ['ethio_srt.py','ctc_beam.py','amh_correct.py','amh_decode.py','amh_vad.py','amh_lm.py','amh_lm.json.gz'];
+const ENGINE_FILES = ['ethio_srt.py','ctc_beam.py','amh_correct.py','amh_decode.py','amh_vad.py','amh_lm.py','amh_lm.json.gz','amh_wordlm.py','amh_words.lm'];
 
 const CUE1 = '\u1230\u120b\u121d \u12a5\u1295\u12f5\u1275 \u1290\u1205';
 const CUE2 = '\u12f0\u1205\u1293 \u1290\u129d \u12a0\u121d\u1235\u1325\u1293\u1208\u1209';
@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.104');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.105');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -4266,7 +4266,7 @@ await t('5d3. 1.94.72 before the first captions (trial users, once): three audio
     assert.strictEqual(p.evalVm('audioTipFirst(() => { __went++; })'), true, 'never again on this computer');
     p.evalVm("saveSettings({ audioTipSeen: false }); LICENSED = true;");
     assert.strictEqual(p.evalVm('audioTipFirst(null)'), true, 'a paying user never sees it');
-    // 1.95.104: the Studio's first job never waits; its tips stand beside the progress
+    // 1.95.105: the Studio's first job never waits; its tips stand beside the progress
     p.evalVm("LICENSED = false; globalThis.__done = false; globalThis.__due = audioTipInline(); audioTipWait().then(() => { __done = true; });");
     await flush(3);
     assert.ok(p.evalVm('__done') && !card.classList.contains('show'), 'the Studio job starts at once, no window over it');

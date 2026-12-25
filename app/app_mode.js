@@ -484,7 +484,7 @@
       tip.removeAttribute('data-i18n'); tip.setAttribute('data-app-tip', '1');
       tip.textContent = tx('ከንግግሩ ስር ከፍ ያለ ሙዚቃ አለ? ካለዎት ሙዚቃ የሌለበትን ቪዲዮ ይምረጡ።', 'Loud music under the speech? Choose the video without music, if you have it.');
     }
-    // 1.95.104: choosing a video starts the download by itself: say that, not "First step"
+    // 1.95.105: choosing a video starts the download by itself: say that, not "First step"
     const swap = (key, am, en) => {
       const e = document.querySelector('[data-i18n="' + key + '"], [data-i18n-html="' + key + '"]') || document.querySelector('[data-app-m="' + key + '"]');
       if (!e) return;

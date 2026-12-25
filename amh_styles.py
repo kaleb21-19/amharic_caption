@@ -2929,7 +2929,7 @@ def render(job, progress=None):
     if mode == "script":
         with open(job["out"], "w", encoding="utf-8") as f:
             f.write(script)
-        # 1.95.104: the font files it needs (the numbers' partner font too), so
+        # 1.95.105: the font files it needs (the numbers' partner font too), so
         # the Studio's player draws with the same letters as the export
         used = fonts_used(script)
         fdir = job.get("fonts") or ""

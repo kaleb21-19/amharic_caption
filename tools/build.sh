@@ -71,7 +71,10 @@ echo "  [ok] amh_standalone.py + amh_license.py (standalone SRT maker)"
 if [[ -f "$ROOT/tools/lm/amh_lm.json.gz" ]]; then
   cp "$ROOT/amh_lm.py" "$RT/amh_lm.py"
   cp "$ROOT/tools/lm/amh_lm.json.gz" "$RT/amh_lm.json.gz"
-  echo "  [ok] amh_lm.py + amh_lm.json.gz"
+  # The word-aware decoder's language model (tools/build_word_lm.py).
+  cp "$ROOT/amh_wordlm.py" "$RT/amh_wordlm.py"
+  cp "$ROOT/tools/lm/amh_words.lm" "$RT/amh_words.lm"
+  echo "  [ok] amh_lm.py + amh_lm.json.gz + amh_wordlm.py + amh_words.lm"
 else
   if [[ "$ALLOW_DEGRADED" != "1" ]]; then echo "  [FAIL] Amharic word-LM missing"; exit 1; fi
   echo "  [warn] tools/lm/amh_lm.json.gz missing — word-LM disabled"
