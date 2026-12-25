@@ -49,6 +49,7 @@ UNK_PREFIX = -3.0
 # when the model was this sure of the space; a hesitant one cut real words the
 # list does not know in two (2026-12: see TESTING.md A4).
 KEEP_BREAK = math.log(max(1e-9, float(os.environ.get("AMH_KEEP_BREAK", "0.9"))))
+KEEP_LONG = int(os.environ.get("AMH_KEEP_LONG", "11"))     # letters
 _PRUNE = -9.0          # a letter with log-prob below this at a frame is not tried
 _NEG = -1e30
 
@@ -267,8 +268,10 @@ def keep_greedy_breaks(lp, toks, spans, blank, glyphs, space, lm):
         text = "".join(glyphs.get(spans[k][0], "") for k in range(a, b + 1))
         if lm.uni.get(text) is not None:
             continue            # a real word: the decoder's join stands
+        # a blob longer than any likely word: every break greedy had goes back
+        sure = KEEP_BREAK if b - a + 1 < KEEP_LONG else _NEG
         for f in breaks:
-            if spans[a][1] < f < spans[b][2] and lp[f, greedy[f]] >= KEEP_BREAK:
+            if spans[a][1] < f < spans[b][2] and lp[f, greedy[f]] >= sure:
                 # the last letter of this word that ends before the break
                 k = max((j for j in range(a, b) if spans[j][2] < f), default=None)
                 if k is not None:
