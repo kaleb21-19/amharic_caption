@@ -236,7 +236,7 @@ t('in the Studio every card is above the editor (1.95.71)', () => {
   const level = (name) => Number((new RegExp('--z-' + name + ':\\s*(\\d+)').exec(tokens) || [])[1]);
   const review = /html\.amh-studio #review \{ z-index: var\(--z-([a-z]+)\); \}/.exec(app);
   assert.ok(review, 'the Studio gives the editor (#review) its own layer');
-  ['trialCard', 'audioTipCard', 'buyQrCard', 'feedbackCard'].forEach((id) => {
+  ['trialCard', 'buyQrCard', 'feedbackCard'].forEach((id) => {
     const m = new RegExp('#' + id + ' \\{[^}]*z-index: var\\(--z-([a-z]+)\\)').exec(css);
     assert.ok(m && level(m[1]) > level(review[1]), '#' + id + ' is drawn above the editor, or nobody can press its button');
   });

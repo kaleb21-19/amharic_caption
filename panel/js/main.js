@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.105';
+const APP_VERSION = '1.95.106';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -4234,7 +4234,7 @@ function renderFreeMinBox() {
     const ti = document.getElementById('freeMinTitle');
     if (ti) ti.textContent = L(gift ? 'Merry Genna! ' + gift + ' days free, everything open' : TRIAL_MIN.weekDays + ' days free, everything open');
     const no = document.getElementById('freeMinNote');
-    if (no) no.textContent = L(gift ? 'Your gift for trying us before. The days start with your first captions.' : IS_APP_MODE() ? 'Choose your full video — the captions start by themselves. No payment.' : 'Add a full video and press Make captions. No payment.');
+    if (no) no.textContent = L(gift ? 'Your gift for trying us before. The days start with your first captions.' : IS_APP_MODE() ? 'Choose your full video — the captions start by themselves. No payment.' : 'Choose your full video and press Generate Captions. No payment.');
     if (fbtn) fbtn.style.display = '';
     if (w) { w.textContent = refused ? L('Waiting for Telegram — press START there, then come back. This updates by itself.') : ''; w.style.display = refused ? '' : 'none'; }
     return;
@@ -4248,7 +4248,7 @@ function renderFreeMinBox() {
   // 1.88: in the Studio, captions are made from the editor (📝 Transcribe)
   const studioUi = typeof document !== 'undefined' && document.documentElement.classList.contains('amh-studio');
   // 1.95.105: they start by themselves when a video is chosen
-  if (title && first) title.textContent = L((studioUi ? 'Free: choose a video — the first ' : 'Free: press Make captions — the first ') + first + ' minutes start right here');
+  if (title && first) title.textContent = L((studioUi ? 'Free: choose a video — the first ' : 'Free: press Generate Captions — the first ') + first + ' minutes start right here');
   const note = document.getElementById('freeMinNote');
   if (note) note.textContent = first ? L('Then ' + Math.max(1, trialMinutes() - first) + ' more free minutes in Telegram — one tap.') : '';
   const btn = document.getElementById('freeMinBtn');
@@ -5087,6 +5087,7 @@ function setBusy(busy) {
   const cancel = $('cancelBtn');
   if (cancel) cancel.style.display = busy ? 'inline-block' : 'none';
   UI_BUSY = !!busy;
+  runTips(UI_BUSY);
   syncProgressRow();
 }
 
@@ -7038,40 +7039,27 @@ function hideTrialCard() {
   if (card) { card.classList.remove('show'); dlgClose(card); }
 }
 // 1.94.72: "it made mistakes" is decided by the first result - and the first
-// job is often a phone recording with music under it. Before the first
-// captions on this computer (trial users only, once) three tips; the button
-// (or Esc) goes on with the job. Paying users never see it.
+// job is often a phone recording with music under it. Trial users get three
+// tips with their first captions on this computer; paying users never do.
+// 1.95.105 the Studio, 1.95.106 the panel: the job starts at once and the tips
+// are read beside its progress (they were a window over it, and nothing ran
+// until its button was found).
 const AUDIO_TIP_KEY = 'audioTipSeen';
-let AUDIO_TIP_GO = null;
-function audioTipDue() { return !LICENSED && !loadSettings()[AUDIO_TIP_KEY] && !!$('audioTipCard'); }
-function showAudioTip(go) {
-  AUDIO_TIP_GO = go;
-  const card = $('audioTipCard');
-  card.classList.add('show');
-  dlgOpen(card, audioTipDone);
-}
-function audioTipDone() {
-  saveSettings({ [AUDIO_TIP_KEY]: true });
-  const card = $('audioTipCard');
-  if (card) { card.classList.remove('show'); dlgClose(card); }
-  const go = AUDIO_TIP_GO;
-  AUDIO_TIP_GO = null;
-  if (go) go();
-}
-// the panel's Make captions / a dropped file: show the tips, the button runs it again
-function audioTipFirst(resume) {
-  if (!audioTipDue()) return true;
-  showAudioTip(resume || null);
-  return false;
-}
-// the Studio's first job (1.95.105): it starts at once, as the home promises -
-// the tips are read beside the progress. (They were a window over it: behind it
-// stood "Making captions… 0:00" and nothing ran until its button was found.)
 let AUDIO_TIP_INLINE = false;
+function audioTipDue() { return !LICENSED && !loadSettings()[AUDIO_TIP_KEY]; }
 function audioTipInline() { return AUDIO_TIP_INLINE || audioTipDue(); }
 function audioTipWait() {
   if (audioTipDue()) { AUDIO_TIP_INLINE = true; saveSettings({ [AUDIO_TIP_KEY]: true }); }
   return Promise.resolve();
+}
+// the panel: under the progress bar while the first job works. A job that
+// failed or was cancelled leaves them for the next one.
+function runTips(on) {
+  const box = $('runTips');
+  if (!box || IS_APP_MODE()) return;
+  if (on) audioTipWait();
+  box.style.display = on && AUDIO_TIP_INLINE ? '' : 'none';
+  if (!on && !runFailed && !cancelRequested) AUDIO_TIP_INLINE = false;
 }
 function initTrialCard() {
   const open = (url) => {
@@ -7084,7 +7072,6 @@ function initTrialCard() {
   const mo = $('tcMore');
   if (mo) mo.addEventListener('click', () => { hideTrialCard(); if (TRIAL_CARD_MORE) startFreeMinutes(); });
   const l = $('tcLater'); if (l) l.addEventListener('click', hideTrialCard);
-  const at = $('audioTipGo'); if (at) at.addEventListener('click', audioTipDone);
 }
 
 // 1.89 (Studio): while the caption list is hidden (the script view or Media
@@ -13382,7 +13369,6 @@ async function run() {
   finally { runStartInProgress = false; }
   if (cancelRequested) return;
   if (!assertCanRun(() => run())) return;
-  if (!audioTipFirst(() => run())) return;
   runInProgress = true;
   setBusy(true);
   try {
@@ -14067,7 +14053,6 @@ async function runFile(filePath, fileName) {
   finally { runStartInProgress = false; }
   if (cancelRequested) return;
   if (!assertCanRun(() => runFile(filePath, fileName))) return;
-  if (!audioTipFirst(() => runFile(filePath, fileName))) return;
   runInProgress = true;
   setBusy(true);
   setProgress(0, '');
@@ -14342,6 +14327,8 @@ function modelUi(state, done) {
   if (going && STATUS_EN === 'model needed') setStatus('busy', 'downloading the model');
   else if (!going && state !== 'retrying' && STATUS_EN === 'downloading the model') setStatus('busy', 'model needed');
   setModelUi(MODEL_UI.state, MODEL_UI.done);
+  const card = $('modelCard');
+  if (card) card.classList.toggle('dl-going', going);   // Pause is quiet while it runs
 }
 function modelDownloadFinished(dir) {
   MODEL_DIR = dir;
