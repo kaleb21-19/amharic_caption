@@ -3499,7 +3499,12 @@ def render(job, progress=None):
     if mode == "script":
         with open(job["out"], "w", encoding="utf-8") as f:
             f.write(script)
-        return {"t0": 0.0, "duration": round(dur, 3), "out": job["out"], "fonts": sorted(fonts_used(script) or [])}
+        # 1.95.105: the font files it needs (the numbers' partner font too), so
+        # the Studio's player draws with the same letters as the export
+        used = fonts_used(script)
+        fdir = job.get("fonts") or ""
+        return {"t0": 0.0, "duration": round(dur, 3), "out": job["out"],
+                "fonts": sorted(USER_FILES.get(n) or os.path.join(fdir, n) for n in used) if used else None}
     used_video = False          # preview over the real footage (falls back to the gradient)
     tmp = tempfile.mkdtemp(prefix="amh_style_")
     try:

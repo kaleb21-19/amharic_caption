@@ -3606,7 +3606,10 @@
       const first = !((typeof reviewCues !== 'undefined' && reviewCues) || []).some((q) => String(q.text || '').trim());
       change('captions', () => { SRC[id] = clean; });
       log(tx('✓ ካፕሽን ተሰራ፦ ', '✓ Captions made: ') + m.name + ' (' + clean.length + ')');
-      if (first) captionsReady(((typeof reviewCues !== 'undefined' && reviewCues) || []).length || clean.length);
+      if (first) {
+        captionsReady(((typeof reviewCues !== 'undefined' && reviewCues) || []).length || clean.length);
+        firstLook();
+      }
     } catch (e) {
       endLive(id);
       CAPJOBS[id] = (CAPJOBS[id] && CAPJOBS[id].stopping)
@@ -3650,6 +3653,14 @@
   // text next to the video, offer ▶ (nothing said it before: the card
   // changed quietly and a new editor did not know what to do next)
   let readyEl = null, readyT = 0;
+  // 1.95.105: the player stood at 0:00, before the first word: the news said
+  // "captions are ready" over a picture without one. Now it shows the first
+  // caption in its style (only when nobody has moved the playhead)
+  function firstLook() {
+    const c = ((typeof reviewCues !== 'undefined' && reviewCues) || []).find((q) => String(q.text || '').trim());
+    if (!c || playing || time() > 0.05) return;
+    seek(Math.max(Number(c.start), Number(c.end) - 0.2));   // near its end: word-by-word styles show the whole line
+  }
   function captionsReady(n) {
     if (!review.classList.contains('show')) return;
     if (review.classList.contains('ed-mediamode')) setLeft(false);
@@ -3723,7 +3734,7 @@
     clips.forEach((c) => { const m = media[c.m]; if (m && m.audio && !m.image && !(SRC[c.m] || []).length && ids.indexOf(c.m) < 0) ids.push(c.m); });
     if (!ids.length) { capAll = { state: 'err', nosound: true, msg: tx('በዚህ ኤዲት ውስጥ ድምፅ ያለው ቪዲዮ የለም።', 'There is no video with sound in this edit.') }; showCard(); return; }
     capAll = { state: 'run', t0: Date.now(), n: ids.length, done: 0 };
-    capSoon();
+    showCard();
     for (const id of ids) {
       // the Amharic model downloads first (one time): wait for it, then go on
       if (!(await modelWait())) return;
@@ -3770,9 +3781,6 @@
   // what the 📝 card shows: null = nothing to show (there are captions)
   function capCard() {
     if (!built) return null;
-    // 1.95.74: the clock starts with the work, not while the first tips wait for their button
-    const tips = document.getElementById('audioTipCard');
-    if (tips && tips.classList.contains('show')) { if (capAll) capAll.t0 = Date.now(); Object.keys(CAPJOBS).forEach((k) => { if (CAPJOBS[k].busy) CAPJOBS[k].t0 = Date.now(); }); }
     const words = ((typeof reviewCues !== 'undefined' && reviewCues) || []).some((q) => String(q.text || '').trim());
     // 1.95.37: captions came after all (an .srt, another file): an old error is over
     if (words && capAll && capAll.state === 'err') capAll = null;

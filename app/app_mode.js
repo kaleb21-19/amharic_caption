@@ -484,6 +484,15 @@
       tip.removeAttribute('data-i18n'); tip.setAttribute('data-app-tip', '1');
       tip.textContent = tx('ከንግግሩ ስር ከፍ ያለ ሙዚቃ አለ? ካለዎት ሙዚቃ የሌለበትን ቪዲዮ ይምረጡ።', 'Loud music under the speech? Choose the video without music, if you have it.');
     }
+    // 1.95.105: choosing a video starts the download by itself: say that, not "First step"
+    const swap = (key, am, en) => {
+      const e = document.querySelector('[data-i18n="' + key + '"], [data-i18n-html="' + key + '"]') || document.querySelector('[data-app-m="' + key + '"]');
+      if (!e) return;
+      e.removeAttribute('data-i18n'); e.removeAttribute('data-i18n-html'); e.setAttribute('data-app-m', key);
+      e.textContent = tx(am, en);
+    };
+    swap('model.title', 'የአማርኛ ሞዴል — ለመጀመሪያ ጊዜ ብቻ', 'The Amharic model — first time only');
+    swap('model.body', 'ቪዲዮ ሲመርጡ በራሱ መውረድ ይጀምራል። ከዚያ በኋላ ካፕሽን ያለ ኢንተርኔት ይሰራል።', 'It starts downloading by itself when you choose a video. After that, captions work with no internet.');
     // First-run guide: the panel's steps talk about Premiere's timeline.
     const ob = (key, am, en) => {
       const el = document.querySelector('[data-i18n-html="' + key + '"]') || document.querySelector('[data-app-ob="' + key + '"]');

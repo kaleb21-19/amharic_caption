@@ -1007,7 +1007,13 @@
   recent.id = 'studioRecent';
   const drop = $('appDrop');
   const dropCard = drop && drop.closest ? drop.closest('.card') : null;
-  if (dropCard) { dropCard.classList.add('st-dropcard'); dropCard.after(recent); }
+  if (dropCard) {
+    dropCard.classList.add('st-dropcard'); dropCard.after(recent);
+    // 1.95.105: one green button on the home. Choosing a video starts the
+    // model's download by itself, so its card is a calm row under the start card
+    const mc = $('modelCard');
+    if (mc) dropCard.after(mc);
+  }
   // "Which editor do you use?" (1.38): asked once on the home screen; the
   // Studio then shows that editor's way first (CapCut: its projects card on
   // top, CapCut first in Export). One anonymous count per answer (/api/event).
@@ -1208,12 +1214,12 @@
       // sample's captions come with it (no minutes used, nothing to wait for)
       if (sampleHere()) {
         const row = el('div', 'st-sample');
-        const go = btn('st-btn primary', '▶ ' + tx('በናሙና ቪዲዮ ይሞክሩ', 'Try it with a sample video'), '', async () => {
+        const go = btn('st-btn', '▶ ' + tx('በናሙና ቪዲዮ ይሞክሩ', 'Try it with a sample video'), '', async () => {
           go.disabled = true;
           try { await openSample(); } catch (e) { failNote('ናሙናው አልተከፈተም', 'The sample did not open', e); go.disabled = false; }
         });
         row.appendChild(go);
-        row.appendChild(el('span', 'st-note', tx('20 ሰከንድ · ካፕሽኑ ዝግጁ ነው · ደቂቃ አይቆጥርም', '20 s · captions ready · uses no minutes')));
+        row.appendChild(el('span', 'st-note', tx('20 ሰከንድ · ካፕሽኑ ዝግጁ ነው · በነጻ', '20 s · captions ready · free')));
         recent.appendChild(row);
       }
       return;

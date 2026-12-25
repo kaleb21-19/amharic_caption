@@ -39,7 +39,7 @@ const features = [
 ];
 
 const steps = [
-  { t: { am: "ይጫኑ፣ 30 ደቂቃ በነጻ ይሞክሩ", en: "Install, try 30 minutes free" },
+  { t: { am: "ይጫኑ፣ 7 ቀን በነጻ ይሞክሩ", en: "Install, try 7 days free" },
     c: { am: "ጫኚውን ሁለቴ ይጫኑ፤ አንድ ደቂቃ ገደማ ይወስዳል። ከመክፈልዎ በፊት በራስዎ ቪዲዮ ይሞክሩ።", en: "Double-click the installer, about a minute. Try it on your own video before you pay." } },
   { t: { am: "ቪዲዮ ይምረጡ", en: "Pick your video" },
     c: { am: "ክሊፕ ይምረጡ ወይም ቪዲዮውን ወደ Studio ይጎትቱ። ካፕሽኖቹ በደቂቃዎች ይጻፋሉ።", en: "Select a clip or drag the video into the Studio. The captions are written in minutes." } },
@@ -146,7 +146,7 @@ export default function HomePage() {
               </a>
             </div>
             <p className="h-note">
-              <Tx am="30 ደቂቃ በነጻ። Windows እና macOS። ቪዲዮዎ ከኮምፒውተርዎ አይወጣም።" en="30 minutes free. Windows and macOS. Your video never leaves your computer." />
+              <Tx am="7 ቀን በነጻ፣ ሁሉም ክፍት። Windows እና macOS። ቪዲዮዎ ከኮምፒውተርዎ አይወጣም።" en="7 days free, everything open. Windows and macOS. Your video never leaves your computer." />
             </p>
           </div>
           <div className="h-hero-play">

@@ -29,7 +29,7 @@ export default function LegalPage() {
             <strong>ማሳሰቢያ፦ ከታች ያሉት ሙሉ ውሎች በእንግሊዝኛ ናቸው፤ የሚጸናውም የእንግሊዝኛው ቅጂ ነው። ዋና ዋና ነጥቦቹ በአጭሩ፦</strong>
             <ul>
               <li>ፈቃዱ ለአንድ ኮምፒውተር ነው። 1 ዓመት {PRICE_AM}፣ 1 ወር (500 ብር) ወይም 3 ወር (1,200 ብር)። ፕላኖቹ በራሳቸው አይታደሱም — ሲያበቁ ይቆማሉ። ከኖቬምበር 27፣ 2026 በፊት «ለዘለቄታው» የተገዙ ፈቃዶች ለዘለቄታው እንደሆኑ ይቀጥላሉ።</li>
-              <li>ከመግዛትዎ በፊት በቴሌግራም ቦታችን 30 ደቂቃ ነጻ ሙከራ ይቀበላሉ (አንድ ጊዜ ለአንድ የቴሌግራም መለያና ለአንድ ኮምፒውተር)።</li>
+              <li>ከመግዛትዎ በፊት ሙሉ ፕሮግራሙን 7 ቀን በነጻ ይሞክራሉ (አንድ ጊዜ ለአንድ ኮምፒውተር)። ቀናቱ የሚጀምሩት የመጀመሪያውን ካፕሽን ሲሰሩ ነው።</li>
               <li>ቪዲዮዎ፣ ድምፅዎና ካፕሽኖችዎ ከኮምፒውተርዎ አይወጡም። ወደ ሰርቨራችን የሚላከው ለፈቃድና ለነጻ ሙከራው የሚያስፈልግ ትንሽ መረጃ (የማሽን መለያ፣ ቁልፍ፣ የፕሮግራሙ ስሪት) ብቻ ነው።</li>
               <li>ቁልፉን ማጋራት፣ እንደገና መሸጥ ወይም በብዙ ኮምፒውተሮች ላይ መጠቀም አይፈቀድም።</li>
               <li>ካፕሽኖቹ ረቂቅ ናቸው፤ ከማተምዎ በፊት መገምገምና ማስተካከል የእርስዎ ኃላፊነት ነው።</li>
@@ -81,12 +81,11 @@ export default function LegalPage() {
 
           <h3>3. Free trial</h3>
           <p>
-            Before buying you may get free minutes of transcription (30
-            minutes unless we announce otherwise) from our Telegram bot, so you
-            can test the Software on your own videos. One free trial per
-            Telegram account and per computer; minutes are counted by the
-            length of the audio, and a longer video is transcribed only up to
-            the minutes left. We may pause or change the free trial, and refuse
+            Before buying you may use the full Software free for 7 days
+            (unless we announce otherwise), so you can test it on your own
+            videos. The days start with your first captions. One free trial
+            per computer, with a fair-use limit of 10 hours of video. We may
+            pause or change the free trial, and refuse
             it where we see abuse. No card is needed.
           </p>
 

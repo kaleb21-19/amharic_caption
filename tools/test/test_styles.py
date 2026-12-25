@@ -540,6 +540,11 @@ try:
     check(_r["out"] == _o and "PlayResX: 1080" in _t and "PlayResY: 1920" in _t and "ሰላም" in _t,
           "script mode writes the caption script at the given size, no ffmpeg")
     check(_t.count("\\an9") >= 1 and "0:00:12.00" in _t, "script mode keeps the free tag, as long as the video")
+    _r = A.render({"cues": [("3 ልጆች ነበሩ", 0.5, 2.0)], "style": "probold", "opts": {"font": "sansblack"}, "mode": "script",
+                   "width": 1080, "height": 1920, "duration": 3.0, "out": _o, "ffmpeg": "no-ffmpeg-needed", "fonts": _sd})
+    _f = [os.path.basename(x) for x in _r["fonts"] or []]
+    check("NotoSansEthiopic-Black.ttf" in _f and "Lato-Black.ttf" in _f,
+          "script mode says which font files it needs, the numbers' font too (%s)" % (_f,))
 finally:
     shutil.rmtree(_sd, ignore_errors=True)
 
