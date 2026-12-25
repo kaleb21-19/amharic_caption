@@ -4234,7 +4234,7 @@ function renderFreeMinBox() {
     const ti = document.getElementById('freeMinTitle');
     if (ti) ti.textContent = L(gift ? 'Merry Genna! ' + gift + ' days free, everything open' : TRIAL_MIN.weekDays + ' days free, everything open');
     const no = document.getElementById('freeMinNote');
-    if (no) no.textContent = L(gift ? 'Your gift for trying us before. The days start with your first captions.' : 'Add a full video and press Make captions. No payment.');
+    if (no) no.textContent = L(gift ? 'Your gift for trying us before. The days start with your first captions.' : IS_APP_MODE() ? 'Choose your full video — the captions start by themselves. No payment.' : 'Add a full video and press Make captions. No payment.');
     if (fbtn) fbtn.style.display = '';
     if (w) { w.textContent = refused ? L('Waiting for Telegram — press START there, then come back. This updates by itself.') : ''; w.style.display = refused ? '' : 'none'; }
     return;
@@ -4247,8 +4247,8 @@ function renderFreeMinBox() {
   box.classList.toggle('fm-first', !!first);
   // 1.88: in the Studio, captions are made from the editor (📝 Transcribe)
   const studioUi = typeof document !== 'undefined' && document.documentElement.classList.contains('amh-studio');
-  if (title && first) title.textContent = studioUi ? L('Free: the first ' + first + ' minutes of 📝 Transcribe in the editor are right here')
-    : L('Free: press Make captions — the first ' + first + ' minutes start right here');
+  // 1.95.104: they start by themselves when a video is chosen
+  if (title && first) title.textContent = L((studioUi ? 'Free: choose a video — the first ' : 'Free: press Make captions — the first ') + first + ' minutes start right here');
   const note = document.getElementById('freeMinNote');
   if (note) note.textContent = first ? L('Then ' + Math.max(1, trialMinutes() - first) + ' more free minutes in Telegram — one tap.') : '';
   const btn = document.getElementById('freeMinBtn');
@@ -4333,7 +4333,7 @@ function updateLicenseUI() {
       if (licStatus) {
         licStatus.textContent = weekPlan() ? '🎁 ' + L(weekLeftText()) : L('Free trial: ' + fmtMinSec(rem) + ' minutes left') +
           (TRIAL_MIN.expires ? ' · ' + L('until ' + TRIAL_MIN.expires) : '');
-        licStatus.style.color = 'var(--warn)';
+        licStatus.style.color = weekPlan() && !(TRIAL_MIN.running && TRIAL_MIN.daysLeft <= 1) ? 'var(--accent)' : 'var(--warn)';   // days left = good news
         licStatus.style.display = '';
       }
       if (runBtn) runBtn.disabled = false;

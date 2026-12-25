@@ -1384,3 +1384,4 @@ html.amh-studio #freeMinBox > .btn { grid-column: 2; grid-row: 1 / 4; width: aut
 .st-tips div::before { content: ""; position: absolute; left: 2px; top: .75em; width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
 .st-capcard-why { margin-top: 12px; }
 .st-capcard { font-family: var(--font-family-ui); }
+html.amh-studio #freeMinBox.fm-first { border-color: #2a3833; border-radius: 12px; background: #131b18; padding: 14px 16px; }

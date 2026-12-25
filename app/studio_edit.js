@@ -3606,7 +3606,10 @@
       const first = !((typeof reviewCues !== 'undefined' && reviewCues) || []).some((q) => String(q.text || '').trim());
       change('captions', () => { SRC[id] = clean; });
       log(tx('✓ ካፕሽን ተሰራ፦ ', '✓ Captions made: ') + m.name + ' (' + clean.length + ')');
-      if (first) captionsReady(((typeof reviewCues !== 'undefined' && reviewCues) || []).length || clean.length);
+      if (first) {
+        captionsReady(((typeof reviewCues !== 'undefined' && reviewCues) || []).length || clean.length);
+        firstLook();
+      }
     } catch (e) {
       endLive(id);
       CAPJOBS[id] = (CAPJOBS[id] && CAPJOBS[id].stopping)
@@ -3650,6 +3653,14 @@
   // text next to the video, offer ▶ (nothing said it before: the card
   // changed quietly and a new editor did not know what to do next)
   let readyEl = null, readyT = 0;
+  // 1.95.104: the player stood at 0:00, before the first word: the news said
+  // "captions are ready" over a picture without one. Now it shows the first
+  // caption in its style (only when nobody has moved the playhead)
+  function firstLook() {
+    const c = ((typeof reviewCues !== 'undefined' && reviewCues) || []).find((q) => String(q.text || '').trim());
+    if (!c || playing || time() > 0.05) return;
+    seek(Math.max(Number(c.start), Number(c.end) - 0.2));   // near its end: word-by-word styles show the whole line
+  }
   function captionsReady(n) {
     if (!review.classList.contains('show')) return;
     if (review.classList.contains('ed-mediamode')) setLeft(false);

@@ -1219,7 +1219,7 @@
           try { await openSample(); } catch (e) { failNote('ናሙናው አልተከፈተም', 'The sample did not open', e); go.disabled = false; }
         });
         row.appendChild(go);
-        row.appendChild(el('span', 'st-note', tx('20 ሰከንድ · ካፕሽኑ ዝግጁ ነው · ደቂቃ አይቆጥርም', '20 s · captions ready · uses no minutes')));
+        row.appendChild(el('span', 'st-note', tx('20 ሰከንድ · ካፕሽኑ ዝግጁ ነው · በነጻ', '20 s · captions ready · free')));
         recent.appendChild(row);
       }
       return;

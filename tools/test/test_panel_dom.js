@@ -4274,6 +4274,8 @@ await t('5d3. 1.94.72 before the first captions (trial users, once): three audio
     const app = (f) => require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'app', f), 'utf8');
     assert.ok((app('studio_script.js').match(/ tipsTo\(card\);/g) || []).length === 2 && app('studio_script.js').includes('tg.click()'), 'tips and the Telegram way out where the customer waits');
     assert.ok(app('studio.js').includes("btn('st-btn', '▶ ' + tx('በናሙና") && app('studio.js').includes('dropCard.after(mc)'), 'the home has one green button');
+    assert.ok(/captionsReady\(.*\n\s+firstLook\(\);/.test(app('studio_edit.js').replace(/\r/g, '')) && app('studio_edit.js').includes('if (!c || playing || time() > 0.05) return;'), 'ready: the first caption is on the picture, a moved playhead stays');
+    assert.ok(app('studio_subs.js').includes('fontUrls(styleOpts(STYLE).font, s.fonts)') && app('studio_subs.js').includes('fonts: (made && made.fonts) || []'), 'the player loads the font of the look (Bold was thin before the export)');
     const html = fs.readFileSync(path.join(REPO, 'panel', 'index.html'), 'utf8');
     assert.ok(/Mute the music track first/.test(html) && /Enter = right/.test(html), 'the tips');
   } finally { p.close(); }
