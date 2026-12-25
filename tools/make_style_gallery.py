@@ -149,13 +149,14 @@ def thumb(ffmpeg, fonts, sid, out, at=2.2, bg_image=None, anim=False):
             x0, y0 = max(0, cx - cw // 2), max(0, cy - ch // 2)
             cw, ch = min(cw, w - x0), min(ch, h - y0)
             box = "crop=%d:%d:%d:%d" % (cw // 2 * 2, ch // 2 * 2, x0 // 2 * 2, y0 // 2 * 2)
+    still = {"kpen": 1.85, "klight": 1.85}.get(sid, at)      # these are known by their movement: the picture is taken in it
     if bg_image:
         # the place of the caption comes from the plain background (bright
         # spots of the picture would fool it); the picture is drawn under it
         os.remove(vid)
         render_one(ffmpeg, fonts, sid, vid, w, h, 6.5,
                    cues=THUMB_TWO if two else THUMB_CUES, raw=True, bg_image=bg_image)
-    subprocess.run([ffmpeg, "-y", "-v", "error", "-ss", str(at), "-i", vid, "-frames:v", "1",
+    subprocess.run([ffmpeg, "-y", "-v", "error", "-ss", str(still), "-i", vid, "-frames:v", "1",
                     "-vf", "%s,scale=300:150:flags=lanczos" % box, "-q:v", "3", out], check=True)
     if anim:
         # 1.95.82: the same picture, moving - the look's own entrance and word
