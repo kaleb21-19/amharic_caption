@@ -43,7 +43,7 @@
     return envCache;
   }
 
-  // 1.95.110: the listening starts when this tab opens (a long video takes a few seconds)
+  // 1.95.111: the listening starts when this tab opens (a long video takes a few seconds)
   let hearing = false, wanted = null;                // wanted: ✨ Make it pro is waiting for the pauses
   const open = () => pane.isConnected && pane.style.display !== 'none';
   function pauses(cues, e) {

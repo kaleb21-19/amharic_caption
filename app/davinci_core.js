@@ -39,12 +39,13 @@
     prohighlight: { text: '#FFFFFF', hl: '#FFD23F' }, prokaraoke: { text: '#FFFFFF', hl: '#5CE1A0' },
     prooneword: { text: '#FFFFFF', hl: '#FFD23F' }, protv: { text: '#FFFFFF', hl: '#FFD27A', box: '#0B0D12', boxA: 0.72 },
     procinema: { text: '#F4F1EA', hl: '#FFFFFF' }, progold: { text: '#F3D38A', hl: '#FFF6DA', edge: '#1A1000' },
-    kvoice: { text: '#FFFFFF', hl: '#FFFFFF' }, ksilk: { text: '#FFFFFF', hl: '#FFDFA3' }, kgold: { text: '#FFFFFF', hl: '#FFDFA3' }, kglide: { text: '#FFFFFF', hl: '#FFFFFF' } };
+    kvoice: { text: '#FFFFFF', hl: '#FFFFFF' }, ksilk: { text: '#FFFFFF', hl: '#FFDFA3' }, kgold: { text: '#FFFFFF', hl: '#FFDFA3' }, kglide: { text: '#FFFFFF', hl: '#FFFFFF' },
+    klight: { text: '#ECBE68', hl: '#FFFFFF' }, kpen: { text: '#FFFFFF', hl: '#FFDFA3' } };
   const STYLE_SIZE = {
     proclean: [0.0599, 0.063], probold: [0.0703, 0.087], prohighlight: [0.0677, 0.0843], prokaraoke: [0.0677, 0.0843],
     // One word comes as whole captions, so it takes Bold's size (its own is for a single word)
     prooneword: [0.0703, 0.087], protv: [0.0583, 0.063], procinema: [0.0557, 0.0593], progold: [0.0667, 0.0806],
-    kvoice: [0.0922, 0.1111], ksilk: [0.0922, 0.1111], kgold: [0.0896, 0.1083], kglide: [0.0844, 0.1019],
+    kvoice: [0.0922, 0.1111], ksilk: [0.0922, 0.1111], kgold: [0.0896, 0.1083], kglide: [0.0844, 0.1019], klight: [0.0884, 0.1062], kpen: [0.0884, 0.1062],
     glide: [0.0729, 0.0657], spotlight: [0.0703, 0.062], bounce: [0.0729, 0.0657], karaoke: [0.0651, 0.0602],
     fill: [0.0651, 0.0602], highlight: [0.0729, 0.0657], bold: [0.0755, 0.0676], podcast: [0.0521, 0.05], reveal: [0.0651, 0.0602],
     typewriter: [0.0599, 0.0556], pop: [0.0938, 0.0852], word: [0.1104, 0.0954], impact: [0.0911, 0.0824], neon: [0.0703, 0.0639],

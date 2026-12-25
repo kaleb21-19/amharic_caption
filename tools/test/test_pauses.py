@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""1.95.110 where a pause is (amh_pauses.py, tools/vad/silero_vad6.onnx): real
+"""1.95.111 where a pause is (amh_pauses.py, tools/vad/silero_vad6.onnx): real
 Amharic speech (tools/test/fixtures) with pauses of a known place put in, in a
 quiet room, a noisy one and under music; breaths; and which other sound on the
 timeline is a second microphone, not music. The cuts themselves are made by

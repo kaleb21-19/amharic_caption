@@ -1470,7 +1470,7 @@ test('1.95.45 Clean up with hidden jumps: the one file is read once and split (n
   const gs = E.editGraph(talk, media, '9:16', 30, [], { only: 'v', res: 720, win: pl[3] }).graph;
   assert.strictEqual((gs.match(/\[0:v\]/g) || []).length, 1);
 });
-test('1.95.110 heardOnEdit: what was heard in the files, on the edit\'s own clock (cuts, order, speed, a photo)', () => {
+test('1.95.111 heardOnEdit: what was heard in the files, on the edit\'s own clock (cuts, order, speed, a photo)', () => {
   const media = { a: { audio: true, video: true, dur: 60 }, b: { audio: true, dur: 30 }, p: { image: true } };
   const clips = [{ id: '1', m: 'b', in: 10, out: 14 }, { id: '2', m: 'p', in: 0, out: 3 }, { id: '3', m: 'a', in: 20, out: 30, speed: 2 }];
   const r = E.heardOnEdit(clips, media, { a: { speech: [[0, 22], [26, 40]], breaths: [[25, 25.5]] }, b: { speech: [[11, 12]], breaths: [] } });

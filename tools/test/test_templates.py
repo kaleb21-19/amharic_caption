@@ -427,7 +427,7 @@ check([w[0] for w in _c[0]] != ["ዛሬ", "ስለ"], "a long caption is not cut 
 
 # ── the premium looks (every letter moves on its own curve; owner: "one line only") ──
 KIN = [t for t in A.template_ids() if A.template(t)["mode"] == "kin"]
-check(KIN == ["kvoice", "ksilk", "kgold", "kglide"] and len(set(A.template(t)["kin"] for t in KIN)) == 4, "four premium looks, each its own movement: %s" % KIN)
+check(KIN == ["kvoice", "ksilk", "kgold", "kglide", "klight", "kpen"] and len(set(A.template(t)["kin"] for t in KIN)) == 6, "six premium looks, each its own movement: %s" % KIN)
 check(all("'%s'" % t in _js[_js.index("const PRO_LOOKS"):][:200] for t in KIN), "the panel offers them first")
 check(all(os.path.isfile(os.path.join(REPO, "panel", "img", "styles", t + x)) for t in KIN for x in (".jpg", ".webp")), "each has its picture and its moving picture")
 SAY = [("ዛሬ", .1, .42), ("ስለ", .42, .68), ("ህይወታችን", .68, 1.3), ("በጣም", 1.42, 1.75), ("አስፈላጊ", 1.75, 2.3), ("ነገር", 2.3, 2.62), ("እነግራችኋለሁ።", 2.62, 3.4),
@@ -482,7 +482,7 @@ for tid in KIN:
     check(not bad, "%s: one line, every letter, inside the frame, with every setting %s" % (tid, bad[:3]))
     # the same letter is never drawn twice at one time (gaps or doubles would flicker)
     p_ = _kpieces(A.build(SAY[:3], tid, 1080, 1920))
-    one = sorted((g[0], g[1]) for g in p_ if g[2] == "ህ")
+    one = sorted((g[0], g[1]) for g in p_ if g[2] == ("ህይወታችን" if tid == "klight" else "ህ"))   # Gold light: a word moves as one piece
     check(one and all(abs(a[1] - b[0]) < 0.001 for a, b in zip(one, one[1:])), "%s: a letter's pieces meet exactly" % tid)
     # smooth: between two frames nothing jumps
     jumps = [abs(b[3] - a[3]) for a, b in zip(sorted(p_), sorted(p_)[1:]) if a[2] == b[2] == "ህ"]
@@ -494,10 +494,12 @@ for tid in KIN:
     # Premiere draws one clip per caption: alone it looks as it does inside the whole video
     solo = A.build([(w, a - .1, b - .1) for w, a, b in SAY[:3]], tid, 1080, 1920)
     mid = lambda sc: sorted((g[2], round(g[3]), round(g[5])) for g in _kpieces(sc) if g[0] <= 0.75 < g[1])
+    if tid == "kpen":                                      # the pen writes a little faster when the next caption is close: compare the place
+        mid = lambda sc: sorted(set((g[2], round(g[3]), round(g[5])) for g in _kpieces(sc) if g[1] <= 1.3))
     check(mid(solo) and mid(solo) == mid(A.build([(w, a - .1, b - .1) for w, a, b in SAY], tid, 1080, 1920)), "%s: a caption alone (its own clip in Premiere) sits as it does in the whole video" % tid)
     # calm: no thick edge, a soft shadow that never re-blurs while it moves (it stands on whole steps)
-    check("\\bord" not in solo and all("\\move" not in l for l in events(solo) if l[10] in "01"), "%s: shadow only, and quick to draw" % tid)
-    check(len(events(A.build(SAY, tid, 1080, 1920))) < 2000, "%s: a light script (%d lines for 6 s)" % (tid, len(events(A.build(SAY, tid, 1080, 1920)))))
+    check(("\\bord" not in solo or tid == "kpen") and all("\\move" not in l for l in events(solo) if l[10] in "01"), "%s: shadow only, and quick to draw" % tid)
+    check(len(events(A.build(SAY, tid, 1080, 1920))) < (2600 if tid == "klight" else 2000), "%s: a light script (%d lines for 6 s)" % (tid, len(events(A.build(SAY, tid, 1080, 1920)))))
 _v = A.build(SAY[:3], "kvoice", 1080, 1920)
 check("V350" in _v and "V800" in _v, "Voice: a word waits in thin letters and swells to heavy ones")
 check(set(A.fonts_used(_v)) >= {"NotoSansEthiopic-V350.ttf", "NotoSansEthiopic-V800.ttf", "NotoSansEthiopic-SemiBold.ttf"}, "a render gets the weight steps it uses")
@@ -505,30 +507,47 @@ _a = A._ass_color("#FFDFA3", "").rstrip("&")
 check(_a in A.build(MIXED, "kgold", 1080, 1920) and _a not in A.build([("ሲለው", 0, .5), ("የተለያየ", .5, 1.1), ("ነበር።", 1.1, 1.5)], "ksilk", 1080, 1920), "Key word: the number is gold; Silk stays white")
 check(_a not in A.build([("ነገር", 0, .4), ("ግን", .4, .8)], "kgold", 1080, 1920), "Key word: nothing is gold when no word matters (ነገር ግን)")
 
+# Gold light: metal in fine colour bands that meet exactly, a light that is gone before the caption is; one colour choice tints it all
+_g = A.build(SAY[:3], "klight", 1080, 1920)
+_b = sorted(set((int(a), int(b)) for a, b in re.findall(r"^Dialogue: [56],.*?\\clip\(0,(\d+),1080,(\d+)\)", _g, re.M)))
+check(len(_b) >= 12 and all(p[1] == q[0] for p, q in zip(_b, _b[1:])), "Gold light: the colour bands meet, no gap and no overlap (%d)" % len(_b))
+check([l for l in events(_g) if l.startswith("Dialogue: 7")] and not [l for l in events(A.build(SAY[:3], "klight", 1080, 1920, opts={"anim": "none"})) if l.startswith("Dialogue: 7")], "Gold light: a light passes; the plain entrance has none")
+# Pen: every letter of the script is drawn from its own outline, and nothing of the line is left when it has filled
+check(all(A._outline("Noto Sans Ethiopic V650", chr(c)) for c in list(range(0x1200, 0x1248)) + [0x12AD, 0x1303, 0x1325] + list(range(0x30, 0x3A)) + list(range(0x41, 0x5B))), "Pen: outlines for the Amharic letters, numbers and English")
+_p = events(A.build(SAY, "kpen", 1080, 1920))
+_ink = [l for l in _p if l.startswith("Dialogue: 6") and "\\p4" in l]
+check(_ink and not [l for l in _p if l.startswith("Dialogue: 6") and "\\p4" not in l], "Pen: a line is drawn for every letter")
+check("\\1a&HFF&" in "".join(l for l in events(A.build(SAY, "kpen", 1080, 1920, opts={"font": "menbere"})) if l.startswith("Dialogue: 6")), "Pen in another font: its hollow letters open instead")
+_q = events(A.build([("ሰላም", 0.0, 0.3)], "kpen", 1080, 1920))
+check(max(A._secs(l.split(",")[2]) for l in _q if l.startswith("Dialogue: 6")) <= max(A._secs(l.split(",")[2]) for l in _q if l.startswith("Dialogue: 5")), "Pen: a very short caption still ends filled")
+
+check([[w[0] for w in p] for p in A._kin_phrases([("መንገዱ", 0, .4), ("ግን", .42, .6), ("አልጋ", .62, .8), ("በአልጋ", .82, 1.0), ("አልነበረም።", 1.02, 1.6)], 3, {"lines": 1})][-1][:2] == ["አልጋ", "በአልጋ"], "a doubled word (አልጋ በአልጋ) stays on one caption")
+
 # the layer Premiere gets shows what the preview shows (alpha=1 alone: grey white, half the shadow, a dark rim)
 _ff = os.environ.get("AMH_FFMPEG") or ""
 if os.path.isfile(_ff):
     import subprocess
     import tempfile
-    _keep, _last = A.build, []
-    A.build = lambda *a, **k: (_last.append(_keep(*a, **k)), _last[-1])[1]
-    with tempfile.TemporaryDirectory() as _t:
-        _o = os.path.join(_t, "o.mov")
-        try:
-            A.render({"cues": [("ሶስት ልጆች ነበሩት", 0.5, 2.5)], "style": "ksilk", "width": 540, "height": 960, "fps": 30, "ffmpeg": _ff,
-                      "fonts": os.path.join(REPO, "tools", "fonts"), "out": _o})
-        finally:
-            A.build = _keep
-        with open(os.path.join(_t, "c.ass"), "w", encoding="utf-8") as fh:
-            fh.write(_last[-1].replace("[Script Info]\n", "[Script Info]\nYCbCr Matrix: None\n", 1))
-        shutil.copytree(os.path.join(REPO, "tools", "fonts"), os.path.join(_t, "fonts"), ignore=shutil.ignore_patterns("*.py", "*.txt", "*.json"))
-        grab = lambda args: subprocess.run([_ff, "-v", "error"] + args + ["-f", "rawvideo", "-"], cwd=_t, capture_output=True).stdout
-        _l = grab(["-i", _o, "-vf", "select=eq(n\\,45)", "-frames:v", "1", "-pix_fmt", "rgba"])
-        _v = grab(["-f", "lavfi", "-i", "color=c=0xC8783C:s=540x960:r=30:d=3,format=gbrp", "-vf", "subtitles=c.ass:fontsdir=fonts,select=eq(n\\,45)",
-                   "-frames:v", "1", "-pix_fmt", "rgb24"])
-        _n = 540 * 960
-        _bad = max((abs(_l[4 * i + c] * _l[4 * i + 3] / 255.0 + _v[c] * (1 - _l[4 * i + 3] / 255.0) - _v[3 * i + c]) for i in range(_n) if _l[4 * i + 3] for c in (0, 1, 2)), default=255)
-        check(len(_v) == 3 * _n and _bad < 6, "Premiere's layer over a picture = the preview, to the pixel (worst difference %.1f of 255)" % _bad)
+    for _id in ("ksilk", "klight", "kpen"):
+        _keep, _last = A.build, []
+        A.build = lambda *a, **k: (_last.append(_keep(*a, **k)), _last[-1])[1]
+        with tempfile.TemporaryDirectory() as _t:
+            _o = os.path.join(_t, "o.mov")
+            try:
+                A.render({"cues": [("ሶስት ልጆች ነበሩት", 0.5, 2.5)], "style": _id, "width": 540, "height": 960, "fps": 30, "ffmpeg": _ff,
+                          "fonts": os.path.join(REPO, "tools", "fonts"), "out": _o})
+            finally:
+                A.build = _keep
+            with open(os.path.join(_t, "c.ass"), "w", encoding="utf-8") as fh:
+                fh.write(_last[-1].replace("[Script Info]\n", "[Script Info]\nYCbCr Matrix: None\n", 1))
+            shutil.copytree(os.path.join(REPO, "tools", "fonts"), os.path.join(_t, "fonts"), ignore=shutil.ignore_patterns("*.py", "*.txt", "*.json"))
+            grab = lambda args: subprocess.run([_ff, "-v", "error"] + args + ["-f", "rawvideo", "-"], cwd=_t, capture_output=True).stdout
+            _l = grab(["-i", _o, "-vf", "select=eq(n\\,45)", "-frames:v", "1", "-pix_fmt", "rgba"])
+            _v = grab(["-f", "lavfi", "-i", "color=c=0xC8783C:s=540x960:r=30:d=3,format=gbrp", "-vf", "subtitles=c.ass:fontsdir=fonts,select=eq(n\\,45)",
+                       "-frames:v", "1", "-pix_fmt", "rgb24"])
+            _n = 540 * 960
+            _bad = max((abs(_l[4 * i + c] * _l[4 * i + 3] / 255.0 + _v[c] * (1 - _l[4 * i + 3] / 255.0) - _v[3 * i + c]) for i in range(_n) if _l[4 * i + 3] for c in (0, 1, 2)), default=255)
+            check(len(_v) == 3 * _n and _bad < 6, "%s: Premiere's layer over a picture = the preview, to the pixel (worst difference %.1f of 255)" % (_id, _bad))
 else:
     print("  (skipped: no ffmpeg - the Premiere layer against the preview)")
 

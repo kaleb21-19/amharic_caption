@@ -101,7 +101,7 @@
     const L = layout(out);
     return out.filter((c, i) => !(L[i].s >= a - 1e-3 && L[i].e <= b + 1e-3));
   }
-  // 1.95.110: what was heard in the files (runtime/amh_pauses.py: speech and
+  // 1.95.111: what was heard in the files (runtime/amh_pauses.py: speech and
   // breaths, file seconds) on the edit's own clock -> { len, speech, breaths,
   // solid } for pausesFrom. solid: a photo or a silent video is never a pause.
   function heardOnEdit(clips, media, heard) {
