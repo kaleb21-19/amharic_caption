@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.102';
+const APP_VERSION = '1.95.104';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -3843,7 +3843,54 @@ function setTrialState(data) {
     expires: /^\d{4}-\d{2}-\d{2}$/.test(String(data.expires || '')) ? data.expires : '',
     starter: !!data.starter,
     starterMinutes: Math.max(0, parseInt(data.starter_minutes, 10) || 0),
+    // 🎁 7 full days (the bot's switch): days instead of minutes
+    week: data.plan === 'week', weekDays: Math.max(1, parseInt(data.week_days, 10) || 7),
+    daysLeft: Math.max(0, parseInt(data.days_left, 10) || 0), running: !!data.running,
+    linked: data.linked !== false, videos: Math.max(0, parseInt(data.videos, 10) || 0),
+    giftDays: data.gift ? Math.max(1, parseInt(data.gift.days, 10) || 7) : 0,
   };
+  // the end of the week, so a video saved offline inside it has no tag either
+  try {
+    if (weekOpen() && data.ends) localStorage.setItem(WEEK_KEY, String(Date.parse(data.ends) || 0));
+    else localStorage.removeItem(WEEK_KEY);
+  } catch (e) {}
+}
+// ── 🎁 7 days free, everything open (2026-12-25, owner) ─────────────────────
+// The server says plan 'week': the program then speaks of days, never of
+// minutes, and the free version's tag is off - it is the full program.
+const WEEK_KEY = 'amh.week.ends';
+function weekPlan() { return !!(TRIAL_MIN && TRIAL_MIN.week); }
+function weekOpen() { return weekPlan() && trialRemaining() > 0; }
+function giftDays() { return !LICENSED && TRIAL_MIN ? TRIAL_MIN.giftDays || 0 : 0; }
+function needsTag() {
+  if (LICENSED || weekOpen()) return false;
+  if (TRIAL_MIN) return true;
+  try { return !(Number(localStorage.getItem(WEEK_KEY)) > Date.now()); } catch (e) { return true; }
+}
+function weekLeftText() {
+  const t = TRIAL_MIN;
+  if (!t.running) return t.weekDays + ' days free, everything open. They start with your first captions.';
+  return t.daysLeft <= 1 ? 'Last day of your free days. Everything is open.' : t.daysLeft + ' days left, everything open.';
+}
+// 🎄 The Genna gift, opened right here (once per computer; the server decides).
+let GIFT_BUSY = false;
+async function openGiftHere(resume) {
+  if (GIFT_BUSY) return;
+  GIFT_BUSY = true;
+  let r = null;
+  try { r = await apiPost('/api/trial/gift', { mid: MACHINE_ID, hf: hostFingerprint() || undefined }); } catch (e) { r = null; } finally { GIFT_BUSY = false; }
+  if (!r || r.mode !== 'minutes') {
+    for (const id of ['trialGateWait', 'freeMinWait']) {
+      const el = document.getElementById(id);
+      if (el) { el.textContent = L('Cannot reach the server — check the internet and try again.'); el.style.display = ''; }
+    }
+    return;
+  }
+  setTrialState(r);
+  if (weekOpen()) log('🎁 Your gift is open: ' + weekLeftText());
+  updateLicenseUI();
+  if (weekOpen() && resume && GATE_RESUME === resume) resumeAfterTrial();
+  else if (weekOpen()) hideTrialGate();
 }
 // 1.77: the first minutes were given on this computer, before Telegram; the
 // bot adds the rest. How many more the bot gives:
@@ -3917,18 +3964,27 @@ function renderTrialGate() {
   const btn = document.getElementById('trialGateBtn');
   const wait = document.getElementById('trialGateWait');
   if (body) body.textContent = '';
+  const week = weekPlan();
   const lines = (arr) => {
     if (!body) return;
     const ol = document.createElement('ol');
     for (const t of arr) { const li = document.createElement('li'); li.textContent = L(t); ol.appendChild(li); }
     body.appendChild(ol);
   };
-  if (kind === 'none') {
-    set('trialGateTitle', '🎁 First, get your ' + mins + ' free minutes');
+  if (kind === 'gift') {
+    set('trialGateTitle', '🎄 Merry Genna! ' + (giftDays() || 7) + ' days free, everything open');
+    lines(['Tap the button: your gift opens right here.',
+           'Take the full video you are working on now.',
+           'The days start with your first captions.']);
+    if (btn) { btn.style.display = ''; btn.textContent = L('🎁 Open my gift'); }
+    if (wait) wait.style.display = 'none';
+    set('trialGateKey', 'Free, no payment. Already have a license key? Enter it below.');
+  } else if (kind === 'none') {
+    set('trialGateTitle', week ? '🎁 ' + TRIAL_MIN.weekDays + ' days free, everything open' : '🎁 First, get your ' + mins + ' free minutes');
     lines(['Tap the button below — our Telegram bot opens.',
            'Press START in Telegram.',
            'Come back here — your captions start by themselves.']);
-    if (btn) { btn.style.display = ''; btn.textContent = L('🎁 Get ' + mins + ' free minutes — 1 tap'); }
+    if (btn) { btn.style.display = ''; btn.textContent = L(week ? '🎁 Start my free days — 1 tap' : '🎁 Get ' + mins + ' free minutes — 1 tap'); }
     const msg = TRIAL_WAIT ? 'Waiting for Telegram… press START there. Your captions start by themselves.' : '';
     if (wait) { wait.textContent = msg ? L(msg) : ''; wait.style.display = msg ? '' : 'none'; }
     set('trialGateKey', 'Free, no payment. Already have a license key? Enter it below.');
@@ -3943,7 +3999,7 @@ function renderTrialGate() {
     if (wait) { wait.textContent = msg ? L(msg) : ''; wait.style.display = msg ? '' : 'none'; }
     set('trialGateKey', 'Free, no payment. Already have a license key? Enter it below.');
   } else if (kind === 'pending') {
-    set('trialGateTitle', '⏳ Your free minutes are being checked');
+    set('trialGateTitle', week ? '⏳ Your request is being checked' : '⏳ Your free minutes are being checked');
     lines(['We check a few requests by hand. You will get a message in Telegram.',
            'Then press Generate again.']);
     if (btn) btn.style.display = 'none';
@@ -3951,7 +4007,7 @@ function renderTrialGate() {
     set('trialGateKey', 'Already have a license key? Enter it below.');
   } else {
     set('trialGateTitle', '📶 Cannot reach our server');
-    lines(['The free minutes need the internet (a license works offline).',
+    lines(['The free trial needs the internet (a license works offline).',
            'Check the internet, then tap Try again.']);
     if (btn) { btn.style.display = ''; btn.textContent = L('↻ Try again'); }
     if (wait) wait.style.display = 'none';
@@ -3959,6 +4015,7 @@ function renderTrialGate() {
   }
 }
 async function onTrialGateButton() {
+  if (TRIAL_GATE === 'gift') { await openGiftHere(GATE_RESUME); return; }
   if (TRIAL_GATE === 'offline') {
     const resume = GATE_RESUME;
     hideTrialGate();
@@ -3974,7 +4031,7 @@ function resumeAfterTrial() {
   const was = TRIAL_GATE;
   hideTrialGate();
   if (was && resume && !LICENSED && trialRemaining() > 0 && !runInProgress && !runStartInProgress) {
-    log('✓ Free minutes received — starting your captions.');
+    log(weekPlan() ? '✓ Your free days are open — starting your captions.' : '✓ Free minutes received — starting your captions.');
     resume();
   }
 }
@@ -3992,6 +4049,8 @@ function assertCanRun(resume) {
     askStarterMinutes(resume);
     return false;
   }
+  // 🎄 a gift is waiting for this computer: offer it, not the Buy card
+  if (giftDays()) { showTrialGate('gift', resume); log('🎄 You have a gift: ' + giftDays() + ' days free. Press 🎁 Open my gift.'); return false; }
   track('blocked_trial');
   track('gate_' + gateReason(st));
   const more = trialMoreMinutes();
@@ -4007,14 +4066,14 @@ function assertCanRun(resume) {
   if (!st) {
     log('Connect to the internet for the free trial (a license works offline).');
   } else if (st === 'none') {
-    log('Get your ' + trialMinutes() + ' free minutes in Telegram first — the button under Generate.');
+    log(weekPlan() ? 'Start your free days first — the button under Generate.' : 'Get your ' + trialMinutes() + ' free minutes in Telegram first — the button under Generate.');
   } else if (st === 'pending') {
-    log('Your free-minutes request is being checked — we will tell you in Telegram.');
+    log(weekPlan() ? 'Your request is being checked — we will tell you in Telegram.' : 'Your free-minutes request is being checked — we will tell you in Telegram.');
   } else if (st === 'expired') {
     log('Your free trial time has ended.');
     log('Buy a license (below) to keep making captions.');
   } else {
-    log('Your free minutes are used up.');
+    log(weekPlan() ? WEEK_LIMIT : 'Your free minutes are used up.');
     log('Buy a license (below) to keep making captions.');
   }
   return false;
@@ -4022,6 +4081,7 @@ function assertCanRun(resume) {
 // 1.94.3: the first minutes for a job that cannot wait on a card (the
 // Studio's Make captions / Transcribe): ask, WAIT for the answer, true when
 // minutes are there. Asked once per run of the program, like the panel.
+const WEEK_LIMIT = 'You captioned 10 hours of video: that is the limit of the free days.';
 async function starterBeforeJob() {
   if (LICENSED || trialRemaining() > 0) return true;
   const st = TRIAL_MIN ? TRIAL_MIN.status : null;
@@ -4034,12 +4094,12 @@ async function starterBeforeJob() {
   updateLicenseUI();
   if (trialRemaining() > 0) {
     if (r && r.started) track('trial_starter');
-    log('🎁 ' + fmtMinSec(trialRemaining()) + ' free minutes on this computer — your captions start now.');
+    log(weekPlan() ? '🎁 ' + weekLeftText() : '🎁 ' + fmtMinSec(trialRemaining()) + ' free minutes on this computer — your captions start now.');
     return true;
   }
   return false;
 }
-if (typeof window !== 'undefined') window.__amhGetFreeMinutes = () => startFreeMinutes();
+if (typeof window !== 'undefined') window.__amhGetFreeMinutes = () => (giftDays() ? openGiftHere(null) : startFreeMinutes());
 // 1.77: the first free minutes on this computer, without Telegram (the
 // server gives them once per computer). Then the job that was asked for
 // starts; when the server says no, the usual Telegram card.
@@ -4051,7 +4111,7 @@ async function askStarterMinutes(resume) {
   updateLicenseUI();
   if (trialRemaining() > 0) {
     if (r.started) track('trial_starter');
-    log('🎁 ' + fmtMinSec(trialRemaining()) + ' free minutes on this computer — your captions start now.');
+    log(weekPlan() ? '🎁 ' + weekLeftText() : '🎁 ' + fmtMinSec(trialRemaining()) + ' free minutes on this computer — your captions start now.');
     if (resume && !runInProgress && !runStartInProgress) resume();
     return;
   }
@@ -4087,7 +4147,7 @@ async function consumeTrialCredit(runId, seconds) {
   if (!r || r.mode !== 'minutes') return { allowed: false, charged: false, offline: !r };
   setTrialState(r);
   if (r.charged) {
-    log('Free trial: ' + fmtMinSec(r.seconds) + ' of free minutes for this job, ' + fmtMinSec(r.seconds_left) + ' left.');
+    log(weekPlan() ? '🎁 ' + weekLeftText() : 'Free trial: ' + fmtMinSec(r.seconds) + ' of free minutes for this job, ' + fmtMinSec(r.seconds_left) + ' left.');
   }
   return {
     allowed: !!r.charged, charged: !!r.charged, ticket: r.ticket, seconds: r.seconds,
@@ -4103,7 +4163,7 @@ async function refundTrialRun() {
   const r = await apiPost('/api/trial/refund', { mid: MACHINE_ID, run_id: run });
   if (r && r.mode === 'minutes') {
     setTrialState(r);
-    if (r.refunded) log('The free minutes of the stopped job were given back.');
+    if (r.refunded && !weekPlan()) log('The free minutes of the stopped job were given back.');
     updateLicenseUI();
   }
 }
@@ -4144,12 +4204,12 @@ function startTrialPoll() {
       return;
     }
     await refreshTrialFromServer();
-    if (TRIAL_MIN && TRIAL_MIN.status !== 'none' && !TRIAL_MIN.starter) {
+    if (TRIAL_MIN && TRIAL_MIN.status !== 'none' && !TRIAL_MIN.starter && TRIAL_MIN.linked) {
       clearInterval(TRIAL_POLL); TRIAL_POLL = null; TRIAL_WAIT = 0;
       updateLicenseUI();
       if (TRIAL_MIN.status === 'active') {
         if (GATE_RESUME) resumeAfterTrial();
-        else log('✓ ' + fmtMinSec(TRIAL_MIN.seconds_left) + ' free minutes are ready — press Generate.');
+        else log(weekPlan() ? '✓ Telegram is connected. ' + weekLeftText() : '✓ ' + fmtMinSec(TRIAL_MIN.seconds_left) + ' free minutes are ready — press Generate.');
       } else if (TRIAL_GATE) {
         TRIAL_GATE = TRIAL_MIN.status === 'pending' ? 'pending' : null;
         renderTrialGate();
@@ -4162,7 +4222,23 @@ function renderFreeMinBox() {
   if (!box) return;
   const st = !LICENSED && TRIAL_MIN ? TRIAL_MIN.status : null;
   const more = !LICENSED && st !== 'blocked' && st !== 'refused' ? trialMoreMinutes() : 0;
-  box.style.display = (st === 'none' || st === 'pending' || more) && !TRIAL_GATE ? '' : 'none';
+  const gift = giftDays();
+  box.style.display = (st === 'none' || st === 'pending' || more || gift) && !TRIAL_GATE ? '' : 'none';
+  box.classList.toggle('fm-gift', !!gift);
+  const fbtn = document.getElementById('freeMinBtn');
+  if (fbtn) fbtn.textContent = L(gift ? '🎁 Open my gift' : weekPlan() ? '🎁 Start my free days — 1 tap' : 'Get them in Telegram');
+  if (gift || (weekPlan() && st === 'none')) {
+    const w = document.getElementById('freeMinWait');
+    const refused = !gift && !!TRIAL_WAIT;
+    box.classList.toggle('fm-first', !gift && !refused);
+    const ti = document.getElementById('freeMinTitle');
+    if (ti) ti.textContent = L(gift ? 'Merry Genna! ' + gift + ' days free, everything open' : TRIAL_MIN.weekDays + ' days free, everything open');
+    const no = document.getElementById('freeMinNote');
+    if (no) no.textContent = L(gift ? 'Your gift for trying us before. The days start with your first captions.' : 'Add a full video and press Make captions. No payment.');
+    if (fbtn) fbtn.style.display = '';
+    if (w) { w.textContent = refused ? L('Waiting for Telegram — press START there, then come back. This updates by itself.') : ''; w.style.display = refused ? '' : 'none'; }
+    return;
+  }
   const title = document.getElementById('freeMinTitle');
   if (title) title.textContent = L('Try ' + trialMinutes() + ' minutes free');
   if (title && more) title.textContent = L('Get ' + more + ' more free minutes');
@@ -4187,7 +4263,7 @@ function renderFreeMinBox() {
 }
 function initFreeMinutes() {
   const b = document.getElementById('freeMinBtn');
-  if (b) b.addEventListener('click', (e) => { if (e && e.preventDefault) e.preventDefault(); startFreeMinutes(); });
+  if (b) b.addEventListener('click', (e) => { if (e && e.preventDefault) e.preventDefault(); if (giftDays()) openGiftHere(null); else startFreeMinutes(); });
   const gb = document.getElementById('trialGateBtn');
   if (gb) gb.addEventListener('click', (e) => { if (e && e.preventDefault) e.preventDefault(); onTrialGateButton(); });
   const gc = document.getElementById('trialGateClose');
@@ -4255,13 +4331,13 @@ function updateLicenseUI() {
       // Free minutes left: Generate works.
       if (banner) banner.style.display = 'none';
       if (licStatus) {
-        licStatus.textContent = L('Free trial: ' + fmtMinSec(rem) + ' minutes left') +
+        licStatus.textContent = weekPlan() ? '🎁 ' + L(weekLeftText()) : L('Free trial: ' + fmtMinSec(rem) + ' minutes left') +
           (TRIAL_MIN.expires ? ' · ' + L('until ' + TRIAL_MIN.expires) : '');
         licStatus.style.color = 'var(--warn)';
         licStatus.style.display = '';
       }
       if (runBtn) runBtn.disabled = false;
-    } else if (!st || st === 'none' || st === 'pending' || trialMoreMinutes()) {
+    } else if (!st || st === 'none' || st === 'pending' || trialMoreMinutes() || giftDays()) {
       // No free minutes yet (or the server not reached): the free-minutes box
       // above says what to do; Generate explains it too.
       if (banner) banner.style.display = 'none';
@@ -4272,9 +4348,10 @@ function updateLicenseUI() {
       // which (1.94.3: an ended free time read "Free trials used up" and the
       // customer thought it was a mistake)
       if (banner) {
-        const key = st === 'expired' ? 'lic.trialEnded' : 'lic.trialBanner';
+        const key = st === 'expired' ? 'lic.trialEnded' : weekPlan() ? 'lic.weekLimit' : 'lic.trialBanner';
         const en = st === 'expired'
           ? '<b>Your free trial time has ended</b> — buy a license below to keep making captions.'
+          : weekPlan() ? '<b>You captioned 10 hours of video</b>, the limit of the free days. Buy a license below to keep going.'
           : '<b>Your free minutes are used up</b> — buy a license below to keep making captions.';
         banner.setAttribute('data-i18n-html', key);
         banner.__i18nEn = en;
@@ -5949,7 +6026,7 @@ async function engineAuth(seconds) {
     reviewTrialCharged = true;
     TRIAL_CHARGED_RUN = r.run;
     TRIAL_CUT = (seconds && r.seconds < Math.ceil(seconds) - 1) ? r.seconds : null;
-    if (!r.licensed && r.charged) TRIAL_CARD_DUE = { remaining: r.remaining, cut: TRIAL_CUT };
+    if (!r.licensed && r.charged) TRIAL_CARD_DUE = { remaining: r.remaining, cut: TRIAL_CUT, seconds: r.seconds };
     auth = { ticket: r.ticket };
   }
   ENGINE_AUTH = { run: activeRunId, auth };
@@ -6892,6 +6969,9 @@ function showTrialCardIfDue() {
   if (!card) return;
   const last = !(due.remaining > 0);
   const cut = !!due.cut;
+  // 🎁 7 full days: one card, after the first captions only
+  if (weekOpen() && !cut) { showWeekCard(card, due); return; }
+  card.classList.remove('tc-week');
   // 1.77: the first minutes on this computer: the bot gives more for free
   const more = !(due.remaining > 0) || cut ? trialMoreMinutes() : 0;
   card.classList.toggle('tc-left', !last && !cut);
@@ -6907,9 +6987,9 @@ function showTrialCardIfDue() {
   const lt = $('tcLeftText');
   if (lt) lt.textContent = L('You have ' + fmtMinSec(due.remaining) + ' free minutes left.');
   const lst = $('tcLastTitle');
-  if (lst) lst.textContent = L(due.expired ? 'Your free trial has ended' : 'Your free minutes are used up');
+  if (lst) lst.textContent = L(due.expired ? (weekPlan() && TRIAL_MIN.videos > 1 ? 'You captioned ' + TRIAL_MIN.videos + ' videos in your free days' : 'Your free trial has ended') : weekPlan() ? 'You captioned 10 hours of video' : 'Your free minutes are used up');
   const ct = $('tcCutText');
-  if (ct && cut) ct.textContent = L('Your free minutes covered the first ' + fmtMinSec(due.cut) + ' of this video.');
+  if (ct && cut) ct.textContent = weekPlan() ? L(WEEK_LIMIT) : L('Your free minutes covered the first ' + fmtMinSec(due.cut) + ' of this video.');
   const buyFirst = last || cut;
   // The main action first: message us while a free caption is left, Buy after.
   $('tcGroup').className = 'btn ' + (buyFirst ? 'btn-neutral' : 'btn-primary');
@@ -6921,6 +7001,28 @@ function showTrialCardIfDue() {
   log(cut ? 'Free minutes covered part of this video — showing the next-step card (buy).'
     : last ? 'Free trial finished — showing the next-step card (buy).'
       : 'Free caption done — showing the next-step card (message us).');
+}
+// After the first captions of the free days: what comes next (a full video)
+// and, when Telegram is not connected yet, the one tap that connects it.
+const WEEK_CARD_KEY = 'weekCardSeen';
+function showWeekCard(card, due) {
+  if (loadSettings()[WEEK_CARD_KEY]) return;
+  saveSettings({ [WEEK_CARD_KEY]: true });
+  const link = !TRIAL_MIN.linked;
+  for (const c of ['tc-left', 'tc-last', 'tc-cut', 'tc-more']) card.classList.toggle(c, c === (link ? 'tc-more' : 'tc-left'));
+  card.classList.add('tc-week');
+  TRIAL_CARD_MORE = link ? 1 : 0;
+  const next = (due.seconds || 0) < 90 ? 'Looks good? Now do your full video. ' : '';
+  const text = (next ? L(next.trim()) + ' ' : '') + L(weekLeftText());
+  const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+  set('tcMoreTitle', L('Your first captions are ready'));
+  set('tcMoreText', text + ' ' + L('Connect Telegram and we help you if you get stuck.'));
+  set('tcLeftText', text);
+  set('tcMore', L('Connect Telegram — 1 tap'));
+  $('tcGroup').className = 'btn ' + (link ? 'btn-neutral' : 'btn-primary');
+  $('tcBuy').className = 'btn btn-neutral';
+  card.classList.add('show');
+  dlgOpen(card, hideTrialCard);
 }
 // 1.94.71: Make captions with no free minutes left (used up / the trial time
 // ended) only wrote "Buy a license (below)" in the log - the bot's 'In the
@@ -9184,9 +9286,9 @@ function styleNote() {
       : 'Plain: ' + HOST_NAME + '\'s own captions — you can edit and restyle them there.';
   }
   // 1.94.5: the Studio says it in one short line (it was three)
-  if (IS_APP_MODE()) return LICENSED ? '' : 'Free version adds a small tag — a license removes it.';
+  if (IS_APP_MODE()) return !needsTag() ? '' : 'Free version adds a small tag — a license removes it.';
   // 1.94.38 (UI audit: two sentences, always cut off at panel width): one short line
-  return LICENSED ? 'Drawn as a video layer above your video.' : 'Free version adds a small tag — a license removes it.';
+  return !needsTag() ? 'Drawn as a video layer above your video.' : 'Free version adds a small tag — a license removes it.';
 }
 // 1.95.76: the licensed Premiere line only informs ("Drawn as a video layer…");
 // a short panel hides it (st-info) to show more captions. The free-version
@@ -9196,6 +9298,8 @@ function styleNote() {
 function editorStyleNote() {
   const ed = IS_APP_MODE() ? loadSettings().editor : '';
   const name = ed === 'capcut' ? 'CapCut' : ed === 'davinci' ? 'DaVinci' : '';
+  // 1.95.102: DaVinci gets the words only, whatever the style
+  if (ed === 'davinci') return typeof AMH_LANG !== 'undefined' && AMH_LANG === 'am' ? 'ስታይሉ ለMP4 ነው፤ ወደ DaVinci ተራ ጽሑፍ ይሄዳል።' : 'The style is for the MP4; DaVinci gets plain text.';
   if (!name || PRO_LOOKS.indexOf(STYLE) < 0 || STYLE === 'proclean' || STYLE === 'procinema') return '';
   const am = typeof AMH_LANG !== 'undefined' && AMH_LANG === 'am';
   if (STYLE === 'prooneword') {
@@ -9673,7 +9777,7 @@ async function placeStyled(cues, label, startSeconds) {
   const sc = styleCues(cues);
   const opts = styleOpts(STYLE);
   const base0 = Number(startSeconds) || 0;
-  const job = (list, out) => ({ cues: list, style: STYLE, opts, width: fr.width, height: fr.height, fps: fr.fps, out, mode: 'overlay', tag: !LICENSED });
+  const job = (list, out) => ({ cues: list, style: STYLE, opts, width: fr.width, height: fr.height, fps: fr.fps, out, mode: 'overlay', tag: needsTag() });
   const newOut = () => path.join(ensureCaptionsDir(), prefix + STYLE + '_' + Date.now() + '.mov');
   STYLED_LAST = null;
   const prev = STYLED_PREV;
@@ -10088,7 +10192,7 @@ async function redrawOneCaption(rec, c2, opts, noSelect) {
   const base = Number(rec.startSeconds) || 0;
   const style = recStyle(rec);
   const out = path.join(ensureCaptionsDir(), pl.prefix + style + '_' + Date.now() + '.mov');
-  const r = await renderStyledFast({ cues: styleCues([c2]), style, opts, width: fr.width, height: fr.height, fps: fr.fps, out, mode: 'overlay', tag: !LICENSED });
+  const r = await renderStyledFast({ cues: styleCues([c2]), style, opts, width: fr.width, height: fr.height, fps: fr.fps, out, mode: 'overlay', tag: needsTag() });
   if (!Array.isArray(r.spans) || !r.spans.length) throw new Error('nothing to place');
   // 1.95.63 live: only the time this caption really covers (its old clip or the
   // new one). A padded range reached the NEXT caption's clip, so its own track
@@ -10113,7 +10217,7 @@ async function redrawAllCaptions(rec, opts, show, skip) {
   const out = path.join(ensureCaptionsDir(), pl.prefix + style + '_' + Date.now() + '.mov');
   const list = rec.cues.filter((c, i) => !(skip && skip.has(i)));
   if (!list.length) throw new Error('nothing to place');
-  const r = await renderStyled({ cues: styleCues(list), style, opts, width: fr.width, height: fr.height, fps: fr.fps, out, mode: 'overlay', tag: !LICENSED },
+  const r = await renderStyled({ cues: styleCues(list), style, opts, width: fr.width, height: fr.height, fps: fr.fps, out, mode: 'overlay', tag: needsTag() },
     (x) => { if (show) show(x * 0.5); });
   if (!Array.isArray(r.spans) || !r.spans.length) throw new Error('nothing to place');
   const base = base0 + (r.t0 || 0);
@@ -10535,14 +10639,14 @@ async function tlRedraw(restore, cueArg) {
     if (TL.mode === 'layer') {
       // one layer for all captions: the whole layer is drawn again in the look
       const all = styleCues(cueArg ? (TL.cuesAtStop || reviewCues) : reviewCues);
-      const rl = await renderStyled({ cues: all, style, opts, width: fr.width, height: fr.height, fps: fr.fps, out, mode: 'overlay', tag: !LICENSED });
+      const rl = await renderStyled({ cues: all, style, opts, width: fr.width, height: fr.height, fps: fr.fps, out, mode: 'overlay', tag: needsTag() });
       const pl = await evalScript('amh_placeOverlay(' + escJson(escJson({ path: rl.out, startSeconds: TL.base + (rl.t0 || 0), duration: rl.duration || 0, replacePrefix: TL.prefix })) + ')', 60000);
       if (!pl || !pl.ok || pl.placed !== true) throw new Error((pl && pl.error) || HOST_NAME + ' did not take the captions');
       TL.dirty = !restore;
       if (!restore) textCutNote('🎬 ' + L('On the timeline now.') + ' ' + L('✓ Place gives every caption this look.'));
       return true;
     }
-    const r = await renderStyled({ cues: styleCues([cue]), style, opts, width: fr.width, height: fr.height, fps: fr.fps, out, mode: 'overlay', tag: !LICENSED });
+    const r = await renderStyled({ cues: styleCues([cue]), style, opts, width: fr.width, height: fr.height, fps: fr.fps, out, mode: 'overlay', tag: needsTag() });
     if (!Array.isArray(r.spans) || !r.spans.length) throw new Error('nothing to place');
     const from = TL.base + cue.start - 0.05, to = TL.base + cue.end + 0.6;
     const prep = await hostCall('amh_overlayPrepare', { path: r.out, rangeStart: Math.min(from, TL.base + (r.t0 || 0)),
@@ -10897,7 +11001,7 @@ async function lcDraw(override) {
       const win = lcWindow(cue);
       const last = win[win.length - 1];
       const r = await lcAsk({ cues: styleCues(win), style: STYLE, opts: Object.assign(styleOpts(STYLE), ov), width: fr.width, height: fr.height,
-        duration: Number(last.end) + 1, tag: !LICENSED });
+        duration: Number(last.end) + 1, tag: needsTag() });
       if (!r || !r.ok) throw new Error((r && r.error) || 'no script');
       if (!lcShown()) break;
       await lcEnsureCanvas(stage, fr);
@@ -12153,7 +12257,7 @@ async function renderPreview() {
   try {
     const media = previewMediaFor(cues);
     const r = await renderStyled(Object.assign({ cues, style: STYLE, opts: styleOpts(STYLE), width: fr.width, height: fr.height,
-      mode: 'preview', out: path.join(os.tmpdir(), 'amh_style_preview_' + Date.now()), tag: !LICENSED },
+      mode: 'preview', out: path.join(os.tmpdir(), 'amh_style_preview_' + Date.now()), tag: needsTag() },
       media ? { video: media.path, videoOffset: media.offset } : {}));
     if (seq !== PREVIEW_SEQ) return;              // a newer preview is on its way
     const b64 = fileBase64(r.out);
@@ -12201,7 +12305,7 @@ async function placeReview() {
             (st.clips ? ' — ' + st.clips + ' clips, one per caption: select one in the timeline to edit it' : '') +
             (st.replaced ? ' — replaced the earlier styled captions' : '') + ': ' + st.file);
         }
-        if (!LICENSED) log('Free version: a small "Amharic Captions Pro" tag is in the corner — a license removes it.');
+        if (needsTag()) log('Free version: a small "Amharic Captions Pro" tag is in the corner — a license removes it.');
         // 1.95.77 (Premiere audit: after Place nothing said what comes next) the
         // pill names the next step: a caption clicked on the timeline opens its card
         setSuccess(IS_AE ? '✓ Styled captions on timeline' : '✓ Placed — click a caption on the timeline to edit');
@@ -13337,9 +13441,10 @@ function humanError(raw) {
   if (kind === 'err_clock') return clockHelp();
   if (t.includes('trial used up')) {
     return TRIAL_MIN && TRIAL_MIN.status === 'none'
-      ? 'Get your free minutes in Telegram first (the button above the license).'
+      ? (weekPlan() ? 'Start your free days first (the button above the license).' : 'Get your free minutes in Telegram first (the button above the license).')
       : TRIAL_MIN && TRIAL_MIN.status === 'expired'
         ? 'Your free trial time has ended. Buy a license to keep making captions.'
+        : weekPlan() ? 'You captioned 10 hours of video, the limit of the free days. Buy a license to keep going.'
         : 'Your free minutes are used up. Buy a license to keep making captions.';
   }
   if (t.includes('free caption needs internet')) return 'Connect to the internet for the free trial (a license works offline).';
@@ -13574,7 +13679,7 @@ function buildReport(extra) {
   return {
     mid: MACHINE_ID, v: APP_VERSION, host: TRACK_HOST, sys,
     licensed: !!LICENSED,
-    trial: TRIAL_MIN ? (TRIAL_MIN.status + ' ' + fmtMinSec(TRIAL_MIN.seconds_left) + ' left') : '',
+    trial: TRIAL_MIN ? (TRIAL_MIN.status + ' ' + (TRIAL_MIN.week ? 'week, ' + (TRIAL_MIN.running ? TRIAL_MIN.daysLeft + ' days' : 'not started') : fmtMinSec(TRIAL_MIN.seconds_left)) + ' left') : '',
     step: LAST_FAIL ? LAST_FAIL.step : '',
     error: scrubReport(LAST_FAIL ? (LAST_FAIL.raw || '(no message)') : '(no failure recorded)').slice(0, 500),
     tail: WORKER_TAIL.slice(-20).map(scrubReport),
@@ -13625,7 +13730,7 @@ async function sendFeedback() {
     mid: MACHINE_ID, v: APP_VERSION, host: TRACK_HOST, text: text.slice(0, 1500),
     tg: /^@[A-Za-z0-9_]{4,32}$/.test(tg) ? tg : '',
     licensed: !!LICENSED,
-    trial: TRIAL_MIN ? (TRIAL_MIN.status + ' ' + fmtMinSec(TRIAL_MIN.seconds_left) + ' left') : '',
+    trial: TRIAL_MIN ? (TRIAL_MIN.status + ' ' + (TRIAL_MIN.week ? 'week, ' + (TRIAL_MIN.running ? TRIAL_MIN.daysLeft + ' days' : 'not started') : fmtMinSec(TRIAL_MIN.seconds_left)) + ' left') : '',
   });
   track('feedback_sent');
   if (r && r.ok) {
@@ -14034,10 +14139,13 @@ async function transcribeExtra(filePath, hooks) {
   await starterBeforeJob();
   if (!assertCanRun(null)) {
     const st = TRIAL_MIN ? TRIAL_MIN.status : null;
-    throw new Error(L(st === 'none' || (st && trialMoreMinutes())
+    throw new Error(L(giftDays() ? 'You have a gift: 7 days free. Press 🎁 Open my gift.'
+      : weekPlan() && st === 'none' ? 'Start your free days first: press 🎁 Start — Telegram opens, press START there.'
+      : st === 'none' || (st && trialMoreMinutes())
       ? 'Get your free minutes first: press 🎁 Get free minutes — Telegram opens, press START there.'
       : !st ? 'Connect to the internet for the free trial (a license works offline).'
         : st === 'expired' ? 'Your free trial time has ended. Buy a license to keep making captions.'
+          : weekPlan() ? 'You captioned 10 hours of video, the limit of the free days. Buy a license to keep going.'
           : 'No free minutes left — a license makes captions for every video.'));
   }
   await audioTipWait();

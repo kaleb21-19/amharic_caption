@@ -108,9 +108,9 @@ test('the script keeps its safety steps', () => {
   assert.ok(/SetTrackLock\(kind, t, true\)/.test(LUA) && /SetTrackLock\(l\[1\], l\[2\], l\[3\]\)/.test(LUA), 'your tracks locked, then back as they were');
   assert.ok(LUA.includes('AddTrack("video")') && LUA.includes('trackIndex = top'), 'one new track on top');
   assert.ok(LUA.includes('SetTrackEnable("video", t, false)') && !/DeleteTrack/.test(LUA), 'an older captions track is turned off, never deleted');
-  // only the video itself may be imported (1.57: no timeline with it yet)
+  // only the video itself (1.57: no timeline with it yet) and our subtitles (1.95.102)
   const imports = LUA.match(/ImportMedia\([^\n]*/g) || [];
-  assert.ok(!/\.srt/.test(LUA) && imports.every((x) => /v\.path/.test(x)), 'no subtitle-file import (a partial one crashed DaVinci 21)');
+  assert.ok(imports.length && imports.every((x) => /v\.path|S\.srt/.test(x)) && !/(startFrame|endFrame)\s*=/.test(LUA), 'no partial subtitles (one stopped DaVinci 21: Sm2MpObject.cpp)');
   assert.ok(LUA.includes('CreateEmptyTimeline(nm)') && LUA.includes('GetTimelineByIndex(i)'), 'no timeline with the video: another one of the project, else a new one');
   assert.ok(LUA.includes('snapshot()') && LUA.includes('Ctrl+Z'), 'checks nothing of yours moved');
   assert.ok(LUA.includes('item:AddMarker(0, "Green"') && LUA.includes('t:AddMarker(at + i, "Red"'), 'the result as a marker (DaVinci free shows no script windows)');
@@ -360,6 +360,28 @@ test('1.95.100 the Pro looks reach DaVinci: weight, colour, box; a weight listed
   const t = V.dataLua([{ path: 'a.mp4', cues: [{ start: 0, end: 1, text: 'ሀ' }] }], tv, 'am').text;
   assert.ok(t.includes('boxA = 0.72') && t.includes('alt = { "Noto Sans Ethiopic", "Medium" }'));
   assert.ok(LUA.includes('L.boxA or 0.6') && LUA.includes('face(alt[1], alt[2])'));
+});
+
+test('1.95.102 plain text: the captions as a subtitle file, in order, never two at once', () => {
+  const r = V.srt([{ start: 3, end: 4, text: 'ሁለት' }, { start: 0.5, end: 3.2, text: 'ሰላም *ጓደኞቼ* ~እህ~' }, { start: 5, end: 5.05, text: 'አጭር' }, { start: 6, end: 7, text: ' ' }, { start: 3661.5, end: 3662, text: 'a\nb' }]);
+  assert.deepStrictEqual([r.n, r.first], [3, 0.5]);
+  assert.strictEqual(r.text, '1\r\n00:00:00,500 --> 00:00:03,000\r\nሰላም ጓደኞቼ\r\n\r\n2\r\n00:00:03,000 --> 00:00:04,000\r\nሁለት\r\n\r\n3\r\n01:01:01,500 --> 01:01:02,000\r\na b\r\n');
+  assert.deepStrictEqual([V.srt([]).n, V.srt(null).text], [0, '']);
+  const cues = [{ start: 0.5, end: 1, text: 'ሀ' }], f = { file: 'C:\\d\\x.srt', n: 1, first: 0.5 };
+  const v = V.dataLua([{ path: 'a.mp4', cues, srt: f }], V.lookFor('plain', {}), 'am').text;
+  assert.ok(v.includes('{ path = "a.mp4", srt = "C:/d/x.srt", srtN = 1, srtA = 0.5, cues = {'), v);
+  const e = V.dataLua([{ path: 'a.mp4', cues }], V.lookFor('plain', {}), 'am', { file: 'e.fcpxml', name: 'E', fps: 30, len: 60, sig: [0], cues, srt: f }).text;
+  assert.ok(e.includes(', srt = "C:/d/x.srt", srtN = 1, srtA = 0.5, cues = {') && e.includes('{ path = "a.mp4", cues = {'));
+});
+
+test('1.95.102 the script: subtitles first, the video under them, checked, else taken away', () => {
+  const at = (x) => { const i = LUA.indexOf(x); assert.ok(i > 0, x); return i; };
+  assert.ok(at('mp:AppendToTimeline({ sub })') < at('mediaPoolItem = under'), 'DaVinci puts subtitles after the last clip');
+  assert.ok(at('#subs == S.srtN') < at('mp:DeleteTimelines({ nt })') && at('mp:DeleteTimelines({ nt })') < at('local function style('), 'the Text+ way stays behind it');
+  const ui = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'studio_davinci.js'), 'utf8');
+  assert.ok(ui.includes("'Amharic Captions ' + V.editMark(s.text) + '.srt'"), 'new words = a new file');
+  assert.ok(ui.includes('if (fresh && !(edit && edit.srt)) say('), 'plain text needs no new fonts: no "restart DaVinci"');
+  assert.ok(fs.readFileSync(path.join(__dirname, '..', '..', 'panel', 'js', 'main.js'), 'utf8').includes('DaVinci gets plain text.'));
 });
 
 console.log('\n' + passed + ' passed');

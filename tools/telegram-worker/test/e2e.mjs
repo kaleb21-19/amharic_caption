@@ -103,6 +103,7 @@ class D1 {
     this.db.exec(readFileSync(new URL('../migrations/0030_genna_box.sql', import.meta.url), 'utf8'));
     this.db.exec(readFileSync(new URL('../migrations/0031_support_chat.sql', import.meta.url), 'utf8'));
     this.db.exec(readFileSync(new URL('../migrations/0032_invite_days.sql', import.meta.url), 'utf8'));
+    this.db.exec(readFileSync(new URL('../migrations/0033_full_week.sql', import.meta.url), 'utf8'));
     this.db.exec(readFileSync(new URL('../migrations/0022_jobs_d1.sql', import.meta.url), 'utf8'));
     this.db.exec(readFileSync(new URL('../migrations/0023_group_members.sql', import.meta.url), 'utf8'));
     this.db.exec("ALTER TABLE customers ADD COLUMN revoked INTEGER NOT NULL DEFAULT 0"); // migration 0008
@@ -3400,6 +3401,146 @@ console.log('\n:: support group — quiet helper');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
+console.log('\n:: 🎁 7 full days and the Genna gift');
+{
+  const { env } = fresh();
+  const A = { id: Number(ADMIN_ID), first_name: 'Owner' };
+  const IP = { 'CF-Connecting-IP': '196.188.70.1' };
+  const q = (sql, ...a) => env.DB.prepare(sql).bind(...a).run();
+  const call = async (path, body) => (await api(env, path, { method: 'POST', body, headers: IP })).json();
+  const state = async (mid) => (await api(env, '/api/trial?v=2&mid=' + mid, { headers: IP })).json();
+  const use = (mid, run, seconds) => call('/api/trial/use', { mid, run_id: run, seconds });
+  const said = (from, uid) => OUTBOUND.slice(from).filter((x) => /sendMessage|editMessageText/.test(x.method) && String(x.body.chat_id) === String(uid)).map((x) => x.body.text || '').join('\n');
+  const g = (mid) => row(env, 'SELECT * FROM trial_grants WHERE machine_id=?', mid);
+  const day = (n) => new Date(Date.now() + 3 * 3600e3 + n * 86400e3).toISOString().slice(0, 10);
+  const settle = async () => { await q("INSERT INTO settings (key, value) VALUES ('genna_start', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", day(-1)); await q("INSERT INTO settings (key, value) VALUES ('genna_end', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", day(5)); };
+  await settle();
+
+  // people from before the switch
+  const OLD = 'aaaa000000000001', OLDPC = 'aaaa000000000002', PAID = 'aaaa000000000003', WAIT = 'aaaa000000000004';
+  const uO = 973000001, uP = 973000003, uW = 973000004, uN = 973000005;
+  const ins = (mid, uid, hf) => q("INSERT INTO trial_grants (machine_id, uid, name, hf, seconds_total, seconds_used, expires_at) VALUES (?,?,?,?,1800,60,datetime('now','-9 days'))", mid, String(uid), 'x', hf);
+  await ins(OLD, uO, '0000aaa1'); await ins(OLDPC, 'pc:' + OLDPC, '0000aaa2'); await ins(PAID, uP, '0000aaa3'); await ins(WAIT, uW, '0000aaa4');
+  await q("INSERT INTO customers (machine_id, name, expiry, key, status, uid) VALUES (?, 'p', '00000000', 'K', 'sold', ?)", PAID, String(uP));
+  await q("INSERT INTO orders (uid, machine_id, status) VALUES (?, ?, 'pending')", String(uW), WAIT);
+  await q("INSERT INTO funnel (uid, event) VALUES (?, 'tg_download')", String(uN));
+
+  // OFF (as deployed): minutes exactly as before, no gift anywhere
+  let j = await state('bbbb000000000001');
+  assert.ok(j.minutes === 20 && !j.plan && j.starter_minutes === 5, 'switch off: minutes as before');
+  assert.equal((await state(OLD)).gift, undefined, 'switch off: no gift');
+  assert.equal((await call('/api/trial/gift', { mid: OLD })).opened, false);
+  ok('7 days: with the switch off nothing changes');
+
+  let n = OUTBOUND.length;
+  await cb(env, A, 'admin:tweekq'); assert.ok(/Switch to 7 full days/.test(said(n, ADMIN_ID)), 'asks first');
+  await cb(env, { id: 973999999 }, 'admin:tweek:1');
+  assert.ok(!(await state('bbbb000000000001')).plan, 'only the owner can switch');
+  await cb(env, A, 'admin:tweek:1');
+  n = OUTBOUND.length; await cb(env, A, 'admin:trials'); assert.ok(/7 full days/.test(said(n, ADMIN_ID)));
+
+  // a new computer: no Telegram, the week starts with the first caption
+  const M = 'bbbb000000000001';
+  j = await state(M);
+  assert.ok(j.status === 'none' && j.plan === 'week' && j.week_days === 7 && j.starter_minutes === 0, 'the offer');
+  j = await call('/api/trial/request', { mid: M, hf: '0000bbb1', starter: true });
+  assert.ok(j.started && j.status === 'active' && j.plan === 'week' && !j.running && j.linked === false && !j.starter && j.link, 'given on the computer');
+  assert.equal(g(M).week_start, null, 'not started');
+  j = await use(M, 'run-week-000001', 900);
+  assert.ok(j.charged && j.seconds === 900 && j.ticket, 'a full 15 minute video');
+  assert.ok(j.running && j.days_left === 7, 'the week has started');
+  const end0 = g(M).expires_at;
+  assert.ok(Math.abs(Date.parse(end0.replace(' ', 'T') + 'Z') - Date.now() - 7 * 86400e3) < 60e3, 'ends 7 days after the first caption');
+  // the first caption failed: the clock goes back, the minutes too
+  j = await call('/api/trial/refund', { mid: M, run_id: 'run-week-000001' });
+  assert.ok(j.refunded && !j.running && g(M).week_start === null && g(M).seconds_used === 0, 'a failed first caption does not start the week');
+  await use(M, 'run-week-000002', 600);
+  await q("UPDATE trial_grants SET week_start = datetime('now','-3 days'), expires_at = datetime('now','+4 days') WHERE machine_id=?", M);
+  const end1 = g(M).expires_at;
+  await use(M, 'run-week-000003', 600);
+  assert.equal(g(M).expires_at, end1, 'a second video does not move the end');
+  assert.equal((await state(M)).days_left, 4);
+  // Telegram afterwards: only connects, the end stays
+  j = await call('/api/trial/request', { mid: M, hf: '0000bbb1' });
+  assert.ok(j.nonce, 'a link to connect Telegram');
+  n = OUTBOUND.length;
+  await post(env, msg(973000010, { id: 973000010, first_name: 'New' }, { text: '/start t_' + j.nonce }));
+  assert.ok(/Telegram is connected/.test(said(n, 973000010)) && g(M).uid === '973000010' && g(M).expires_at === end1, 'connected, same end');
+  // reinstall: same computer, no second week
+  j = await call('/api/trial/request', { mid: 'bbbb000000000002', hf: '0000bbb1', starter: true });
+  assert.ok(!j.started && j.expires === (await state('bbbb000000000002')).expires && !g(M), 'a reinstall takes the same week over');
+  // the end
+  const M2 = 'bbbb000000000002';
+  await q("UPDATE trial_grants SET expires_at = datetime('now','-1 hour') WHERE machine_id=?", M2);
+  j = await use(M2, 'run-week-000009', 60);
+  assert.ok(!j.charged && j.reason === 'expired' && j.status === 'expired', 'after 7 days: closed');
+  assert.equal((await call('/api/trial/gift', { mid: M2 })).opened, false, 'a full week is never followed by the gift');
+  // fair limit
+  const M3 = 'bbbb000000000003';
+  await call('/api/trial/request', { mid: M3, hf: '0000bbb3', starter: true });
+  j = await use(M3, 'run-week-000020', 40000);
+  assert.ok(j.charged && j.seconds === 36000 && j.seconds_left === 0, 'stops at 10 hours');
+  ok('7 days: starts with the first caption, a failed one does not start it, Telegram only connects, one per computer, 10 hour limit');
+
+  // the gift, in the program
+  j = await state(OLDPC);
+  assert.ok(j.status === 'expired' && j.gift && j.gift.days === 7, 'the program is told about the gift');
+  assert.equal((await state(PAID)).status, 'licensed');
+  j = await call('/api/trial/gift', { mid: OLDPC });
+  assert.ok(j.opened && j.status === 'active' && j.plan === 'week' && !j.gift && g(OLDPC).gift_at, 'opened without Telegram');
+  assert.equal((await call('/api/trial/gift', { mid: OLDPC })).opened, false, 'once');
+  // the message: preview, count, once each
+  n = OUTBOUND.length;
+  await cb(env, A, 'admin:genna:send');
+  assert.ok(/goes to <b>2<\/b> people/.test(said(n, ADMIN_ID)), 'the old trial user and the one who never started; not the buyer, not the waiting order, not the week user: ' + said(n, ADMIN_ID));
+  assert.ok(!said(n, uO), 'nothing is sent by the preview');
+  const send = JSON.stringify(OUTBOUND.slice(n)).match(/admin:bcast-send:\d+:genna/)[0];
+  n = OUTBOUND.length;
+  await cb(env, A, send);
+  assert.ok(/Merry Genna/.test(said(n, uO)) && /Merry Genna/.test(said(n, uN)) && !said(n, uP) && !said(n, uW), 'only the right people');
+  assert.ok(JSON.stringify(OUTBOUND.slice(n).filter((x) => String(x.body.chat_id) === String(uO))).includes('gift:open'), 'with the button');
+  n = OUTBOUND.length; await cb(env, A, 'admin:genna:send'); assert.ok(/No one left/.test(said(n, ADMIN_ID)), 'never twice');
+  // opened in Telegram on an old version: update first; twice changes nothing
+  n = OUTBOUND.length; await cb(env, { id: uO, first_name: 'O' }, 'gift:open');
+  assert.ok(/Update first/.test(said(n, uO)) && g(OLD).plan === 'week' && !g(OLD).week_start, 'gift open, update first');
+  const e = g(OLD).expires_at;
+  await cb(env, { id: uO, first_name: 'O' }, 'gift:open'); assert.equal(g(OLD).expires_at, e, 'a second tap changes nothing');
+  n = OUTBOUND.length; await cb(env, { id: uN, first_name: 'N' }, 'gift:open'); assert.ok(/download and install/.test(said(n, uN)), 'never installed: how to start');
+  n = OUTBOUND.length; await cb(env, { id: uP, first_name: 'P' }, 'gift:open'); assert.ok(/already have a license/.test(said(n, uP)));
+  assert.ok((await use(OLD, 'run-gift-000001', 300)).charged, 'the gift works');
+  n = OUTBOUND.length; await cb(env, A, 'admin:genna:show'); assert.ok(/Opened the gift: <b>2<\/b>/.test(said(n, ADMIN_ID)) && /Made captions with it: <b>1<\/b>/.test(said(n, ADMIN_ID)), 'the owner sees the numbers');
+  ok('Genna gift: right people only, once each, in Telegram and in the program, update first on an old version');
+
+  // switching back: running weeks stay, new computers get minutes
+  await cb(env, A, 'admin:tweek:0');
+  assert.equal((await state(OLD)).plan, 'week', 'their 7 days stay');
+  assert.ok(!(await state('cccc000000000001')).plan && (await state('cccc000000000001')).minutes === 20);
+  ok('7 days: one tap goes back to minutes, running weeks are kept');
+
+  // reminders (08:00-21:00 Ethiopian time)
+  const hours = Date.prototype.getUTCHours;
+  Date.prototype.getUTCHours = () => 23;
+  n = OUTBOUND.length;
+  await q("UPDATE trial_grants SET week_start = datetime('now','-3 days'), expires_at = datetime('now','+4 days') WHERE machine_id=?", OLD);
+  await q("UPDATE trial_runs SET created_at = datetime('now','-3 days','+1 minute') WHERE machine_id=?", OLD);
+  await worker.scheduled({ cron: '0 */6 * * *' }, env, {});
+  assert.ok(!said(n, uO), 'nobody is woken at night');
+  Date.prototype.getUTCHours = () => 10;
+  try {
+    const cron = () => worker.scheduled({ cron: '0 */6 * * *' }, env, {});
+    await q("UPDATE trial_grants SET week_start = datetime('now','-3 days'), expires_at = datetime('now','+4 days') WHERE machine_id=?", OLD);
+    await q("UPDATE trial_runs SET created_at = datetime('now','-3 days','+1 minute') WHERE machine_id=?", OLD);
+    n = OUTBOUND.length; await cron(); assert.ok(/Did something stop you/.test(said(n, uO)), 'stopped for two days: one offer to help');
+    n = OUTBOUND.length; await cron(); assert.ok(!/Did something stop you/.test(said(n, uO)), 'once');
+    await q("UPDATE trial_grants SET expires_at = datetime('now','+20 hours') WHERE machine_id=?", OLD);
+    n = OUTBOUND.length; await cron(); assert.ok(/Your free days end on/.test(said(n, uO)) && !/free minutes/.test(said(n, uO)), 'the last day');
+    await q("UPDATE trial_grants SET expires_at = datetime('now','-1 hour') WHERE machine_id=?", OLD);
+    n = OUTBOUND.length; await cron(); assert.ok(/Your free days have ended/.test(said(n, uO)) && !/free trial time has ended/.test(said(n, uO)), 'the end, one message only');
+    n = OUTBOUND.length; await cron(); assert.ok(!/free days/.test(said(n, uO)), 'then silence');
+    ok('7 days: three messages at most, never about minutes');
+  } finally { Date.prototype.getUTCHours = hours; }
+}
+
 console.log('\n:: admin — before 1.10.7: trial users who are not licensed');
 {
   const { env } = fresh();

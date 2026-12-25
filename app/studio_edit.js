@@ -3531,8 +3531,8 @@
           if (job && job.err) {
             it.appendChild(el('div', 'ed-mcap err', job.err));
             // 1.94.3: no free minutes yet → the way to get them, right here
-            if (/free minutes|ነጻ ደቂቃ/i.test(job.err) && window.__amhGetFreeMinutes) {
-              it.appendChild(btn('st-btn ed-mcapbtn', '🎁 ' + tx('ነጻ ደቂቃ ያግኙ', 'Get free minutes'), tx('ቴሌግራም ይከፈታል — START ይጫኑ', 'Telegram opens — press START'), () => window.__amhGetFreeMinutes()));
+            if (/free minutes|ነጻ ደቂቃ|🎁/i.test(job.err) && window.__amhGetFreeMinutes) {
+              it.appendChild(btn('st-btn ed-mcapbtn', /ስጦታ|gift/i.test(job.err) ? '🎁 ' + tx('ስጦታዬን ክፈት', 'Open my gift') : /🎁 (Start|ጀምር)/.test(job.err) ? '🎁 ' + tx('ነጻ ቀናቴን ጀምር', 'Start my free days') : '🎁 ' + tx('ነጻ ደቂቃ ያግኙ', 'Get free minutes'), tx('ቴሌግራም ይከፈታል — START ይጫኑ', 'Telegram opens — press START'), () => window.__amhGetFreeMinutes()));
             }
           }
           it.appendChild(btn('st-btn primary ed-mcapbtn', '💬 ' + tx('ካፕሽን ይስሩ', 'Make captions'), tx('ይህን ፋይል ወደ ጽሑፍ ቀይር', 'Turn this file\'s speech into captions'), () => captionsFor(id)));
@@ -6902,7 +6902,7 @@
       });
     };
     // 1.88: the free version's small tag also when there are no styled captions
-    const tagHere = typeof LICENSED !== 'undefined' && !LICENSED && !(job.caps && job.caps.tag);
+    const tagHere = typeof needsTag === 'function' && needsTag() && !(job.caps && job.caps.tag);
     try {
       // 🎨 1.86: each pro grade's table (the preview's own numbers)
       const grades = E.gradeFiles(st.clips);
@@ -7185,7 +7185,7 @@
     if (typeof STYLE === 'undefined' || STYLE === 'plain' || !STYLE_OK) return null;
     const cues = ((typeof reviewCues !== 'undefined' && reviewCues) || []).filter((q) => String(q.text || '').trim());
     if (!cues.length) return null;
-    return { cues: styleCues(cues), style: STYLE, opts: styleOpts(STYLE), tag: !LICENSED, ffmpeg: FFMPEG, fonts: fontsDir() };
+    return { cues: styleCues(cues), style: STYLE, opts: styleOpts(STYLE), tag: needsTag(), ffmpeg: FFMPEG, fonts: fontsDir() };
   }
   // 1.89: the main track's biggest picture (its short side): Auto never exports above it
   function sourceShort() {

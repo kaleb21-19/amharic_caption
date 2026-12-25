@@ -138,7 +138,7 @@ customers' zips needs a version bump (`panel/CSXS/manifest.xml` ×2,
 
 ## A4. Accuracy — current numbers and the rules
 
-Scorer (in the repo since 1.95.102): `tools/test/accuracy_sets.py` (`--fetch` downloads
+Scorer (in the repo since 1.95.104): `tools/test/accuracy_sets.py` (`--fetch` downloads
 FLEURS + WAXAL Amharic, ~1.1 GB; then builds the sets) and `tools/test/accuracy_eval.py`
 (`cache dev|test` runs the model once, then `score dev|test [--sets a,b]` takes seconds, so
 a setting can be tried quickly). Besides WER / CER it counts what customers complain
@@ -146,7 +146,7 @@ about, in % of words: `space+` (a word cut by a space), `glued`, `skip`, `made-u
 `garbage`. **dev = tuning, test = final check only**; WAXAL speakers never overlap.
 Letters that sound the same are folded and digits spelled out before comparing.
 
-Held-out `test`, 1.95.101 -> 1.95.102 (2026-12-25). Not comparable with the older
+Held-out `test`, 1.95.101 -> 1.95.104 (2026-12-25). Not comparable with the older
 19.6 % / 25.4 % (v1.8.6, other clips and scorer, now lost):
 
 | Set | words | WER | space+ | glued | skip |
@@ -154,12 +154,21 @@ Held-out `test`, 1.95.101 -> 1.95.102 (2026-12-25). Not comparable with the olde
 | FLEURS (read speech) | 2,137 | 17.31 -> **14.60 %** | 2.85 -> 1.78 | 2.15 -> 1.92 | 0.09 -> 0.09 |
 | WAXAL (everyday speech, 21 speakers) | 3,245 | 25.30 -> **24.81 %** (within chance) | 3.02 -> 2.62 | 1.11 -> 1.45 | 0.59 -> 0.55 |
 | Common Voice (`fixtures_real`, 19 clips) | 117 | 30.77 -> 31.62 % (one word) | 5.13 -> 5.13 | 1.71 -> 3.42 | 0 -> 0 |
-@@HARD@@
+| noise | 808 | 25.37 -> 22.40 % | 2.48 -> 0.74 | 1.49 -> 1.73 | 0.50 -> 0.50 |
+| music | 808 | 21.78 -> 21.04 % | 2.10 -> 1.36 | 1.24 -> 1.73 | 0.37 -> 0.37 |
+| fast | 808 | 24.50 -> 22.40 % | 2.72 -> 1.49 | 0.87 -> 1.36 | 0.25 -> 0.25 |
+| quiet | 808 | 20.79 -> 19.31 % | 1.98 -> 0.99 | 0.74 -> 1.24 | 0.37 -> 0.37 |
+| guest (second speaker 18 dB quieter) | 808 | 24.50 -> 24.50 % | 1.98 -> 1.36 | 1.11 -> 2.23 | 2.48 -> 1.86 |
+| bgvoice (unwanted voice, 20 dB down) | 542 | 27.31 -> 26.01 % | 2.03 -> 1.29 | 2.58 -> 3.14 | 0.55 -> 0.55 |
+| long (~2 min files) | 1,157 | 21.43 -> 21.43 % | 2.07 -> 1.12 | 2.59 -> 3.37 | 0.86 -> 0.69 |
 
 `tools/test/fixtures/` (fast, interview, news, noisy, numbers, long5min, names, short1)
 are **synthetic TTS voices** — useful to catch changes, not a quality score. The hard sets
 (music, noise, quiet, fast, guest, bgvoice, long) are real voices, mixed by the script.
-There is still no test set of real customer videos.
+There is still no test set of real customer videos. The price of fewer extra spaces: a few
+more glued words (last column but one). Orange marks on held-out FLEURS / WAXAL: 15.9 / 14.9 %
+of words (was 10.3 / 10.2), 37 / 54 % of them really wrong, catching 42 / 37 % of the errors
+(was 29 / 27).
 
 **Rules for any engine / decoding / post-processing change**
 
