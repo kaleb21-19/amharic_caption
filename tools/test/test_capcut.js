@@ -538,4 +538,19 @@ test('1.95.100 the eight Pro looks reach CapCut as they are: colours, box, weigh
   assert.strictEqual(C.lookFor('progold', { text: '#FF0000' }, '', true).color, '#FF0000', 'Customize wins');
 });
 
+test('1.95.101 a Pro look in CapCut: soft shadow, no hard edge, and one line where the MP4 has one', () => {
+  const F = 'C:/x/NotoSansEthiopic-Black.ttf';
+  const mat = (id, o) => C.buildTrack(project(), 'C:/Users/me/Videos/talk.mp4', [{ start: 12, end: 14, text: 'ሰላም *ቡና*' }], C.lookFor(id, o || {}, F, true)).texts[0];
+  const m = mat('probold'), st = JSON.parse(m.content).styles;
+  assert.deepStrictEqual([m.check_flag & 8, m.check_flag & 32, m.has_shadow, m.shadow_alpha, m.shadow_distance], [0, 32, true, 0.6, 4]);
+  assert.ok(st.every((s) => s.shadows.length === 1 && s.shadows[0].diffuse === 0.035 && !(s.strokes || []).length));
+  assert.strictEqual(mat('protv').check_flag & 32, 0, 'the box has no shadow');
+  assert.strictEqual(mat('probold', { shadow: 0 }).check_flag & 32, 0, 'Customize: no shadow');
+  assert.strictEqual(mat('probold', { outline: 0.05 }).check_flag & 8, 8, 'Customize: an outline');
+  const old = mat('bold');
+  assert.deepStrictEqual([old.check_flag & 40, !!old.has_shadow], [8, false], 'the older looks as before');
+  const room = (f) => C.lookFor('probold', {}, f, true, undefined, 1920 / 1080).room;
+  assert.ok(room(F) > room('C:/x/NotoSerifEthiopic-Black.ttf') && room('C:/x/NotoSerifEthiopic-Black.ttf') > room('C:/x/Other.ttf'));
+});
+
 console.log('ALL PASS  (' + passed + ' tests)');
