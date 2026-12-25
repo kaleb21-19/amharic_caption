@@ -73,6 +73,10 @@ for _fam, _file in (
         ("Menbere Thin", "Menbere-Thin.ttf"), ("Menbere Light", "Menbere-Light.ttf"),
         ("Menbere Medium", "Menbere-Medium.ttf")):
     FACES += [(_fam, 0, _file), (_fam, 1, _file)]
+# the weight steps of the premium looks (make_weights.STEPS), always drawn as they are
+for _w in ("SemiBold",) + tuple("V%d" % w for w in range(350, 801, 50) if w != 600):
+    FACES += [("Noto Sans Ethiopic " + _w, 0, "NotoSansEthiopic-%s.ttf" % _w)]
+FACES += [("Noto Sans Ethiopic SemiBold", 1, "NotoSansEthiopic-SemiBold.ttf"), ("Noto Serif Ethiopic V700", 0, "NotoSerifEthiopic-V700.ttf")]
 
 
 def main():

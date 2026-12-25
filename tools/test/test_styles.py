@@ -247,6 +247,7 @@ FONT_FILES = {"sans": "NotoSansEthiopic-Regular.ttf", "menbere": "Menbere-Regula
               "gothic": "yigezubisratgothic.ttf",
               # 1.94.81
               "sanslight": "NotoSansEthiopic-Light.ttf", "sansmedium": "NotoSansEthiopic-Medium.ttf", "sansblack": "NotoSansEthiopic-Black.ttf",
+              "sanssemi": "NotoSansEthiopic-SemiBold.ttf",
               "sanscond": "NotoSansEthiopic-CondensedBold.ttf", "sanscondblack": "NotoSansEthiopic-CondensedBlack.ttf",
               "seriflight": "NotoSerifEthiopic-Light.ttf", "serifmedium": "NotoSerifEthiopic-Medium.ttf", "serifblack": "NotoSerifEthiopic-Black.ttf",
               "serifcond": "NotoSerifEthiopic-CondensedBold.ttf", "menberethin": "Menbere-Thin.ttf", "menberelight": "Menbere-Light.ttf",
@@ -254,11 +255,13 @@ FONT_FILES = {"sans": "NotoSansEthiopic-Regular.ttf", "menbere": "Menbere-Regula
               "wookianos": "wookianos.ttf", "goffer": "goffer.ttf", "gsans": "GoogleSans.ttf"}
 shipped = os.listdir(os.path.join(REPO, "tools", "fonts"))
 check(set(FONT_FILES) == set(A.FONTS) and all(FONT_FILES[f] in shipped for f in A.FONTS),
-      "every font is shipped in tools/fonts (30)")
+      "every font is shipped in tools/fonts (31)")
 # 1.94.37 English partners: one line per font, shipped with their licence, measured
 PARTNER_FILES = {"Lato": ("Lato-Regular.ttf", "Lato-Bold.ttf"), "Lato Black": ("Lato-Black.ttf",), "Caveat Brush": ("CaveatBrush-Regular.ttf",),
                  "Patrick Hand": ("PatrickHand-Regular.ttf",), "Noto Serif Ethiopic": ("NotoSerifEthiopic-Regular.ttf",)}
-check(set(A.LATIN_PARTNER) == set(A.FONTS.values()), "every Ethiopic font has a line in LATIN_PARTNER (30)")
+check(set(A.LATIN_PARTNER) == set(A.FONTS.values()) | set(A._VOICE_FAM.values()) | {A._GOLD_FAM},
+      "every Ethiopic font has a line in LATIN_PARTNER (31 + the weight steps of the premium looks)")
+check(all(f in shipped for fam in list(A._VOICE_FAM.values()) + [A._GOLD_FAM] for f in A.FAMILY_FILES[fam]), "every weight step is shipped")
 check(all(all(f in shipped for f in PARTNER_FILES[p[0]]) for p in A.LATIN_PARTNER.values() if p),
       "every English partner is shipped in tools/fonts")
 check(all(n in shipped for n in ("OFL-Lato.txt", "OFL-CaveatBrush.txt", "OFL-PatrickHand.txt")), "with its OFL licence")
@@ -314,7 +317,7 @@ check(all(n in shipped for n in ("OFL.txt", "OFL-Menbere.txt", "OFL-NotoSerifEth
       "every font's license is shipped")
 _m = A._metrics()
 check(all(("%s|1" % fam) in _m and ("%s|0" % fam) in _m for fam in A.FONTS.values()), "every font has letter widths (Glide / Spotlight / Bounce)")
-check(all(f in shipped for f, _ in A.FONT_INSTALL) and len(A.FONT_INSTALL) == 34, "Install fonts: every shipped file, under its own name")
+check(all(f in shipped for f, _ in A.FONT_INSTALL) and len(A.FONT_INSTALL) == 35, "Install fonts: every shipped file, under its own name")
 
 # Install fonts on this PC (1.28.0): into a test folder (and a test registry key on Windows), never the real ones
 _fd = tempfile.mkdtemp()
@@ -324,9 +327,9 @@ os.environ["AMH_FONT_REG_KEY"] = r"Software\AmharicCaptionsTest\Fonts"
 try:
     _r1 = A.install_fonts(os.path.join(REPO, "tools", "fonts"))
     _r2 = A.install_fonts(os.path.join(REPO, "tools", "fonts"))
-    check(len(_r1["installed"]) == 34 and not _r1["failed"] and sorted(os.listdir(_fd)) == sorted(f for f, _ in A.FONT_INSTALL),
-          "install: all 34 font files copied (%s)" % (_r1["failed"],))
-    check(len(_r2["already"]) == 34 and not _r2["installed"], "install again: nothing copied twice")
+    check(len(_r1["installed"]) == 35 and not _r1["failed"] and sorted(os.listdir(_fd)) == sorted(f for f, _ in A.FONT_INSTALL),
+          "install: all 35 font files copied (%s)" % (_r1["failed"],))
+    check(len(_r2["already"]) == 35 and not _r2["installed"], "install again: nothing copied twice")
     if sys.platform == "win32":
         import winreg
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\AmharicCaptionsTest\Fonts") as k:

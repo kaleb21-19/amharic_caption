@@ -240,7 +240,7 @@
     yebse: ['yebse.ttf'], washra: ['washrab.ttf'], agbalumo: ['Agbalumo-Regular.ttf'], tint: ['tint.ttf'], fantuwua: ['fantuwua.ttf'],
     jiret: ['jiret.ttf'], hibur: ['HiburMono-Regular.ttf'], gothic: ['yigezubisratgothic.ttf'],
     // 1.94.81
-    sanslight: ['NotoSansEthiopic-Light.ttf'], sansmedium: ['NotoSansEthiopic-Medium.ttf'], sansblack: ['NotoSansEthiopic-Black.ttf'], sanscond: ['NotoSansEthiopic-CondensedBold.ttf'], sanscondblack: ['NotoSansEthiopic-CondensedBlack.ttf'],
+    sanslight: ['NotoSansEthiopic-Light.ttf'], sansmedium: ['NotoSansEthiopic-Medium.ttf'], sanssemi: ['NotoSansEthiopic-SemiBold.ttf'], sansblack: ['NotoSansEthiopic-Black.ttf'], sanscond: ['NotoSansEthiopic-CondensedBold.ttf'], sanscondblack: ['NotoSansEthiopic-CondensedBlack.ttf'],
     seriflight: ['NotoSerifEthiopic-Light.ttf'], serifmedium: ['NotoSerifEthiopic-Medium.ttf'], serifblack: ['NotoSerifEthiopic-Black.ttf'], serifcond: ['NotoSerifEthiopic-CondensedBold.ttf'], menberethin: ['Menbere-Thin.ttf'],
     menberelight: ['Menbere-Light.ttf'], menberemedium: ['Menbere-Medium.ttf'], washrasb: ['washrasb.ttf'], zelan: ['zelan.ttf'], hiwua: ['hiwua.ttf'],
     wookianos: ['wookianos.ttf'], goffer: ['goffer.ttf'], gsans: ['GoogleSans.ttf'] };
