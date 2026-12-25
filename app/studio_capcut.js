@@ -489,7 +489,11 @@
     out.textContent = '';
     const say = (t, cls) => { const d = el('div', cls || 'st-sub', t); out.appendChild(d); return d; };
     const root = draftsDir();
-    if (!fs.existsSync(root)) { say(tx('CapCut በዚህ ኮምፒውተር ላይ አልተገኘም። ከጫኑት በኋላ አንድ ጊዜ ይክፈቱት።', 'CapCut was not found on this PC. After installing it, open it once.'), 'st-warn'); out.appendChild(btn('st-btn', '↻ ' + tx('እንደገና ይሞክሩ', 'Try again'), '', () => newProject(video, out))); return; }
+    if (!fs.existsSync(root)) { say(tx('CapCut በዚህ ኮምፒውተር ላይ አልተገኘም። ከጫኑት በኋላ አንድ ጊዜ ይክፈቱት።', 'CapCut was not found on this PC. After installing it, open it once.'), 'st-warn'); out.appendChild(btn('st-btn', '↻ ' + tx('እንደገና ይሞክሩ', 'Try again'), '', () => newProject(video, out)));
+      // 1.95.100: not stuck without it - the captions as a file
+      if (window.__amhSrtInstead) out.appendChild(btn('st-link', tx('ይልቁንስ .srt ያስቀምጡ', 'Save .srt instead'), '', () => window.__amhSrtInstead(out)));
+      return;
+    }
     // ✂️ 1.95.47: the EDIT goes to CapCut - its frame, its cuts, the face
     // followed, the zooms - not the raw file (a 9:16 edit came in as the
     // uncut 16:9 video, with the captions of the parts that were cut out)

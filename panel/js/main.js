@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.99';
+const APP_VERSION = '1.95.100';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -9191,10 +9191,22 @@ function styleNote() {
 // 1.95.76: the licensed Premiere line only informs ("Drawn as a video layer…");
 // a short panel hides it (st-info) to show more captions. The free-version
 // line and Plain's line always show.
+// 1.95.100: for a CapCut / DaVinci user, what this look does only in the MP4
+// (their captions are texts that stand still; Clean and Cinema lose nothing)
+function editorStyleNote() {
+  const ed = IS_APP_MODE() ? loadSettings().editor : '';
+  const name = ed === 'capcut' ? 'CapCut' : ed === 'davinci' ? 'DaVinci' : '';
+  if (!name || PRO_LOOKS.indexOf(STYLE) < 0 || STYLE === 'proclean' || STYLE === 'procinema') return '';
+  const am = typeof AMH_LANG !== 'undefined' && AMH_LANG === 'am';
+  if (STYLE === 'prooneword') {
+    return am ? 'በ' + name + ' ሙሉ ካፕሽን ይገባል፤ ቃል በቃል በMP4 ብቻ።' : 'Whole captions in ' + name + '; word by word is MP4 only.';
+  }
+  return am ? 'የሚቀያየር የቃል ቀለም በMP4 ብቻ፤ በ' + name + ' የለም።' : 'Moving word colours: MP4 only, not in ' + name + '.';
+}
 function setStyleNote(note) {
   if (!note) return;
   const t = styleNote();
-  note.textContent = L(t);
+  note.textContent = [L(t), editorStyleNote()].filter(Boolean).join(' ');
   if (note.classList) note.classList.toggle('st-info', t === 'Drawn as a video layer above your video.');
 }
 function IS_APP_MODE() { return typeof window !== 'undefined' && !!window.__amhApp; }

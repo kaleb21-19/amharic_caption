@@ -123,7 +123,17 @@
   // size, measured in CapCut 9.6: size 23 on 1080x1920 and 6.4 on 1920x1080
   // draw the Bold caption as wide as the MP4 does (it was 9 / 7: a 9:16
   // caption came in at 40% of its size)
-  const STYLE_SIZE = { glide: [0.0729, 0.0657], spotlight: [0.0703, 0.062], bounce: [0.0729, 0.0657], karaoke: [0.0651, 0.0602],
+  // 1.95.100: the eight Pro looks' own colours (amh_styles.TEMPLATES; the tests
+  // compare them). Without them Gold came in white and TV box without its box.
+  const PRO = { proclean: { text: '#FFFFFF', hl: '#FFFFFF' }, probold: { text: '#FFFFFF', hl: '#FFD23F' },
+    prohighlight: { text: '#FFFFFF', hl: '#FFD23F' }, prokaraoke: { text: '#FFFFFF', hl: '#5CE1A0' },
+    prooneword: { text: '#FFFFFF', hl: '#FFD23F' }, protv: { text: '#FFFFFF', hl: '#FFD27A', box: '#0B0D12', boxA: 0.72 },
+    procinema: { text: '#F4F1EA', hl: '#FFFFFF' }, progold: { text: '#F3D38A', hl: '#FFF6DA', edge: '#1A1000' } };
+  const STYLE_SIZE = {
+    proclean: [0.0599, 0.063], probold: [0.0703, 0.087], prohighlight: [0.0677, 0.0843], prokaraoke: [0.0677, 0.0843],
+    // One word comes as whole captions, so it takes Bold's size (its own is for a single word)
+    prooneword: [0.0703, 0.087], protv: [0.0583, 0.063], procinema: [0.0557, 0.0593], progold: [0.0667, 0.0806],
+    glide: [0.0729, 0.0657], spotlight: [0.0703, 0.062], bounce: [0.0729, 0.0657], karaoke: [0.0651, 0.0602],
     fill: [0.0651, 0.0602], highlight: [0.0729, 0.0657], bold: [0.0755, 0.0676], podcast: [0.0521, 0.05], reveal: [0.0651, 0.0602],
     typewriter: [0.0599, 0.0556], pop: [0.0938, 0.0852], word: [0.1104, 0.0954], impact: [0.0911, 0.0824], neon: [0.0703, 0.0639],
     retro: [0.0781, 0.0704], habesha: [0.0781, 0.0704], cinema: [0.0521, 0.0444], clean: [0.0599, 0.05] };
@@ -140,14 +150,17 @@
   }
   function lookFor(style, o, fontPath, portrait, bottom, hw) {
     o = o || {};
+    const pro = PRO[style] || {}, box = !!(o.box || pro.box);
     const k = typeof o.size === 'number' ? o.size : ({ s: 0.8, m: 1, l: 1.2, xl: 1.45 }[o.size] || 1);
     const lineH = (STYLE_SIZE[style] || [0.07, 0.064])[portrait ? 0 : 1] * 1.25 * k;     // one line, of the frame height (1.95.47: the style's own)
     const yb = typeof o.y === 'number' ? o.y : (typeof bottom === 'number' ? bottom : (portrait ? 0.76 : 0.9));
     const centre = Math.max(0.03, Math.min(0.97, yb - lineH / 2));
     return {
       fontPath: fontPath || '', fontSize: ccSize(style, portrait, k, hw),
-      color: o.text || '#FFFFFF', highlight: o.color || STYLE_HL[style] || '#FFE500',
-      stroke: o.box ? '' : '#000000', strokeWidth: 0.08, box: !!o.box, bold: true,
+      color: o.text || pro.text || '#FFFFFF', highlight: o.color || pro.hl || STYLE_HL[style] || '#FFE500',
+      stroke: box ? '' : o.outline_col || pro.edge || '#000000', strokeWidth: 0.08, box,
+      boxColor: o.box_col || pro.box || '#000000', boxA: o.box_a || pro.boxA || 0.6,
+      bold: !PRO[style],        // a Pro look's weight is its own font file, never made bolder
       popNumbers: o.emph !== 'off', y: Math.round((1 - 2 * centre) * 1000) / 1000, lines: Number(o.lines) === 2 ? 2 : 1,
       room: lineRoom(ccSize(style, portrait, k, hw), hw > 0 ? hw : (portrait ? 16 / 9 : 9 / 16), fitOf(fontPath)),
       em: fontEm(fontPath),
@@ -296,7 +309,7 @@
       mat.words = wordTimes(t, c, place);
       mat.border_color = look.stroke || '';
       mat.border_width = look.stroke ? look.strokeWidth : 0;
-      if (look.box) { mat.background_style = 1; mat.background_color = '#000000'; mat.background_alpha = 0.6; mat.background_round_radius = 0.2; }
+      if (look.box) { mat.background_style = 1; mat.background_color = look.boxColor || '#000000'; mat.background_alpha = look.boxA || 0.6; mat.background_round_radius = 0.2; }
       // 1.95.69: CapCut draws a box only when bit 16 is on (the titles found
       // that in 1.95.50); 8 = the outline, as CapCut marks it. Checked in
       // CapCut 9.6: the outline itself comes from the styles' strokes (a
@@ -831,7 +844,7 @@
     for (let i = 2; ; i++) { const n = clean + ' (' + i + ')'; if (low.indexOf(n.toLowerCase()) < 0) return n; }
   }
 
-  const api = { editDraft, ccTitleSize, titleTrack, TITLES_NAME, clipPlace, ccSize, STYLE_SIZE, CC_ANIMS, ccAnimEntry, twoLines, fitLines, lineRoom, fontEm, textEm, FONT_EM, newDraft, freeName, TEMPLATE, NAME, uuid, rgb, placements, placeCue, styledText, contentOf, lookFor, buildTrack, buildTrackAll, videosOf, addTrack, chosenAnims, spreadAnims, fitAnims, sentMap, userEdits, keepEdits, wordPairs, textOf, expectedSent, removeOurs, ourTracks, summary, normPath };
+  const api = { editDraft, ccTitleSize, titleTrack, TITLES_NAME, clipPlace, ccSize, STYLE_SIZE, PRO, CC_ANIMS, ccAnimEntry, twoLines, fitLines, lineRoom, fontEm, textEm, FONT_EM, newDraft, freeName, TEMPLATE, NAME, uuid, rgb, placements, placeCue, styledText, contentOf, lookFor, buildTrack, buildTrackAll, videosOf, addTrack, chosenAnims, spreadAnims, fitAnims, sentMap, userEdits, keepEdits, wordPairs, textOf, expectedSent, removeOurs, ourTracks, summary, normPath };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AmhCapCut = api;
 })(typeof window !== 'undefined' ? window : this);

@@ -57,6 +57,8 @@
         'DaVinci Resolve was not found on this PC. After installing it, open it once, then try again.'), 'st-warn');
       // 1.95.99: a Try again here too, like the CapCut card
       out.appendChild(btn('st-btn', '↻ ' + tx('እንደገና ይሞክሩ', 'Try again'), '', () => send(videoPath, out)));
+      // 1.95.100: not stuck without it - the captions as a file
+      if (window.__amhSrtInstead) out.appendChild(btn('st-link', tx('ይልቁንስ .srt ያስቀምጡ', 'Save .srt instead'), '', () => window.__amhSrtInstead(out)));
       return;
     }
     const style = typeof STYLE !== 'undefined' ? STYLE : 'plain';

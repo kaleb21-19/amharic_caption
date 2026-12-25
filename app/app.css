@@ -1341,6 +1341,10 @@ html.amh-studio #review .st-expgo.st-qbusy > .st-btn.primary:hover { background:
 .st-ccopt .st-ccanim-pick { margin-top: 6px; }
 .st-ccdone { font-size: 15px; font-weight: 700; margin: 4px 0 2px; }
 .st-other-ways { display: block; margin: 14px auto 2px; }
+/* 1.95.100: words to check, said once before Send to CapCut / DaVinci */
+.st-card-out > .st-warn + .st-btn { margin-top: 8px; }
+.st-askcheck { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding-top: 10px; border-top: 1px solid var(--border); }
+.st-askcheck > span { color: var(--warn); font-size: var(--font-s); font-weight: 600; }
 
 /* 1.95.74: with ⚠ (words to check) in the head, the three tabs give up their
    pictures: the + was pushed out over the video */

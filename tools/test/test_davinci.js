@@ -349,4 +349,17 @@ test('1.95.70 digits and English in DaVinci: every caption font has them, under 
   assert.ok(LUA.includes('D.look.font = OLDFONT'));
 });
 
+test('1.95.100 the Pro looks reach DaVinci: weight, colour, box; a weight listed either way is found', () => {
+  const D = require('../../app/davinci_drt.js');
+  const b = V.lookFor('probold', { font: 'sansblack' });
+  assert.deepStrictEqual([b.font, b.style, b.alt], ['Noto Sans Ethiopic Black', 'Regular', ['Noto Sans Ethiopic', 'Black']]);
+  assert.deepStrictEqual(V.lookFor('progold', { font: 'serifblack' }).color, V.rgb('#F3D38A'));
+  const tv = V.lookFor('protv', { font: 'sansmedium', color: '#FF0000' });
+  assert.deepStrictEqual([tv.box, tv.outline, tv.boxA, tv.boxColor], [true, false, 0.72, V.rgb('#0B0D12')], 'the accent never colours the box');
+  assert.strictEqual(D.inputs('ሰላም', tv, 1080, 1920).Alpha4, '0.72');
+  const t = V.dataLua([{ path: 'a.mp4', cues: [{ start: 0, end: 1, text: 'ሀ' }] }], tv, 'am').text;
+  assert.ok(t.includes('boxA = 0.72') && t.includes('alt = { "Noto Sans Ethiopic", "Medium" }'));
+  assert.ok(LUA.includes('L.boxA or 0.6') && LUA.includes('face(alt[1], alt[2])'));
+});
+
 console.log('\n' + passed + ' passed');
