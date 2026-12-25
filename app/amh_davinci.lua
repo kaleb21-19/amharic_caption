@@ -1,6 +1,9 @@
 -- Amharic Captions for DaVinci Resolve (Workspace > Scripts > Amharic Captions), 1.95.70.
 -- Installed by Amharic Captions Studio, which writes the captions to DATA.
 --
+-- 1.95.102: the captions come in as PLAIN TEXT (DaVinci's own subtitles) with
+-- a Studio edit, and with a video that is on no timeline yet. What follows is
+-- for a timeline the editor cut in DaVinci, and for when that did not work:
 -- Puts the captions, styled, as Text+ titles over the CURRENT timeline:
 --  * they are built in their own timeline "Amharic Captions - <name>" (a copy
 --    of yours, emptied: same size, frame rate and start), where inserting a
@@ -198,7 +201,7 @@ if #pieces == 0 then
     end
   end
 end
-local created = nil
+local created, createdItem = nil, nil
 if #pieces == 0 then
   -- the videos: already in the Media Pool, else imported
   local items, have = {}, {}
@@ -242,7 +245,7 @@ if #pieces == 0 then
   end)
   mp:AppendToTimeline(items)
   tl = nt
-  created = nt:GetName()
+  created, createdItem = nt:GetName(), items[1]
   pieces, vw, vh = findPieces(tl)
 end
 if not tl or #pieces == 0 then
@@ -308,6 +311,70 @@ if #list == 0 then
         string.format("(%d piece(s); first: frames %d-%d at %s fps, file start %s s; tried %s; captions 0-%.1f s)",
           #pieces, p1.a, p1.b, tostring(fps), string.format("%.2f", p1.src or -1), table.concat(cs, " / "), last) })
   return
+end
+
+-- ── 1.95.102: PLAIN TEXT - the captions as DaVinci's own subtitles, on a new
+-- timeline (owner: DaVinci users style them there). Measured in the free
+-- DaVinci 21.1.1: a subtitle file always goes in after the timeline's last
+-- clip (playhead and recordFrame are not looked at), so the subtitles go first
+-- on an empty timeline and the edit (one block) or the video goes under them.
+-- NEVER give a subtitle startFrame / endFrame: DaVinci stops (Sm2MpObject.cpp).
+-- Checked after; not exactly right -> ours is taken away, the Text+ way below.
+local S, under = nil, nil
+if editTl then S, under = E, tl:GetMediaPoolItem()
+elseif #pieces == 1 and #wanted == 1 then
+  if created then S, under = wanted[1], createdItem
+  else
+    -- sent again: the timeline this script made, with only the whole video on it
+    local nm = (base(wanted[1].path):gsub("%.[^.]*$", "")) .. " - captions"
+    local v1 = tl:GetItemListInTrack("video", 1) or {}
+    if tl:GetName():sub(1, #nm) == nm and tl:GetTrackCount("video") == 1 and #v1 == 1 and v1[1]:GetStart() == s0 and pieces[1].src < 0.05 then
+      S, under = wanted[1], v1[1]:GetMediaPoolItem()
+    end
+  end
+end
+if S and S.srt and under then
+  local nt, block = nil, nil
+  local ok5 = pcall(function()
+    local nm = created and (created .. " ") or ((editTl and "Amharic Captions - " or "") .. tl:GetName())
+    nt = (editTl or created) and mp:CreateEmptyTimeline(nm) or nil
+    if not nt then nt = mp:CreateEmptyTimeline(nm .. " " .. tostring(math.random(100, 999))) end
+    nt:SetSetting("useCustomSettings", "1")
+    for _, k in ipairs({ "timelineResolutionWidth", "timelineResolutionHeight", "timelineOutputResolutionWidth", "timelineOutputResolutionHeight", "timelineFrameRate" }) do
+      local v = tl:GetSetting(k)
+      if v and tostring(v) ~= "" then nt:SetSetting(k, tostring(v)) end
+    end
+    proj:SetCurrentTimeline(nt)
+    local sub = (mp:ImportMedia({ S.srt }) or {})[1] or (mp:ImportMedia({ (S.srt:gsub("/", "\\")) }) or {})[1]
+    mp:AppendToTimeline({ sub })
+    block = (mp:AppendToTimeline({ { mediaPoolItem = under, recordFrame = nt:GetStartFrame(), trackIndex = 1 } }) or {})[1]
+  end)
+  local good, subs = false, {}
+  pcall(function()
+    subs = nt:GetItemListInTrack("subtitle", 1) or {}
+    good = ok5 and block ~= nil and #subs == S.srtN and block:GetStart() == nt:GetStartFrame()
+      and math.abs((tonumber(nt:GetSetting("timelineFrameRate")) or 0) - fps) < 0.01
+      and math.abs(subs[1]:GetStart() - nt:GetStartFrame() - S.srtA * fps) <= 2
+  end)
+  if good then
+    pcall(function() nt:SetTrackName("subtitle", 1, "Amharic Captions") end)
+    if created then                          -- the timeline made a moment ago: this one is it
+      pcall(function() mp:DeleteTimelines({ tl }); nt:SetName(created) end)
+    end
+    proj:SetCurrentTimeline(nt)
+    local lines = { "✓ " .. #subs .. tx(" ካፕሽኖች እንደ ተራ Subtitle ጽሑፍ ገብተዋል።", " captions are in as plain subtitles."),
+      tx("ስታይል፦ አንድ ካፕሽን ይምረጡ → Inspector → Track — ፎንት፣ መጠን እና ቀለም ለሁሉም በአንድ ጊዜ።", "To style: click a caption → Inspector → Track — font, size and colour for all of them at once.") }
+    if editTl then
+      lines[#lines + 1] = tx("ቆረጣዎቹን ለማየት፦ በV1 ያለውን ብሎክ Right-click → «Decompose in Place»፣ ወይም Timeline «" .. tl:GetName() .. "»ን ይክፈቱ።",
+                             "To see the cuts: right-click the block on V1 → «Decompose in Place», or open the timeline «" .. tl:GetName() .. "».")
+    end
+    say(lines, block)
+    return
+  end
+  if nt then                                 -- ours only, taken away again
+    pcall(function() proj:SetCurrentTimeline(tl) end)
+    pcall(function() mp:DeleteTimelines({ nt }) end)
+  end
 end
 
 -- ── the look: the font's height is a share of the picture's height; the

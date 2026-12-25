@@ -662,7 +662,7 @@
     if (typeof setStyleNote === 'function') setStyleNote($('styleNote'));
     sendB.textContent = ed === 'capcut' ? '✂️ ' + tx('ወደ CapCut ላክ', 'Send to CapCut') : '🎞️ ' + tx('ወደ DaVinci ላክ', 'Send to DaVinci');
     sendB.title = ed === 'capcut' ? tx('ካፕሽኖቹ በስታይሉ፣ እንደሚታረሙ ጽሑፎች በCapCut ፕሮጀክት ውስጥ', 'The captions, styled, as editable texts in a CapCut project')
-      : tx('ኤዲቱ እንደ DaVinci Timeline፣ ካፕሽኖቹ በስታይሉ እንደሚታረሙ Text+', 'Your edit as a DaVinci timeline, the captions styled as editable Text+');
+      : tx('ኤዲቱ እንደ DaVinci Timeline፣ ካፕሽኖቹ እንደ ተራ Subtitle ጽሑፍ', 'Your edit as a DaVinci timeline, the captions as plain subtitles');
   }
   function syncHead() {
     const cues = (typeof reviewCues !== 'undefined' && reviewCues) || [];
@@ -1025,8 +1025,8 @@
       pickBox.appendChild(line);
       if (now === 'premiere') pickBox.appendChild(el('div', 'st-sub', tx('በPremiere ውስጥ፦ Window → Extensions → Amharic Captions Pro — ካፕሽኖቹ በቀጥታ ታይምላይኑ ላይ ይገባሉ።',
         'In Premiere: Window → Extensions → Amharic Captions Pro — the captions go straight onto the timeline.')));
-      if (now === 'davinci') pickBox.appendChild(el('div', 'st-sub', tx('ለDaVinci፦ ⬆ ይላኩ → DaVinci — ኤዲቱ እንደ Timeline፣ ካፕሽኖቹ በስታይሉ እንደሚታረሙ Text+ ይገባሉ።',
-        'For DaVinci: ⬆ Export → DaVinci — your edit comes in as a timeline, the captions styled as editable Text+.')));
+      if (now === 'davinci') pickBox.appendChild(el('div', 'st-sub', tx('ለDaVinci፦ ⬆ ይላኩ → DaVinci — ኤዲቱ እንደ Timeline፣ ካፕሽኖቹ እንደ ተራ Subtitle ጽሑፍ ይገባሉ።',
+        'For DaVinci: ⬆ Export → DaVinci — your edit comes in as a timeline, the captions as plain subtitles.')));
       document.documentElement.classList.toggle('amh-ed-capcut', now === 'capcut');
       if (typeof syncSend === 'function') syncSend();
       if (!listProjects().length) renderRecent();
