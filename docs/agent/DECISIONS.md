@@ -25,6 +25,7 @@ Add a line (with the date) when the owner decides something. Keep < 60 lines.
 ## Money
 - Prices (2026-12-09): 1 month ETB 500, 3 months ETB 1,200, 1 year ETB 2,500. The year deducts only the latest months payment, within 14 days.
 - Free trial (2026-12-25): 7 days free, everything open, no tag, starting with the first caption; one per computer; hidden 10-hour limit; Telegram only connects. A switch in the bot (setting `trial_week`, 🎁 Trial users) turns it on; until then 30 minutes as before. People who tried it before get the same 7 days as the Genna gift (once per computer), which replaces the Genna gift box.
+- Genna (2026-12-25): no random gift box; the Genna gift is the same 7 full days, for people who tried before.
 - Payment: bank transfer through the bot only. No Telebirr / Chapa for now.
 - Partners (2026-12-09): owner-controlled; reward / buyer discount: 1 month 100 / 50, 3 months 200 / 100, 1 year 300 / 200. Discount = first purchase, once per computer.
 - Buyer referrals: OFF by default.
