@@ -138,26 +138,28 @@ customers' zips needs a version bump (`panel/CSXS/manifest.xml` ×2,
 
 ## A4. Accuracy — current numbers and the rules
 
-Measured with the shipped settings (word-aware decoder 1.8.6, background-voice filter
-1.8.5, VAD on). Normalised WER = share of words wrong (lower is better):
+Scorer (in the repo since 1.95.102): `tools/test/accuracy_sets.py` (`--fetch` downloads
+FLEURS + WAXAL Amharic, ~1.1 GB; then builds the sets) and `tools/test/accuracy_eval.py`
+(`cache dev|test` runs the model once, then `score dev|test [--sets a,b]` takes seconds, so
+a setting can be tried quickly). Besides WER / CER it counts what customers complain
+about, in % of words: `space+` (a word cut by a space), `glued`, `skip`, `made-up`,
+`garbage`. **dev = tuning, test = final check only**; WAXAL speakers never overlap.
+Letters that sound the same are folded and digits spelled out before comparing.
 
-| Set | What it is | WER | When |
-|---|---|---|---|
-| FLEURS Amharic, held-out | read speech, Google | **19.6 %** (CER ~6 %) | 2026-10-01 (v1.8.6) |
-| WAXAL Amharic, held-out | everyday phone speech, Google | **25.4 %** | 2026-10-01 (v1.8.6) |
-| Common Voice (`fixtures_real`) | 20 short read clips (CC0) + `abu.mp4.wav` | ~33 % | 2026-09-29 |
-| CI gate (same clips, raw scoring) | must stay ≤ 40 % mean | passes | every build |
+Held-out `test`, 1.95.101 -> 1.95.102 (2026-12-25). Not comparable with the older
+19.6 % / 25.4 % (v1.8.6, other clips and scorer, now lost):
+
+| Set | words | WER | space+ | glued | skip |
+|---|---|---|---|---|---|
+| FLEURS (read speech) | 2,137 | 17.31 -> **14.60 %** | 2.85 -> 1.78 | 2.15 -> 1.92 | 0.09 -> 0.09 |
+| WAXAL (everyday speech, 21 speakers) | 3,245 | 25.30 -> **24.81 %** (within chance) | 3.02 -> 2.62 | 1.11 -> 1.45 | 0.59 -> 0.55 |
+| Common Voice (`fixtures_real`, 19 clips) | 117 | 30.77 -> 31.62 % (one word) | 5.13 -> 5.13 | 1.71 -> 3.42 | 0 -> 0 |
+@@HARD@@
 
 `tools/test/fixtures/` (fast, interview, news, noisy, numbers, long5min, names, short1)
-are **synthetic TTS voices** — useful to catch changes, not a quality score. Only
-`fixtures_real/abu.mp4.wav` is a real recording. There is still no test set of real
-customer videos (music beds, outdoor, two speakers); `robustness_report.py`
-approximates them by degrading verified clips.
-
-The FLEURS / WAXAL sets (~1,000 clips) and their scoring scripts live outside the repo
-(`%LOCALAPPDATA%\Temp\amhexp`: `pipe_eval.py`, logits caches). If that folder is lost,
-the numbers above can no longer be re-measured — moving the scorer into
-`tools/test/` is an open item.
+are **synthetic TTS voices** — useful to catch changes, not a quality score. The hard sets
+(music, noise, quiet, fast, guest, bgvoice, long) are real voices, mixed by the script.
+There is still no test set of real customer videos.
 
 **Rules for any engine / decoding / post-processing change**
 
@@ -171,10 +173,14 @@ the numbers above can no longer be re-measured — moving the scorer into
    deliberate conversion, benchmark and a lock update.
 
 Engine switches (environment variables, for experiments — defaults are what customers
-get): `AMH_DECODE=lm` (word-aware decoder; `greedy` = old), `AMH_LM_ALPHA=0.35`,
-`AMH_LM_GAMMA=-3.5`, `AMH_BG=1` / `AMH_BG_DB=14` (background-voice filter),
-`AMH_SPELL=1`, `AMH_SPELL_GENERAL=0`, `AMH_LM_MARGIN=20` (word split),
-`AMH_DOUBT=0.75` (orange "check this word" marks), `AMH_VAD=1`, `AMH_WINDOW_SECS=20`,
+get): `AMH_DECODE=lm` (word-aware decoder; `greedy` = old), `AMH_LM_ALPHA=0.4`,
+`AMH_LM_GAMMA=-4` (the model file's own weights; 0.35 / -3.5 with the old list),
+`AMH_WORDLM=1` (0 = old word list), `AMH_KEEP_BREAK=0.9` / `AMH_KEEP_LONG=11` (when a
+space goes back into an unknown word), `AMH_JOIN=6` (rejoin a cut word), `AMH_SPLIT=-22`
+(split two glued words), `AMH_LM=0` (1 = the old splitter), `AMH_BG=1` / `AMH_BG_DB=14`
+(background-voice filter), `AMH_BG_TURN=14` (a quiet stretch this long is a person),
+`AMH_SPELL=1`, `AMH_SPELL_GENERAL=0`, `AMH_DOUBT=0.75` / `AMH_DOUBT_NEW=0.98` (orange
+"check this word" marks; the second for words not in the list), `AMH_VAD=1`, `AMH_WINDOW_SECS=20`,
 `AMH_THREADS` (default: half the cores on ≥8-core PCs), `AMH_MODEL_DIR`,
 `AMH_WORKERS` (1.9.8: windows run side by side — 4 workers × 2 threads on 8+
 threads, 2 × 2 on 4, 1 below; `AMH_WORKERS=1` = one at a time; output is
