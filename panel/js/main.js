@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.101';
+const APP_VERSION = '1.95.102';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -9196,6 +9196,8 @@ function styleNote() {
 function editorStyleNote() {
   const ed = IS_APP_MODE() ? loadSettings().editor : '';
   const name = ed === 'capcut' ? 'CapCut' : ed === 'davinci' ? 'DaVinci' : '';
+  // 1.95.102: DaVinci gets the words only, whatever the style
+  if (ed === 'davinci') return typeof AMH_LANG !== 'undefined' && AMH_LANG === 'am' ? 'ስታይሉ ለMP4 ነው፤ ወደ DaVinci ተራ ጽሑፍ ይሄዳል።' : 'The style is for the MP4; DaVinci gets plain text.';
   if (!name || PRO_LOOKS.indexOf(STYLE) < 0 || STYLE === 'proclean' || STYLE === 'procinema') return '';
   const am = typeof AMH_LANG !== 'undefined' && AMH_LANG === 'am';
   if (STYLE === 'prooneword') {

@@ -85,6 +85,20 @@
       lines: Number(o.lines) === 2 ? 2 : 1 };
   }
 
+  // 📝 1.95.102: the captions as DaVinci's own subtitles (owner: "only send the
+  // transcribed text" - DaVinci users style it there): plain words, in order,
+  // never two at once, nothing shorter than a tenth of a second
+  function srt(cues) {
+    const ts = (ms) => { const p = (n, k) => String(n).padStart(k, '0'); return p(Math.floor(ms / 3600000), 2) + ':' + p(Math.floor(ms / 60000) % 60, 2) + ':' + p(Math.floor(ms / 1000) % 60, 2) + ',' + p(ms % 1000, 3); };
+    const l = (cues || []).map((c) => ({ a: Math.max(0, Math.round(Number(c.start) * 1000)), b: Math.round(Number(c.end) * 1000), t: plain(c.text) }))
+      .filter((c) => isFinite(c.a) && isFinite(c.b) && c.t).sort((x, y) => x.a - y.a);
+    l.forEach((c, i) => { if (l[i + 1] && c.b > l[i + 1].a) c.b = l[i + 1].a; });
+    const ok = l.filter((c) => c.b - c.a >= 100);
+    return { n: ok.length, first: ok.length ? ok[0].a / 1000 : 0, text: ok.map((c, i) => (i + 1) + '\r\n' + ts(c.a) + ' --> ' + ts(c.b) + '\r\n' + c.t + '\r\n').join('\r\n') };
+  }
+  // { file, n, first } -> the script's own words for it
+  const srtLua = (s) => (s && s.file && s.n ? ', srt = ' + luaStr(String(s.file).replace(/\\/g, '/')) + ', srtN = ' + s.n + ', srtA = ' + num(s.first) : '');
+
   // the captions file: items = [{ path, cues: [{ start, end, text }] }] (file seconds)
   function dataLua(items, look, lang, edit) {
     const L = look || {};
@@ -105,7 +119,7 @@
       const cues = (it.cues || []).map((c) => ({ a: Number(c.start), b: Number(c.end), t: plain(c.text) }))
         .filter((c) => isFinite(c.a) && isFinite(c.b) && c.b > c.a && c.t);
       if (!it.path || !cues.length) return;
-      out.push('    { path = ' + luaStr(String(it.path).replace(/\\/g, '/')) + ', cues = {');
+      out.push('    { path = ' + luaStr(String(it.path).replace(/\\/g, '/')) + srtLua(it.srt) + ', cues = {');
       cues.forEach((c) => out.push('      { ' + num(c.a) + ', ' + num(c.b) + ', ' + luaStr(c.t) + ' },'));
       out.push('    } },');
       n += cues.length;
@@ -118,7 +132,7 @@
     if (edit && edit.file && edit.cues && edit.cues.length) {
       out.push('  edit = { file = ' + luaStr(String(edit.file).replace(/\\/g, '/')) + ', name = ' + luaStr(edit.name) +
         ', fps = ' + num(edit.fps) + ', len = ' + Math.round(edit.len) + ', sig = { ' + edit.sig.join(', ') + ' }' +
-        (edit.drt ? ', drt = ' + luaStr(String(edit.drt).replace(/\\/g, '/')) + ', drtN = ' + edit.drtN + ', w = ' + edit.w + ', h = ' + edit.h : '') + ', cues = {');
+        (edit.drt ? ', drt = ' + luaStr(String(edit.drt).replace(/\\/g, '/')) + ', drtN = ' + edit.drtN + ', w = ' + edit.w + ', h = ' + edit.h : '') + srtLua(edit.srt) + ', cues = {');
       edit.cues.forEach((c) => { const t = plain(c.text); if (t && c.end > c.start) { out.push('    { ' + num(c.start) + ', ' + num(c.end) + ', ' + luaStr(t) + ' },'); en++; } });
       out.push('  } },');
     }
@@ -341,7 +355,7 @@
   }
 
   const SCRIPT_NAME = 'Amharic Captions.lua';
-  const api = { PRO, FONTS, STYLE_SIZE, DV_PER, luaStr, rgb, plain, lookFor, dataLua, editXml, dvFont, editMark, dvPlace, dvBox, fileUrl, withData, scriptsDir, resolveHome, SCRIPT_NAME };
+  const api = { PRO, FONTS, STYLE_SIZE, DV_PER, luaStr, rgb, plain, srt, lookFor, dataLua, editXml, dvFont, editMark, dvPlace, dvBox, fileUrl, withData, scriptsDir, resolveHome, SCRIPT_NAME };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AmhDaVinci = api;
 })(typeof window !== 'undefined' ? window : this);

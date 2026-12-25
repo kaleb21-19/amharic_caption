@@ -1,7 +1,9 @@
 /*
  * studio_davinci.js — Amharic Captions Studio, ⬆ Export → DaVinci (1.43.0).
  *
- * The captions, styled, as editable Text+ titles in DaVinci Resolve (the free
+ * 1.95.102: the captions as plain text, DaVinci's own subtitles (the editor
+ * styles them there); on a timeline the editor cut in DaVinci: as before -
+ * the captions, styled, as editable Text+ titles in DaVinci Resolve (the free
  * one too). The Studio writes the captions + the style to its own folder and
  * installs one script in DaVinci's Workspace → Scripts menu; in DaVinci the
  * editor opens the timeline and picks Workspace → Scripts → Amharic Captions.
@@ -89,6 +91,18 @@
       } catch (e) { drt = null; }
       if (drt) Object.assign(edit, { drt: path.join(path.dirname(dataFile()), 'Amharic Captions.drt'), drtN: drt.n, w: plan.W, h: plan.H });
     }
+    // 📝 1.95.102: the words as a subtitle file. Named by its words: DaVinci
+    // keeps what it read once from a file, so new words need a new file
+    const srts = [];
+    const srtOf = (cues) => {
+      const s = V.srt(cues);
+      if (!s.n) return null;
+      const f = { file: path.join(path.dirname(dataFile()), 'Amharic Captions ' + V.editMark(s.text) + '.srt'), n: s.n, first: s.first };
+      srts.push([f.file, s.text]);
+      return f;
+    };
+    if (edit) edit.srt = srtOf(edit.cues);
+    else if (its.length === 1) its[0].srt = srtOf(its[0].cues);
     const data = V.dataLua(its, look, typeof AMH_LANG !== 'undefined' ? AMH_LANG : 'am', edit);
     if (!data.cues) { say(tx('የሚላክ ካፕሽን የለም።', 'There are no captions to send.'), 'st-warn'); return; }
     const wait = say('⏳ ' + tx('እየተዘጋጀ ነው…', 'Getting it ready…'));
@@ -101,6 +115,7 @@
       if (!fs.existsSync(path.dirname(df))) fs.mkdirSync(path.dirname(df), { recursive: true });
       fs.writeFileSync(df, data.text, { encoding: 'utf8' });
       if (edit) fs.writeFileSync(edit.file, xml, { encoding: 'utf8' });
+      srts.forEach((s) => fs.writeFileSync(s[0], s[1], { encoding: 'utf8' }));
       if (drt) fs.writeFileSync(edit.drt, drt.data, { encoding: 'latin1' });
       const dir = scriptsDir();
       if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
@@ -126,7 +141,7 @@
       if (more && more.left) say('ℹ ' + more.left);
     } else say('✓ ' + data.cues + ' ' + tx('ካፕሽኖች ለDaVinci ተዘጋጅተዋል።', 'captions are ready for DaVinci.'), 'st-ok');
     if (window.__amhMarkDone) window.__amhMarkDone('davinci');
-    if (fresh) say(tx('DaVinci አሁን ክፍት ከሆነ አንድ ጊዜ ዘግተው ይክፈቱት — አዲሶቹን የአማርኛ ፎንቶች እንዲያይ።',
+    if (fresh && !(edit && edit.srt)) say(tx('DaVinci አሁን ክፍት ከሆነ አንድ ጊዜ ዘግተው ይክፈቱት — አዲሶቹን የአማርኛ ፎንቶች እንዲያይ።',
       'If DaVinci is open now, close and open it once — so it sees the new Amharic fonts.'));
     let here = {};
     try { here = (window.__amhAppExport && window.__amhAppExport.editors && window.__amhAppExport.editors()) || {}; } catch (e) {}
@@ -140,8 +155,8 @@
       edit ? tx('Project ይክፈቱ (ወይም New Project)', 'Open a project (or New Project)') : tx('Project ይክፈቱ', 'Open a project'),
       tx('ከላይ ሜኑ፦ Workspace → Scripts → Amharic Captions', 'In the top menu: Workspace → Scripts → Amharic Captions')].forEach((t) => ol.appendChild(el('li', '', t)));
     next.appendChild(ol);
-    next.appendChild(el('div', 'st-sub', edit ? tx('ኤዲቱ እንደ አዲስ Timeline፣ ካፕሽኖቹም ከላዩ በራሳቸው ይገባሉ።', 'The edit comes in as a new timeline, with the captions on top.')
-      : tx('ቪዲዮውና ካፕሽኖቹ በራሳቸው ይገባሉ።', 'The video and the captions come in by themselves.')));
+    next.appendChild(el('div', 'st-sub', edit ? tx('ኤዲቱ እንደ አዲስ Timeline፣ ካፕሽኖቹም እንደ DaVinci Subtitle ከላዩ ይገባሉ — ስታይሉን እዚያው ይቀይሩ።', 'The edit comes in as a new timeline, with the captions on top as DaVinci subtitles — style them there.')
+      : tx('ቪዲዮውና ካፕሽኖቹ በራሳቸው ይገባሉ — ስታይሉን እዚያው ይቀይሩ።', 'The video and the captions come in by themselves — style them there.')));
     if (here.davinci) {
       out.appendChild(btn('st-btn primary', '🎞️ ' + tx('DaVinciን ክፈት', 'Open DaVinci'), '', () => {
         try { APP.call('openEditor', ['davinci']); } catch (e) {}
@@ -156,8 +171,8 @@
     const c = window.__amhAppChosen && window.__amhAppChosen();
     if (!c) return;
     const k = card('🎞️', 'DaVinci Resolve — ' + tx('ኤዲቱና ካፕሽኖቹ', 'the edit + captions'),
-      tx('ኤዲትዎ እንደ DaVinci Timeline፣ ካፕሽኖቹም እንደ Text+ — እያንዳንዱ ይታረማል። ነፃው DaVinciም ይሰራል።',
-        'Your edit as a DaVinci timeline, the captions as Text+ — each one editable. The free DaVinci works too.'));
+      tx('ኤዲትዎ እንደ DaVinci Timeline፣ ካፕሽኖቹም እንደ ተራ Subtitle ጽሑፍ — ስታይሉን በDaVinci ያድርጉ። ነፃው DaVinciም ይሰራል።',
+        'Your edit as a DaVinci timeline, the captions as plain subtitles — style them in DaVinci. The free DaVinci works too.'));
     k.h.appendChild(btn('st-btn primary st-dv-send', tx('ወደ DaVinci ላክ', 'Send to DaVinci'), '', () => send(c.path, k.out)));
     k.run = () => send(c.path, k.out);
     return k;
