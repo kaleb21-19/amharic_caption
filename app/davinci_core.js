@@ -24,11 +24,26 @@
     agbalumo: ['Agbalumo', 'Regular'], tint: ['Ethiopic Tint', 'Regular'], fantuwua: ['Ethiopic Fantuwua', 'Regular'],
     jiret: ['Ethiopia Jiret', 'Regular'], hibur: ['Hibur Mono', 'Regular'], gothic: ['Ethiopic Yigezu Bisrat Gothic', 'Regular'],
   };
+  // 1.95.100: the Pro looks' weights for the captions (Text+), by the names in
+  // the font files; the script looks for [family, face] (dvFont) when DaVinci
+  // lists them so. Titles keep dvFont, measured in DaVinci 21.
+  const WEIGHTS = { sansmedium: ['Noto Sans Ethiopic Medium', 'Regular'], sansblack: ['Noto Sans Ethiopic Black', 'Regular'],
+    serifmedium: ['Noto Serif Ethiopic Medium', 'Regular'], serifblack: ['Noto Serif Ethiopic Black', 'Regular'] };
   const SIZES = { s: 0.8, m: 1, l: 1.2, xl: 1.45 };
   // 1.95.48: the style's own caption size, [tall, wide] of the frame height
   // (the same numbers CapCut uses: measured from amh_styles.build), and what a
   // Text+ needs for it (measured in DaVinci 21 against the Studio's MP4)
-  const STYLE_SIZE = { glide: [0.0729, 0.0657], spotlight: [0.0703, 0.062], bounce: [0.0729, 0.0657], karaoke: [0.0651, 0.0602],
+  // 1.95.100: the eight Pro looks' own colours (amh_styles.TEMPLATES; the tests
+  // compare them). Without them Gold came in white and TV box without its box.
+  const PRO = { proclean: { text: '#FFFFFF', hl: '#FFFFFF' }, probold: { text: '#FFFFFF', hl: '#FFD23F' },
+    prohighlight: { text: '#FFFFFF', hl: '#FFD23F' }, prokaraoke: { text: '#FFFFFF', hl: '#5CE1A0' },
+    prooneword: { text: '#FFFFFF', hl: '#FFD23F' }, protv: { text: '#FFFFFF', hl: '#FFD27A', box: '#0B0D12', boxA: 0.72 },
+    procinema: { text: '#F4F1EA', hl: '#FFFFFF' }, progold: { text: '#F3D38A', hl: '#FFF6DA', edge: '#1A1000' } };
+  const STYLE_SIZE = {
+    proclean: [0.0599, 0.063], probold: [0.0703, 0.087], prohighlight: [0.0677, 0.0843], prokaraoke: [0.0677, 0.0843],
+    // One word comes as whole captions, so it takes Bold's size (its own is for a single word)
+    prooneword: [0.0703, 0.087], protv: [0.0583, 0.063], procinema: [0.0557, 0.0593], progold: [0.0667, 0.0806],
+    glide: [0.0729, 0.0657], spotlight: [0.0703, 0.062], bounce: [0.0729, 0.0657], karaoke: [0.0651, 0.0602],
     fill: [0.0651, 0.0602], highlight: [0.0729, 0.0657], bold: [0.0755, 0.0676], podcast: [0.0521, 0.05], reveal: [0.0651, 0.0602],
     typewriter: [0.0599, 0.0556], pop: [0.0938, 0.0852], word: [0.1104, 0.0954], impact: [0.0911, 0.0824], neon: [0.0703, 0.0639],
     retro: [0.0781, 0.0704], habesha: [0.0781, 0.0704], cinema: [0.0521, 0.0444], clean: [0.0599, 0.05] };
@@ -55,16 +70,18 @@
   // edge of the text, 0-1 from the top (the Studio's dragged height first)
   function lookFor(style, o, capY) {
     o = o || {};
-    const f = FONTS[o.font] || FONTS.sans;
+    const pro = PRO[style] || {}, box = !!(o.box || pro.box);
+    const f = FONTS[o.font] || WEIGHTS[o.font] || FONTS.sans;
     const k = typeof o.size === 'number' ? o.size : (SIZES[o.size] || 1);
     const y = typeof o.y === 'number' ? o.y : (typeof capY === 'number' ? capY : null);
     // 1.94.18: the Customize box colour must reach DaVinci; without one the
     // Lua script keeps its old black box.
-    const boxColor = o.color && /^#?[0-9a-f]{6}$/i.test(String(o.color)) ? rgb(o.color) : null;
+    const boxColor = pro.box ? rgb(o.box_col || pro.box) : o.color && /^#?[0-9a-f]{6}$/i.test(String(o.color)) ? rgb(o.color) : null;
     const ss = STYLE_SIZE[style] || [0.07, 0.064];
     const ems = ss.map((v) => Math.round(v * k * 10000) / 10000);
-    return { font: f[0], style: f[1], k: Math.round(k * 100) / 100, ems, dv: DV_PER, color: rgb(o.text || '#FFFFFF'), boxColor,
-      pos: ['bottom', 'middle', 'top', 'safe'].indexOf(o.pos) >= 0 ? o.pos : 'bottom', y, box: !!o.box, outline: !o.box,
+    return { font: f[0], style: f[1], alt: WEIGHTS[o.font] ? dvFont(o.font) : null, k: Math.round(k * 100) / 100, ems, dv: DV_PER, color: rgb(o.text || pro.text || '#FFFFFF'), boxColor,
+      boxA: pro.box ? o.box_a || pro.boxA : null,
+      pos: ['bottom', 'middle', 'top', 'safe'].indexOf(o.pos) >= 0 ? o.pos : 'bottom', y, box, outline: !box,
       lines: Number(o.lines) === 2 ? 2 : 1 };
   }
 
@@ -79,6 +96,8 @@
         (L.ems ? ', ems = { ' + L.ems.map(String).join(', ') + ' }, dv = ' + num(L.dv || 1) : '') +
         (typeof L.y === 'number' ? ', y = ' + num(L.y) : '') +
         (L.boxColor ? ', boxColor = { ' + L.boxColor.map(num).join(', ') + ' }' : '') +
+        (L.alt ? ', alt = { ' + L.alt.map(luaStr).join(', ') + ' }' : '') +
+        (L.boxA ? ', boxA = ' + num(L.boxA) : '') +
         ', box = ' + (L.box ? 'true' : 'false') + ', outline = ' + (L.outline === false ? 'false' : 'true') + ' },',
       '  videos = {'];
     let n = 0;
@@ -322,7 +341,7 @@
   }
 
   const SCRIPT_NAME = 'Amharic Captions.lua';
-  const api = { FONTS, STYLE_SIZE, DV_PER, luaStr, rgb, plain, lookFor, dataLua, editXml, dvFont, editMark, dvPlace, dvBox, fileUrl, withData, scriptsDir, resolveHome, SCRIPT_NAME };
+  const api = { PRO, FONTS, STYLE_SIZE, DV_PER, luaStr, rgb, plain, lookFor, dataLua, editXml, dvFont, editMark, dvPlace, dvBox, fileUrl, withData, scriptsDir, resolveHome, SCRIPT_NAME };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AmhDaVinci = api;
 })(typeof window !== 'undefined' ? window : this);

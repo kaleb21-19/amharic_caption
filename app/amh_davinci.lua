@@ -89,7 +89,15 @@ pcall(function()
   local function has(f) local l = fm:GetFontList(); return l and l[f] ~= nil end
   if want and not has(want) then
     fm:ScanDir()
-    if not has(want) and has(OLDFONT) then D.look.font = OLDFONT; D.look.style = "Bold"; oldFont = true end
+    -- 1.95.100: a weight (Black, Medium) may be listed as a face of its family;
+    -- without it the Studio's own sans, which has digits and Latin letters
+    local alt = D.look.alt
+    local function face(f, s) local l = fm:GetFontList(); return l and type(l[f]) == "table" and l[f][s] ~= nil end
+    if not has(want) then
+      if alt and face(alt[1], alt[2]) then D.look.font = alt[1]; D.look.style = alt[2]; oldFont = true
+      elseif has("Amharic Captions Sans") then D.look.font = "Amharic Captions Sans"; D.look.style = "Bold"; oldFont = true
+      elseif has(OLDFONT) then D.look.font = OLDFONT; D.look.style = "Bold"; oldFont = true end
+    end
   end
 end)
 
@@ -359,7 +367,7 @@ local function style(tool, text)
     local bc = L.boxColor or { 0, 0, 0 }
     -- 1.95.48: an element's colour can be set only after the tool lists its
     -- new inputs (else it stays Text+'s default: measured, a red outline)
-    tool:SetInput("Enabled4", 1); tool:GetInputList(); tool:SetInput("Red4", bc[1]); tool:SetInput("Green4", bc[2]); tool:SetInput("Blue4", bc[3]); tool:SetInput("Alpha4", 0.6)
+    tool:SetInput("Enabled4", 1); tool:GetInputList(); tool:SetInput("Red4", bc[1]); tool:SetInput("Green4", bc[2]); tool:SetInput("Blue4", bc[3]); tool:SetInput("Alpha4", L.boxA or 0.6)
   elseif L.outline ~= false then
     tool:SetInput("Enabled2", 1); tool:GetInputList(); tool:SetInput("Thickness2", 0.08)
     tool:SetInput("Red2", 0); tool:SetInput("Green2", 0); tool:SetInput("Blue2", 0)
