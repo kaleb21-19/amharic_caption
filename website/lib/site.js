@@ -64,7 +64,7 @@ export const DL_MAC_X64_LITE =
 // new Date() at build time, so the "effective" date silently moved on every
 // deploy.) Bump both whenever the EULA / privacy / refund text changes.
 export const LEGAL_EFFECTIVE = "2026-12-25";
-export const LEGAL_VERSION = "1.9";
+export const LEGAL_VERSION = "2.0";
 
 // localStorage key for the visitor's site language (components/LangToggle.jsx).
 export const LANG_KEY = "amh-site-lang";
