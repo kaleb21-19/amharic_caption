@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.104';
+const APP_VERSION = '1.95.105';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -4234,7 +4234,7 @@ function renderFreeMinBox() {
     const ti = document.getElementById('freeMinTitle');
     if (ti) ti.textContent = L(gift ? 'Merry Genna! ' + gift + ' days free, everything open' : TRIAL_MIN.weekDays + ' days free, everything open');
     const no = document.getElementById('freeMinNote');
-    if (no) no.textContent = L(gift ? 'Your gift for trying us before. The days start with your first captions.' : 'Add a full video and press Make captions. No payment.');
+    if (no) no.textContent = L(gift ? 'Your gift for trying us before. The days start with your first captions.' : IS_APP_MODE() ? 'Choose your full video — the captions start by themselves. No payment.' : 'Add a full video and press Make captions. No payment.');
     if (fbtn) fbtn.style.display = '';
     if (w) { w.textContent = refused ? L('Waiting for Telegram — press START there, then come back. This updates by itself.') : ''; w.style.display = refused ? '' : 'none'; }
     return;
@@ -4247,8 +4247,8 @@ function renderFreeMinBox() {
   box.classList.toggle('fm-first', !!first);
   // 1.88: in the Studio, captions are made from the editor (📝 Transcribe)
   const studioUi = typeof document !== 'undefined' && document.documentElement.classList.contains('amh-studio');
-  if (title && first) title.textContent = studioUi ? L('Free: the first ' + first + ' minutes of 📝 Transcribe in the editor are right here')
-    : L('Free: press Make captions — the first ' + first + ' minutes start right here');
+  // 1.95.105: they start by themselves when a video is chosen
+  if (title && first) title.textContent = L((studioUi ? 'Free: choose a video — the first ' : 'Free: press Make captions — the first ') + first + ' minutes start right here');
   const note = document.getElementById('freeMinNote');
   if (note) note.textContent = first ? L('Then ' + Math.max(1, trialMinutes() - first) + ' more free minutes in Telegram — one tap.') : '';
   const btn = document.getElementById('freeMinBtn');
@@ -4333,7 +4333,7 @@ function updateLicenseUI() {
       if (licStatus) {
         licStatus.textContent = weekPlan() ? '🎁 ' + L(weekLeftText()) : L('Free trial: ' + fmtMinSec(rem) + ' minutes left') +
           (TRIAL_MIN.expires ? ' · ' + L('until ' + TRIAL_MIN.expires) : '');
-        licStatus.style.color = 'var(--warn)';
+        licStatus.style.color = weekPlan() && !(TRIAL_MIN.running && TRIAL_MIN.daysLeft <= 1) ? 'var(--accent)' : 'var(--warn)';   // days left = good news
         licStatus.style.display = '';
       }
       if (runBtn) runBtn.disabled = false;
@@ -7064,10 +7064,14 @@ function audioTipFirst(resume) {
   showAudioTip(resume || null);
   return false;
 }
-// the Studio's job waits for the button
+// the Studio's first job (1.95.105): it starts at once, as the home promises -
+// the tips are read beside the progress. (They were a window over it: behind it
+// stood "Making captions… 0:00" and nothing ran until its button was found.)
+let AUDIO_TIP_INLINE = false;
+function audioTipInline() { return AUDIO_TIP_INLINE || audioTipDue(); }
 function audioTipWait() {
-  if (!audioTipDue()) return Promise.resolve();
-  return new Promise((resolve) => showAudioTip(resolve));
+  if (audioTipDue()) { AUDIO_TIP_INLINE = true; saveSettings({ [AUDIO_TIP_KEY]: true }); }
+  return Promise.resolve();
 }
 function initTrialCard() {
   const open = (url) => {
@@ -14336,7 +14340,7 @@ function modelUi(state, done) {
   // 1.95.73: a download on its way is not a red fault
   const going = state === 'waiting' || state === 'running';
   if (going && STATUS_EN === 'model needed') setStatus('busy', 'downloading the model');
-  else if (!going && state !== 'retrying' && STATUS_EN === 'downloading the model') setStatus('err', 'model needed');
+  else if (!going && state !== 'retrying' && STATUS_EN === 'downloading the model') setStatus('busy', 'model needed');
   setModelUi(MODEL_UI.state, MODEL_UI.done);
 }
 function modelDownloadFinished(dir) {
@@ -14598,7 +14602,7 @@ function setup() {
     log('zip so that js/, runtime/, jsx/ and CSXS/ sit directly inside the');
     log('com.amharic.captions folder. Then restart Premiere.');
   } else if (MODEL_MISSING && fs.existsSync(PYTHON) && fs.existsSync(FFMPEG)) {
-    setStatus('err', 'model needed');
+    setStatus('busy', 'model needed');
     log('The Amharic model is not on this computer yet (' + Math.round(MODEL_TOTAL_BYTES / 1e6) + ' MB).');
     log('Press Generate (or "Download the Amharic model" at the top). It is a');
     log('one-time download; if the connection drops it continues where it stopped.');

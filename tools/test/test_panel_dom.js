@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.104');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.105');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -4266,13 +4266,16 @@ await t('5d3. 1.94.72 before the first captions (trial users, once): three audio
     assert.strictEqual(p.evalVm('audioTipFirst(() => { __went++; })'), true, 'never again on this computer');
     p.evalVm("saveSettings({ audioTipSeen: false }); LICENSED = true;");
     assert.strictEqual(p.evalVm('audioTipFirst(null)'), true, 'a paying user never sees it');
-    // the Studio's job waits for the button
-    p.evalVm("LICENSED = false; globalThis.__done = false; audioTipWait().then(() => { __done = true; });");
+    // 1.95.105: the Studio's first job never waits; its tips stand beside the progress
+    p.evalVm("LICENSED = false; globalThis.__done = false; globalThis.__due = audioTipInline(); audioTipWait().then(() => { __done = true; });");
     await flush(3);
-    assert.ok(card.classList.contains('show') && !p.evalVm('__done'), 'the Studio job waits');
-    p.els('audioTipGo').fire('click');
-    await flush(3);
-    assert.ok(p.evalVm('__done'), 'and goes on after the button');
+    assert.ok(p.evalVm('__done') && !card.classList.contains('show'), 'the Studio job starts at once, no window over it');
+    assert.ok(p.evalVm('__due && audioTipInline() && !audioTipDue()'), 'the tips show while it works, this once');
+    const app = (f) => require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'app', f), 'utf8');
+    assert.ok((app('studio_script.js').match(/ tipsTo\(card\);/g) || []).length === 2 && app('studio_script.js').includes('tg.click()'), 'tips and the Telegram way out where the customer waits');
+    assert.ok(app('studio.js').includes("btn('st-btn', '▶ ' + tx('በናሙና") && app('studio.js').includes('dropCard.after(mc)'), 'the home has one green button');
+    assert.ok(/captionsReady\(.*\n\s+firstLook\(\);/.test(app('studio_edit.js').replace(/\r/g, '')) && app('studio_edit.js').includes('if (!c || playing || time() > 0.05) return;'), 'ready: the first caption is on the picture, a moved playhead stays');
+    assert.ok(app('studio_subs.js').includes('fontUrls(styleOpts(STYLE).font, s.fonts)') && app('studio_subs.js').includes('fonts: (made && made.fonts) || []'), 'the player loads the font of the look (Bold was thin before the export)');
     const html = fs.readFileSync(path.join(REPO, 'panel', 'index.html'), 'utf8');
     assert.ok(/Mute the music track first/.test(html) && /Enter = right/.test(html), 'the tips');
   } finally { p.close(); }
