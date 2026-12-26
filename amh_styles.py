@@ -3613,6 +3613,10 @@ def _kinetic(words, look, width, height, o):
                         xs.append(at_ * 8)
                         at_ += unit_w(ch, base_f, z)
                     stand = "\\pos(%s,%s)" % (num(x0), num(by))
+                    # 60 ms steps are plenty for a colour (libass blends between them), and once a letter stands it only drifts
+                    calm_ = next((k for k in range(len(T)) if since[k] > 1.4), len(T))
+                    away_ = next((k for k in range(len(T)) if off[k] > 0), len(T) - 1) - 1
+                    some = [k for k in range(len(T)) if k >= away_ or k % (2 if k <= calm_ else 12) == 0]
                     if kind == "crystal":
                         live(5, c0, [(c, p[2], p[3], ramp(TONES, 0.6)) for c, p in zip(times, v)], here_, u)
                         shine = [_ez(_EZ_SOFT, (s_ - 0.10) / 0.3) * l_ * l_ if move else p[2] for s_, l_, p in zip(since, leave, v)]
@@ -3620,7 +3624,7 @@ def _kinetic(words, look, width, height, o):
                         for k in range(12):
                             ds = " ".join(filter(None, (rings8(gm[0][k], x_, E) for gm, x_ in zip(gems, xs))))
                             if ds:
-                                live(6, c0, [(c, a, 0.0, ramp(TONES, 0.62 + 0.42 * (0.55 + 0.45 * (k * 5 % 12) / 11.0) * math.cos(k * math.pi / 6 - r_ - (t * 0.55 if move else 0.0)))) for c, a, r_, t in zip(times, shine, turn, T)], stand, "{\\p4}" + ds)
+                                live(6, c0, [(c, a, 0.0, ramp(TONES, 0.62 + 0.42 * (0.55 + 0.45 * (k * 5 % 12) / 11.0) * math.cos(k * math.pi / 6 - turn[j] - (T[j] * 0.55 if move else 0.0)))) for j in some for c, a in ((times[j], shine[j]),)], stand, "{\\p4}" + ds)
                     elif kind == "rose":                   # nothing changes shape: the levels light up from the middle outwards
                         lack = [54.0 * (1 - p[2] / (l_ or 1.0)) if move else 0.0 for p, l_ in zip(v, leave)]
                         come = [(_ez(_EZ_OUT, s_ / 0.18) if move else 1.0) * (l_ if move else p[2]) for s_, l_, p in zip(since, leave, v)]
@@ -3629,9 +3633,8 @@ def _kinetic(words, look, width, height, o):
                             ds = " ".join(filter(None, (rings8(gm[1][n_ - 1], x_, E) for gm, x_ in zip(gems, xs)))) if n_ else ""
                             if n_ and not ds:
                                 continue
-                            run = [(c, a * max(0.0, min(1.0, (d_ - w_) / 7.0 + 1.0)), (E * 0.011 if n_ else 0.0) + p[3] * 0.5, ramp(TONES, max(0.0, d_ - w_))) for c, a, w_, p in zip(times, come, lack, v)]
-                            if d_ > 50:                    # these only make the first thin line
-                                run = run[:full + 1]
+                            run = [(c, a * max(0.0, min(1.0, (d_ - w_) / 7.0 + 1.0)), (E * 0.011 if n_ else 0.0) + p[3] * 0.5, ramp(TONES, max(0.0, d_ - w_)))
+                                   for j in some if d_ <= 50 or j <= full for c, a, w_, p in ((times[j], come[j], lack[j], v[j]),)]      # the deepest levels only make the first thin line
                             if len(run) > 1:
                                 lift = min(d_, 48) / 48.0 * E
                                 live(5 + min(3, n_ // 2), c0, run, here_ if not n_ else "\\pos(%s,%s)" % (num(x0 - lift * 0.014), num(by - lift * 0.017)), u if not n_ else "{\\p4}" + ds)
