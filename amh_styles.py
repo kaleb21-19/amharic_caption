@@ -591,6 +591,11 @@ def _ts(t):
     return "%d:%02d:%02d.%02d" % (cs // 360000, cs // 6000 % 60, cs // 100 % 60, cs % 100)
 
 
+def _drawn_at(t):
+    """The time as the script has it (hundredths): the cut uses the very same."""
+    return round(int(round(max(0.0, float(t)) * 100)) / 100.0, 6)
+
+
 def _secs(ts):
     h, m, s = ts.split(":")
     return int(h) * 3600 + int(m) * 60 + float(s)
@@ -4486,6 +4491,35 @@ def _exact_layer(size, w, h, script, shift=("", ""), ass="c.ass"):
             "[b][m]blend=all_mode=divide[c];[c][a]alphamerge%s[o]" % back, "-map", "[o]"]
 
 
+def _rate(fps):
+    """The frame rate for ffmpeg: exact, and never higher than the sequence's.
+    1.95.123: 29.97 went out as 29.97003, a hair too fast; Premiere then took
+    every caption clip one frame too early in the file, and its first frame
+    still showed the caption before (seen live at 29.97, 59.94 and phone rates)."""
+    for n in (24, 30, 48, 60, 120):
+        if abs(fps - n / 1.001) < 0.0005:
+            return "%d/1001" % (n * 1000)
+    from fractions import Fraction
+    f = Fraction(fps).limit_denominator(100000)      # a phone's odd rate: as exact as a video file can say it
+    while float(f) > fps + 1e-12 and f.denominator > 1:         # ... but from below
+        f = Fraction(fps).limit_denominator(f.denominator - 1)
+    return "%d/%d" % (f.numerator, f.denominator) if f.denominator > 1 else str(f.numerator)
+
+
+def _on_cut(rate, first=0):
+    """What goes before and after the subtitles filter: frame n shows the
+    captions of the time just before its middle. The timeline cuts a phrase at
+    the NEAREST frame, but the filter waits for the first frame after its
+    start: in every second clip the first frame still held the phrase before
+    (1.95.123). 0.495: exactly between two frames is the later one, as in the host."""
+    return ("settb=AVTB,setpts=(N+%d.495)/(%s)/TB," % (first, rate), ",settb=%s,setpts=N" % "/".join((rate + "/1").split("/")[1::-1]))
+
+
+def _rate_value(rate):
+    a, _, b = rate.partition("/")
+    return float(a) / float(b or 1)
+
+
 # 1.95.123: a long caption layer is drawn in parts at the same time
 PART_MIN = 5.0          # seconds: a shorter part costs more to start than it saves
 
@@ -4586,8 +4620,9 @@ def _render_parts(job, tmp, script, w, h, fps, dur, exact, parts, out, progress)
     import shutil
     import subprocess
     import threading
-    rate = ("%.5f" % fps).rstrip("0").rstrip(".")
-    total = max(1, int(math.ceil(dur * float(rate) - 1e-6)))
+    rate = _rate(fps)
+    per = _rate_value(rate)
+    total = max(1, int(math.ceil(dur * per - 1e-6)))
     edge = [total * k // parts for k in range(parts + 1)]
     procs, done, errs = [], [0.0] * parts, []
 
@@ -4608,9 +4643,10 @@ def _render_parts(job, tmp, script, w, h, fps, dur, exact, parts, out, progress)
             a, b = edge[k], edge[k + 1]
             name = "c%d.ass" % k
             with open(os.path.join(tmp, name), "w", encoding="utf-8") as f:
-                f.write(_script_between(script, a / float(rate), b / float(rate)))
+                f.write(_script_between(script, a / per, b / per))
             size = "s=%dx%d:r=%s" % (w, h, rate)
-            go, back = "trim=end_frame=%d,setpts=PTS+%d," % (b - a, a), ",setpts=PTS-%d" % a
+            go, back = _on_cut(rate, a)
+            go = "trim=end_frame=%d," % (b - a) + go
             if exact:
                 cmd = _exact_layer(size, w, h, script, (go, back), name)
             else:
@@ -4742,7 +4778,7 @@ def render(job, progress=None):
     _HOLD_TO = float(job["hold"]) - t0 if job.get("hold") else None
     try:
         script = build(words, style, w, h, opts=job.get("opts"))
-        spans = sorted((round(a, 6), round(b, 6)) for a, b in _SPAN_LOG)
+        spans = sorted((_drawn_at(a), _drawn_at(b)) for a, b in _SPAN_LOG)
     finally:
         _SPAN_LOG = _HOLD_TO = None
     captions_only = script
@@ -4806,12 +4842,12 @@ def render(job, progress=None):
             parts = _part_count(dur, w, h, exact, asked=job.get("parts"))
             if parts > 1 and _render_parts(job, tmp, script, w, h, fps, dur, exact, parts, out, progress):
                 return {"t0": round(t0, 6), "duration": round(dur, 3), "out": out, "spans": [list(x) for x in spans]}
-            size = "s=%dx%d:r=%s:d=%.3f" % (w, h, ("%.5f" % fps).rstrip("0").rstrip("."), dur)
+            size = "s=%dx%d:r=%s:d=%.3f" % (w, h, _rate(fps), dur)
             if exact:
-                cmd = [job["ffmpeg"], "-y", "-v", "error"] + _exact_layer(size, w, h, script) + _overlay_codec(job)
+                cmd = [job["ffmpeg"], "-y", "-v", "error"] + _exact_layer(size, w, h, script, _on_cut(_rate(fps))) + _overlay_codec(job)
             else:
                 cmd = [job["ffmpeg"], "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=black@0.0:%s,format=rgba" % size,
-                       "-vf", "subtitles=c.ass:fontsdir=fonts:alpha=1"] + _overlay_codec(job)
+                       "-vf", "subtitles=c.ass:fontsdir=fonts:alpha=1".join(_on_cut(_rate(fps)))] + _overlay_codec(job)
         cmd += ["-progress", "pipe:1", "-nostats", out]
         proc = subprocess.Popen(cmd, cwd=tmp, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                 universal_newlines=True, encoding="utf-8", errors="replace")

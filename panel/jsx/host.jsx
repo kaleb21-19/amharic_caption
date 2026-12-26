@@ -903,7 +903,23 @@ function amhOldLookFor(a, b) {
     return best;
 }
 
-function amhRemoveStyled(seq, prefix, start, end) {
+// 1.95.123 all captions placed again: when the caption track holds only our own
+// clips in that range, and all of them stand where the new file will lie, they
+// need not be taken off one by one (0.1 s each): the first new clip covers them.
+function amhSweepable(track, prefix, start, end, from, to) {
+    try {
+        for (var c = 0; c < track.clips.numItems; c++) {
+            var cl = track.clips[c], s = Number(cl.start.seconds), e = Number(cl.end.seconds);
+            if (!(s < end - 0.005 && e > start + 0.005)) { continue; }
+            if (String(cl.projectItem.name || "").indexOf(prefix) !== 0) { return false; }
+            if (s < from - 0.005 || e > to + 0.005) { return false; }
+        }
+    } catch (err) { return false; }
+    return true;
+}
+
+// sweep: the index of a track whose clips are only read (their look), not taken off
+function amhRemoveStyled(seq, prefix, start, end, sweep) {
     var removed = 0;
     var pre = String(prefix || "");
     if (!(pre.length > 9 && pre.indexOf("amhstyle_") === 0)) { return 0; }
@@ -924,7 +940,8 @@ function amhRemoveStyled(seq, prefix, start, end) {
                     var lk = null;
                     try { lk = amhReadLook(cl); } catch (e0) { lk = null; }
                     try {
-                        cl.remove(false, false); removed++;
+                        if (r !== sweep) { cl.remove(false, false); }
+                        removed++;
                         if (lk) { AMH_OLD_LOOKS.push({ s: cs, e: ce, track: r, look: lk }); }
                     } catch (e) {}
                 }
@@ -1035,6 +1052,31 @@ function amhSetRange(item, a, b, frame) {
     AMH_RANGE_DIAG = diag.join("; ") + (f ? "; frame " + amhR3(f) + " s" : "");
     return false;
 }
+// only the in point (the out point stays), the way that worked before
+function amhSetIn(item, a, frame) {
+    if (AMH_RANGE_WAY < 0) { return false; }
+    try {
+        var x = a + frame * 0.02;
+        item.setInPoint(AMH_RANGE_WAY === 0 ? x : amhSecondsToTicks(x), 4);
+        return Math.abs(Number(item.getInPoint().seconds) - a) <= Math.max(0.02, 0.55 * frame);
+    } catch (e) { return false; }
+}
+// the clip that starts at `at` (the newest are near the end of the track)
+function amhClipAt(track, at) {
+    for (var c = track.clips.numItems - 1; c >= 0; c--) {
+        var cl = track.clips[c], s = Number(cl.start.seconds);
+        if (Math.abs(s - at) < 0.05) { return cl; }
+        if (s < at - 0.05) { return null; }
+    }
+    return null;
+}
+function amhSameLook(a, b) {
+    if (!a || !b || a.vals.length !== b.vals.length) { return false; }
+    for (var i = 0; i < a.vals.length; i++) {
+        if (a.vals[i].fx !== b.vals[i].fx || a.vals[i].i !== b.vals[i].i || !amhSameVal(a.vals[i].v, b.vals[i].v)) { return false; }
+    }
+    return true;
+}
 function amhClearRange(item) {
     try { item.clearInPoint(); } catch (e) {}
     try { item.clearOutPoint(); } catch (e) {}
@@ -1051,13 +1093,16 @@ function amh_overlayPrepare(argsJSON) {
         var imp = amhImportCaptionFile(args.path, args.live ? AMH_LIVE_BIN : AMH_CAPTION_BIN);
         if (imp.error) { return amhErr(imp.error); }
         AMH_OLD_LOOKS = [];
-        var removed = amhRemoveStyled(seq, args.replacePrefix, start, end);
+        var sweep = -1, pt = Number(args.preferTrack || 0) - 1, pre = String(args.replacePrefix || "");
+        if (args.wipeTo > 0 && pt >= 0 && pt < seq.videoTracks.numTracks && pre.length > 9 && pre.indexOf("amhstyle_") === 0 &&
+            amhSweepable(seq.videoTracks[pt], pre, start, end, Number(args.wipeFrom), Number(args.wipeTo))) { sweep = pt; }
+        var removed = amhRemoveStyled(seq, args.replacePrefix, start, end, sweep);
         // clips sit on whole frames: compared unrounded, a caption touching the
         // next one found its own track busy and went up to a new track
         var fr = 0;
         try { fr = Number(seq.timebase) / 254016000000; } catch (eF) { fr = 0; }
         if (fr > 0 && fr < 1) { start = Math.round(start / fr) * fr; end = Math.round(end / fr) * fr; }
-        var tg = amhStyledTarget(seq, start, end, Number(args.preferTrack || 0) - 1);
+        var tg = sweep >= 0 ? { target: sweep, added: false } : amhStyledTarget(seq, start, end, pt);
         if (tg.target < 0) {
             return amhErr("No empty video track above your video. Add one video track (right-click the track headers > Add Track), then press Place again.");
         }
@@ -1069,6 +1114,10 @@ function amh_overlayPrepare(argsJSON) {
 // spans: [[a, b], ...] (file seconds) } -> one clip per span. The first clip
 // is checked: if Premiere ignored the in / out points it is taken off and
 // { ok: false, range: true } tells the panel to place one layer instead.
+// 1.95.123 tail (file seconds, only when ALL captions are placed and the track
+// is free up to there): every clip is laid down with the rest of the file
+// behind it and the next one cuts it off; only before a pause is its end set.
+// Two or three steps in Premiere for a caption instead of five.
 function amh_overlaySpans(argsJSON) {
     return amhGuard(function () {
         var args = JSON.parse(argsJSON);
@@ -1084,17 +1133,44 @@ function amh_overlaySpans(argsJSON) {
         var frame = 0;
         try { frame = Number(seq.timebase) / 254016000000; } catch (e) { frame = 0; }
         if (!(frame > 0 && frame < 1)) { frame = 0; }
+        var out = 0, outSet = false, plain = null;
+        if (args.tail > 0 && frame > 0 && spans.length) {
+            out = Math.floor(Number(args.tail) / frame - 0.01) * frame;
+            if (!(out > Number(spans[spans.length - 1][1]) + frame)) { out = 0; }
+        }
         try {
             for (var i = 0; i < spans.length; i++) {
                 var a = Number(spans[i][0]), b = Number(spans[i][1]);
                 if (frame > 0) { a = Math.round(a / frame + 0.005) * frame; b = Math.round(b / frame + 0.005) * frame; }   // 1.95.56 on the frame grid; 1.95.122 exactly between two frames: always the later one
                 if (!(b > a)) { continue; }
-                if (!amhSetRange(item, a, b, frame)) {
+                var ahead = out > 0;
+                if (ahead) {
+                    if (!(outSet && amhSetIn(item, a, frame)) && !amhSetRange(item, a, out, frame)) { ahead = false; out = 0; }
+                    outSet = ahead;
+                }
+                if (!ahead && !amhSetRange(item, a, b, frame)) {
                     return JSON.stringify({ ok: false, range: true, placed: placed,
                         error: "Premiere did not take the caption in / out points (caption " + (i + 1) + " of " + spans.length + ": " + AMH_RANGE_DIAG + ")." });
                 }
                 var at = frame > 0 ? Math.round((base + a) / frame) * frame : base + a;   // 1.95.56 the timeline frame too
                 track.overwriteClip(item, at);
+                if (ahead) {
+                    var nxt = -1;
+                    for (var j = i + 1; j < spans.length && nxt < 0; j++) {      // the next one that is really placed
+                        var na = Math.round(Number(spans[j][0]) / frame + 0.005) * frame;
+                        if (Math.round(Number(spans[j][1]) / frame + 0.005) * frame > na) { nxt = na; }
+                    }
+                    if (Math.abs(nxt - b) > frame * 0.5 || (placed === 0 && args.check)) {
+                        var lc = amhClipAt(track, at), fine = false, want = at + (b - a);
+                        if (lc) {
+                            try { lc.end = want + frame * 0.02; fine = Math.abs(Number(lc.end.seconds) - want) < frame * 0.55; } catch (eE) {}
+                        }
+                        if (!fine) {            // this Premiere does not take an end: as before, one clip at a time
+                            if (lc) { try { lc.remove(false, false); } catch (eR) {} }
+                            out = 0; i--; continue;
+                        }
+                    }
+                }
                 if (placed === 0 && args.check) {
                     // the clip just placed must be this phrase only
                     var got = null;
@@ -1112,15 +1188,11 @@ function amh_overlaySpans(argsJSON) {
                 if (AMH_OLD_LOOKS.length) {
                     var old = amhOldLookFor(at, at + (b - a));
                     if (old) {
-                        var nc = null;
-                        // 1.95.123 from the last clip back (the clips are in time
-                        // order and the new one is near the end): the whole
-                        // track was read again for every caption
-                        for (var c2 = track.clips.numItems - 1; c2 >= 0; c2--) {
-                            var cl2 = track.clips[c2], s2 = Number(cl2.start.seconds);
-                            if (Math.abs(s2 - at) < 0.05) { nc = cl2; break; }
-                            if (s2 < at - 0.05) { break; }
-                        }
+                        // 1.95.123 from the last clip back (the whole track was
+                        // read again for every caption), and only when the old
+                        // clip was changed: a new clip's own values are read once
+                        if (!plain) { try { var pc = amhClipAt(track, at); plain = pc ? amhReadLook(pc) : null; } catch (eP) { plain = null; } }
+                        var nc = amhSameLook(old.look, plain) ? null : amhClipAt(track, at);
                         if (nc) {
                             try { if (amhApplyLook(nc, old.look) > 0) { kept++; } } catch (eL) {}
                         }
