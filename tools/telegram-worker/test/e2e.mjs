@@ -3511,6 +3511,40 @@ console.log('\n:: 🎁 7 full days and the Genna gift');
   n = OUTBOUND.length; await cb(env, A, 'admin:genna:show'); assert.ok(/Opened the gift: <b>2<\/b>/.test(said(n, ADMIN_ID)) && /Made captions with it: <b>1<\/b>/.test(said(n, ADMIN_ID)), 'the owner sees the numbers');
   ok('Genna gift: right people only, once each, in Telegram and in the program, update first on an old version');
 
+  // rehearsal (2026-12-26): a short problem while sending never loses a person; a blocked one is not tried again
+  {
+    const B = 973000050;
+    for (let i = 0; i < 5; i++) await q("INSERT INTO funnel (uid, event) VALUES (?, 'start')", String(B + i));
+    await q("INSERT INTO settings (key, value) VALUES ('tgfile_win_x64', ?)", JSON.stringify({ file_id: 'F', name: 'amharic-captions-win-x64.zip', size: 1, version: '1.95.71' }));
+    n = OUTBOUND.length; await cb(env, A, 'admin:genna:send');
+    assert.ok(/First send me the new program files.*v1\.95\.71/.test(said(n, ADMIN_ID)), 'an old Telegram file is named before sending');
+    const go = JSON.stringify(OUTBOUND.slice(n)).match(/admin:bcast-send:\d+:genna/)[0];
+    const id = Number(go.split(':')[2]);
+    const real = globalThis.fetch;
+    const mode = { [B]: 429, [B + 1]: 0, [B + 2]: 403 };
+    globalThis.fetch = async (u, init) => {
+      const to = /sendMessage$/.test(String(u)) ? JSON.parse(init.body).chat_id : null;
+      if (to != null && String(to) in mode) { const c = mode[String(to)]; if (!c) throw new Error('network'); return { ok: false, json: async () => ({ ok: false, error_code: c, description: 'x' }) }; }
+      return real(u, init);
+    };
+    const later = () => q("UPDATE broadcast_queue SET claimed_at = datetime('now','-11 minutes') WHERE broadcast_id = ? AND status = 'sending'", id);
+    try {
+      await cb(env, A, go);
+      assert.equal(row(env, 'SELECT status FROM broadcasts WHERE id=?', id).status, 'sending', 'not finished while someone waits');
+      delete mode[B]; delete mode[B + 1];
+      n = OUTBOUND.length;
+      for (let i = 0; i < 2; i++) { await later(); await worker.scheduled({ cron: '* * * * *' }, env); }
+    } finally { globalThis.fetch = real; }
+    for (const u of [B, B + 1, B + 3, B + 4]) assert.equal(OUTBOUND.filter((x) => String(x.body.chat_id) === String(u) && /Merry Genna/.test(x.body.text || '')).length, 1, 'exactly once: ' + (u - B));
+    const b = row(env, 'SELECT status, sent, failed FROM broadcasts WHERE id=?', id);
+    assert.ok(b.status === 'done' && b.failed === 1 && b.sent === 4, 'only the one who blocked the bot is missed: ' + JSON.stringify(b));
+    // known in Telegram, the program installed but never connected: told to open it; a recent program is not told to update
+    n = OUTBOUND.length; await cb(env, { id: B, first_name: 'B' }, 'gift:open'); assert.ok(/Already have the program/.test(said(n, B)));
+    const RECENT = 'aaaa00000000000a'; await ins(RECENT, B + 3, '0000aaaa'); await env.AMH_KV.put('beacon:' + RECENT, JSON.stringify({ v: '1.95.110' }));
+    n = OUTBOUND.length; await cb(env, { id: B + 3, first_name: 'B' }, 'gift:open'); assert.ok(/gift is open/.test(said(n, B + 3)) && !/Update first/.test(said(n, B + 3)), 'recent: no update step');
+    ok('Genna gift rehearsal: a slow Telegram or network loses nobody, blocked is not tried again, the owner is warned about an old program file');
+  }
+
   // switching back: running weeks stay, new computers get minutes
   await cb(env, A, 'admin:tweek:0');
   assert.equal((await state(OLD)).plan, 'week', 'their 7 days stay');
