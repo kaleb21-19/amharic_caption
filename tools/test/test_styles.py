@@ -12,6 +12,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 sys.path.insert(0, REPO)
@@ -738,6 +739,57 @@ for fps in (30.0, 25.0, 24000 / 1001.0, 30000 / 1001.0):
     check(abs(T * fps - round(T * fps)) < 0.01, "the file starts on a frame (%.2f fps)" % fps)
     for w in one[1:]:
         check(fr(T, w[1]) == fr(A.plan([w], fps)[0], w[1]) == up(w[1] * fps), "alone = in the job: %.3f s at %.2f fps" % (w[1], fps))
+
+# 1.95.123 a long layer is drawn in parts at the same time: how many
+GB = 1024 ** 3
+check(A._part_count(4.0, 1080, 1920, True, 16, 16 * GB) == 1, "one short caption: one part")
+check(A._part_count(240.0, 1080, 1920, True, 16, 16 * GB) == 6, "a long video on a strong computer: six")
+check(A._part_count(240.0, 1080, 1920, True, 4, 8 * GB) == 2, "four cores: two")
+check(A._part_count(240.0, 1080, 1920, True, 2, 8 * GB) == 1, "two cores: one")
+check(A._part_count(240.0, 1080, 1920, True, 16, GB) == 1, "little memory: one")
+check(A._part_count(240.0, 2160, 3840, True, 16, 8 * GB) == 3, "4K takes four times the memory: three, not six")
+check(A._part_count(240.0, 1080, 1920, True, 16, None) == 2, "memory not known: careful")
+check(A._free_memory() is None or A._free_memory() > 0, "free memory is a number")
+_sc = "[Events]\nDialogue: 0,0:00:01.00,0:00:02.00,S,a\nDialogue: 0,0:00:01.50,0:00:09.00,S,b\nDialogue: 0,1:00:01.00,1:00:02.00,S,c"
+check([l[-1] for l in A._script_between(_sc, 3, 6).split("\n")[1:]] == ["b"], "a part gets the lines on screen in it")
+check([l[-1] for l in A._script_between(_sc, 3601, 3606).split("\n")[1:]] == ["c"], "past an hour too")
+
+# ... and joined they are the very same frames at the same times as in one go
+if ff:
+    tmp = tempfile.mkdtemp(prefix="amh_parts_")
+    try:
+        long_cues = [["ሰላም ውድ ጓደኞቼ ዛሬ", 0.66 + 1.9 * i, 2.3 + 1.9 * i] for i in range(5)]
+        for st, codec, rate in (("probold", "qtrle", 30), ("kgold", "qtrle", 24000 / 1001.0), ("kglass", "prores", 25)):
+            if codec == "prores" and not A._has_encoder(ff, "prores_ks"):
+                continue
+            seen = []
+            for parts in (1, 3):
+                r = A.render({"cues": long_cues, "style": st, "width": 270, "height": 480, "fps": rate, "tag": True, "codec": codec, "parts": parts,
+                              "out": os.path.join(tmp, "%s%d.mov" % (st, parts)), "ffmpeg": ff, "fonts": fonts})
+                m = subprocess.run([ff, "-v", "error", "-i", r["out"], "-f", "framemd5", "-"], capture_output=True, universal_newlines=True).stdout
+                seen.append(([(l.split(",")[1].strip(), l.split(",")[2].strip(), l.split(",")[-1].strip()) for l in m.splitlines() if l and l[0] != "#"], r["t0"], r["duration"], r["spans"]))
+            check(len(seen[0][0]) > 200 and seen[0] == seen[1], "%s (%s, %.2f fps): in three parts = in one, frame by frame (%d)" % (st, codec, rate, len(seen[0][0])))
+        check(not [x for x in os.listdir(tmp) if not x.endswith(".mov")], "nothing else left behind")
+        if sys.platform == "win32":             # Cancel kills only our python: its ffmpeg must end too
+            code = ("import sys,subprocess,time;sys.path.insert(0,sys.argv[1]);import amh_styles as A;"
+                    "p=subprocess.Popen([sys.argv[2],'-v','error','-re','-f','lavfi','-i','color=d=60','-f','null','-']);A._stop_with_me(p);"
+                    "print(p.pid,flush=True);time.sleep(60)")
+            par = subprocess.Popen([sys.executable, "-c", code, REPO, ff], stdout=subprocess.PIPE, universal_newlines=True)
+            pid = par.stdout.readline().strip()
+
+            def lives():
+                return pid in subprocess.run(["tasklist", "/fi", "PID eq " + pid, "/nh"], capture_output=True, universal_newlines=True).stdout
+            was = lives()
+            par.kill()
+            par.wait()
+            par.stdout.close()
+            for _ in range(20):
+                if not lives():
+                    break
+                time.sleep(0.2)
+            check(was and not lives(), "a cancelled drawing leaves no ffmpeg running")
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 print("\nALL PASS" if not fails else "\nFAILURES: %d" % fails)
 sys.exit(1 if fails else 0)
