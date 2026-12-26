@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.116');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.117');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -3517,6 +3517,14 @@ await t('4h. My styles (1.13): save a look under a name, one click to use it aga
     assert.strictEqual(chips().filter(isNew).length, 0);
     assert.ok(p.evalVm('STYLE_NEW.every((id) => TEMPLATE_LIST.indexOf(id) >= 0 && TEMPLATE_NAMES[id] && TEMPLATE_FONTS[id])'), 'every new look is listed, named and has its font');
     assert.ok(mine()[0].classList.contains('active'), 'the saved look is the one in use');
+    // 1.95.117: the Studio is told just BEFORE a look changes (its ↶ step)
+    p.evalVm('var __was = STYLE; var __st = JSON.stringify(loadSettings().styleOpts); var __steps = []; window.__amhLookStep = (k) => { __steps.push([k, STYLE]); };');
+    chips().find((b) => b.dataset.style === 'ksilk').fire('click');
+    chips().find((b) => b.dataset.style === 'ksilk').fire('click');
+    p.evalVm('setStyleOpt("size", 1.2); resetStyleOpts();');
+    mine()[0].fire('click');
+    assert.deepStrictEqual(JSON.parse(p.evalVm('JSON.stringify(__steps)')), [['', 'bold'], ['opt:size', 'ksilk'], ['', 'ksilk'], ['', 'ksilk']], 'one step each; the same look again is none');
+    p.evalVm('delete window.__amhLookStep;');
     assert.ok(!chips().find((b) => b.dataset.style === 'bold' && !b.dataset.my).classList.contains('active'));
     // change the look: the saved one is no longer "in use"; one click brings it back
     p.evalVm('STYLE = "neon"; renderStyleStrip();');

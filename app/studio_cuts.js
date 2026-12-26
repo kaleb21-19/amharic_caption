@@ -159,7 +159,7 @@
       const said = summary();
       busy = true; render();
       let n = 0;
-      try { n = await window.__amhEditor.cleanCut(cuts(), hide); } finally { busy = false; }
+      try { n = await window.__amhEditor.cleanCut(cuts(), hide, items.filter((x) => x.on && x.kind === 'pause')); } finally { busy = false; }
       done = '✓ ' + said + (n ? ' · ' + n + ' ' + tx('ዝላዮች ተደብቀዋል', n === 1 ? 'jump hidden' : 'jumps hidden') : '') + ' · ' + tx('በ ↶ ይመለሳል', '↶ brings it back');
       overrides = {};
       analyze();

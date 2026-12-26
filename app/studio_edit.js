@@ -468,6 +468,28 @@
   const REDO = [];
   let redoing = false;
   const snap = () => JSON.stringify({ clips, ovl, txt, mus, snd, zm, trk, mk, io, fmt, media, SRC: built && !srcFresh ? E.syncBack(clips, SRC, reviewCues) : SRC });
+  // 1.95.117: the captions' look (style, Customize) is undone too. It was in no
+  // step: Ctrl+Z after picking a look took back the edit made before it.
+  const lookNow = () => (typeof STYLE === 'undefined' || typeof styleOpts !== 'function' ? null
+    : { style: STYLE, opts: (loadSettings().styleOpts || {})[STYLE] || null });
+  function restoreLook(l) {
+    if (!l || JSON.stringify(l) === JSON.stringify(lookNow())) return;
+    const all = Object.assign({}, loadSettings().styleOpts);
+    if (l.opts) all[l.style] = l.opts; else delete all[l.style];
+    STYLE = l.style;
+    saveSettings({ style: l.style, styleOpts: all });
+    renderStyleStrip();
+    if (typeof schedulePreview === 'function') schedulePreview();
+  }
+  // main.js calls this just before a look changes; a slider or a drag that
+  // keeps changing the same thing is one step
+  let lookKey = '', lookAt0 = 0;
+  window.__amhLookStep = (key) => {
+    if (!built) return;
+    const now = Date.now(), same = key && key === lookKey && now - lookAt0 < 1000;
+    lookKey = key; lookAt0 = now;
+    if (!same) { pushReviewUndo('style'); lookKey = key; }
+  };
   function restore(json) {
     const o = JSON.parse(json);
     clips = o.clips; ovl = o.ovl || []; txt = o.txt || []; mus = o.mus || []; snd = o.snd || { clean: false, loud: 'off' }; zm = o.zm || []; trk = o.trk || { tx: [], ov: [], au: [] }; fmt = o.fmt; SRC = o.SRC;
@@ -476,14 +498,15 @@
   }
   window.pushReviewUndo = function (what) {
     origPush(what);
+    lookKey = '';
     const top = REVIEW_UNDO[REVIEW_UNDO.length - 1];
-    if (top && built) top.edit = snap();
+    if (top && built) { top.edit = snap(); top.look = lookNow(); }
     if (!redoing) REDO.length = 0;
     syncUndo();
   };
   function entryNow() {
     return { what: 'redo', cues: JSON.stringify(reviewCues), client: JSON.stringify(REVIEW_CLIENT_WORDS), active: ACTIVE_CLIENT,
-      fixes: JSON.stringify(REVIEW_AUTOFIX.rules), mem: JSON.stringify(REVIEW_MEM_FIXES), edit: built ? snap() : null };
+      fixes: JSON.stringify(REVIEW_AUTOFIX.rules), mem: JSON.stringify(REVIEW_MEM_FIXES), edit: built ? snap() : null, look: built ? lookNow() : null };
   }
   window.undoReview = function () {
     const top = REVIEW_UNDO[REVIEW_UNDO.length - 1];
@@ -491,6 +514,7 @@
     REDO.push(entryNow());
     if (top.edit) restore(top.edit);
     origUndo();
+    lookKey = ''; restoreLook(top.look);
     after(); renderMedia(); syncUndo();
   };
   function redo() {
@@ -501,6 +525,7 @@
     REVIEW_UNDO.push(e);
     if (e.edit) restore(e.edit);
     origUndo();                       // takes e off and puts its captions back
+    lookKey = ''; restoreLook(e.look);
     REVIEW_UNDO.push(cur);            // undo goes back to before the redo
     redoing = false;
     after(); renderMedia(); syncUndo();
@@ -1844,7 +1869,7 @@
     // for all of them first - a 6 dB drop at the join stayed after -14 LUFS
     const lv = levelable(), files = Array.from(new Set(lv.map((c) => c.m)));
     const even = files.length > 1 && lv.every((c) => c.volume == null || Number(c.volume) === 1) ? files.length : 0;
-    return { ranges, gone, n: items.length, clean: !snd.clean, loud: snd.loud !== 'web', even, zooms: zoomPlan(ranges).length,
+    return { ranges, quiet: items.filter((x) => x.kind === 'pause'), gone, n: items.length, clean: !snd.clean, loud: snd.loud !== 'web', even, zooms: zoomPlan(ranges).length,
       colour: clips.some((c) => { const m = media[pic(c).m]; return m && m.video && !m.image && wantsFix(c); }) };
   }
   // not put right yet, and no colour made by hand
@@ -1938,6 +1963,7 @@
       const moments = wantZoom ? zoomMoments(cut ? P.ranges : []) : [];
       if (cut) {
         const old = clips;
+        SRC = E.offPauses(clips, SRC, P.quiet);
         list.forEach((r) => { clips = E.cutRange(clips, r.start, r.end, newId); });
         follow(old);
         const h = E.hideJumps(clips, media, (c) => faceSpot(c));
@@ -3253,7 +3279,7 @@
 
   // ✂ Clean up's button (1.95.31): the same, and the jumps it leaves are
   // hidden the way Make it pro hides them
-  async function cleanCut(ranges, hide) {
+  async function cleanCut(ranges, hide, quiet) {
     const list = (ranges || []).slice().sort((a, b) => b.start - a.start);
     if (!list.length) return 0;
     if (hide) {
@@ -3266,6 +3292,7 @@
     let n = 0;
     change('clean up', () => {
       const old = clips;
+      SRC = E.offPauses(clips, SRC, quiet);               // no word stays inside a pause
       list.forEach((r) => { clips = E.cutRange(clips, r.start, r.end, newId); });
       follow(old);
       if (hide) { const h = E.hideJumps(clips, media, (c) => faceSpot(c)); clips = h.clips; n = h.n; reframeAll(); }

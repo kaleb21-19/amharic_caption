@@ -1481,4 +1481,41 @@ test('1.95.112 heardOnEdit: what was heard in the files, on the edit\'s own cloc
   const core = require('../../panel/js/core.js');
   assert.deepStrictEqual(core.pausesFrom(r, { minLen: 0.8, solid: r.solid }).map((c) => [c.start, c.end]), [[0, 0.85], [2.15, 3.85], [8.15, 9.85]]);
 });
+// 1.95.117: words left the captions at «Cut now» while their sound stayed
+const cutPauses = (clips, S, P) => {
+  const N = E.offPauses(clips, S, P);
+  P.slice().sort((a, b) => b.start - a.start).forEach((p) => { clips = E.cutRange(clips, p.start, p.end, id); });
+  return { clips, S: N, D: E.deriveCaptions(clips, N) };
+};
+const said = (D) => D.map((d) => d.text).join(' ');
+test('cutting a pause never takes a word: two words heard as one, with the pause between them', () => {
+  // real times (test interview): the word ends after its caption does
+  const S = { v: [{ text: 'እንዳይጠጡ እያስጠነቀቁ ነውየኦልፕላክ', start: 84.648, end: 89.648, wt: [[84.648, 85.328], [85.328, 86.248], [86.248, 90.97]] }, { text: 'የ15 ጨዋታ', start: 90.97, end: 92.171, wt: [[90.97, 91.611], [91.611, 92.171]] }] };
+  const keep = JSON.stringify(S), clips = [{ id: 'a', m: 'v', in: 80, out: 100 }], P = [{ start: 6.8, end: 10.1 }];
+  const bare = E.cutRange(clips, 6.8, 10.1, id);
+  assert.ok(said(E.deriveCaptions(bare, S)).indexOf('ነውየኦልፕላክ') < 0, 'the old fault is real');
+  const r = cutPauses(clips, S, P);
+  assert.strictEqual(said(r.D), 'እንዳይጠጡ እያስጠነቀቁ ነውየኦልፕላክ የ15 ጨዋታ');
+  assert.strictEqual(JSON.stringify(S), keep, 'the captions given are not changed (undo needs them)');
+  r.D.forEach((d) => assert.ok(d.start >= 0 && d.end > d.start && d.end <= E.total(r.clips) + 1e-6));
+  assert.strictEqual(said(E.syncBack(r.clips, r.S, r.D).v), 'እንዳይጠጡ እያስጠነቀቁ ነውየኦልፕላክ የ15 ጨዋታ', 'and nothing is lost or doubled on the way back');
+  const back = E.trimClip(r.clips, r.clips[0].id, 'out', 10, 100);
+  assert.ok(back.length, 'the clip can be pulled open again');
+});
+test('cutting a pause never takes a word: no word times, several pauses, another speed', () => {
+  const S = { v: [{ text: 'እርግጠኛ ነኝ አላት አንድ አባት 3', start: 1, end: 9 }, { text: 'ልጆች ነበሩት', start: 9.2, end: 10 }] };
+  [[[2, 5]], [[2, 4], [5, 8]], [[1.2, 8.7]], [[0, 3], [6, 9.1]]].forEach((P) => [1, 2].forEach((speed) => {
+    const clips = [{ id: 'a', m: 'v', in: 0, out: 12, speed }];
+    const r = cutPauses(clips, S, P.map(([s, e]) => ({ start: s / speed, end: e / speed })));
+    assert.strictEqual(said(r.D), 'እርግጠኛ ነኝ አላት አንድ አባት 3 ልጆች ነበሩት', JSON.stringify(P) + ' at ' + speed);
+    r.D.forEach((d, i) => assert.ok(!i || d.start >= r.D[i - 1].start, 'in order'));
+  }));
+});
+test('cutting a pause: other captions and other files stay exactly as they are; a caption all in the pause goes with it', () => {
+  const S = { v: [{ text: 'ሰላም ናችሁ', start: 1, end: 2, wt: [[1, 1.4], [1.5, 2]] }, { text: 'ኤ', start: 4, end: 4.3, wt: [[4, 4.3]] }], w: [{ text: 'ሌላ', start: 4, end: 5 }] };
+  const r = cutPauses([{ id: 'a', m: 'v', in: 0, out: 10 }], S, [{ start: 3, end: 6 }]);
+  assert.strictEqual(r.S.v[0], S.v[0]); assert.strictEqual(r.S.w, S.w);
+  assert.strictEqual(said(r.D), 'ሰላም ናችሁ');
+  assert.deepStrictEqual(E.offPauses([{ id: 'a', m: 'v', in: 0, out: 10 }], S, []), S);
+});
 console.log('ALL PASS  (' + passed + ' tests)');

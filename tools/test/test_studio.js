@@ -217,4 +217,50 @@ test('1.95.74: readable and calm: one font, a green sample button, one card at a
   assert.ok(/\|\| \(readyEl && !force\)\) return;/.test(ed), 'the guide waits for the ready card');
 });
 
+test('1.95.117: choosing a caption look is one undo step; undo never takes the edit before it instead', () => {
+  const vm = require('vm');
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'app', 'studio_edit.js'), 'utf8').replace(/\r\n/g, '\n');
+  const code = src.slice(src.indexOf('  // ── undo / redo for the edit too'), src.indexOf('  // ── the player: plays the edit'));
+  const sb = { window: null, console, Date: { now: () => sb.clock }, clock: 0 };
+  sb.window = sb;
+  vm.runInNewContext(`
+    let clips = [], ovl = [], txt = [], mus = [], snd = {}, zm = [], trk = {}, mk = [], io = null, fmt = '16:9', media = {}, SRC = {}, built = true, srcFresh = false, picks = [];
+    let bUndo = null, bRedo = null, reviewCues = [], STYLE = 'kvoice', SET = { styleOpts: {} }, drawn = 0;
+    const REVIEW_CLIENT_WORDS = {}, ACTIVE_CLIENT = '', REVIEW_AUTOFIX = { rules: {} }, REVIEW_MEM_FIXES = {}, REVIEW_UNDO = [];
+    const E = { syncBack: (c, S) => S }, after = () => {}, renderMedia = () => {}, loadPeaks = () => {}, renderStyleStrip = () => { drawn++; }, schedulePreview = () => {};
+    const loadSettings = () => JSON.parse(JSON.stringify(SET)), saveSettings = (o) => { Object.assign(SET, JSON.parse(JSON.stringify(o))); };
+    const styleOpts = (s) => Object.assign({ size: 1 }, SET.styleOpts[s]);
+    window.pushReviewUndo = (what) => { REVIEW_UNDO.push({ what, cues: JSON.stringify(reviewCues) }); };
+    window.undoReview = () => { reviewCues = JSON.parse(REVIEW_UNDO.pop().cues); };
+    ${code}
+    var T = { now: () => [fmt, STYLE, styleOpts(STYLE).size, SET.style].join(' '), undo: () => window.undoReview(), redo, steps: () => REVIEW_UNDO.length,
+      fmt: (f) => { window.pushReviewUndo('format'); fmt = f; },
+      look: (id) => { window.__amhLookStep(''); STYLE = id; saveSettings({ style: id }); },
+      size: (v) => { window.__amhLookStep('opt:size'); const all = loadSettings().styleOpts; all[STYLE] = { size: v }; saveSettings({ styleOpts: all }); } };
+  `, sb);
+  const T = sb.T;
+  T.fmt('1:1'); T.look('ksilk');
+  T.undo(); assert.strictEqual(T.now(), '1:1 kvoice 1 kvoice', 'the look goes back, the shape stays');
+  T.redo(); assert.strictEqual(T.now(), '1:1 ksilk 1 ksilk');
+  T.undo(); T.undo(); assert.strictEqual(T.now(), '16:9 kvoice 1 kvoice');
+  T.redo(); T.redo(); assert.strictEqual(T.now(), '1:1 ksilk 1 ksilk');
+  // a slider that moves is one step, a second one later is another
+  const n = T.steps();
+  [1.1, 1.2, 1.3].forEach((v) => { sb.clock += 200; T.size(v); });
+  assert.strictEqual(T.steps(), n + 1);
+  sb.clock += 5000; T.size(1.5); assert.strictEqual(T.steps(), n + 2);
+  T.undo(); assert.strictEqual(T.now(), '1:1 ksilk 1.3 ksilk');
+  T.undo(); assert.strictEqual(T.now(), '1:1 ksilk 1 ksilk', 'the look as it was before it was customized');
+  // an edit between two moves of the slider: never swallowed
+  T.size(1.2); T.fmt('9:16'); T.size(1.4);
+  T.undo(); assert.strictEqual(T.now(), '9:16 ksilk 1.2 ksilk'); T.undo(); assert.strictEqual(T.now(), '1:1 ksilk 1.2 ksilk');
+});
+
+test('1.95.117: every cut of pauses tells the words first (Clean up and Make it pro)', () => {
+  const read = (n) => require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'app', n), 'utf8').replace(/\r\n/g, '\n');
+  assert.ok(/cleanCut\(cuts\(\), hide, items\.filter\(\(x\) => x\.on && x\.kind === 'pause'\)\)/.test(read('studio_cuts.js')));
+  const ed = read('studio_edit.js');
+  ['quiet', 'P.quiet'].forEach((q) => { const i = ed.indexOf('SRC = E.offPauses(clips, SRC, ' + q + ');'); assert.ok(i > 0 && ed.slice(i, i + 200).indexOf('E.cutRange(') > 0, q); });
+});
+
 console.log('ALL PASS  (' + passed + ' tests)');
