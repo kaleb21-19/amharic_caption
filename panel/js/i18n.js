@@ -747,6 +747,7 @@ const AM_TEXT = {
   'Split at the cursor (Enter)': 'በጠቋሚው ቦታ ክፈል (Enter)',
   'Join with the next caption': 'ከሚቀጥለው ካፕሽን ጋር አገናኝ',
   'Add a caption below': 'ከታች ካፕሽን ጨምር',
+  'Undo style': 'ስታይሉን መልስ',
   'Undo split': 'መከፈሉን መልስ',
   'Undo join': 'መገናኘቱን መልስ',
   'Undo delete': 'መሰረዙን መልስ',

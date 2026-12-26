@@ -527,6 +527,65 @@
     });
     return out;
   }
+  // 1.95.117: a word is said, so it is never inside a pause. Its time can be:
+  // two words the engine heard as one, with the pause between them
+  // («ነውየኦልብላክ», 4.7 s), or times shared by letters (no word times). When the
+  // pause was cut, that word left the captions while its sound stayed.
+  // Before the cut: such a word gets the time next to the pause where it is.
+  // pauses: [{ start, end }] of the edit -> S, only those captions changed.
+  function offPauses(clips, S, pauses) {
+    const cut = {};
+    stretches(clips).forEach((c) => (pauses || []).forEach((p) => {
+      const a = Math.max(p.start, c.s), b = Math.min(p.end, c.e), k = sp(c);
+      if (b - a > 0.05) (cut[c.m] = cut[c.m] || []).push([c.in + (a - c.s) * k, c.in + (b - c.s) * k]);
+    }));
+    const N = Object.assign({}, S);
+    Object.keys(cut).forEach((m) => {
+      const P = cut[m].sort((x, y) => x[0] - y[0]);
+      const inP = (w) => P.find(([a, b]) => mid(w) >= a && mid(w) < b);
+      if (S[m]) N[m] = S[m].map((q) => { const ws = words(q); return ws.some(inP) ? besidePauses(q, ws, P, inP) : q; });
+    });
+    return N;
+  }
+  function besidePauses(q, ws, P, inP) {
+    let out;
+    if (ws[0].x) {
+      out = ws.map((w) => {
+        const p = inP(w);
+        if (!p) return w;
+        const before = p[0] - w.s, after = w.e - p[1];      // how much of it is outside the pause
+        if (Math.max(before, after) > 0.1) return Object.assign({}, w, before >= after ? { e: p[0] } : { s: p[1] });
+        // all of it in the pause: next to the caption's other words
+        const left = w.k > 0 && ws[0].s < p[0] - 0.1, right = w.k < ws.length - 1 && ws[ws.length - 1].e > p[1] + 0.1;
+        if (!left && !right) return w;                       // the whole caption is in the pause: it goes with it
+        const l = left && (!right || mid(w) - p[0] <= p[1] - mid(w));
+        return Object.assign({}, w, l ? { s: p[0] - 0.1, e: p[0] } : { s: p[1], e: p[1] + 0.1 });
+      });
+    } else {
+      // no word times: the caption's time without its pauses, shared by letters
+      const free = [];
+      let at = q.start;
+      P.forEach(([a, b]) => { if (b <= at || a >= q.end) return; if (a - at > 0.1) free.push([at, a]); at = Math.max(at, b); });
+      if (q.end - at > 0.1) free.push([at, q.end]);
+      const all = free.reduce((n, [a, b]) => n + b - a, 0), span = q.end - q.start;
+      if (!all || !(span > 0)) return q;
+      const parts = free.map(() => []);
+      ws.forEach((w) => {
+        let t = (mid(w) - q.start) / span * all, i = 0;
+        while (i < free.length - 1 && t >= free[i][1] - free[i][0]) { t -= free[i][1] - free[i][0]; i += 1; }
+        parts[i].push(w);
+      });
+      out = [];
+      parts.forEach((g, i) => {
+        const n = g.reduce((x, w) => x + w.e - w.s, 0);
+        let t = free[i][0];
+        g.forEach((w) => { const d = (free[i][1] - free[i][0]) * (w.e - w.s) / n; out.push(Object.assign({}, w, { s: t, e: t + d })); t += d; });
+      });
+    }
+    const r = Object.assign({}, q, { wt: out.map((w) => [r3(w.s), r3(w.e)]) });
+    r.start = Math.min(q.start, r.wt[0][0]); r.end = Math.max(q.end, r.wt[r.wt.length - 1][1]);
+    return r;
+  }
   // the edit's captions (changed by the editor) -> S again. What the edit
   // does not show of a file stays as it was; what it shows is replaced by
   // what the editor has now (mapped back to the file's time).
@@ -4112,7 +4171,7 @@
   }
 
   const api = { capcutPlan, sendExtras, sendTitles, sendNote, MIN, layout, total, locate, sourceToEdit, splitAt, removeClip, trimClip, rollCut, moveClip, dropIndex, cutRange, heardOnEdit, moveRange, rangeState, insertClips, keptSegs, mapTime, followClips,
-    sumX, inAny, matchColour, picClip, stretches, joinCams, CAM_PACE, camShots, camOff, applyCams, words, deriveCaptions, syncBack, FORMATS, videoShape, fmtForShape, trimRange, nextCut, stripTile, boxHits, capsOptsFor, canvasSize, placement, faceNear, faceOn, hideJumps, HIDE_BY, planZooms, fixColour, MANY, exportPlan, editGraph, ovLen, ovEnd, ovAt, ovMove, ovTrim,
+    sumX, inAny, matchColour, picClip, stretches, joinCams, CAM_PACE, camShots, camOff, applyCams, words, deriveCaptions, offPauses, syncBack, FORMATS, videoShape, fmtForShape, trimRange, nextCut, stripTile, boxHits, capsOptsFor, canvasSize, placement, faceNear, faceOn, hideJumps, HIDE_BY, planZooms, fixColour, MANY, exportPlan, editGraph, ovLen, ovEnd, ovAt, ovMove, ovTrim,
     TFONTS, TPRESETS, assColor, textAnchor, textAss, setFontInfo, fontInfo, textSize, addFont, fontFacts,
     TITLE_ANIMS, TITLE_LOOKS, TITLE_BG, titleOf, titleLook, LOUD, MUS_DEFAULT, musicGain, CLEAN_BLOCK, cleanBlocks, speechRanges, duckSpans, duckAt, DUCK_RATE, duckRaw, musicLevel,
     MIX_BUSES, MIX_EQ, MIX_PRESETS, stripOf, mixOf, mixerOn, compParams, panGains, stripChain,

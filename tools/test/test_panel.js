@@ -667,6 +667,19 @@ t('word times: the engine\'s exact times are used while they still fit the text'
   assert.strictEqual(core.exactWordTimes({ text: 'ሀ', start: 10, end: 11 }, 1), null);
 });
 
+t('word times: one word fixed into two (or back) keeps them (1.95.117: words were lost at a cut)', () => {
+  const wt = () => [[0, 1], [1, 3], [3, 4]];
+  const f = (a, b, w) => { const c = { wt: w || wt() }; core.keepWordTimes(c, a, b); return c.wt; };
+  assert.deepStrictEqual(f('ነኝ አላትአንድ አባት', 'ነኝ አላት አንድ አባት'), [[0, 1], [1, 2], [2, 3], [3, 4]], 'the two share the time of the one');
+  assert.deepStrictEqual(f('ሀ ለ መ', 'ሀ ለመ'), [[0, 1], [1, 4]], 'two joined');
+  assert.deepStrictEqual(f('ሀ ለ መ', 'ሀ መ'), [[0, 1], [3, 4]], 'one taken out');
+  assert.deepStrictEqual(f('ሀ ለ መ', 'ረ ሀ ለ መ'), [[0, 0.5], [0.5, 1], [1, 3], [3, 4]], 'one added in front');
+  assert.deepStrictEqual(f('ሀ ለ መ', 'ሀ ለ\nመ ረ'), [[0, 1], [1, 3], [3, 3.5], [3.5, 4]], 'one added at the end');
+  assert.deepStrictEqual(f('ሀ *ለ* መ', '*ሀ* ለ መ'), wt(), 'the same number of words: the same times');
+  assert.deepStrictEqual(f('ሀ ለ', 'ሀ ለ መ'), wt(), 'times that did not fit before are left alone');
+  core.keepWordTimes({ text: 'ሀ' }, 'ሀ', 'ሀ ለ');           // a caption without word times
+});
+
 t('word times: after a cut they follow the timeline, cut words drop out', () => {
   const cues = [{ text: 'ዛሬ ስለ ቡና', start: 2, end: 3.1, wt: [[2.0, 2.3], [2.35, 2.55], [2.6, 3.1]] }];
   const out = core.remapCuesAfterCut(cues, [{ start: 2.33, end: 2.58 }], [[0, 1]]);

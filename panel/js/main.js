@@ -7364,6 +7364,7 @@ function renderReview(force) {
     paint();
     ta.addEventListener('input', () => {
       spellTyped(cue, cue.text, ta.value);     // 🔤 1.94.59
+      keepWordTimes(cue, cue.text, ta.value);
       cue.text = ta.value; paint(); fitReviewBox(ta); updateReviewCount();
       if (FIX_OFFER && FIX_OFFER.cue !== cue) clearRowHint();   // the line under another caption goes away
     });
@@ -8975,6 +8976,7 @@ function showPanelCheck(back) {
       const lead = (d.word.match(/^[*~]+/) || [''])[0], trail = (d.word.match(/[*~]+$/) || [''])[0];
       const nt = (s.slice(0, d.start) + (v ? lead + v + trail : '') + s.slice(d.end)).replace(/\s{2,}/g, ' ').trim();
       spellTyped(c, s, nt);
+      keepWordTimes(c, s, nt);
       c.text = nt;
       c.doubt = (c.doubt || []).filter((w) => clean(w) !== clean(was));
       if (v && !/\s/.test(v)) {
@@ -9460,6 +9462,7 @@ function saveMyStyle(name) {
 function applyMyStyle(id) {
   const m = myStyles().find((x) => x.id === id);
   if (!m) return;
+  lookStep('');
   const all = loadSettings().styleOpts || {};
   all[m.style] = styleOpts(null, m.opts);
   STYLE = m.style;
@@ -9548,6 +9551,7 @@ function renderStyleStrip() {
   chips.textContent = '';
   const builtIn = (id) => {
     const b = styleChip(id, styleLabel(id), id, () => {
+      if (STYLE !== id) lookStep('');
       STYLE = id;
       saveSettings(id === 'plain' ? { style: id, plainChosen: true } : { style: id });
       // 1.94.93: on the Customize page "See all styles" is a picker - a pick
@@ -11609,7 +11613,10 @@ function optNum(v, lo, hi) {
   const n = Number(v);
   return isNaN(n) ? null : Math.max(lo, Math.min(hi, n));
 }
+// 1.95.117 the Studio: a look is one ↶ step (studio_edit.js); Premiere has none
+function lookStep(key) { if (typeof window !== 'undefined' && typeof window.__amhLookStep === 'function') window.__amhLookStep(key); }
 function setStyleOpt(key, value) {
+  lookStep('opt:' + key);
   const s = loadSettings();
   const all = s.styleOpts || {};
   const o = styleOpts(STYLE);
@@ -11621,6 +11628,7 @@ function setStyleOpt(key, value) {
   schedulePreview();
 }
 function resetStyleOpts() {
+  lookStep('');
   const s = loadSettings();
   const all = s.styleOpts || {};
   delete all[STYLE];
@@ -12885,7 +12893,7 @@ function applyFix(always, scope) {
   let n = 0;
   reviewCues.forEach((c) => {
     const x = replaceWords(c.text, w, r);
-    if (x.n) { c.text = x.text; n += x.n; if (always || forClient) c._fixed = (c._fixed || []).concat([r]); }
+    if (x.n) { keepWordTimes(c, c.text, x.text); c.text = x.text; n += x.n; if (always || forClient) c._fixed = (c._fixed || []).concat([r]); }
   });
   if (always || forClient) {
     cue._fixed = (cue._fixed || []).concat([r]);
@@ -12949,7 +12957,7 @@ function putBackWord(cue, word, from, forget, scope) {
   const targets = forget ? reviewCues.filter((c) => (c._fixed || []).indexOf(word) >= 0) : [cue];
   targets.forEach((c) => {
     const x = replaceWords(c.text, word, from);
-    if (x.n) c.text = x.text;
+    if (x.n) { keepWordTimes(c, c.text, x.text); c.text = x.text; }
     c._fixed = (c._fixed || []).filter((v) => v !== word);
     const b = REVIEW_BASE.find((z) => String(z._id) === String(c._id));
     if (b) { const y = replaceWords(b.text, word, from); if (y.n) b.text = y.text; }

@@ -525,6 +525,28 @@ function exactWordTimes(c, n) {
   const a = Number(c.start) - 0.5, b = Number(c.end) + 0.5;
   return wt.every((x) => Array.isArray(x) && x[0] >= a && x[1] <= b && x[1] >= x[0]) ? wt : null;
 }
+// 1.95.117: one word fixed into two (or two into one) keeps the caption's word
+// times: the words that stay keep theirs, the new ones share the time of the
+// words they replace. Before, all the times of that caption were lost.
+function keepWordTimes(c, before, after) {
+  const split = (t) => String(t || '').replace(/\n/g, ' ').split(/\s+/).filter(Boolean);
+  const a = split(before), b = split(after), wt = c && c.wt;
+  if (!Array.isArray(wt) || !wt.length || wt.length !== a.length || a.length === b.length || !b.length) return;
+  const n = (w) => w.replace(/[~*]/g, '');
+  let i = 0, z = 0;
+  while (i < a.length && i < b.length && n(a[i]) === n(b[i])) i++;
+  while (z < a.length - i && z < b.length - i && n(a[a.length - 1 - z]) === n(b[b.length - 1 - z])) z++;
+  let from = i, to = a.length - z, mid = b.slice(i, b.length - z);
+  if (mid.length && from === to) {                 // only added: shares the time of the word beside it
+    if (from > 0) { from--; mid = [b[from]].concat(mid); } else { to++; mid = mid.concat([b[mid.length]]); }
+  }
+  let s = mid.length ? Number(wt[from][0]) : 0;
+  const span = mid.length ? Math.max(0, Number(wt[to - 1][1]) - s) : 0;
+  const len = mid.map((w) => Array.from(n(w)).length + 1), sum = len.reduce((x, y) => x + y, 0);
+  const r3 = (x) => Math.round(x * 1000) / 1000;
+  const made = mid.map((w, k) => { const e = s + span * len[k] / sum, o = [r3(s), r3(e)]; s = e; return o; });
+  c.wt = wt.slice(0, from).concat(made, wt.slice(to));
+}
 function cleanupWords(cues) {
   const out = [];
   (cues || []).forEach((c, ci) => {
@@ -1428,7 +1450,7 @@ function spellWordsIn(text, idx, ok) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { skipTarget, wholeStruck,
+  module.exports = { keepWordTimes, skipTarget, wholeStruck,
     parseSrt, formatSrtTs, cleanCueLines, AMH_PUNCT_CHARS,
     detectSpeaker, normalizeCues,
     speakerPrefix, noEmph, srtTextFromCues, displaySrtTextFromCues, vttTextFromCues, txtTextFromCues,

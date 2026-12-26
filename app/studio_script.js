@@ -485,6 +485,7 @@
       const rep = isFirst && value ? lead + value + trail : '';
       const nt = (t.slice(0, g.from) + rep + t.slice(g.to)).replace(/\s{2,}/g, ' ').trim();
       if (typeof spellTyped === 'function') spellTyped(c, t, nt);       // 🔤 1.94.59
+      if (typeof keepWordTimes === 'function') keepWordTimes(c, t, nt);
       c.text = nt;
     });
     for (let i = reviewCues.length - 1; i >= 0; i--) if (!String(reviewCues[i].text || '').replace(/[*~]/g, '').trim()) reviewCues.splice(i, 1);
