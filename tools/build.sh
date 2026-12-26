@@ -143,7 +143,7 @@ cp "$ROOT/amh_update.py" "$RT/amh_update.py"
 # Caption styles (1.11): the style drawer + the Amharic fonts it uses (OFL).
 cp "$ROOT/amh_styles.py" "$RT/amh_styles.py"
 mkdir -p "$RT/fonts"
-cp "$ROOT"/tools/fonts/*.ttf "$ROOT"/tools/fonts/OFL*.txt "$ROOT"/tools/fonts/FONTLOG*.txt "$ROOT"/tools/fonts/TRADEMARKS*.md "$ROOT/tools/fonts/metrics.json" "$ROOT/tools/fonts/outlines.json" "$ROOT/tools/fonts/facets.json" "$RT/fonts/"
+cp "$ROOT"/tools/fonts/*.ttf "$ROOT"/tools/fonts/OFL*.txt "$ROOT"/tools/fonts/FONTLOG*.txt "$ROOT"/tools/fonts/TRADEMARKS*.md "$ROOT"/tools/fonts/*.json "$RT/fonts/"
 echo "  [ok] amh_styles.py + 31 Amharic fonts (Noto, Menbere, Abyssinica, Agbalumo, Hibur Mono, Senamirmir, Google Sans; all OFL)"
 
 # ffmpeg

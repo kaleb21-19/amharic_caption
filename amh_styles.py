@@ -1875,6 +1875,23 @@ def _facet(font, ch):
     return tuple([(s[0] / float(fam["bins"]), [[(c[k] / u, c[k + 1] / u) for k in range(0, len(c), 2)] for c in s[1:]]) for s in side] for side in two)
 
 
+def _gem(font, ch):
+    """A letter's pieces for Crystal, Rose gold and Mended: [cut, inner, broken]
+    as in fonts/gems.json (make_gems.py), or None."""
+    if "gems" not in _METRICS:
+        here = os.path.dirname(os.path.abspath(__file__))
+        got = {}
+        for d in (os.path.join(here, "fonts"), os.path.join(here, "tools", "fonts")):
+            f = os.path.join(d, "gems.json")
+            if os.path.isfile(f):
+                with open(f, encoding="utf-8") as fh:
+                    got = json.load(fh)
+                break
+        _METRICS["gems"] = got
+    fam = _METRICS["gems"]
+    return fam["g"].get(str(ord(ch))) if fam.get("font") == font else None
+
+
 def _face(font, bold=True):
     m = _metrics()
     return m.get("%s|%d" % (font, 1 if bold else 0)) or m.get("%s|0" % font)
@@ -2229,6 +2246,9 @@ TEMPLATES = {
     "kglass": {"name": "Glass", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "glass", "font": "sanssemi", "text": "#FFFFFF", "accent": "#D3E1F5", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
     "kpearl": {"name": "Pearl", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "pearl", "font": "sanssemi", "text": "#FFFFFF", "accent": "#FFD9E6", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
     "kember": {"name": "Ember", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "ember", "font": "sanssemi", "text": "#FFFFFF", "accent": "#FF7A36", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
+    "kcrystal": {"name": "Crystal", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "crystal", "font": "sanssemi", "text": "#FFFFFF", "accent": "#A3B8E6", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
+    "krose": {"name": "Rose gold", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "rose", "font": "sanssemi", "text": "#EDB8A4", "accent": "#FFE9DF", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
+    "kmended": {"name": "Mended", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "mend", "font": "sanssemi", "text": "#FBFAF6", "accent": "#F0C264", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
 
     # clean
     "modern": {"name": "Modern", "look": {
@@ -2877,6 +2897,9 @@ _EZ_IN = (0.4, 0.0, 1.0, 1.0)          # gathers speed (an exit)
 _EZ_GLIDE = (0.45, 0.0, 0.1, 1.0)      # a card on its way
 _EZ_SOFT = (0.35, 0.0, 0.2, 1.0)
 _EZ_CLEAR = (0.2, 0.7, 0.2, 1.0)       # a letter coming into focus
+_EZ_POUR = (0.25, 0.7, 0.2, 1.0)        # Rose gold
+_EZ_JOIN = (0.2, 0.8, 0.2, 1.0)         # Mended
+_EZ_EVEN = (0.2, 0.6, 0.2, 1.0)         # Crystal: the light settles
 _EZ_PEN = (0.5, 0.0, 0.25, 1.0)        # a pen on its way round a letter
 _EZ_SHINE = (0.4, 0.0, 0.4, 1.0)       # a light passing by
 _EZ_TAB = {}
@@ -3090,6 +3113,9 @@ def _kinetic(words, look, width, height, o):
       glass   the line waits as clear glass, the voice fills it with light
       pearl   soft colours drift through white letters
       ember   a word arrives hot and cools from the top down
+      crystal letters cut like crystal, every small face lights up at its moment
+      rose    each letter is poured: a thin line swells into round rose gold
+      mend    porcelain pieces come together, gold runs into the cracks
     Two lines only when the editor picks them."""
     portrait = height > width
     kind = look["kin"]
@@ -3178,7 +3204,7 @@ def _kinetic(words, look, width, height, o):
 
     def ramp(stops, q):
         """A colour on the way through [(0-1, [b, g, r]), ...]."""
-        q = max(0.0, min(1.0, q))
+        q = max(stops[0][0], min(stops[-1][0], q))
         for (qa, ca), (qb, cb) in zip(stops, stops[1:]):
             if q <= qb:
                 return blend(ca, cb, (q - qa) / ((qb - qa) or 1.0))
@@ -3195,6 +3221,13 @@ def _kinetic(words, look, width, height, o):
         weak = min(extra)
         heat = lambda k: [c * (max(4.0, a_) / 255.0) ** (k ** 0.7 if a_ == weak and k else k) for c, a_ in zip(text_, extra)]
         TONES = [(0.0, text_), (0.40, heat(0.03)), (0.60, heat(0.2)), (0.78, heat(0.49)), (0.92, heat(0.83)), (1.0, heat(1.0))]
+    elif kind == "crystal":
+        TONES = [(0.0, [c * k for c, k in zip(extra, (0.826, 0.73, 0.68))]), (0.30, extra), (0.55, blend(extra, text_, 0.55)), (0.78, blend(extra, text_, 0.9)), (1.0, text_)]
+    elif kind == "rose":                                   # by the depth from the edge (1/1000 em)
+        TONES = [(0.0, shade_((0.232, 0.272, 0.464))), (6.0, shade_((0.384, 0.435, 0.637))), (14.0, shade_((0.585, 0.636, 0.793))), (24.0, shade_((0.78, 0.815, 0.916))), (35.0, text_), (47.0, extra)]
+        DEEP = (0, 6, 13, 21, 30, 39, 48, 57, 66)
+    elif kind == "mend":
+        dark_gold = [c * k for c, k in zip(extra, (0.46, 0.67, 0.771))]
 
     def live(layer, c0, keys, head, body):
         """One line for a whole life: keys = [(hundredths, alpha, blur, [b, g, r]), ...],
@@ -3262,6 +3295,33 @@ def _kinetic(words, look, width, height, o):
                 at += unit_w(ch, base_f, zz)
             cut_[key] = sides and [(way, " ".join(d)) for way, d in sorted(sides.items())]
         return cut_[key]
+
+    def rings8(rs, x, E):
+        """Rings of gems.json as a drawing (x in 1/8 pixels)."""
+        k = E * 8 / 1000.0
+        return " ".join("m " + " l ".join(["%d %d" % (round(c[0] * k + x), round(c[1] * k)), " ".join("%d %d" % (round(c[v] * k + x), round(c[v + 1] * k)) for v in range(2, len(c), 2))]) for c in rs)
+
+    def glide_(layer, c0, keys, col, body):
+        """A drawing on its way: keys = [(hundredths, x, y, alpha), ...]; few straight moves where nobody sees the difference."""
+        i = 0
+        while i < len(keys) - 1:
+            j = i + 1
+            while j < len(keys) - 1:
+                a, b = keys[i], keys[j + 1]
+                if any(abs(a[c] + (b[c] - a[c]) * (v[0] - a[0]) / float(b[0] - a[0]) - v[c]) > (0, 0.4, 0.4, 0.04)[c] for v in keys[i + 1:j + 1] for c in (1, 2, 3)):
+                    break
+                j += 1
+            a, b = keys[i], keys[j]
+            if max(a[3], b[3]) > 0.01:
+                lines.append("Dialogue: %d,%s,%s,S,,0,0,0,,{\\an7\\move(%s,%s,%s,%s)\\1c%s&\\1a%s\\t(0,%d,\\1a%s)\\p4}%s" % (
+                    layer, clock(a[0]), clock(b[0]), num(a[1]), num(a[2]), num(b[1]), num(b[2]), hexa(col), al(a[3]), (b[0] - a[0]) * 10, al(b[3]), body))
+            i = j
+
+    def polished(here, keys, tx, top, foot, by, at):
+        """Another font has no prepared pieces: metal bands, bright above, dark below."""
+        for b in range(16):
+            hi, lo = (by - E * 1.5 if b == 0 else top + (foot - top) * b / 16.0), (by + E * 0.8 if b == 15 else top + (foot - top) * (b + 1) / 16.0)
+            live(5, 0, [(c, a, f, ramp(TONES, at(b / 15.0, k))) for k, (c, a, f) in enumerate(keys)], here + "\\clip(0,%d,%d,%d)" % (round(hi), width, round(lo)), tx)
 
     def stroke(c0, c1, rise, fall, x, y, ds, z):
         """A hairline (there and back again, so only its edge is drawn)."""
@@ -3368,7 +3428,7 @@ def _kinetic(words, look, width, height, o):
             wid = [[] for _u in U]
             cards = []
             space = gapk * z
-            if kind in ("light", "pen", "carve", "glass", "pearl", "ember"):      # every word has its place from the start
+            if kind in ("light", "pen", "carve", "glass", "pearl", "ember", "crystal", "rose", "mend"):      # every word has its place from the start
                 x = (width - line_w([txts[i] for i in r], z)) / 2.0
                 place, begin, pace = {}, {}, {}
                 for i, m, u, q in U:
@@ -3456,7 +3516,7 @@ def _kinetic(words, look, width, height, o):
                     if over > 0:
                         for _i, _m, _u, q in U:
                             seen[q][-1] = (seen[q][-1][0] - over,) + seen[q][-1][1:]
-                elif kind in ("light", "pen", "carve", "glass", "pearl", "ember"):
+                elif kind in ("light", "pen", "carve", "glass", "pearl", "ember", "crystal", "rose", "mend"):
                     still = {i: True for i in r}
                     for i, m, u, q in U:
                         lag, k_ = pace[i]
@@ -3468,10 +3528,16 @@ def _kinetic(words, look, width, height, o):
                             g_ = _ez(_EZ_CLEAR, (t - begin[i] - 0.8 * lag * m) / 0.40)
                         elif kind == "glass":              # the whole line is there from the start
                             g_ = _ez(_EZ_OUT, (t + 0.05 - 0.05 * r.index(i)) / 0.45)
+                        elif kind == "crystal":
+                            g_ = _ez(_EZ_CLEAR, (t - begin[i] - 0.7 * lag * m) / 0.42)
+                        elif kind == "rose":
+                            g_ = _ez(_EZ_POUR, (t - begin[i] - 0.8 * lag * m * k_) / (0.62 * k_))
+                        elif kind == "mend":
+                            g_ = _ez(_EZ_JOIN, (t - begin[i] - 0.7 * lag * m * k_) / (0.46 * k_))
                         else:
                             g_ = _ez(_EZ_SOFT, (t - begin[i] - (lag * m + 0.30) * k_) / (0.30 * k_))
                         still[i] = still[i] and g_ >= 0.999
-                        seen[q].append((place[q], by, g_ * left, (E * {"light": 0.12, "pearl": 0.11, "ember": 0.11, "carve": 0.09, "glass": 0.07}.get(kind, 0.0) * (1 - g_) if move else 0.0) + haze, (base_f, 1.0), None, None))
+                        seen[q].append((place[q], by, g_ * left, (E * {"light": 0.12, "pearl": 0.11, "ember": 0.11, "carve": 0.09, "glass": 0.07, "crystal": 0.10}.get(kind, 0.0) * (1 - g_) if move else 0.0) + haze, (base_f, 1.0), None, None))
                         wid[q].append(unit_w(u, base_f, z))
                     for i in r:
                         if ready[i] is None and (still[i] or kind in ("light", "pearl", "ember", "glass")):
@@ -3530,6 +3596,79 @@ def _kinetic(words, look, width, height, o):
                 for i, m, u, q in U:
                     lag, k_ = pace[i]
                     draw_letter(u, place[q], by, z, begin[i] + lag * m * k_, k_, c0, c1 - int(gone * 100))
+            if kind in ("crystal", "rose", "mend"):        # one letter = one thing for its whole life
+                for i, m, u, q in U:
+                    lag, k_ = pace[i]
+                    v, x0, here_ = seen[q], place[q], written(place[q], by, z)
+                    since = [t - begin[i] - (0.8 if kind == "rose" else 0.7) * lag * m * (1.0 if kind == "crystal" else k_) for t in T]
+                    leave = [1 - o_ for o_ in off]
+                    gems = [_gem(base_f, ch) if not heavy else None for ch in u]
+                    top, foot = by - E * 0.95, by + E * 0.27
+                    if kind != "mend" and not all(gems):
+                        polished(here_, [(c, p[2], p[3]) for c, p in zip(times, v)], u, top, foot, by,
+                                 lambda f, k: (0.62 + 0.38 * math.cos((f * 1.15 - 0.1 + 0.8 * (1 - _ez(_EZ_CLEAR, since[k] / 1.2))) * math.pi)) * (1.0 if kind == "crystal" else 47.0))
+                        continue
+                    at_, xs = 0.0, []
+                    for ch in u:
+                        xs.append(at_ * 8)
+                        at_ += unit_w(ch, base_f, z)
+                    stand = "\\pos(%s,%s)" % (num(x0), num(by))
+                    # 60 ms steps are plenty for a colour (libass blends between them), and once a letter stands it only drifts
+                    calm_ = next((k for k in range(len(T)) if since[k] > 1.4), len(T))
+                    away_ = next((k for k in range(len(T)) if off[k] > 0), len(T) - 1) - 1
+                    some = [k for k in range(len(T)) if k >= away_ or k % (2 if k <= calm_ else 12) == 0]
+                    if kind == "crystal":
+                        live(5, c0, [(c, p[2], p[3], ramp(TONES, 0.6)) for c, p in zip(times, v)], here_, u)
+                        shine = [_ez(_EZ_SOFT, (s_ - 0.10) / 0.3) * l_ * l_ if move else p[2] for s_, l_, p in zip(since, leave, v)]
+                        turn = [5.2 * (1 - _ez(_EZ_EVEN, s_ / 1.2)) if move else 0.0 for s_ in since]
+                        for k in range(12):
+                            ds = " ".join(filter(None, (rings8(gm[0][k], x_, E) for gm, x_ in zip(gems, xs))))
+                            if ds:
+                                live(6, c0, [(c, a, 0.0, ramp(TONES, 0.62 + 0.42 * (0.55 + 0.45 * (k * 5 % 12) / 11.0) * math.cos(k * math.pi / 6 - turn[j] - (T[j] * 0.55 if move else 0.0)))) for j in some for c, a in ((times[j], shine[j]),)], stand, "{\\p4}" + ds)
+                    elif kind == "rose":                   # nothing changes shape: the levels light up from the middle outwards
+                        lack = [54.0 * (1 - p[2] / (l_ or 1.0)) if move else 0.0 for p, l_ in zip(v, leave)]
+                        come = [(_ez(_EZ_OUT, s_ / 0.18) if move else 1.0) * (l_ if move else p[2]) for s_, l_, p in zip(since, leave, v)]
+                        full = next((k for k in range(len(T)) if lack[k] < 0.4), len(T) - 1)
+                        for n_, d_ in enumerate(DEEP):
+                            ds = " ".join(filter(None, (rings8(gm[1][n_ - 1], x_, E) for gm, x_ in zip(gems, xs)))) if n_ else ""
+                            if n_ and not ds:
+                                continue
+                            run = [(c, a * max(0.0, min(1.0, (d_ - w_) / 7.0 + 1.0)), (E * 0.011 if n_ else 0.0) + p[3] * 0.5, ramp(TONES, max(0.0, d_ - w_)))
+                                   for j in some if d_ <= 50 or j <= full for c, a, w_, p in ((times[j], come[j], lack[j], v[j]),)]      # the deepest levels only make the first thin line
+                            if len(run) > 1:
+                                lift = min(d_, 48) / 48.0 * E
+                                live(5 + min(3, n_ // 2), c0, run, here_ if not n_ else "\\pos(%s,%s)" % (num(x0 - lift * 0.014), num(by - lift * 0.017)), u if not n_ else "{\\p4}" + ds)
+                    else:
+                        whole_ = move and all(gems)
+                        if whole_:
+                            stop = next((k for k in range(len(T)) if v[k][2] >= 0.995 * leave[k] and since[k] > 0), len(T) - 1)
+                            solid_ = [_ez(_EZ_OUT, s_ / (0.22 * k_)) * l_ for s_, l_ in zip(since, leave)]
+                            for gm, x_ in zip(gems, xs):
+                                for part in gm[2][(q + m) % 2][0]:
+                                    away = [E * 0.16 * (1 - p[2] / (l_ or 1.0)) / 100.0 for p, l_ in zip(v, leave)]
+                                    glide_(5, c0, [(times[k], x0 + part[0] * away[k], by + part[1] * away[k], solid_[k]) for k in range(max(0, next((k for k in range(len(T)) if since[k] > 0), 0) - 1), stop + 1)], text_, rings8(part[2:], x_, E))
+                            if stop < len(T) - 1:
+                                live(5, c0, [(c, a, p[3], text_) for c, a, p in list(zip(times, solid_, v))[stop:]], here_, u)
+                        else:
+                            live(5, c0, [(c, p[2], p[3], text_) for c, p in zip(times, v)], here_, u)
+                        run_ = [(s_ / k_ - 0.30) / 0.42 if move else 1.0 for s_ in since]
+                        soft_ = [p[3] * 0.7 for p in v]
+                        fade_ = [l_ ** 3 if move else p[2] for l_, p in zip(leave, v)]
+                        if all(gems):                      # the gold runs along the cracks from their middle outwards
+                            for n_, w0 in ((2, 0.40), (1, 0.14), (0, 0.0)):
+                                ds = " ".join(filter(None, (rings8(gm[2][(q + m) % 2][1][n_], x_, E) for gm, x_ in zip(gems, xs))))
+                                if ds:
+                                    run = [(c, _ez(_EZ_SOFT, (r_ - w0) / 0.6) * f_, b_, dark_gold if n_ == 2 else blend([255, 255, 255], extra, min(1.0, max(0.0, r_ * 0.6)))) for c, r_, f_, b_ in zip(times, run_, fade_, soft_)]
+                                    if n_ == 0:            # under the wider one from then on
+                                        run = run[:next((k for k in range(len(T)) if run_[k] > 0.8), len(T) - 1) + 1]
+                                    if len(run) > 1:
+                                        live(6 + (n_ < 2) + (n_ < 1), c0, run, stand if n_ == 2 else "\\pos(%s,%s)" % (num(x0 - E * 0.003), num(by - E * 0.003)), "{\\p4}" + ds)
+                        else:                              # another font: a fine gold line round the porcelain
+                            k = next((k for k in range(len(T)) if run_[k] > 0), len(T) - 1)
+                            if k < len(T) - 1:
+                                lines.append("Dialogue: 4,%s,%s,S,,0,0,0,,{\\an7%s\\1a&HFF&\\3c%s&\\3a&HFF&\\bord%.2f\\t(0,300,\\3a&H00&)\\t(%d,%d,\\3a%s)}%s" % (
+                                    clock(times[k]), clock(c1), here_, hexa(extra), E * 0.016, max(1, (c1 - int(gone * 100) - times[k]) * 10), max(2, (c1 - times[k]) * 10), "&HFF&" if gone else "&H00&", u))
+                continue
             for i, k0, k1, qs in draws:
                 q = qs[0]
                 tx = "".join(U[c][2] for c in qs)
