@@ -620,4 +620,26 @@ test('captions reach CapCut as the look shows them: short, one line, one editabl
   assert.ok(big.font_size < one.fontSize && big.font_size > 5);
 });
 
+// 1.95.131: the light moves (keyframes on the spread and the angle only: with
+// keyframes on the colours, a colour picked in CapCut would hold for a moment)
+test('the light inside the letters moves, and the colours themselves have no keyframes', () => {
+  const S = 'C:/x/NotoSansEthiopic-SemiBold.ttf', seg = (id, o, text, end) => C.buildTrack(project(), 'C:/Users/me/Videos/talk.mp4',
+    [{ start: 12, end: end || 15, text: text || 'ሰላም ቡና' }], C.lookFor(id, o, S, true, undefined, 16 / 9)).track.segments[0];
+  Object.keys(C.GRAD).concat('ksilk', 'kgold').forEach((id) => {
+    const s = seg(id, { light: true }, 'ሰላም *ቡና*'), kf = s.common_keyframes;
+    assert.deepStrictEqual(kf.map((k) => k.property_type), ['KFTypeTextGradientPercent', 'KFTypeTextGradientAngle'], id);
+    kf.forEach((k) => {
+      const at = k.keyframe_list.map((x) => x.time_offset);
+      assert.ok(at[0] === 0 && at[at.length - 1] === s.target_timerange.duration && at.every((t, i) => !i || t > at[i - 1]), id + ': from the first to the last moment');
+      assert.ok(new Set(k.keyframe_list.map((x) => String(x.values))).size > 3, id + ': it really moves');
+    });
+    assert.ok(kf[0].keyframe_list.every((x) => x.values.length === 3 && x.values.every((v, i, a) => v > 0 && v < 1 && (!i || v >= a[i - 1]))), id + ': three stops, in order');
+  });
+  assert.deepStrictEqual(seg('kink', { light: false }).common_keyframes, [], 'an older CapCut: nothing moves');
+  assert.deepStrictEqual(seg('kink', { light: true, text: '#FFFFFF' }).common_keyframes, [], 'own colour: solid, still');
+  assert.deepStrictEqual(seg('kgold', { light: true }).common_keyframes, [], 'no key word, no light');
+  assert.deepStrictEqual(seg('bold', { light: true }).common_keyframes, [], 'the older looks as before');
+  assert.strictEqual(seg('kink', { light: true }, 'ሰላም', 12.2).common_keyframes[0].keyframe_list.length, 2, 'a very short caption');
+});
+
 console.log('ALL PASS  (' + passed + ' tests)');

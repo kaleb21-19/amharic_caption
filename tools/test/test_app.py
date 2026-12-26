@@ -635,6 +635,12 @@ def t_capcut_opens():
         assert O.others(d) == {"yesterday": 2000.0, "crashed": 1000.0}
         w.home = lambda h: False
         assert "close" not in busy(w, switch=lambda: True)[2], "marks from before CapCut was started mean nothing"
+        w = Busy(None)                                  # put down to the taskbar: up first, then closed
+        up = []
+        w.windows = lambda small=False: [1] if small or up else []
+        w.show = lambda: up.append(1)
+        r = busy(w, switch=lambda: True)
+        assert r[0] is True and up == [1] and r[2] == ["close", "click"], "minimised CapCut is brought up"
     finally:
         shutil.rmtree(root, ignore_errors=True)
     assert O.switch(root) is False, "nothing waits: nothing to switch"

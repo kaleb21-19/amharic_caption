@@ -1333,12 +1333,11 @@ html.amh-studio #review .st-expgo.st-qbusy > .st-btn.primary { height: 34px; fon
 html.amh-studio #review .st-expgo.st-qbusy > .st-btn.primary:hover { background: #1a2420; }
 
 /* 1.95.68 CapCut: captions first - one button, options folded, a clear result */
-.st-ccopt, .st-ccmore { margin-top: 8px; }
-.st-ccopt > summary, .st-ccmore > summary { cursor: pointer; color: var(--text-secondary); font-size: var(--font-s); list-style: none; padding: 4px 0; }
-.st-ccopt > summary:hover, .st-ccmore > summary:hover { color: var(--accent); }
-.st-ccopt > summary::before, .st-ccmore > summary::before { content: '▸ '; }
-.st-ccopt[open] > summary::before, .st-ccmore[open] > summary::before { content: '▾ '; }
-.st-ccopt .st-ccanim-pick { margin-top: 6px; }
+.st-ccmore { margin-top: 8px; }
+.st-ccmore > summary { cursor: pointer; color: var(--text-secondary); font-size: var(--font-s); list-style: none; padding: 4px 0; }
+.st-ccmore > summary:hover { color: var(--accent); }
+.st-ccmore > summary::before { content: '▸ '; }
+.st-ccmore[open] > summary::before { content: '▾ '; }
 .st-ccdone { font-size: 15px; font-weight: 700; margin: 4px 0 2px; }
 /* which project to click in CapCut: its picture and its name */
 .st-ccpick { display: flex; align-items: center; gap: 12px; margin: 10px 0; }

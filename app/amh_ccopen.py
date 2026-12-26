@@ -168,6 +168,12 @@ class _Win:
         """The same as the window's own X: CapCut saves the project and goes to its first page."""
         self.u.PostMessageW(hwnd, 0x0010, 0, 0)                       # WM_CLOSE
 
+    def show(self):
+        """CapCut put down to the taskbar: up again, without taking the keyboard."""
+        for hwnd in self.windows(True):
+            if self.u.IsIconic(hwnd):
+                self.u.ShowWindow(hwnd, 4)                            # SW_SHOWNOACTIVATE
+
     def free(self, hwnd):
         """False while CapCut shows a window that must be answered first (Export)."""
         return bool(self.u.IsWindowEnabled(hwnd))
@@ -227,7 +233,14 @@ def run(folder, bits, win, tell, wait=90.0, sleep=time.sleep, clock=time.time, w
                     tell("dialog", name)
                 else:
                     tell("busy", name)
-                    if main and switch():
+                    if switch():
+                        if not main:                    # minimised: nothing to see or close yet
+                            win.show()
+                            sleep(1.0)
+                            ws = win.windows()
+                            main = max(ws, key=lambda h: win.size(h)[0] * win.size(h)[1]) if ws else None
+                        if not main or not win.free(main):
+                            continue
                         shut = clock()
                         tell("wait")
                         win.close(main)
