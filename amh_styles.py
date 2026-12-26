@@ -839,6 +839,9 @@ def _split_sentences(g):
 # one Premiere clip per phrase (1.27.0), so each caption can be moved,
 # trimmed or deleted on its own and redrawn alone after an edit
 _SPAN_LOG = None
+# one caption drawn again alone: the second its clip on the timeline ends (it was
+# held over a short pause); None = nothing after it is known
+_HOLD_TO = None
 
 
 def _spans(groups):
@@ -852,6 +855,8 @@ def _spans(groups):
             if nxt - g[-1][2] <= GAP_HOLD:
                 e = nxt
             e = min(e, nxt)
+        elif _HOLD_TO and e < _HOLD_TO <= g[-1][2] + GAP_HOLD + 0.1:
+            e = _HOLD_TO           # drawn alone: it stays until the next caption, like its neighbours
         spans.append((s, max(e, s + 0.05)))
     if _SPAN_LOG is not None:
         _SPAN_LOG.extend(spans)
@@ -4168,13 +4173,14 @@ def render(job, progress=None):
         fps = 15
     if not words:
         raise ValueError("no captions to style")
-    global _SPAN_LOG
+    global _SPAN_LOG, _HOLD_TO
     _SPAN_LOG = []
+    _HOLD_TO = float(job["hold"]) - t0 if job.get("hold") else None
     try:
         script = build(words, style, w, h, opts=job.get("opts"))
         spans = sorted((round(a, 3), round(b, 3)) for a, b in _SPAN_LOG)
     finally:
-        _SPAN_LOG = None
+        _SPAN_LOG = _HOLD_TO = None
     captions_only = script
     if job.get("tag"):
         script += _tag_line(w, h, 0, dur) + "\n"

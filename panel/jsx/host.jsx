@@ -797,7 +797,8 @@ function amhTrackFree(track, start, end) {
         for (var c = 0; c < track.clips.numItems; c++) {
             var cl = track.clips[c];
             var s = Number(cl.start.seconds), e = Number(cl.end.seconds);
-            if (s < end && e > start) { return false; }
+            // captions that touch do not overlap (a clip's own time is a hair off)
+            if (s < end - 0.005 && e > start + 0.005) { return false; }
         }
     } catch (err) { return false; }
     return true;
@@ -1051,6 +1052,11 @@ function amh_overlayPrepare(argsJSON) {
         if (imp.error) { return amhErr(imp.error); }
         AMH_OLD_LOOKS = [];
         var removed = amhRemoveStyled(seq, args.replacePrefix, start, end);
+        // clips sit on whole frames: compared unrounded, a caption touching the
+        // next one found its own track busy and went up to a new track
+        var fr = 0;
+        try { fr = Number(seq.timebase) / 254016000000; } catch (eF) { fr = 0; }
+        if (fr > 0 && fr < 1) { start = Math.round(start / fr) * fr; end = Math.round(end / fr) * fr; }
         var tg = amhStyledTarget(seq, start, end, Number(args.preferTrack || 0) - 1);
         if (tg.target < 0) {
             return amhErr("No empty video track above your video. Add one video track (right-click the track headers > Add Track), then press Place again.");
