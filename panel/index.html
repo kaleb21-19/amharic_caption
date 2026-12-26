@@ -1845,7 +1845,7 @@
   html:not(.amh-studio) .sel-cap-bar.ed .style-chips:not(.st-grid) { -webkit-mask-image: linear-gradient(90deg, transparent 0, var(--color-static-black) var(--space-4), var(--color-static-black) calc(100% - var(--space-7)), transparent 100%); }
   /* the picture: a wide window on the frame, moved to the caption (edLay) */
   html:not(.amh-studio) .ed .sc-stage-pin { position: sticky; top: 0; z-index: 2; padding: 0 0 var(--space-3); background: var(--color-bg-base); }
-  html:not(.amh-studio) .ed .sc-stage { position: relative; width: 100%; height: clamp(84px, 25vh, 340px); min-height: 0; margin: 0; border-radius: var(--radius-lg); overflow: hidden; cursor: ns-resize; touch-action: none; background: var(--color-preview-backdrop); }
+  html:not(.amh-studio) .ed .sc-stage { position: relative; width: 100%; height: clamp(84px, 25vh, 340px); min-height: 0; margin: 0; border-radius: var(--radius-lg); overflow: hidden; cursor: ns-resize; touch-action: none; background: var(--color-static-black); }
   html:not(.amh-studio) .ed .sc-stage .lc-canvas { position: absolute; inset: auto; object-fit: fill; pointer-events: none; transition: top var(--duration-fast) var(--ease-standard); }
   html:not(.amh-studio) .ed .sc-stage.dragging .lc-canvas { transition: none; }
   .ed-map { position: absolute; right: 7px; top: 7px; border: 1px solid var(--color-text-secondary); border-radius: var(--radius-sm); background: var(--color-preview-backdrop); opacity: .8; pointer-events: none; }
@@ -1886,7 +1886,7 @@
     html:not(.amh-studio) .ed .sc-compact .cc-label { flex-basis: 78px; }
     html:not(.amh-studio) .ed .sc-compact .cc-row.cc-has-dots { flex-wrap: wrap; row-gap: var(--space-2); padding: var(--space-2) 0 var(--space-3); }
     html:not(.amh-studio) .ed .sc-compact .cc-row.cc-has-dots > .cc-label { flex-basis: 100%; }
-    html:not(.amh-studio) .ed .sc-compact .cc-dots { padding: 0 var(--space-2); }
+    html:not(.amh-studio) .ed .sc-compact .cc-row.cc-has-dots .cc-dots { padding: 0 var(--space-3); }
     .ed .insp-title { visibility: hidden; }
   }
 </style>
@@ -2254,7 +2254,7 @@
   </div>
   <div class="sel-cap-bar" id="selCapBar" style="display:none;"></div>
   <div class="panel-footer">
-    <span>v<span id="panelVersion">1.95.121</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
+    <span>v<span id="panelVersion">1.95.122</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
     <span class="foot-links">
       <a href="#" id="recentLink" title="Reopen captions you placed" data-i18n="recent.link" data-i18n-title="recent.linkTitle">🕘 Recent</a>
       <a href="#" id="feedbackLink" title="Send us an idea, a problem or a question" data-i18n="fb.link" data-i18n-title="fb.linkTitle">💡 Ideas</a>
