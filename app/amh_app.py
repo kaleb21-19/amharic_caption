@@ -431,6 +431,12 @@ def sync_op(op, a):
         return editors()
     if op == "openEditor":
         return open_editor(a[0])
+    if op == "openCapcut":                               # one project, opened by itself (Windows)
+        import amh_ccopen
+        return amh_ccopen.start(a[0], a[1])
+    if op == "openCapcutState":
+        import amh_ccopen
+        return amh_ccopen.state["state"]
     if op == "copyText":
         return copy_text(str(a[0]))
     if op == "openURL":

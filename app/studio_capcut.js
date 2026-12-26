@@ -483,9 +483,22 @@
   // the project's picture on CapCut's home: CapCut draws its own only after the
   // project was opened once, so a new one was a black tile among the others.
   // A frame of the video's first clip; without it the project is still fine.
-  function writeCover(video, at, dir) {
+  // The middle square (what CapCut shows of it) with a strip of 16 green and
+  // dark fields: amh_ccopen.py finds this very project by it and opens it.
+  function coverBits() {
+    const mid = '1111111'.split('').concat('0000000'.split(''));
+    for (let i = mid.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)), x = mid[i]; mid[i] = mid[j]; mid[j] = x; }
+    return '1' + mid.join('') + '1';
+  }
+  function coverFilter(bits) {
+    const box = (x, y, w, h, c) => 'drawbox=x=' + x + ':y=' + y + ':w=' + w + ':h=' + h + ':color=' + c + ':t=fill';
+    // 480 x 480: fields of 24 from x 48 (10 %), on a dark band
+    return ["crop='min(iw,ih)':'min(iw,ih)'", 'scale=480:480', 'setsar=1', box(36, 24, 408, 34, '0x06110C')]
+      .concat(bits.split('').map((b, i) => (b === '1' ? box(48 + i * 24, 29, 24, 24, '0x34D17F') : '')).filter(Boolean)).join(',');
+  }
+  function writeCover(video, at, dir, bits) {
     return new Promise((resolve) => {
-      execFile(FFMPEG, ['-hide_banner', '-y', '-ss', String(Math.max(0, at || 0)), '-i', video, '-frames:v', '1', '-vf', 'scale=480:-2', '-q:v', '3',
+      execFile(FFMPEG, ['-hide_banner', '-y', '-ss', String(Math.max(0, at || 0)), '-i', video, '-frames:v', '1', '-vf', coverFilter(bits), '-q:v', '2',
         path.join(dir, 'draft_cover.jpg')], { timeout: 15000 }, (err) => resolve(!err));
     });
   }
@@ -546,29 +559,49 @@
       });
       saveSent(dir, draft);
       const s0 = edit ? plan.segs[0] : null;
-      await writeCover(s0 ? s0.path : video, s0 ? s0.in + Math.min(0.5, (s0.out - s0.in) / 2) : 0.5, dir);
+      const bits = coverBits();
+      const pic = await writeCover(s0 ? s0.path : video, s0 ? s0.in + Math.min(0.5, (s0.out - s0.in) / 2) : 0.5, dir, bits);
       wait.remove();
       // 1.95.68: the captions first, in plain words; the edit's details folded
-      // one click: CapCut opens by itself. It has no way to be told WHICH project
-      // to open (9.6: --draft_path ends on its home page), so the picture and the
-      // name of the one to click are shown here
+      // one click: CapCut opens by itself, and the project in it (Windows,
+      // amh_ccopen.py). If that does not work, the picture and the name here
+      // say which project to click
       const wasOpen = await capcutRunning();
       let opened = false;
       try { opened = APP.call('openEditor', ['capcut']) !== false; } catch (e) {}
-      say('✓ ' + (opened ? tx('CapCut እየተከፈተ ነው — ' + built.placed + ' ካፕሽኖች', 'CapCut is opening — ' + built.placed + ' captions')
+      let auto = false;
+      try { auto = opened && pic && APP.call('openCapcut', [dir, bits]) === true; } catch (e) {}
+      const top = say('✓ ' + (opened ? tx('CapCut እየተከፈተ ነው — ' + built.placed + ' ካፕሽኖች', 'CapCut is opening — ' + built.placed + ' captions')
         : tx('በCapCut ዝግጁ ነው — ' + built.placed + ' ካፕሽኖች', 'Ready in CapCut — ' + built.placed + ' captions')), 'st-ok st-ccdone');
       const pick = el('div', 'st-ccpick');
       const cover = path.join(dir, 'draft_cover.jpg');
       if (fs.existsSync(cover)) { const im = el('img'); im.alt = ''; try { im.src = APP.call('media', [cover]); pick.appendChild(im); } catch (e) {} }
       const how = el('div');
-      how.appendChild(el('b', '', tx('በCapCut ውስጥ ይህን ፕሮጀክት ይጫኑ', 'In CapCut, click this project')));
+      const byHand = tx('በCapCut ውስጥ ይህን ፕሮጀክት ይጫኑ', 'In CapCut, click this project');
+      const todo = el('b', '', auto ? tx('ፕሮጀክትዎ በራሱ ይከፈታል — ትንሽ ይጠብቁ', 'Your project opens by itself — one moment') : byHand);
+      how.appendChild(todo);
       how.appendChild(el('div', 'st-sub', name));
       pick.appendChild(how);
       out.appendChild(pick);
       say(tx('ካፕሽን ይጫኑ፦ ቃሉን፣ ፎንቱን፣ ቀለሙንና እንቅስቃሴውን በCapCut ውስጥ ይቀይራሉ።', 'Click a caption there to change its words, font, colour or animation.'));
+      let other = null;
       if (wasOpen && uiFontNew) say(tx('CapCut ክፍት ነበር፦ አማርኛው በጽሑፍ ሳጥኑ ውስጥ እንዲታይ አንድ ጊዜ ዘግተው ይክፈቱት።', 'CapCut was already open: close it and open it once, so Amharic shows in its text box too.'), 'st-warn');
-      else if (wasOpen) say(tx('CapCut ሌላ ፕሮጀክት ላይ ከሆነ መጀመሪያ ያንን ይዝጉ።', 'If CapCut shows another project, close that one first.'));
+      else if (wasOpen) other = say(tx('CapCut ሌላ ፕሮጀክት ላይ ከሆነ መጀመሪያ ያንን ይዝጉ።', 'If CapCut shows another project, close that one first.'));
       openBtn(out, opened);
+      if (auto) {
+        const look = () => {
+          let s = 'no';
+          try { s = APP.call('openCapcutState', []); } catch (e) {}
+          if (s === 'wait') { setTimeout(look, 700); return; }
+          if (s === 'open') {
+            top.textContent = '✓ ' + tx('በCapCut ተከፍቷል — ' + built.placed + ' ካፕሽኖች', 'Open in CapCut — ' + built.placed + ' captions');
+            todo.textContent = tx('ፕሮጀክትዎ ተከፍቷል', 'Your project is open');
+            if (other) other.remove();
+            try { APP.call('openEditor', ['capcut']); } catch (e) {}      // in front
+          } else todo.textContent = byHand;
+        };
+        setTimeout(look, 700);
+      }
       if (edit) {
         const moving = plan.segs.filter((s) => s.kf.length > 1).length;
         const more = E.sendNote ? E.sendNote(plan, st, tx('am', 'en') === 'am') : null;

@@ -508,6 +508,85 @@ def t_rename_link():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def t_capcut_opens():
+    """CapCut opens our project by itself: only on its own strip, only by one click, and it says so only when it is true."""
+    import amh_ccopen as O
+    try:
+        import numpy as np
+    except ImportError:
+        return print("       (skipped: no numpy)")
+    bits, other = "1011001001011011", "1101001011010011"
+    assert O.start(WORK, bits) is False and O.start(WORK, "x") is False, "not a CapCut project: nothing is started"
+
+    def tile(b, n):                                    # as studio_capcut.js coverFilter draws it, n pixels wide
+        a = np.full((480, 480, 3), (30, 110, 75), np.uint8)
+        a[24:58, 36:444] = (6, 17, 12)
+        for i, c in enumerate(b):
+            if c == "1":
+                a[29:53, 48 + 24 * i:72 + 24 * i] = (52, 209, 127)
+        k = np.linspace(0, 480, n + 1)
+        return np.array([[a[int(k[y]):max(int(k[y]) + 1, int(k[y + 1])), int(k[x]):max(int(k[x]) + 1, int(k[x + 1]))].mean((0, 1)) for x in range(n)] for y in range(n)]).astype(np.uint8)
+
+    def page(*tiles):
+        a = np.full((900, 1410, 3), 14, np.uint8)
+        a[60:230, 300:1360] = (20, 185, 220)            # "New project"
+        for img, x, y in tiles:
+            h = min(img.shape[0], 900 - y)
+            a[y:y + h, x:x + img.shape[1]] = img[:h]
+        return a
+    for n in (99, 123, 155, 186, 248):                  # screens at 80 % - 200 %
+        p = O.find_strip(page((tile(other, n), 306, 500), (tile(bits, n), 306 + n + 40, 500)), bits)
+        assert p and 346 + n < p[0] < 346 + 2 * n and 500 < p[1] < 500 + n, ("the second project is ours", n, p)
+    assert O.find_strip(page((tile(other, 123), 306, 500)), bits) is None, "another project of ours is never clicked"
+    assert O.find_strip(page(), bits) is None
+    assert O.find_strip(page((tile(bits, 155), 306, 780)), bits), "the lower part cut off by the window"
+
+    d = tempfile.mkdtemp()
+    ours = page((tile(bits, 123), 306, 500))
+
+    class Win:
+        def __init__(self, pages, opens=True):
+            self.pages, self.opens, self.did, self.n = pages, opens, [], 0
+
+        def windows(self):
+            return [1]
+
+        def image(self, h):
+            self.n += 1
+            return self.pages(self)
+
+        def home(self, h):
+            return True
+
+        def click(self, h, x, y):
+            self.did.append("click")
+            if self.opens:
+                open(os.path.join(d, ".locked"), "w").close()
+
+        def scroll(self, h, n):
+            self.did.append(n)
+    now = [0.0]
+
+    def go(win, **k):
+        now[0], said = 0.0, []
+        if os.path.exists(os.path.join(d, ".locked")):
+            os.remove(os.path.join(d, ".locked"))
+        r = O.run(d, bits, win, said.append, wait=60, sleep=lambda s: now.__setitem__(0, now[0] + s), clock=lambda: now[0] + 1000, **k)
+        return r, said, win.did
+    try:
+        assert go(Win(lambda w: ours)) == (True, ["open"], ["click"]), "one click, then CapCut's own mark says it is open"
+        assert go(Win(lambda w: page() if w.n < 40 else ours))[0] is True, "it waits while another project is open"
+        assert go(Win(lambda w: ours if -3 in w.did and w.did[-1] != 30 else page()))[0] is True, "a small window: scrolled to"
+        r = go(Win(lambda w: page()))
+        assert r[:2] == (False, ["no"]) and "click" not in r[2] and 30 in r[2], "not seen: no click, back at the top, the card asks for the click"
+        r = go(Win(lambda w: ours, opens=False))
+        assert r[:2] == (False, ["no"]) and r[2] == ["click"] * 3, "never more than three clicks"
+        assert go(Win(lambda w: ours), wanted=lambda: False)[2] == [], "a newer send took over"
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+t("CapCut opens the project we made by itself (its strip, one click, true or not)", t_capcut_opens)
 t("1.94.79: the Desktop link becomes 'Amharic Captions Studio' (same target, only our own link)", t_rename_link)
 t("editors: CapCut / DaVinci found where installed (or by Start-menu shortcut), no other program can be opened, Amharic .srt path copied", t_editors)
 srv.shutdown()
