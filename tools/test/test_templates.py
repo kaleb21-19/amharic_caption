@@ -525,7 +525,7 @@ for _id in ("kdust", "kmercury", "kmirror", "kfrost", "ksmoke"):
 _m = {}
 for _l in A.build(SAY[:3], "kmercury", 1080, 1920).split("\n"):
     _f = _l.split(",", 9)
-    if _l.startswith("Dialogue: 6,") and "\\p4" in _l:
+    if re.match(r"Dialogue: (6|9),", _l) and "\\p4" in _l:
         _m.setdefault(round(float(re.search(r"\\pos\(([\d.]+)", _f[9]).group(1)) / 12), []).append((A._secs(_f[1]), A._secs(_f[2])))
 check(_m and all(b[0] <= max(e for _s0, e in v[:k + 1]) + 0.001 for v in (sorted(x) for x in _m.values()) for k, b in enumerate(v[1:])), "Mercury: no gap between its moments")
 

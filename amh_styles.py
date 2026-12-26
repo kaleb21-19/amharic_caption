@@ -3814,12 +3814,14 @@ def _kinetic(words, look, width, height, o):
                                         ds = " ".join(filter(None, (rings8(fl[1][n_][d_], x_ * 8, E) for fl, x_ in zip(flows, xs)))) if d_ < 2 or n_ > 3 else ""
                                         if ds:
                                             lines.append("Dialogue: %d,%s,%s,S,,0,0,0,,{\\an7\\pos(%s,%s)\\1c%s&%s\\p4}%s" % (6 + d_, clock(edge[n_]), clock(edge[n_ + 1]), num(x0 - E * 0.004 * d_), num(by - E * 0.005 * d_), hexa(cols[d_]), "\\blur0.8" if d_ else "", ds))
-                        some = [k for k in range(len(T)) if not move or times[k] >= full]
+                        melt = max(9, int(26 * k_))      # the metal shows while the drops still join, above them: no sudden change
+                        come = [_ez(_EZ_SOFT, (c - full + melt) / float(melt)) for c in times]
+                        some = [k for k in range(len(T)) if not move or times[k] >= full - melt]
                         if len(some) > 1:                  # the settled metal: seven depths, the light wanders in them
                             for n_, lit in ((-1, 0.0), (0, 0.45), (1, 0.93), (2, 1.0), (3, 0.40), (4, 0.74), (6, 1.0)):
                                 ds = u if n_ < 0 else "{\\p4}" + inner(n_)
                                 lift = (n_ + 1) * E
-                                live(5 + (n_ + 2) // 2, c0, [(times[k], left_ if move else v[k][2], (0.8 if n_ >= 0 else 0.0) + v[k][3], ramp(TONES, lit + (0.16 * math.sin(T[k] * 2.2 + x0 / (E * 1.6) + n_) if 0 < lit < 0.9 and move else 0.0))) for k in some for left_ in (1 - off[k],)],
+                                live(5 if n_ < 0 else 9 + n_, c0, [(times[k], left_ * come[k] if move else v[k][2], (0.8 if n_ >= 0 else 0.0) + v[k][3], ramp(TONES, lit + (0.16 * math.sin(T[k] * 2.2 + x0 / (E * 1.6) + n_) if 0 < lit < 0.9 and move else 0.0))) for k in some for left_ in (1 - off[k],)],
                                      here_ if n_ < 0 else "\\pos(%s,%s)" % (num(x0 - lift * 0.0012), num(by - lift * 0.0030)), ds)
                     elif kind == "mirror":
                         live(5, c0, [(c, a, f, extra) for c, a, f in keys_], here_, u)
