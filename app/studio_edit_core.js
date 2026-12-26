@@ -547,6 +547,21 @@
     });
     return N;
   }
+  // the calm view's strip: each caption as a block on w pixels; blocks closer
+  // than a pixel and a half are one, so a long video stays a few clear shapes
+  function stripBlocks(cues, T, w) {
+    const out = [];
+    if (!(T > 0) || !(w > 0)) return out;
+    (cues || []).forEach((q) => {
+      const s = Math.max(0, Number(q.start) || 0), e = Math.min(T, Number(q.end) || 0);
+      if (e <= s) return;
+      const text = String(q.text || ''), cut = /~[^~]+~/.test(text) && !text.replace(/~[^~]*~/g, '').trim();
+      const x = s / T * w, x1 = Math.min(w, Math.max(x + 2, e / T * w)), last = out[out.length - 1];
+      if (last && last.cut === cut && x - (last.x + last.w) < 1.5) last.w = Math.max(last.w, x1 - last.x);
+      else out.push({ x, w: x1 - x, cut });
+    });
+    return out;
+  }
   function besidePauses(q, ws, P, inP) {
     let out;
     if (ws[0].x) {
@@ -4171,7 +4186,7 @@
   }
 
   const api = { capcutPlan, sendExtras, sendTitles, sendNote, MIN, layout, total, locate, sourceToEdit, splitAt, removeClip, trimClip, rollCut, moveClip, dropIndex, cutRange, heardOnEdit, moveRange, rangeState, insertClips, keptSegs, mapTime, followClips,
-    sumX, inAny, matchColour, picClip, stretches, joinCams, CAM_PACE, camShots, camOff, applyCams, words, deriveCaptions, offPauses, syncBack, FORMATS, videoShape, fmtForShape, trimRange, nextCut, stripTile, boxHits, capsOptsFor, canvasSize, placement, faceNear, faceOn, hideJumps, HIDE_BY, planZooms, fixColour, MANY, exportPlan, editGraph, ovLen, ovEnd, ovAt, ovMove, ovTrim,
+    sumX, inAny, matchColour, picClip, stretches, joinCams, CAM_PACE, camShots, camOff, applyCams, words, deriveCaptions, offPauses, stripBlocks, syncBack, FORMATS, videoShape, fmtForShape, trimRange, nextCut, stripTile, boxHits, capsOptsFor, canvasSize, placement, faceNear, faceOn, hideJumps, HIDE_BY, planZooms, fixColour, MANY, exportPlan, editGraph, ovLen, ovEnd, ovAt, ovMove, ovTrim,
     TFONTS, TPRESETS, assColor, textAnchor, textAss, setFontInfo, fontInfo, textSize, addFont, fontFacts,
     TITLE_ANIMS, TITLE_LOOKS, TITLE_BG, titleOf, titleLook, LOUD, MUS_DEFAULT, musicGain, CLEAN_BLOCK, cleanBlocks, speechRanges, duckSpans, duckAt, DUCK_RATE, duckRaw, musicLevel,
     MIX_BUSES, MIX_EQ, MIX_PRESETS, stripOf, mixOf, mixerOn, compParams, panGains, stripChain,

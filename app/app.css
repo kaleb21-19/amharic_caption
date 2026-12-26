@@ -1388,3 +1388,47 @@ html.amh-studio #freeMinBox > .btn { grid-column: 2; grid-row: 1 / 4; width: aut
 .st-capcard-why { margin-top: 12px; }
 .st-capcard { font-family: var(--font-family-ui); }
 html.amh-studio #freeMinBox.fm-first { border-color: #2a3833; border-radius: 12px; background: #131b18; padding: 14px 16px; }
+
+/* ══ 1.95.118 the calm view: Simple with the timeline folded away ═════════
+   Three things on the screen - the text, the video, the looks - and one quiet
+   bar under them. Nothing is gone: «More tools» opens the rest. */
+html:not(.amh-calm) #review .ed-calm { display: none !important; }
+.st-proj:not(:empty)::before { content: '/ '; }
+html:not(.amh-simple) #review .ed-tool-tools { display: none !important; }
+html.amh-calm #review .ed-lanes, html.amh-calm #review .ed-tlgrip, html.amh-calm #review .ed-transport { display: none; }
+/* the top: home, the project, saved, language, export */
+html.amh-calm #review.show .st-top :is(.st-name, .st-searchb, .st-keysb) { display: none; }
+html.amh-calm #review .st-proj { font-weight: 600; color: var(--text-primary); }
+html.amh-calm #review .st-proj:not(:empty)::before { content: none; }
+html.amh-calm #review .st-ednote { display: none; }   /* (it is in Export > CapCut too) */
+/* the text: only the words to check over it, and only while there are some */
+html.amh-calm #review .st-thead { padding: 14px 14px 4px; border-bottom: 0; }
+html.amh-calm #review .st-thead > :not(.st-pill) { display: none !important; }
+html.amh-calm #review .st-thead:not(:has(> .st-pill.warn:not([style*="none"]))),
+html.amh-calm #review.ed-mediamode .st-thead, html.amh-calm #review.st-working .st-thead { display: none; }
+html.amh-calm #review .st-thead > .st-pill.warn { display: flex; align-items: center; flex: 1 1 auto; height: 38px; justify-content: flex-start; gap: 6px; padding: 0 14px; border-radius: 10px; font-size: 13px; text-align: left; }
+html.amh-calm #review .st-thead > .st-pill.warn::before { content: attr(data-say); order: 1; }
+html.amh-calm #review .st-thead > .st-pill.warn::after { content: attr(data-go); order: 2; margin-left: auto; font-weight: 700; color: var(--text-primary); }
+html.amh-calm #review .st-script { overflow-x: hidden; }
+/* the right: the Clip tab comes when something is chosen */
+html.amh-calm #review .st-tab[data-tab="clip"]:not(.on) { display: none; }
+/* the bar */
+html.amh-calm #review .ed-tbar { height: 72px; gap: 10px; padding: 0 16px; border-bottom: 0; position: relative; }
+html.amh-calm #review .ed-tbar > :not(.ed-calm, .ed-tool-tools, .ed-hint, .ed-undo, .ed-prodrop) { display: none; }
+html.amh-calm #review .ed-play.ed-calm { display: inline-flex; width: 44px; height: 44px; flex: 0 0 auto; order: 1; }
+html.amh-calm #review .ed-time.ed-calm { display: inline-flex; flex: 0 0 auto; gap: 6px; order: 2; }
+html.amh-calm #review .ed-cstrip { display: block; position: relative; flex: 1 1 auto; order: 3; min-width: 60px; height: 32px; margin: 0 6px; border-radius: 7px; background: #141d1a; cursor: pointer; touch-action: none; }
+.ed-cstrip canvas { display: block; width: 100%; height: 32px; }
+.ed-cstrip-head { position: absolute; left: -1px; top: -3px; bottom: -3px; width: 2px; border-radius: 1px; background: #ff4f4f; pointer-events: none; }
+html.amh-calm #review .ed-tbar > .ed-undo { order: 4; }
+html.amh-calm #review .ed-tbar > .ed-prodrop { order: 5; }
+html.amh-calm #review .ed-tbar > .ed-calm-media { display: inline-flex; order: 6; }
+html.amh-calm #review .ed-tbar > .ed-tool-tools { order: 7; }
+html.amh-calm #review .ed-tbar > :is(.ed-calm-media, .ed-tool-tools) { background: #1a2420; border-color: #2a3833; }
+html.amh-calm #review .ed-tbar > .ed-calm-media.on { background: var(--on); border-color: var(--accent); color: var(--accent); }
+html.amh-calm #review .ed-tbar > .ed-prodrop > .ed-tool-pro { margin-right: 0; }
+html.amh-calm #review .ed-pmenu { left: auto; right: 0; bottom: 46px; }
+html.amh-calm #review .ed-hint { position: absolute; left: 16px; bottom: calc(100% + 8px); max-width: 60%; margin: 0; padding: 7px 12px; border-radius: 8px; background: #1a2420; z-index: 5; }
+html.amh-calm #review .ed-guide { bottom: 84px; }   /* never over the bar it points at */
+html.amh-calm #review .ed-hint:empty { display: none; }
+@container (max-width: 760px) { html.amh-calm #review .ed-tbar > .ed-time .ed-time-tot { display: none; } }

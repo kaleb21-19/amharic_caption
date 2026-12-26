@@ -263,4 +263,46 @@ test('1.95.117: every cut of pauses tells the words first (Clean up and Make it 
   ['quiet', 'P.quiet'].forEach((q) => { const i = ed.indexOf('SRC = E.offPauses(clips, SRC, ' + q + ');'); assert.ok(i > 0 && ed.slice(i, i + 200).indexOf('E.cutRange(') > 0, q); });
 });
 
+test('1.95.118: the calm view: Simple folds the timeline, More tools opens it (remembered), Pro is untouched', () => {
+  const vm = require('vm');
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'app', 'studio_edit.js'), 'utf8').replace(/\r\n/g, '\n');
+  const code = src.slice(src.indexOf('  function setTools(open)'), src.indexOf("  const bTrans = btn('ed-tool'"));
+  const run = (set, projects) => {
+    const cls = new Set(), views = [];
+    const sb = { set, cls, views, projects };
+    sb.window = { __amhTextView: (c) => views.push(c) };
+    sb.document = { documentElement: { classList: { toggle: (k, on) => (on ? cls.add(k) : cls.delete(k)) } } };
+    vm.runInNewContext(`
+      let calm = false; const el = () => ({ style: {}, appendChild() {} }), btn = el, tx = (a, e) => e, drawSoon = () => {};
+      const modeSw = el(), cTools = el(), pmenu = el(), tmenu = el(), moreMenu = el();
+      const ST = { listProjects: () => Array(projects) };
+      const loadSettings = () => set, saveSettings = (o) => Object.assign(set, o);
+      ${code}
+      this.T = { start: renderModeSw, tools: () => setTools(calm), mode: setStudioMode, label: () => cTools.textContent };
+    `, sb);
+    sb.T.start();
+    return Object.assign(sb.T, { is: () => (cls.has('amh-simple') ? 'simple' : 'pro') + (cls.has('amh-calm') ? ' calm' : ''), views });
+  };
+  const set = {};
+  let T = run(set, 0);
+  assert.strictEqual(T.is(), 'simple calm', 'a new customer starts calm'); assert.ok(/More tools/.test(T.label()));
+  T.tools(); assert.strictEqual(T.is(), 'simple'); assert.ok(/Fewer tools/.test(T.label()));
+  T = run(set, 5); assert.strictEqual(T.is(), 'simple', 'tomorrow the tools are still open');
+  T.tools(); assert.strictEqual(T.is(), 'simple calm');
+  T.mode('pro'); assert.strictEqual(T.is(), 'pro'); T.mode('simple'); assert.strictEqual(T.is(), 'simple calm', 'Simple is calm again');
+  assert.deepStrictEqual(T.views, [true, false, true], 'the text column follows, only when it changes');
+  assert.strictEqual(run({}, 4).is(), 'pro', 'who works in Pro sees no change');
+  assert.strictEqual(run({ studioMode: 'pro' }, 9).is(), 'pro');
+});
+
+test('1.95.118: the calm view only hides: every tool is still in the page, and its text view is never saved', () => {
+  const read = (n) => require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'app', n), 'utf8').replace(/\r\n/g, '\n');
+  const ed = read('studio_edit.js'), css = read('app.css');
+  const bar = /\[cPlay, cTime, strip,([^\]]*)\]\.forEach\(\(x\) => tbar\.appendChild\(x\)\)/.exec(ed.replace(/\[pmenu[^\]]*\]/g, ''));
+  assert.ok(bar, 'one bar'); ['pdrop', 'bSplit', 'bDel', 'tdrop', 'moreDrop', 'bUndo', 'bRedo', 'modeSw', 'cMedia', 'cTools'].forEach((k) => assert.ok(bar[1].indexOf(k) > 0, k));
+  assert.ok(/html:not\(\.amh-calm\) #review \.ed-calm \{ display: none !important; \}/.test(css), 'the calm buttons never show twice');
+  assert.ok(/function draw\(\) \{[^}]*if \(calm\) \{ drawStrip\(\); return; \}/.test(ed));
+  const sc = read('studio_script.js');
+  assert.ok(/if \(!keep\) try \{ localStorage\.setItem\(VIEW_KEY, m\)/.test(sc) && /setMode\(m, true\)/.test(sc));
+});
 console.log('ALL PASS  (' + passed + ' tests)');
