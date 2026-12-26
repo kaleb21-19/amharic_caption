@@ -922,27 +922,6 @@
   border-radius: var(--radius-sm); background: var(--color-bg-sunken); color: var(--color-text-primary); font-size: var(--font-size-md); }
 .sel-cap-bar .sel-cap-note { flex: 0 0 100%; font-size: var(--font-size-xs); color: var(--color-text-secondary); }
 .sel-cap-bar .sel-cap-note.bad { color: var(--color-danger); }
-/* 1.95.63 the selected caption's card: pinned to the bottom of the panel */
-.sel-cap-bar.insp { position: sticky; bottom: 0; z-index: var(--z-sticky); flex-shrink: 0; flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: var(--space-3);
-  background: var(--bg-panel); box-shadow: var(--elevation-raised); max-height: 70vh; overflow-y: auto; }
-.sel-cap-bar.insp .insp-head { display: flex; align-items: center; gap: var(--space-3); font-size: var(--font-size-xs); color: var(--color-text-secondary); }
-.sel-cap-bar.insp .insp-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sel-cap-bar.insp .insp-x { flex: 0 0 auto; width: 22px; height: 22px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--color-text-secondary); cursor: pointer; }
-.sel-cap-bar.insp .insp-x:hover { background: var(--bg-hover); color: var(--text-primary); }
-.sel-cap-bar.insp .insp-text { display: flex; gap: var(--space-3); }
-.sel-cap-bar.insp .insp-text .sel-cap-input { flex: 1 1 auto; }
-.sel-cap-bar.insp .insp-text .sel-cap-btn { flex: 0 0 auto; width: auto; padding: 0 var(--space-6); }
-.sel-cap-bar.insp .insp-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-3); }
-.sel-cap-bar.insp > * { flex-shrink: 0; }   /* 1.95.63 live: rows were squeezed, the last one hidden */
-.sel-cap-bar.insp .insp-apply { width: 100%; }
-/* 1.95.88 (live in Premiere): the card speaks like the Customize page - sentence case, one quiet label style */
-.sel-cap-bar.insp .sc-label { flex: 0 0 104px; text-transform: none; letter-spacing: 0; font-size: var(--font-size-sm); color: var(--color-text-primary); }   /* 1.95.87 All captions: drawn once, here */
-.sel-cap-bar.insp .sel-cap-note { flex: 0 0 auto; }   /* the bar's 100% basis made the note as tall as the card */
-.sel-cap-bar.insp .insp-row .sc-label { flex: 0 0 auto; min-width: 76px; white-space: nowrap; }   /* Amharic labels on one line */
-.sel-cap-bar.insp .insp-step { min-width: 28px; border: 1px solid var(--color-border-control); border-radius: var(--radius-md); }
-.sel-cap-bar.insp .insp-val { min-width: 38px; text-align: center; font-size: var(--font-size-xs); font-variant-numeric: tabular-nums; }
-.sel-cap-bar.insp .insp-foot .insp-reset, .sel-cap-bar.insp .insp-foot .insp-more { border: 1px solid var(--color-border-control); border-radius: var(--radius-md); }
-.sel-cap-bar.insp .insp-foot .insp-more { margin-left: auto; }
 /* Install the Amharic fonts on this PC (1.28.0) */
 .sc-install { margin-top: var(--space-3); padding: var(--space-2) var(--space-4); border: 1px dashed var(--color-border-control); border-radius: var(--radius-md); background: none; color: var(--color-accent);
   font-size: var(--font-size-xs); cursor: pointer; }
@@ -1695,8 +1674,6 @@
     padding: 0 var(--space-3); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-text-secondary);
     font-size: var(--font-size-xs); cursor: pointer; }
   html:not(.amh-studio) .custom-reset:hover { color: var(--color-text-primary); background: var(--color-bg-hover); }
-  html:not(.amh-studio) .custom-reset .cr-i { font-size: var(--font-size-md); }
-  @media (max-width: 379px) { html:not(.amh-studio) .custom-reset .cr-t { display: none; } }
   /* the style row: no scroll bar of its own (it scrolls by wheel, drag or keys), soft edges, tiles snap */
   html:not(.amh-studio) .style-chips { scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding: 0 var(--space-2); }
   html:not(.amh-studio) .style-chips::-webkit-scrollbar { display: none; }
@@ -1833,6 +1810,85 @@
   html:not(.amh-studio) #review #reviewDiscard { flex: 0 0 auto; width: auto; padding: 0 var(--space-5); border-color: transparent; background: transparent; color: var(--color-text-secondary); }
   html:not(.amh-studio) #review #reviewDiscard:hover { background: var(--color-bg-hover); color: var(--color-text-primary); }
   html:not(.amh-studio) #review #reviewPlace { flex: 1 1 auto; min-width: 0; width: auto; }
+  /* ═══ 1.95.122 the one caption editor (owner's pick of four designs): the same
+     page before Place (#review.customizing) and for a caption selected on the
+     timeline (#selCapBar.insp). Both carry .ed. The caption is shown close up;
+     what almost every change is stands under it without scrolling at 340 x 560. */
+  .ed-text:empty { display: none; }
+  html.amh-studio .ed-text { display: none; }
+  .sel-cap-bar.insp { position: fixed; inset: 0; z-index: var(--z-sticky); margin: 0; padding: var(--space-3) var(--space-5) var(--space-4); display: flex; flex-direction: column;
+    align-items: stretch; flex-wrap: nowrap; gap: 0; border: 0; border-radius: 0; background: var(--color-bg-base); }
+  .ed .insp-head { flex: 0 0 auto; display: flex; align-items: center; gap: var(--space-3); min-height: 32px; margin-bottom: var(--space-2); }
+  .ed .insp-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--font-size-md); font-weight: var(--font-weight-semibold); color: var(--color-text-primary); }
+  .ed .insp-x { flex: 0 0 auto; width: 28px; height: 28px; margin-left: calc(-1 * var(--space-3)); padding: 0; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-text-secondary);
+    font-size: var(--font-size-md); cursor: pointer; }
+  .ed .ed-btn { flex: 0 0 auto; min-width: 28px; height: 28px; padding: 0 var(--space-3); border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-text-secondary);
+    font-size: var(--font-size-md); font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
+  .ed .insp-x:hover, .ed .ed-btn:hover:not(:disabled) { background: var(--color-bg-hover); color: var(--color-text-primary); }
+  .ed .ed-btn.on { background: var(--color-bg-selected); color: var(--color-text-primary); }
+  .ed .ed-btn:disabled { color: var(--color-text-disabled); cursor: default; }
+  .ed .custom-nav { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--font-size-xs); color: var(--color-text-secondary); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  html:not(.amh-studio) .ed .custom-nav button { width: 28px; height: 28px; border: 0; background: transparent; color: var(--color-text-secondary); }
+  html:not(.amh-studio) .ed .custom-nav button:hover:not(:disabled) { background: var(--color-bg-hover); color: var(--color-text-primary); }
+  html:not(.amh-studio) .ed .custom-nav button:disabled { color: var(--color-text-disabled); }
+  .ed .ed-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: transparent transparent; }
+  .ed .ed-body:hover { scrollbar-color: var(--color-neutral) transparent; }
+  /* before Place: the looks need no title line of their own, Plain is not a look to change */
+  html:not(.amh-studio) #review.ed .style-head, html:not(.amh-studio) #review.ed .style-chip[data-style="plain"], html:not(.amh-studio) #review.ed #reviewDiscard { display: none; }
+  html:not(.amh-studio) #review.ed > .custom-bar { margin: 0 0 var(--space-2); min-height: 32px; padding: 0; gap: var(--space-2); border: 0; }
+  html:not(.amh-studio) #review.ed #styleStrip { padding: 0; border: 0; background: transparent; }
+  html:not(.amh-studio) #review.ed .style-custom.sc-compact { margin: 0 auto; padding: 0; }
+  html:not(.amh-studio) .ed .style-chips { margin: 0; padding: var(--space-2) var(--space-2) var(--space-3); }
+  html:not(.amh-studio) .ed .style-chip img { height: 38px; }
+  html:not(.amh-studio) .ed .style-chip span { margin-top: var(--space-1); }
+  html:not(.amh-studio) .ed .style-chips.st-grid .style-chip { margin-bottom: var(--space-3); }
+  html:not(.amh-studio) .sel-cap-bar.ed .style-chips:not(.st-grid) { -webkit-mask-image: linear-gradient(90deg, transparent 0, var(--color-static-black) var(--space-4), var(--color-static-black) calc(100% - var(--space-7)), transparent 100%); }
+  /* the picture: a wide window on the frame, moved to the caption (edLay) */
+  html:not(.amh-studio) .ed .sc-stage-pin { position: sticky; top: 0; z-index: 2; padding: 0 0 var(--space-3); background: var(--color-bg-base); }
+  html:not(.amh-studio) .ed .sc-stage { position: relative; width: 100%; height: clamp(84px, 25vh, 340px); min-height: 0; margin: 0; border-radius: var(--radius-lg); overflow: hidden; cursor: ns-resize; touch-action: none; background: var(--color-preview-backdrop); }
+  html:not(.amh-studio) .ed .sc-stage .lc-canvas { position: absolute; inset: auto; object-fit: fill; pointer-events: none; transition: top var(--duration-fast) var(--ease-standard); }
+  html:not(.amh-studio) .ed .sc-stage.dragging .lc-canvas { transition: none; }
+  .ed-map { position: absolute; right: 7px; top: 7px; border: 1px solid var(--color-text-secondary); border-radius: var(--radius-sm); background: var(--color-preview-backdrop); opacity: .8; pointer-events: none; }
+  .ed-map i { position: absolute; left: 14%; right: 14%; height: 3px; border-radius: var(--radius-sm); background: var(--color-accent); }
+  .ed .insp-text { display: flex; gap: var(--space-3); }
+  .ed .sel-cap-input { flex: 1 1 auto; width: 100%; min-width: 0; height: 34px; }
+  .ed .insp-text .sel-cap-btn { flex: 0 0 auto; width: auto; height: 34px; padding: 0 var(--space-6); }
+  html:not(.amh-studio) #review.ed .sc-compact .cc-row:not(.cc-stack), html:not(.amh-studio) .ed .sc-compact .cc-row:not(.cc-stack) { min-height: 32px; padding: 0; border: 0; gap: var(--space-3); }
+  html:not(.amh-studio) .ed .sc-compact .cc-row.cc-has-dots { flex-wrap: nowrap; }
+  html:not(.amh-studio) .ed .sc-compact .cc-row.cc-has-dots > .cc-label { flex: 0 0 104px; color: var(--color-text-primary); }
+  html:not(.amh-studio) .ed .sc-compact .cc-label { flex: 0 0 104px; font-size: var(--font-size-sm); }
+  html:not(.amh-studio) .ed .sc-compact .cc-dots { flex: 1 1 auto; align-items: center; gap: var(--space-3); }
+  html:not(.amh-studio) .ed .sc-compact .cc-dot, html:not(.amh-studio) .ed .sc-compact .cc-pick { width: 22px; height: 22px; }
+  html:not(.amh-studio) .ed .sc-compact .cc-pick.active { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+  html:not(.amh-studio) .ed .sc-compact .cc-tabs { position: static; outline-color: transparent; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: var(--space-2) 0 var(--space-3); }
+  html:not(.amh-studio) .ed .sc-compact .cc-row.cc-stack { margin: var(--space-3) 0; }
+  html:not(.amh-studio) .ed .sc-compact .cc-fonts { max-height: none; }
+  html:not(.amh-studio) .ed .sc-compact .cc-foot { position: static; flex-wrap: wrap; margin: var(--space-4) 0 0; padding: var(--space-4) 0 var(--space-3); background: transparent; }
+  html:not(.amh-studio) .ed .sc-compact .cc-foot .cc-reset { width: auto; padding: 0 var(--space-4); font-size: var(--font-size-sm); }
+  html:not(.amh-studio) #review.ed { padding-top: var(--space-3); }
+  .ed .ed-more { display: flex; align-items: baseline; gap: var(--space-3); width: 100%; min-height: 34px; margin-top: var(--space-2); padding: var(--space-3) 0; border: 0; border-top: 1px solid var(--color-border-subtle); background: transparent;
+    color: var(--color-text-primary); font-size: var(--font-size-sm); text-align: left; cursor: pointer; }
+  .ed .ed-more:hover .ed-more-t { color: var(--color-accent); }
+  .ed .ed-more-t { flex: 0 0 auto; font-weight: var(--font-weight-semibold); }
+  .ed .ed-more-s { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text-secondary); font-size: var(--font-size-xs); }
+  .ed .ed-foot { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3) var(--space-4); padding-top: var(--space-4); border-top: 1px solid var(--color-border-subtle); }
+  .ed .ed-foot .sc-seg { flex: 0 0 auto; }
+  .ed .ed-foot .sel-cap-note { flex: 1 1 0; min-width: 96px; font-size: var(--font-size-xs); line-height: 1.35; color: var(--color-text-secondary); }
+  .ed .ed-foot .sel-cap-note.bad { flex-basis: 100%; color: var(--color-danger); }
+  .ed .ed-foot .insp-apply { flex: 1 0 100%; }
+  /* a short panel: the picture stays, the looks get smaller */
+  @media (max-height: 470px) {
+    html:not(.amh-studio) .ed .style-chips:not(.st-grid) .style-chip span { display: none; }
+    html:not(.amh-studio) .ed .style-chip img { height: 28px; }
+  }
+  @media (max-width: 379px) { html:not(.amh-studio) #review.ed .custom-title { visibility: hidden; } }
+  @media (max-width: 309px) {
+    html:not(.amh-studio) .ed .sc-compact .cc-label { flex-basis: 78px; }
+    html:not(.amh-studio) .ed .sc-compact .cc-row.cc-has-dots { flex-wrap: wrap; row-gap: var(--space-2); padding: var(--space-2) 0 var(--space-3); }
+    html:not(.amh-studio) .ed .sc-compact .cc-row.cc-has-dots > .cc-label { flex-basis: 100%; }
+    html:not(.amh-studio) .ed .sc-compact .cc-dots { padding: 0 var(--space-2); }
+    .ed .insp-title { visibility: hidden; }
+  }
 </style>
 </head>
 <body>
@@ -2285,7 +2341,8 @@
     <div class="custom-bar" id="customBar">
       <button type="button" class="btn btn-neutral" id="customBack">← Captions</button>
       <span class="custom-title">⚙ Customize</span>
-      <button type="button" class="custom-reset" id="customReset">Reset</button>
+      <button type="button" class="ed-btn" id="edGrid" aria-pressed="false">▦</button>
+      <button type="button" class="ed-btn" id="edUndo" disabled>↶</button>
       <span class="custom-nav"><button type="button" id="customPrev" aria-label="Previous caption">‹</button><span id="customAt"></span><button type="button" id="customNext" aria-label="Next caption">›</button></span>
     </div>
     <!-- 1.11: caption styles (shown only when this computer's ffmpeg can draw them) -->
@@ -2296,6 +2353,7 @@
       <button type="button" class="style-more" id="styleMore" style="display:none;"></button>
       <div class="style-custom" id="styleCustom" style="display:none;">
         <div class="sc-stage-pin"><div class="sc-stage"><img id="stylePreview" alt="" style="display:none;"><span class="sc-pnote" id="stylePreviewNote" style="display:none;"></span></div></div>
+        <div class="ed-text" id="edText"></div>
         <div class="sc-tabs" id="styleTabs" role="tablist" style="display:none;"></div>
         <div class="sc-opts" id="styleOpts"></div>
       </div>
