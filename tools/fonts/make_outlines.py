@@ -1,5 +1,6 @@
-"""The letters' outlines for the Pen look -> outlines.json (shipped with the
-fonts). Pen draws a hairline round each letter before it fills; the product has
+"""The letters' outlines -> outlines.json (shipped with the fonts): V650 for the
+Pen look, V700 for the looks with light inside the letters (Satin, Lamp, Aurora,
+Titanium, Sunrise; there a hole runs the other way round than its letter). Pen draws a hairline round each letter before it fills; the product has
 no fontTools, and a letter is often several overlapping parts, so the outlines
 are joined and flattened here once.
 
@@ -15,10 +16,11 @@ from fontTools.pens.basePen import decomposeQuadraticSegment
 from fontTools.pens.recordingPen import DecomposingRecordingPen
 from fontTools.ttLib import TTFont
 from shapely.geometry import Polygon
+from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FACES = {"Noto Sans Ethiopic V650": "NotoSansEthiopic-V650.ttf"}
+FACES = {"Noto Sans Ethiopic V650": "NotoSansEthiopic-V650.ttf", "Noto Sans Ethiopic V700": "NotoSansEthiopic-V700.ttf"}
 CODES = list(range(0x21, 0x7F)) + list(range(0x1200, 0x13A0)) + [0xAB, 0xBB, 0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D, 0x2026]
 FINE = 0.0012                            # how far a flattened curve may leave the true one (of the em)
 
@@ -66,6 +68,8 @@ def main():
                 shape = shape.difference(unary_union(holes))
             rings = []
             for part in getattr(shape, "geoms", [shape]):
+                if "V700" in fam:
+                    part = orient(part)
                 for ring in [part.exterior] + list(part.interiors):
                     c = [(int(round(x)), int(round(-y))) for x, y in ring.simplify(FINE * upm).coords][:-1]
                     if len(c) < 3:

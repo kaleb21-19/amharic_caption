@@ -39,6 +39,7 @@ Pure stdlib. Usage (tests / tools):
   python amh_styles.py words.json style out.ass WIDTH HEIGHT
 """
 import cmath
+import colorsys
 import json
 import random
 import os
@@ -2287,6 +2288,11 @@ TEMPLATES = {
     "kmirror": {"name": "Mirror", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "mirror", "font": "sanssemi", "text": "#FFFFFF", "accent": "#A9BAD0", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
     "kfrost": {"name": "Frost", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "frost", "font": "sanssemi", "text": "#FFFFFF", "accent": "#79B1E2", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
     "ksmoke": {"name": "Smoke", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "smoke", "font": "sanssemi", "text": "#FFFFFF", "accent": "#E3E9F2", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
+    "ksatin": {"name": "Satin", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "satin", "font": "sanssemi", "text": "#E4C08C", "accent": "#FFF0D2", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
+    "klamp": {"name": "Lamp", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "lamp", "font": "sanssemi", "text": "#FFFFFF", "accent": "#FFC873", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
+    "kaurora": {"name": "Aurora", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "aurora", "font": "sanssemi", "text": "#FFFFFF", "accent": "#B36BFF", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
+    "ktitan": {"name": "Titanium", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "titan", "font": "sanssemi", "text": "#C4CCD6", "accent": "#FFFFFF", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
+    "ksunrise": {"name": "Sunrise", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "sunrise", "font": "sanssemi", "text": "#FF9E66", "accent": "#A9C6F2", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
 
     # clean
     "modern": {"name": "Modern", "look": {
@@ -3155,6 +3161,11 @@ def _kinetic(words, look, width, height, o):
       crystal letters cut like crystal, every small face lights up at its moment
       rose    each letter is poured: a thin line swells into round rose gold
       mend    porcelain pieces come together, gold runs into the cracks
+      satin   gold cloth moves inside the letters
+      lamp    the line waits as unlit glass, each word is switched on from inside
+      aurora  soft colours pass through white letters
+      titan   letters of polished metal turn to the viewer, a reflection slides on
+      sunrise one morning sky behind the line, the sun goes with the voice
     Two lines only when the editor picks them."""
     portrait = height > width
     kind = look["kin"]
@@ -3275,7 +3286,38 @@ def _kinetic(words, look, width, height, o):
         TONES = [(0.0, [c * k for c, k in zip(extra, (0.62, 0.56, 0.53))]), (0.22, [c * k for c, k in zip(extra, (0.91, 0.88, 0.85))]), (0.45, blend(extra, text_, 0.45)), (0.7, blend(extra, text_, 0.88)), (1.0, text_)]
     elif kind == "frost":
         TONES = [(0.0, extra), (1.0, blend(extra, text_, 0.6))]
+    elif kind == "satin":
+        TONES = [(0.0, shade_((0.33, 0.484, 0.605))), (0.45, text_), (0.8, extra), (1.0, blend(extra, [255] * 3, 0.6))]
+        FOLDS = ((0.02, 0.14, shade_((0.33, 0.484, 0.605)), 0.75, 0.034), (0.075, 0.12, shade_((0.17, 0.30, 0.417)), 0.45, 0.020), (-0.10, 0.0, extra, 0.95, 0.030), (-0.065, -0.035, blend(extra, [255] * 3, 0.85), 0.95, 0.012))
+    elif kind == "titan":
+        TONES = [(0.24, shade_((0.561, 0.51, 0.464))), (0.6, text_), (1.0, extra)]
+        SKY = ((-1.25, -0.60, extra, 1.0, 0.09), (-0.60, -0.38, shade_((0.897, 0.858, 0.832)), 0.9, 0.07), (-0.46, -0.33, shade_((0.561, 0.51, 0.464)), 0.85, 0.045), (-0.32, -0.20, extra, 1.0, 0.035), (-0.20, 0.45, shade_((0.98, 0.97, 0.96)), 0.9, 0.11))
+        def horizon(y):                                    # the same reflection as one colour a height, for a letter on its turn
+            c_ = text_
+            for y0_, y1_, col, a_, b_ in SKY:
+                c_ = blend(c_, col, a_ * 0.5 * (math.erf((y - y0_) / (b_ * 0.85)) - math.erf((y - y1_) / (b_ * 0.85))))
+            return c_
+        HEIGHTS = [-0.95]                                  # thin bands where the colour changes fast
+        for k in range(1, 245):
+            y_ = -0.95 + k * 0.005
+            if k == 244 or max(abs(a - b) for a, b in zip(horizon(y_), horizon(HEIGHTS[-1]))) > 13:
+                HEIGHTS.append(y_)
+    elif kind == "sunrise":
+        pale = blend(text_, [255] * 3, 0.5)
+        SKY = ((-1.25, -0.62, extra, 0.10), (-0.66, -0.44, blend(blend(extra, pale, 0.5), [235, 195, 230], 0.5), 0.08), (-0.46, -0.24, pale, 0.08), (-0.24, 0.45, text_, 0.11))
+        SUN = tuple((rad, blend(pale, c, 0.75), a_, b_) for rad, c, a_, b_ in ((1.05, [150, 219, 255], 0.55, 0.28), (0.62, [200, 241, 255], 0.85, 0.16), (0.30, [255] * 3, 1.0, 0.035)))
+        TONES = [(0.0, extra), (0.3, extra), (0.55, pale), (0.85, text_), (1.0, text_)]
+    elif kind == "aurora":
+        TONES = [(0.24, blend(text_, extra, 0.75)), (0.7, blend(text_, extra, 0.15)), (1.0, text_)]
+        hue_ = colorsys.rgb_to_hls(*[c / 255.0 for c in extra[::-1]])
+        HUES = []                                          # the highlight colour and its neighbours round the wheel
+        for h_, l_, s_ in ((-0.117, 0.71, 1.0), (0.0, 0.71, 1.0), (0.175, 0.74, 1.0), (0.333, 0.71, 1.0), (-0.222, 0.62, 0.84), (-0.06, 0.74, 1.0), (0.222, 0.78, 1.0)):
+            HUES.append([c * 255 for c in colorsys.hls_to_rgb((hue_[0] + h_) % 1, l_, s_ * min(1.0, hue_[2] * 1.3))][::-1])
+    elif kind == "lamp":
+        OFF = [156, 136, 124]                              # glass with no light in it
     FLOW = kind in ("dust", "mercury", "mirror", "frost", "smoke")     # looks that form in front of the viewer
+    LIT = kind in ("satin", "lamp", "aurora", "titan", "sunrise")      # soft light inside the letters
+    FIXED = FLOW or LIT or kind in ("light", "pen", "carve", "glass", "pearl", "ember", "crystal", "rose", "mend")
 
     def live(layer, c0, keys, head, body):
         """One line for a whole life: keys = [(hundredths, alpha, blur, [b, g, r]), ...],
@@ -3513,7 +3555,7 @@ def _kinetic(words, look, width, height, o):
             wid = [[] for _u in U]
             cards = []
             space = gapk * z
-            if FLOW or kind in ("light", "pen", "carve", "glass", "pearl", "ember", "crystal", "rose", "mend"):      # every word has its place from the start
+            if FIXED:      # every word has its place from the start
                 x = (width - line_w([txts[i] for i in r], z)) / 2.0
                 place, begin, pace = {}, {}, {}
                 for i, m, u, q in U:
@@ -3601,7 +3643,7 @@ def _kinetic(words, look, width, height, o):
                     if over > 0:
                         for _i, _m, _u, q in U:
                             seen[q][-1] = (seen[q][-1][0] - over,) + seen[q][-1][1:]
-                elif FLOW or kind in ("light", "pen", "carve", "glass", "pearl", "ember", "crystal", "rose", "mend"):
+                elif FIXED:
                     still = {i: True for i in r}
                     for i, m, u, q in U:
                         lag, k_ = pace[i]
@@ -3619,16 +3661,22 @@ def _kinetic(words, look, width, height, o):
                             g_ = _ez(_EZ_POUR, (t - begin[i] - 0.8 * lag * m * k_) / (0.62 * k_))
                         elif kind == "mend":
                             g_ = _ez(_EZ_JOIN, (t - begin[i] - 0.7 * lag * m * k_) / (0.46 * k_))
+                        elif kind == "lamp":               # the whole line is there from the start
+                            g_ = _ez(_EZ_OUT, (t + 0.05) / 0.35)
+                        elif kind == "titan":
+                            g_ = _ez(_EZ_SOFT, (t - begin[i] - 0.9 * lag * m * k_) / 0.08)
+                        elif LIT:
+                            g_ = _ez(_EZ_CLEAR, (t - begin[i] - 0.8 * lag * m * k_) / (0.36 * k_))
                         elif FLOW:                         # the solid letter under what forms
                             a_, b_ = {"dust": (0.36, 0.34), "mercury": (0.36, 0.20), "mirror": (0.32, 0.20), "frost": (0.22, 0.46), "smoke": (0.16, 0.52)}[kind]
                             g_ = _ez(_EZ_SOFT, (t - begin[i] - (0.8 * lag * m + a_) * k_) / (b_ * k_))
                         else:
                             g_ = _ez(_EZ_SOFT, (t - begin[i] - (lag * m + 0.30) * k_) / (0.30 * k_))
                         still[i] = still[i] and g_ >= 0.999
-                        seen[q].append((place[q], by, g_ * left, (E * {"light": 0.12, "pearl": 0.11, "ember": 0.11, "carve": 0.09, "glass": 0.07, "crystal": 0.10, "smoke": 0.15}.get(kind, 0.0) * (1 - g_) if move else 0.0) + haze, (base_f, 1.0), None, None))
+                        seen[q].append((place[q], by, g_ * left, (E * {"light": 0.12, "pearl": 0.11, "ember": 0.11, "carve": 0.09, "glass": 0.07, "crystal": 0.10, "smoke": 0.15, "satin": 0.06, "aurora": 0.06, "sunrise": 0.06, "lamp": 0.05}.get(kind, 0.0) * (1 - g_) if move else 0.0) + haze, (base_f, 1.0), None, None))
                         wid[q].append(unit_w(u, base_f, z))
                     for i in r:
-                        if ready[i] is None and (still[i] or kind in ("light", "pearl", "ember", "glass")):
+                        if ready[i] is None and (still[i] or kind in ("light", "pearl", "ember", "glass", "lamp")):
                             ready[i] = ti
                 else:
                     l_, r_, a_ = card_at(t)
@@ -3756,6 +3804,213 @@ def _kinetic(words, look, width, height, o):
                             if k < len(T) - 1:
                                 lines.append("Dialogue: 4,%s,%s,S,,0,0,0,,{\\an7%s\\1a&HFF&\\3c%s&\\3a&HFF&\\bord%.2f\\t(0,300,\\3a&H00&)\\t(%d,%d,\\3a%s)}%s" % (
                                     clock(times[k]), clock(c1), here_, hexa(extra), E * 0.016, max(1, (c1 - int(gone * 100) - times[k]) * 10), max(2, (c1 - times[k]) * 10), "&HFF&" if gone else "&H00&", u))
+                continue
+            if LIT:                                        # soft light inside the letter: blurred shapes cut out by its outline
+                stay = c1 - int(gone * 100)
+                left0 = place[U[0][3]]
+                right0 = max(place[q] + wid[q][-1] for _i, _m, _u, q in U)
+                row0 = begin[r[0]]
+
+                def lit(layer, keys, path, soft, cl, ds):
+                    """A drawing seen only inside the letters. keys = [(hundredths,
+                    alpha, [b, g, r]), ...] on the clock; path = [(hundredths, x, y),
+                    ...], straight between its points (one point: it stands)."""
+                    there = [k for k, v in enumerate(keys) if v[1] >= 0.01]
+                    if not there or not ds:
+                        return
+                    keys = keys[max(0, there[0] - 1):there[-1] + 2]
+                    if len(path) == 1:
+                        live(layer, 0, [(c, a, soft, col) for c, a, col in keys], "\\pos(%s,%s)%s" % (num(path[0][1]), num(path[0][2]), cl), "{\\p4}" + ds)
+                        return
+                    for (ca, xa, ya), (cb, xb, yb) in zip(path, path[1:]):
+                        run = [(c, a, soft, col) for c, a, col in keys if ca <= c <= cb]
+                        if len(run) < 2 or max(v[1] for v in run) < 0.01:
+                            continue
+                        while len(run) > 2 and run[1][1] < 0.01:
+                            run = run[1:]
+                        while len(run) > 2 and run[-2][1] < 0.01:
+                            run = run[:-1]
+                        at = lambda c: ((c - ca) / float(cb - ca))
+                        qa, qb = at(run[0][0]), at(run[-1][0])
+                        live(layer, 0, run, "\\move(%s,%s,%s,%s)%s" % (num(xa + (xb - xa) * qa), num(ya + (yb - ya) * qa), num(xa + (xb - xa) * qb), num(ya + (yb - ya) * qb), cl), "{\\p4}" + ds)
+
+                def way(f, eps):
+                    """A curve f(seconds) -> (x, y) as few straight pieces on the clock."""
+                    pts = [(c,) + f(t) for c, t in zip(times, T)]
+                    keep, i_ = [pts[0]], 0
+                    while i_ < len(pts) - 1:
+                        j_ = i_ + 1
+                        while j_ < len(pts) - 1:
+                            a, b = pts[i_], pts[j_ + 1]
+                            if any(abs(a[d] + (b[d] - a[d]) * (v[0] - a[0]) / float(b[0] - a[0]) - v[d]) > eps for v in pts[i_ + 1:j_ + 1] for d in (1, 2)):
+                                break
+                            j_ += 1
+                        keep.append(pts[j_])
+                        i_ = j_
+                    return keep
+
+                pts8 = lambda P: "m " + " l ".join(["%d %d" % (round(P[0][0] * 8), round(P[0][1] * 8)), " ".join("%d %d" % (round(x_ * 8), round(y_ * 8)) for x_, y_ in P[1:])])
+                ell8 = lambda rx, ry, a=0.0: pts8([(rx * math.cos(c * math.pi / 12) * math.cos(a) - ry * math.sin(c * math.pi / 12) * math.sin(a), rx * math.cos(c * math.pi / 12) * math.sin(a) + ry * math.sin(c * math.pi / 12) * math.cos(a)) for c in range(24)])
+                for i in r:
+                    word = [(m, u, q) for j_, m, u, q in U if j_ == i]
+                    x0 = place[word[0][2]]
+                    w_ = place[word[-1][2]] + wid[word[-1][2]][-1] - x0
+                    rings, cores = [], [[] for _d in range(4)]
+                    for _m, u, q in word:
+                        at_ = place[q] - x0
+                        for ch in u:
+                            f_, gm = (_outline(base_f, ch), _gem(base_f, ch)) if not heavy else (None, None)
+                            if not f_ or not gm:
+                                rings = None
+                                break
+                            rings += [[(at_ + a * E, b * E) for a, b in c] for c in f_]
+                            for d_ in range(4):
+                                cores[d_].append(rings8(gm[1][d_], at_ * 8, E))
+                            at_ += unit_w(ch, base_f, z)
+                        if rings is None:
+                            break
+                    since = [t - begin[i] for t in T]
+                    stand = [(c0, x0, by)]
+                    top, foot = by - E * 0.95, by + E * 0.27
+                    if kind == "lamp":                     # the word is switched on from inside
+                        on = [_ez(_EZ_SOFT, (t - said[i] + 0.13) / 0.42) if move else _ez(_EZ_SOFT, (t - (said[i] if i else 0.0)) / quick) for t in T]
+                    shown = [min(seen[q][k][2] for _m, _u, q in word) for k in range(len(T))]
+                    for m, u, q in word:
+                        v, here_ = seen[q], written(place[q], by, z)
+                        if kind == "lamp":
+                            live(5, c0, [(c, p[2] * (0.74 + 0.26 * k_), p[3], blend(OFF, extra if rings else text_, k_)) for c, p, k_ in zip(times, v, on)], here_, u)
+                            continue
+                        if not rings:                      # another font: the same colours in bands
+                            if kind == "sunrise":
+                                polished(here_, [(c, p[2], p[3]) for c, p in zip(times, v)], u, top, foot, by, lambda f, k: f)
+                            else:
+                                polished(here_, [(c, p[2], p[3]) for c, p in zip(times, v)], u, top, foot, by,
+                                         lambda f, k: 0.62 + 0.38 * math.cos((f * 1.3 - 0.1 + 0.8 * (1 - _ez(_EZ_CLEAR, since[k] / 1.2)) + (T[k] * 0.12 if move else 0.0)) * math.pi))
+                            continue
+                        if kind == "titan" and move:       # it turns to the viewer, the reflection already on it
+                            lag, k_ = pace[i]
+                            at_ = begin[i] + 0.9 * lag * m * k_
+                            spin = "\\org(%s,%s)\\fry-82\\t(0,%d,0.42,\\fry0)" % (num(place[q] + wid[q][-1] / 2.0), num(by - 0.36 * E), 620 * k_)
+                            live(5, c0, [(c, p[2], p[3], text_) for c, p in zip(times, v)], here_ + spin, u)
+                            for h0, h1 in zip(HEIGHTS, HEIGHTS[1:]):
+                                hi, lo = by + E * (-1.5 if h0 == HEIGHTS[0] else h0), by + E * (0.8 if h1 == HEIGHTS[-1] else h1)
+                                live(6, c0, [(c, p[2] * (1 - _ez(_EZ_SOFT, (t - at_ - 0.62 * k_) / 0.2)), 0.0, horizon((h0 + h1) / 2)) for c, t, p in zip(times, T, v)],
+                                     here_ + spin + "\\clip(0,%d,%d,%d)" % (round(hi), width, round(lo)), u)
+                            continue
+                        live(5, c0, [(c, p[2], p[3], text_) for c, p in zip(times, v)], here_, u)
+                    if not rings:
+                        continue
+                    dr8 = lambda x_, y_: " ".join(pts8([(a + x_, b + y_) for a, b in c]) for c in rings)
+                    cl = "\\clip(4,%s)" % dr8(x0, by)
+                    lack = [1.0] * len(T)
+                    if kind == "titan" and move:           # the reflection comes alive once the word stands
+                        slow_ = begin[i] + (0.9 * pace[i][0] * word[-1][0] + 0.40) * pace[i][1]
+                        lack = [_ez(_EZ_SOFT, (t - slow_) / 0.26) for t in T]
+                    glow = [a * b for a, b in zip(shown, lack)]
+                    keys_ = lambda a_, col: [(c, a_ * g_, col) for c, g_ in zip(times, glow)]
+                    # the letter's own edge: light falls on it from above, its other side is in the shade
+                    box = [(-0.3 * E, -1.35 * E), (w_ + 0.3 * E, -1.35 * E), (w_ + 0.3 * E, 0.7 * E), (-0.3 * E, 0.7 * E)]
+                    big = max(rings, key=lambda c: abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(c, c[1:]))))
+                    if sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(big, big[1:])) > 0:
+                        box = box[::-1]
+                    around = pts8(box) + " " + dr8(0, 0)
+                    def rim(hi, lo, ah, al_, w, soft, ang=55, dim=None):
+                        ca, sa = math.cos(math.radians(ang)) * w * E, math.sin(math.radians(ang)) * w * E
+                        for a_, col, f, b_ in ((al_, lo, -1.0, 1.3), (ah, hi, 0.8, 1.0)):
+                            run = keys_(a_, col)
+                            lit(8, [(c, a * d_, k) for (c, a, k), d_ in zip(run, dim)] if dim else run, [(c0, x0 + ca * f, by + sa * f)], E * soft * b_, cl, around)
+                    if kind == "satin":                    # folds of cloth: two sets, one a little faster, so they never repeat
+                        for g_ in (0, 1):
+                            drift = (0.15 + 0.05 * g_) * E * END if move else 0.0
+                            path = [(c0, left0, by), (c1, left0 + drift, by)] if move else [(c0, left0, by)]
+                            # the cloth comes to rest: a turn of 1.2 degrees round a point far below is a slide that slows down, in one line
+                            come = "\\org(%s,%s)\\frz1.2\\t(0,1100,0.38,\\frz0)" % (num(x0 + w_ / 2.0), num(by + 0.9 * E / math.radians(1.2))) if move else ""
+                            v0, v1 = (x0 - left0 - drift) / E - 0.25, (x0 + w_ - left0) / E + (1.2 if move else 0.25)
+                            for o0, o1, col, a_, b_ in FOLDS:
+                                out = []
+                                for k in range(-2 + g_, int(6 + v1 * 0.9) + 1, 2):
+                                    f_ = lambda v, o: -0.98 + 0.27 * k + o + 0.10 * math.sin(v * 2.1 + k * 1.9) + 0.05 * math.sin(v * 4.3 + k * 0.8) - 0.23 * v
+                                    run = []
+                                    n_ = int((v1 - v0) / 0.17) + 2
+                                    for h in range(n_ + 1):
+                                        v = v0 + h * 0.17
+                                        if h < n_ and -1.25 < f_(v, o0) < 0.55:
+                                            run.append(v)
+                                        elif run:
+                                            if len(run) > 1:
+                                                out.append(pts8([(v * E, f_(v, o0) * E) for v in run] + [(v * E, f_(v, o1) * E) for v in run[::-1]]))
+                                            run = []
+                                lit(6, keys_(a_, col), path, E * b_, cl + come, " ".join(out))
+                        rim(blend(extra, [255] * 3, 0.7), shade_((0.2, 0.35, 0.47)), 0.9, 0.5, 0.022, 0.007)
+                    elif kind == "titan":                  # sky, horizon, ground: a long wave passes through them
+                        path = [(c0, left0, by), (c1, left0 + 0.13 * E * END, by)] if move else [(c0, left0, by)]
+                        v0, v1 = (x0 - left0) / E - 0.3 - 0.13 * END, (x0 + w_ - left0) / E + 0.3
+                        n_ = int((v1 - v0) / 0.16) + 2
+                        for y0_, y1_, col, a_, b_ in SKY:
+                            f_ = lambda v, y: (y + 0.035 * math.sin(v * 2.2)) * E
+                            vs = [v0 + 0.16 * h for h in range(n_)]
+                            lit(6, keys_(a_, col), path, E * b_, cl, pts8([(v * E, f_(v, y0_)) for v in vs] + [(v * E, f_(v, y1_)) for v in vs[::-1]]))
+                        rim([255] * 3, shade_((0.248, 0.2, 0.158)), 1.0, 0.65, 0.022, 0.006)
+                    elif kind == "sunrise":
+                        for y0_, y1_, col, b_ in SKY:
+                            lit(6, keys_(0.95, col), stand, E * b_, cl, pts8([(-0.3 * E, y0_ * E), (w_ + 0.3 * E, y0_ * E), (w_ + 0.3 * E, y1_ * E), (-0.3 * E, y1_ * E)]))
+                        def sun(t):                        # it goes with the voice, and rises
+                            if not move:
+                                return ((left0 + right0) / 2.0, by - 0.40 * E)
+                            x_ = left0 - 0.4 * E
+                            for j_ in r:
+                                x_ += (place[next(q for a, b, _u, q in U if a == j_)] + word_w(txts[j_], z) / 2.0 - x_) * _ez(_EZ_GLIDE, (t - begin[j_]) / 0.75)
+                            return (x_, by - E * (0.16 + 0.26 * _ez(_EZ_SOFT, (t - row0) / 1.8)))
+                        for rad, col, a_, b_ in SUN:
+                            path = way(sun, E * (0.012 + 0.16 * b_)) if move else [(c0,) + sun(0.0)]
+                            near = lambda x_: x0 - (rad + 1.2 * b_) * E < x_ < x0 + w_ + (rad + 1.2 * b_) * E
+                            cuts = [[]]                    # only while the sun is by this word
+                            for a, b in zip(path, path[1:]):
+                                if near(a[1]) or near(b[1]) or min(a[1], b[1]) < x0 < max(a[1], b[1]):
+                                    cuts[-1] = cuts[-1] or [a]
+                                    cuts[-1].append(b)
+                                elif cuts[-1]:
+                                    cuts.append([])
+                            for part in cuts if len(path) > 1 else [path] if near(path[0][1]) else []:
+                                if part:
+                                    lit(7, keys_(a_, col), part, E * b_, cl, ell8(rad * E, rad * E))
+                        rim([255] * 3, shade_((0.45, 0.53, 0.71)), 0.75, 0.35, 0.018, 0.006, 70)
+                    elif kind == "aurora":                 # soft colours pass through, strongest when the word comes
+                        span, step = max(8.4 * E, right0 - left0 + 2.6 * E), 1.2 * E
+                        many = int(math.ceil(span / step))
+                        step = span / many
+                        pace_ = 0.42 * E if move else 0.0
+                        rich = [0.62 + 0.38 * math.exp(-max(0.0, s_ - 0.25) * 1.5) for s_ in since]
+                        for k in range(many):
+                            y_, ds = by - E * (0.36 + 0.30 * math.sin(k * 2.1)), ell8(0.55 * E, 0.30 * E, 0.5 * math.sin(k * 1.7))
+                            for lap in range(-1, int(pace_ * END / span) + 1):
+                                at_ = lambda t: left0 - 1.2 * E + k * step + pace_ * t - (lap + 1) * span + span * 0.0
+                                on_ = [c for c, t in zip(times, T) if x0 - 1.05 * E < at_(t) < x0 + w_ + 1.05 * E]
+                                if len(on_) < 2:
+                                    continue
+                                a, b = on_[0], on_[-1]
+                                lit(6, [(c, g_ * s_, HUES[k % len(HUES)]) for c, g_, s_ in zip(times, glow, rich) if a <= c <= b],
+                                    [(a, at_((a - c0) / 100.0), y_), (b, at_((b - c0) / 100.0), y_)] if move else [(a, at_(0.0), y_)], E * 0.16, cl, ds)
+                        rim(text_, blend(HUES[5], [0] * 3, 0.15), 1.0, 0.40, 0.024, 0.009)
+                    else:                                  # lamp
+                        rim([255] * 3, [c * 0.42 for c in OFF], 0.75, 0.55, 0.022, 0.008, 55, [1 - 0.55 * k_ for k_ in on])
+                        flash = [math.exp(-max(0.0, t - said[i] - 0.05) * 3) if move else 0.0 for t in T]
+                        lit(3, [(c, g_ * k_ * (0.10 + 0.26 * f_), blend(extra, text_, 0.1)) for c, g_, k_, f_ in zip(times, glow, on, flash)], stand, E * 0.12, "", dr8(0, 0))
+                        for n_, (d_, mix, b_, wait) in enumerate(((0, 0.45, 0.018, 0.12), (1, 0.8, 0.020, 0.06), (2, 1.0, 0.022, 0.0))):
+                            up = [_ez(_EZ_SOFT, (t - said[i] + 0.13 - wait) / 0.34) if move else k_ for t, k_ in zip(T, on)]
+                            lit(9, [(c, g_ * k_, blend(extra, text_, mix)) for c, g_, k_ in zip(times, glow, up)], stand, E * b_, cl, " ".join(filter(None, cores[d_])))
+                    # a glint: over the metal, and through the soft colours
+                    if kind in ("titan", "aurora") and move:
+                        speed, every = (4.6, 3.6) if kind == "titan" else (2.4, 4.2)
+                        ds = pts8([(-0.05 * E, -1.1 * E), (0.14 * E, -1.1 * E), (-0.16 * E, 0.3 * E), (-0.35 * E, 0.3 * E)]) if kind == "titan" else ell8(0.9 * E, 0.12 * E, -0.12)
+                        for lap in range(int(END / every) + 1):
+                            go = row0 + (0.75 if kind == "titan" else 0.5) + lap * every
+                            at_ = lambda t: left0 - 1.0 * E + speed * E * (t - go)
+                            on_ = [c for c, t in zip(times, T) if x0 - 1.2 * E < at_(t) < x0 + w_ + 1.2 * E and t > go]
+                            if len(on_) > 1:
+                                a, b = on_[0], on_[-1]
+                                y_ = by if kind == "titan" else by - 0.62 * E
+                                lit(7, [k for k in keys_(1.0 if kind == "titan" else 0.9, [255] * 3) if a <= k[0] <= b], [(a, at_((a - c0) / 100.0), y_), (b, at_((b - c0) / 100.0), y_)], E * (0.05 if kind == "titan" else 0.09), cl, ds)
                 continue
             if FLOW:                                       # the letter forms out of its pieces
                 stay = c1 - int(gone * 100)
