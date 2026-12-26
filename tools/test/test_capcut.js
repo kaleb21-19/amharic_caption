@@ -525,9 +525,11 @@ test('1.95.100 the eight Pro looks reach CapCut as they are: colours, box, weigh
     const v = (k) => (line.match(new RegExp('"' + k + '": "?([^",}]+)')) || [])[1];
     assert.deepStrictEqual([p.text, p.hl], [v('text'), v('accent')], id);
     assert.deepStrictEqual([p.box, p.box && p.boxA], [v('box'), v('box') && Number(v('box_a'))], id + ' box');
+    assert.strictEqual(C.PHRASE[id], Number(v('words')), id + ' words on screen');
     if (p.edge) assert.strictEqual(p.edge, v('outline'));
-    assert.deepStrictEqual(V.STYLE_SIZE[id], C.STYLE_SIZE[id], id + ' size');
-    if (id !== 'prooneword') assert.ok(Math.abs(C.STYLE_SIZE[id][0] - v('size') * 0.065) < 0.0012 && Math.abs(C.STYLE_SIZE[id][1] - v('size_wide') * 0.06) < 0.0012, id + ' size as in the MP4');
+    // DaVinci gets whole captions, so there One word takes Bold's size
+    assert.deepStrictEqual(V.STYLE_SIZE[id], C.STYLE_SIZE[id === 'prooneword' ? 'probold' : id], id + ' size');
+    assert.ok(Math.abs(C.STYLE_SIZE[id][0] - v('size') * 0.065) < 0.0012 && Math.abs(C.STYLE_SIZE[id][1] - v('size_wide') * 0.06) < 0.0012, id + ' size as in the MP4');
   }
   const mat = (id, o) => C.buildTrack(project(), 'C:/Users/me/Videos/talk.mp4', [{ start: 12, end: 14, text: 'ሰላም *ቡና*' }], C.lookFor(id, o || {}, '', true)).texts[0];
   const gold = JSON.parse(mat('progold').content).styles;
@@ -551,6 +553,41 @@ test('1.95.101 a Pro look in CapCut: soft shadow, no hard edge, and one line whe
   assert.deepStrictEqual([old.check_flag & 40, !!old.has_shadow], [8, false], 'the older looks as before');
   const room = (f) => C.lookFor('probold', {}, f, true, undefined, 1920 / 1080).room;
   assert.ok(room(F) > room('C:/x/NotoSerifEthiopic-Black.ttf') && room('C:/x/NotoSerifEthiopic-Black.ttf') > room('C:/x/Other.ttf'));
+});
+
+test('every Pro look\'s own font is measured, and a short phrase stays on one line', () => {
+  // Voice, Silk, Key word and Card use SemiBold: it had no row and broke early
+  const semi = C.lookFor('kgold', {}, 'C:/x/NotoSansEthiopic-SemiBold.ttf', true, undefined, 1920 / 1080);
+  assert.deepStrictEqual(semi.em, C.FONT_EM['notosansethiopic-semibold.ttf']);
+  assert.ok(semi.em[0] < C.FONT_EM['notosansethiopic-medium.ttf'][0]);
+  assert.strictEqual(C.fitLines('ነገር ግን ጣፋጭ', semi), 'ነገር ግን ጣፋጭ');
+  ['Medium', 'Black', 'SemiBold'].forEach((w) => assert.ok(C.FONT_EM['notosansethiopic-' + w.toLowerCase() + '.ttf'], w));
+});
+
+test('captions reach CapCut as the look shows them: short, one line, one editable text each, nothing lost', () => {
+  const S = 'C:/x/NotoSansEthiopic-SemiBold.ttf', cues = [
+    { start: 0.66, end: 3.3, text: 'አንድ አባት ሶስት ልጆች ነበሩት። በ 2018 ብዙ ሰው', wt: [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => [0.66 + i * 0.29, 0.9 + i * 0.29]) },
+    { start: 4, end: 6, text: 'ያለ ቃላት ጊዜ የመጣ ረጅም ካፕሽን' }];
+  for (const [hw, id] of [[16 / 9, 'kgold'], [9 / 16, 'kgold'], [1, 'probold'], [16 / 9, 'procinema']]) {
+    const lk = C.lookFor(id, {}, S, hw > 1, undefined, hw), out = C.phraseCues(cues, id, lk);
+    const plain = (t) => t.replace(/\*/g, '');
+    assert.strictEqual(out.map((c) => plain(c.text)).join(' '), cues.map((c) => c.text).join(' '), 'every word, in order');
+    assert.ok(out.every((c) => C.fitLines(plain(c.text), lk).indexOf('\n') < 0), id + ': one line each');
+    assert.ok(out.every((c, i) => c.end > c.start && (!i || c.start >= out[i - 1].end - 1e-9)), 'in time, never over each other');
+    assert.deepStrictEqual([out[0].start, out[out.length - 1].end], [0.66, 6]);
+    assert.ok(!out.some((c) => /።./.test(plain(c.text))), 'never past the end of a sentence');
+    assert.ok(out.filter((c) => c.wt).every((c) => c.wt.length === c.text.split(' ').length), 'word times stay on their words');
+  }
+  const lk = C.lookFor('kgold', {}, S, true, undefined, 16 / 9);
+  assert.ok(C.phraseCues(cues, 'kgold', lk)[0].text.indexOf('*') >= 0, 'Key word: one word in the look\'s colour');
+  const st = JSON.parse(C.buildTrack(project(), 'C:/Users/me/Videos/talk.mp4', [{ start: 12, end: 14, text: 'ሰላም *ቡና*' }], lk).texts[0].content).styles;
+  assert.ok(/NotoSerifEthiopic-Black/.test(st[1].font.path) && /SemiBold/.test(st[0].font.path), 'and in its own font');
+  assert.ok(C.phraseCues(cues, 'kgold', C.lookFor('kgold', { emph: 'off' }, S, true)).every((c) => c.text.indexOf('*') < 0), 'key words off in Customize');
+  assert.strictEqual(C.phraseCues(cues, 'bold', C.lookFor('bold', {}, S, true)), cues, 'the older looks as before');
+  // a single word wider than the line: smaller, never broken inside the word
+  const one = C.lookFor('prooneword', {}, 'C:/x/NotoSansEthiopic-Black.ttf', true, undefined, 16 / 9);
+  const big = C.buildTrack(project(), 'C:/Users/me/Videos/talk.mp4', [{ start: 12, end: 14, text: 'እንደሚያስፈልጋቸውም' }], one).texts[0];
+  assert.ok(big.font_size < one.fontSize && big.font_size > 5);
 });
 
 console.log('ALL PASS  (' + passed + ' tests)');

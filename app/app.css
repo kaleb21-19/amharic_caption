@@ -1340,6 +1340,9 @@ html.amh-studio #review .st-expgo.st-qbusy > .st-btn.primary:hover { background:
 .st-ccopt[open] > summary::before, .st-ccmore[open] > summary::before { content: '▾ '; }
 .st-ccopt .st-ccanim-pick { margin-top: 6px; }
 .st-ccdone { font-size: 15px; font-weight: 700; margin: 4px 0 2px; }
+/* which project to click in CapCut: its picture and its name */
+.st-ccpick { display: flex; align-items: center; gap: 12px; margin: 10px 0; }
+.st-ccpick img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; flex: none; }
 .st-other-ways { display: block; margin: 14px auto 2px; }
 /* 1.95.100: words to check, said once before Send to CapCut / DaVinci */
 .st-card-out > .st-warn + .st-btn { margin-top: 8px; }

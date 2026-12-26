@@ -76,7 +76,7 @@ function run(editor, lang, live, srtFail) {
     assert.strictEqual(toast.className, 'st-toast ed-ready');
     const texts = toast.children.map((c) => c.textContent);
     assert.ok(texts.some((x) => x.indexOf('3 captions are ready') >= 0), texts);
-    assert.ok(texts.indexOf('Check the words → choose a style → send to CapCut') >= 0, texts);
+    assert.ok(texts.indexOf('Check the words → choose a style → open in CapCut') >= 0, texts);
     const exp = toast.children.find((c) => c.textContent.indexOf('Export') >= 0);
     assert.ok(exp, 'there is an Export button right in the toast');
     exp.click();

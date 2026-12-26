@@ -515,7 +515,10 @@ FONT_INSTALL = [
     ("NotoSansEthiopic-SemiBold.ttf", "Noto Sans Ethiopic SemiBold"),
     # 1.95.70: for DaVinci - Noto Sans Ethiopic Bold has no digits or Latin letters
     ("AmharicCaptionsSans-Bold.ttf", "Amharic Captions Sans Bold"),
+    # Amharic readable in CapCut's own text box and lists (tools/fonts/make_capcut_font.py)
+    ("AmharicForCapCut-Regular.ttf", "0 Amharic"),
 ]
+WIN_ONLY_FONTS = {"0 Amharic"}
 
 
 def install_fonts(src):
@@ -546,6 +549,8 @@ def install_fonts(src):
         except Exception:
             reg = None
     for fname, name in FONT_INSTALL:
+        if name in WIN_ONLY_FONTS and sys.platform != "win32":
+            continue
         s = os.path.join(src, fname)
         if not os.path.isfile(s):
             continue
@@ -3594,7 +3599,7 @@ def _kinetic(words, look, width, height, o):
                         for way, ds in parts_:
                             live(6, c0, [(c, a, 0.0, ramp(TONES, 0.5 + 0.5 * math.cos(way * 2 * math.pi - s_))) for (c, a), s_ in zip(whole_[:turns + 1], spin)], stand, "{\\p4}" + ds)
                         for way, ds in surfaces("".join(U[c][2] for c in word), z, False, rest_) if turns < last else ():
-                            live(6, c0, [(c, a, 0.0, ramp(TONES, way)) for c, a in whole_[turns:]], stand, "{\\p4}" + ds)
+                            live(6, c0, [(c, a * min(1.0, (k + 1) / 6.0), 0.0, ramp(TONES, way)) for k, (c, a) in enumerate(whole_[max(0, turns - 5):])], stand, "{\\p4}" + ds)
                     continue
                 if kind == "glass":
                     live(5, c0, [(c, a * 0.26, f, blend(extra, [255] * 3, 0.5)) for c, a, f in solid_], here_, tx)

@@ -235,7 +235,7 @@
   // 1.94.15: what the editor does after the first captions arrive. The
   // chosen editor is the last step; Amharic first, as everywhere in the app.
   function readyNext(ed) {
-    const where = ed === 'capcut' ? ['ወደ CapCut ይላኩ', 'send to CapCut']
+    const where = ed === 'capcut' ? ['በCapCut ይክፈቱ', 'open in CapCut']
       : ed === 'davinci' ? ['ወደ DaVinci ይላኩ', 'send to DaVinci'] : ['ይላኩ', 'export'];
     return { am: 'ቃላቱን ያረጋግጡ → ስታይል ይምረጡ → ' + where[0],
              en: 'Check the words → choose a style → ' + where[1] };

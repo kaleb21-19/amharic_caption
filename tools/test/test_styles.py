@@ -317,7 +317,7 @@ check(all(n in shipped for n in ("OFL.txt", "OFL-Menbere.txt", "OFL-NotoSerifEth
       "every font's license is shipped")
 _m = A._metrics()
 check(all(("%s|1" % fam) in _m and ("%s|0" % fam) in _m for fam in A.FONTS.values()), "every font has letter widths (Glide / Spotlight / Bounce)")
-check(all(f in shipped for f, _ in A.FONT_INSTALL) and len(A.FONT_INSTALL) == 35, "Install fonts: every shipped file, under its own name")
+check(all(f in shipped for f, _ in A.FONT_INSTALL) and len(A.FONT_INSTALL) == 36, "Install fonts: every shipped file, under its own name")
 
 # Install fonts on this PC (1.28.0): into a test folder (and a test registry key on Windows), never the real ones
 _fd = tempfile.mkdtemp()
@@ -327,9 +327,22 @@ os.environ["AMH_FONT_REG_KEY"] = r"Software\AmharicCaptionsTest\Fonts"
 try:
     _r1 = A.install_fonts(os.path.join(REPO, "tools", "fonts"))
     _r2 = A.install_fonts(os.path.join(REPO, "tools", "fonts"))
-    check(len(_r1["installed"]) == 35 and not _r1["failed"] and sorted(os.listdir(_fd)) == sorted(f for f, _ in A.FONT_INSTALL),
-          "install: all 35 font files copied (%s)" % (_r1["failed"],))
-    check(len(_r2["already"]) == 35 and not _r2["installed"], "install again: nothing copied twice")
+    _want = [f for f, n in A.FONT_INSTALL if sys.platform == "win32" or n not in A.WIN_ONLY_FONTS]
+    check(len(_r1["installed"]) == len(_want) and not _r1["failed"] and sorted(os.listdir(_fd)) == sorted(_want),
+          "install: all %d font files copied (%s)" % (len(_want), _r1["failed"]))
+    # CapCut asks the fonts by name: ours must come before Windows' 8514oem
+    import struct
+    _b = open(os.path.join(REPO, "tools", "fonts", "AmharicForCapCut-Regular.ttf"), "rb").read()
+    _tab = {_b[12 + 16 * k:16 + 16 * k]: struct.unpack(">I", _b[20 + 16 * k:24 + 16 * k])[0] for k in range(struct.unpack(">H", _b[4:6])[0])}
+    _nt = _tab[b"name"]
+    _cnt, _so = struct.unpack(">HH", _b[_nt + 2:_nt + 6])
+    _fams = set()
+    for k in range(_cnt):
+        _pid, _e, _l, _nid, _len, _off = struct.unpack(">6H", _b[_nt + 6 + 12 * k:_nt + 18 + 12 * k])
+        if _nid in (1, 16) and _pid == 3:
+            _fams.add(_b[_nt + _so + _off:_nt + _so + _off + _len].decode("utf-16-be"))
+    check(_fams == {"0 Amharic"} and "0 Amharic" < "8514oem", "the font that makes Amharic readable inside CapCut: its name comes first (%s)" % sorted(_fams))
+    check(len(_r2["already"]) == len(_want) and not _r2["installed"], "install again: nothing copied twice")
     if sys.platform == "win32":
         import winreg
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\AmharicCaptionsTest\Fonts") as k:
