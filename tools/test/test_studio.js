@@ -305,4 +305,46 @@ test('1.95.118: the calm view only hides: every tool is still in the page, and i
   const sc = read('studio_script.js');
   assert.ok(/if \(!keep\) try \{ localStorage\.setItem\(VIEW_KEY, m\)/.test(sc) && /setMode\(m, true\)/.test(sc));
 });
+
+test('1.95.119: one Finish button; the way used last comes first, a failed send never does', () => {
+  const vm = require('vm');
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'app', 'studio.js'), 'utf8').replace(/\r\n/g, '\n');
+  const cut = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert.ok(i > 0 && j > i, a); return src.slice(i, j); };
+  assert.ok(!/st-send/.test(src), 'no second green button on top');
+  const code = cut('  const finishWay = () => {', '  function openExport(opts)');
+  const order = cut("    const ways = [['video', v.c, true]", "    const away = ways.filter");
+  const run = (set, here) => {
+    const box = [], c = (n) => ({ n, classList: { add: (k) => { c.first = n; } } });
+    vm.runInNewContext(`const loadSettings = () => set, editorNow = () => set.editor || ''; ${code}
+      const v = { c: c('video') }, eds = { capcut: { c: c('capcut') }, davinci: { c: c('davinci') } }; const box = { appendChild: (x) => out.push(x.n) }; ${order}`, { set, here, c, out: box });
+    return box.join(' ') + ' first:' + c.first;
+  };
+  const both = { capcut: true, davinci: true };
+  assert.strictEqual(run({}, both), 'video capcut davinci first:video', 'a new customer: the finished video');
+  assert.strictEqual(run({ finishWay: 'capcut' }, both), 'capcut video davinci first:capcut');
+  assert.strictEqual(run({ finishWay: 'davinci' }, both), 'davinci video capcut first:davinci');
+  assert.strictEqual(run({ editor: 'capcut' }, both), 'capcut video davinci first:capcut', 'who said "I use CapCut"');
+  assert.strictEqual(run({ editor: 'capcut', finishWay: 'video' }, both), 'video capcut davinci first:video', 'what they did last wins');
+  assert.strictEqual(run({ finishWay: 'capcut' }, {}), 'video first:video', 'CapCut is gone from this computer: folded away');
+  assert.strictEqual(run({ editor: 'premiere' }, both), 'video capcut davinci first:video');
+  // remembered where the work is done, not where the button is pressed
+  const done = cut('  window.__amhMarkDone = (kind) => {', '  function currentProject()');
+  const set = {}, sb = { window: {}, Date, saveProject() {}, saveSettings: (o) => Object.assign(set, o), projDone: null };
+  vm.runInNewContext(done, sb);
+  sb.window.__amhMarkDone('srt'); assert.strictEqual(set.finishWay, undefined, 'a text file is not a way to finish');
+  sb.window.__amhMarkDone('capcut'); assert.strictEqual(set.finishWay, 'capcut');
+  assert.strictEqual((src.match(/saveSettings\(\{ finishWay/g) || []).length, 1);
+  const cc = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'app', 'studio_capcut.js'), 'utf8');
+  assert.ok(/__amhMarkDone\('capcut'\)/.test(cc.slice(cc.indexOf('async function newProject('), cc.indexOf('window.__amhCapCutCard ='))), 'Open in CapCut says it is done');
+});
+
+test('1.95.119: the finish page leaves with every way out, and nothing is drawn behind it', () => {
+  const read = (n) => require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'app', n), 'utf8').replace(/\r\n/g, '\n');
+  const st = read('studio.js');
+  const close = st.slice(st.indexOf('  function closeSheet() {'), st.indexOf('  const hideReadyCard'));
+  assert.ok(/classList\.remove\('st-finish'\); drawSoon\(\);/.test(close));
+  assert.strictEqual((st.match(/sheet\.textContent = ''/g) || []).length, 1, 'every window closes the one before it');
+  const ed = read('studio_edit.js');
+  ['  function draw() {', '  function drawPlay() {'].forEach((f) => { const i = ed.indexOf(f); assert.ok(/contains\('st-finish'\)\) return;/.test(ed.slice(i, i + 330)), f); });
+});
 console.log('ALL PASS  (' + passed + ' tests)');

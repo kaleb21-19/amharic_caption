@@ -130,7 +130,7 @@ function draftWith(video) {
         return { c, h, out };
       };
       const k = sb.__amhCapCutCard(card);
-      assert.strictEqual(made.title, 'Captions to CapCut');
+      assert.strictEqual(made.title, 'CapCut');
       assert.ok(/new CapCut project/.test(made.sub) && /Highlight/.test(made.sub), 'says it makes a new CapCut project, in which style');
       const btns = k.h.children.filter((b) => b.tag === 'button');
       assert.strictEqual(btns.length, 1, 'one button, not Projects + New project');
@@ -174,6 +174,7 @@ function draftWith(video) {
             cb(null, '', '');
           }
         });
+        const done = []; sb.__amhMarkDone = (k) => done.push(k);
         const calls = []; let bits = '', polls = 0;
         sb.__amhApp.call = (op, a) => { calls.push(op + ' ' + a.join()); if (op === 'openCapcut') { bits = a[1]; return true; } if (op === 'openCapcutState') return ++polls < 2 ? 'wait' : 'open'; return op === 'openEditor' ? coverOk : 'x'; };
         const out = fakeEl('div');
@@ -181,6 +182,7 @@ function draftWith(video) {
         const texts = (n) => [n.textContent].concat((n.children || []).map(texts)).join(' | '), said = texts(out);
         const made = fs.readdirSync(root);
         assert.strictEqual(made.length, 1, said);
+        assert.deepStrictEqual(done, ['capcut'], 'the project is marked done, once');
         assert.ok((coverOk ? /CapCut is opening/ : /Ready in CapCut/).test(said), said);
         assert.ok(calls.indexOf('openEditor capcut') >= 0, 'CapCut opens by itself');
         if (coverOk) {      // ... and the project in it: the strip in its picture is the one asked for
