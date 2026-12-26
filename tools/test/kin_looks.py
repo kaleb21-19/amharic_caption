@@ -95,12 +95,12 @@ def look(tid):
     mid = lambda sc: sorted((g[2], round(g[3]), round(g[5])) for g in _kpieces(sc) if g[0] <= 0.75 < g[1])
     if tid == "kpen":                                      # the pen writes a little faster when the next caption is close: compare the place
         mid = lambda sc: sorted(set((g[2], round(g[3]), round(g[5])) for g in _kpieces(sc) if g[1] <= 1.3))
-    if tid == "kmended":                                   # ... and so do the porcelain pieces: a whole letter follows them
+    if tid in ("kmended", "kmercury"):                                   # ... and so do the porcelain pieces: a whole letter follows them
         mid = lambda sc: sorted(set((g[2], round(g[3]), round(g[5])) for g in _kpieces(sc) if g[0] < 1.2))
     check(mid(solo) and mid(solo) == mid(A.build([(w, a - .1, b - .1) for w, a, b in SAY], tid, 1080, 1920)), "%s: a caption alone (its own clip in Premiere) sits as it does in the whole video" % tid)
     # calm: no thick edge, a soft shadow that never re-blurs while it moves (it stands on whole steps)
     check(("\\bord" not in solo or tid == "kpen") and all("\\move" not in l for l in events(solo) if l[10] in "01"), "%s: shadow only, and quick to draw" % tid)
-    check(len(events(A.build(SAY, tid, 1080, 1920))) < (2600 if tid == "klight" else 2000), "%s: a light script (%d lines for 6 s)" % (tid, len(events(A.build(SAY, tid, 1080, 1920)))))
+    check(len(events(A.build(SAY, tid, 1080, 1920))) < (2600 if tid in ("klight", "kmirror", "kmercury") else 2000), "%s: a light script (%d lines for 6 s)" % (tid, len(events(A.build(SAY, tid, 1080, 1920)))))
 
 
 if __name__ == "__main__":
