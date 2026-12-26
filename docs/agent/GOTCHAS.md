@@ -78,3 +78,4 @@ new; merge duplicates; keep < 80 lines.
 - CapCut (Qt) draws its own text box, caption list and clip names with the first Windows font, by name, that claims the letter: the bitmap font 8514oem claims all of them and draws nothing -> Amharic is blank there while the video is right. Cure: an Amharic font whose family sorts before it ("0 Amharic", tools/fonts/make_capcut_font.py). CapCut reads the font list at its start.
 - `tools/test/mac_smoke.py --app-from app` without `--ext` copies app/* into the INSTALLED product and starts it: always pass `--ext <own copy>` and a fake USERPROFILE.
 - CapCut's home list is not sorted as you think (a project closed a moment ago stands before the new one): never click "the first tile". `.locked` in a draft folder = CapCut has it open.
+- A new file in `app/` must be added to `tools/build.sh` (Mac) AND `tools/build_win.ps1` (Windows); test_cmd_syntax.py checks it. The same for `tools/fonts/*.json` (both copy them all).

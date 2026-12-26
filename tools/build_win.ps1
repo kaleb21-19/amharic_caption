@@ -125,7 +125,7 @@ Copy-Item "$ROOT\amh_update.py" (Join-Path $BNAME "runtime\amh_update.py")
 # Caption styles (1.11): the style drawer + the Amharic fonts it uses (OFL).
 Copy-Item "$ROOT\amh_styles.py" (Join-Path $BNAME "runtime\amh_styles.py")
 New-Item -ItemType Directory -Force (Join-Path $BNAME "runtime\fonts") | Out-Null
-Copy-Item "$ROOT\tools\fonts\*.ttf", "$ROOT\tools\fonts\OFL*.txt", "$ROOT\tools\fonts\FONTLOG*.txt", "$ROOT\tools\fonts\TRADEMARKS*.md", "$ROOT\tools\fonts\metrics.json" (Join-Path $BNAME "runtime\fonts")
+Copy-Item "$ROOT\tools\fonts\*.ttf", "$ROOT\tools\fonts\OFL*.txt", "$ROOT\tools\fonts\FONTLOG*.txt", "$ROOT\tools\fonts\TRADEMARKS*.md", "$ROOT\tools\fonts\*.json" (Join-Path $BNAME "runtime\fonts")
 
 
 # Amharic word-LM (glue-word resegmentation). Built offline by tools/build_lm.py.
@@ -235,6 +235,8 @@ Copy-Item -Recurse (Join-Path $ROOT "app\vendor") (Join-Path $APPDST "vendor")
 Copy-Item (Join-Path $ROOT "app\amh_faces.py") (Join-Path $APPDST "amh_faces.py")
 # two cameras, one talk (1.95.24)
 Copy-Item (Join-Path $ROOT "app\amh_sync.py") (Join-Path $APPDST "amh_sync.py")
+# CapCut opens the project we made by itself (Windows)
+Copy-Item (Join-Path $ROOT "app\amh_ccopen.py") (Join-Path $APPDST "amh_ccopen.py")
 Copy-Item -Recurse (Join-Path $ROOT "app\faces") (Join-Path $APPDST "faces")
 # the voice cleaner (1.95.30): its script and the MIT DeepFilterNet3 model (app\voice\LICENSE)
 Copy-Item (Join-Path $ROOT "app\amh_clean.py") (Join-Path $APPDST "amh_clean.py")

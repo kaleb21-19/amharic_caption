@@ -79,6 +79,15 @@ mac = read("tools/installers/Install.command")
 need('Desktop/Amharic Captions Studio.command' in mac, "Install.command must link 'Amharic Captions Studio' on the Desktop")
 need('rm -f "$HOME/Desktop/Make Amharic Captions.command"' in mac, "Install.command must remove the old Desktop link")
 bw = read("tools/build_win.ps1")
+# 1.95.115: amh_ccopen.py was only in build.sh, so 1.95.114 for Windows came without it
+bs = read("tools/build.sh")
+for f in sorted(os.listdir(os.path.join(REPO, "app"))):
+    if f.endswith((".py", ".js", ".css", ".lua", ".json")):
+        for name, script in (("build.sh", bs), ("build_win.ps1", bw)):
+            need(re.search(r"(?<![\w.])" + re.escape(f) + r"(?![\w.])", script), "%s must ship app/%s" % (name, f))
+# 1.95.116: the letters' outlines and surfaces were only in build.sh: on Windows Pen, Carved and Glass came without them
+for name, script, line in (("build.sh", bs, '"$ROOT"/tools/fonts/*.json'), ("build_win.ps1", bw, '"$ROOT\\tools\\fonts\\*.json"')):
+    need(line in script, "%s must ship every tools/fonts/*.json (letter widths, outlines, surfaces, pieces)" % name)
 need('runtime\\vcrt' in bw and '"msvcp140.dll", "msvcp140_1.dll"' in bw, "build_win.ps1 must ship msvcp140.dll + msvcp140_1.dll in runtime\\vcrt")
 for rel in ("ethio_srt.py", "amh_vad.py", "app/amh_faces.py", "app/amh_sync.py", "app/amh_clean.py", "app/amh_ccopen.py"):
     src = read(rel)
