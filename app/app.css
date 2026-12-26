@@ -159,8 +159,8 @@ html.amh-studio { --font-s: 12px; --font-m: 13.5px; --font-l: 15px; --control-h:
 .st-chk-h b { color: var(--warn); }
 .st-chk-done b { color: var(--accent); }
 .st-chk-note { color: var(--accent); font-size: var(--font-s); }
-.st-chk-row { display: flex; gap: 6px; align-items: center; }
-.st-chk-row .st-fix { flex: 1; min-width: 140px; }
+.st-chk-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }   /* 1.95.118: the skip arrow was outside the card */
+.st-chk-row .st-fix { flex: 1; min-width: 108px; width: 108px; }
 .st-chk-sug { display: flex; gap: 6px; flex-wrap: wrap; }
 .st-chk-sug button { border: 1px dashed var(--accent); background: var(--accent-soft); color: var(--text-primary); border-radius: 7px; padding: 3px 10px; font: inherit; cursor: pointer; }
 .st-chk-x { margin-left: auto; }
@@ -1432,3 +1432,41 @@ html.amh-calm #review .ed-hint { position: absolute; left: 16px; bottom: calc(10
 html.amh-calm #review .ed-guide { bottom: 84px; }   /* never over the bar it points at */
 html.amh-calm #review .ed-hint:empty { display: none; }
 @container (max-width: 760px) { html.amh-calm #review .ed-tbar > .ed-time .ed-time-tot { display: none; } }
+
+/* ══ 1.95.119 the finish page: the video, and one question ═══════════════ */
+#review.st-finish :is(.st-thead, .st-busy, #reviewList, .st-script, .ed-media, .st-side, .studio-tl) { display: none !important; }
+html.amh-studio #review.st-finish .st-top :is(.st-export, .st-searchb, .st-keysb) { display: none; }
+html.amh-studio #review.st-finish #appPreview { padding: 20px 0 14px 24px; }
+/* only to watch here: a click never moves the picture */
+html.amh-studio #review.st-finish .app-video-wrap { pointer-events: none; }
+html.amh-studio #review.st-finish .ed-transport { display: flex; justify-content: center; gap: 14px; }
+html.amh-studio #review.st-finish .ed-transport :is(.ed-tright, .ed-tbtn) { display: none; }
+html.amh-studio #review.st-finish .st-sheet { position: static; z-index: auto; background: none; display: block; padding: 14px 24px 20px; overflow-y: auto; min-height: 0; }
+@media (min-width: 900px) {
+  html.amh-studio #review.st-finish.show { grid-template-columns: minmax(0, 36%) minmax(0, 1fr); grid-template-rows: 48px minmax(0, 1fr); grid-template-areas: "top top" "player finish"; }
+  html.amh-studio #review.st-finish .st-sheet { grid-area: finish; }
+}
+@media (max-width: 899px) { html.amh-studio #review.st-finish .st-sheet { order: 2; flex: 0 0 auto; overflow: visible; } html.amh-studio #review.st-finish #appPreview { padding: 12px; } }
+.st-finbox { max-width: 640px; outline: none; }
+html.amh-studio #review .st-finbox .st-sheet-head { margin: 0 0 4px; }
+html.amh-studio #review .st-finbox .st-finback { background: none; border-color: transparent; padding: 0 10px 0 0; color: var(--text-secondary); }
+.st-finh { margin: 0 0 6px; font-size: 22px; line-height: 1.35; font-weight: 700; color: var(--text-primary); }
+.st-findoubt { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; color: var(--warn); }
+.st-findoubt .st-link { margin: 0; color: var(--text-primary); }
+html.amh-studio #review .st-finbox .st-card { margin: 10px 0 0; padding: 11px 18px; background: #131b18; border: 1px solid #24302b; }
+html.amh-studio #review .st-finbox .st-card.st-first { border: 2px solid var(--accent); padding: 12px 17px 14px; }
+.st-finbox .st-card-head b { font-size: 15px; }
+.st-finbox > .st-card > .st-card-head .st-card-ico { display: none; }
+/* one solid green button on the page: the first card's */
+html.amh-studio #review .st-finbox > .st-card:not(.st-first) > .st-card-head .st-btn.primary,
+html.amh-studio #review .st-finbox > .st-card:not(.st-first) > .st-expgo > .st-btn.primary { background: transparent; border-color: #3f544b; color: var(--text-primary); font-weight: 600; }
+html.amh-studio #review .st-finbox > .st-card > .st-card-head .st-btn.primary { height: 40px; padding: 0 18px; }
+html.amh-studio #review .st-finbox .st-presets { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 8px; }
+html.amh-studio #review .st-finbox .st-pchip { flex: 0 0 auto; min-height: 44px; padding: 6px 14px 6px 10px; }
+html.amh-studio #review .st-finbox .st-allsizes { display: flex; align-items: center; justify-content: center; line-height: 1; padding: 6px 14px; color: var(--text-secondary); }
+html.amh-studio #review .st-finbox .st-expset { padding: 0; background: none; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; }
+html.amh-studio #review .st-finbox .st-expadv[open] { flex: 1 1 100%; }
+html.amh-studio #review .st-finbox .st-exp-dir { margin: 0; }
+html.amh-studio #review .st-finbox .st-expadv > summary::after { margin-left: 8px; }
+html.amh-studio #review .st-finbox .st-expgo { position: static; margin: 8px 0 0; padding: 0; background: none; border: 0; }
+html.amh-studio #review .st-finbox .st-expgo > .st-btn.primary { height: 44px; font-size: 15px; }
