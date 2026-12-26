@@ -608,6 +608,45 @@ function findSilences(env, opts) {
   return out;
 }
 
+// 1.95.112: the pauses between what was really said (runtime/amh_pauses.py
+// listens: { len, speech: [[s, e]], breaths: [[s, e]] }, seconds). Every gap of
+// minLen or more, `pad` s of air left at each word (none at the very start and
+// end), whole breaths only. words: the captions' exact word times [[s, e]] - a
+// word the listening missed is never cut. solid: stretches that are never a
+// pause (a photo on the Studio's timeline).
+function pausesFrom(part, opts) {
+  opts = opts || {};
+  const minLen = Number(opts.minLen) || 0.8;
+  const pad = opts.pad == null ? 0.15 : Number(opts.pad);
+  const speech = (part && part.speech) || [], breaths = (part && part.breaths) || [];
+  const len = Number(part && part.len) || 0;
+  if (!speech.length) return [];                    // nobody speaks: nothing to tidy
+  const guard = speech.concat(opts.solid || []);
+  (opts.words || []).forEach(([s, e]) => {
+    const c = (s + e) / 2;
+    if (e > s && !speech.some((x) => x[0] - 0.1 <= c && c <= x[1] + 0.1)) guard.push([s - 0.03, e + 0.03]);
+  });
+  guard.sort((x, y) => x[0] - y[0]);
+  const gaps = [];
+  let at = 0;
+  guard.forEach(([s, e]) => { if (s > at) gaps.push([at, s]); at = Math.max(at, e); });
+  if (len > at) gaps.push([at, len]);
+  const out = [], r3 = (x) => Math.round(x * 1000) / 1000;
+  gaps.forEach(([a, b]) => {
+    if (b - a < minLen) return;
+    let s = a <= 1e-6 ? a : a + pad;
+    let e = b >= len - 1e-6 ? b : b - pad;
+    breaths.forEach(([x, y]) => {
+      // half a breath after the word: cut before it, or keep it whole
+      if (x < s && s < y) s = x - a >= 0.06 ? x : Math.min(y + 0.02, a + 0.6);
+      // half a breath before the next word
+      if (x < e && e < y) e = b - y >= 0.06 ? y + 0.01 : Math.max(x - 0.03, b - 0.6);
+    });
+    if (e - s >= 0.2) out.push({ start: r3(s), end: r3(e), len: r3(b - a) });
+  });
+  return out;
+}
+
 // Repeated takes: the same 3+ words said again right after ("ዛሬ ስለ ቡና … ዛሬ ስለ
 // ቡና ታሪክ"): the FIRST try is cut, the last one stays. Short repeats (two
 // words, "በጣም በጣም") are how people speak and are never offered.
@@ -1396,7 +1435,7 @@ if (typeof module !== 'undefined' && module.exports) {
     speakerSummary, aeHostCall, replaceWords, learnFixes, applyFixes, doubtRanges, splitTextAt,
     validateLicense,
     englishStarter, englishBase, ENGLISH_WORDS, ENGLISH_WORD_RE,
-    cleanupWords, silenceLevels, findSilences, findRepeats, findFillers, snapQuiet, mergeRanges, cutTime, uncutTime,
+    cleanupWords, silenceLevels, findSilences, pausesFrom, findRepeats, findFillers, snapQuiet, mergeRanges, cutTime, uncutTime,
     remapCuesAfterCut, undoCutCues, remapMediaAfterCut, CLEANUP_FILLERS, CLEANUP_FILLER_WORDS,
     findZoomMoments, cutRanges, findTextCuts, exactWordTimes, regroupCues,
     LICENSE_TOKEN_PUBKEY_PEM, licenseTokenParse, verifyLicenseToken,

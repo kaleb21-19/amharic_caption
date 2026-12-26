@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.112');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.113');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -1714,6 +1714,52 @@ await t('4n3. 1.93 ✂ one click on a caption cuts the Premiere timeline at once
     assert.strictEqual(p.evalVm('reviewCues.length'), 2);
     assert.ok(/bad/.test(p.els('textCutNote').className) && /locked|ተቆልፏል/.test(p.els('textCutNote').textContent));
     assert.strictEqual(p.els('revCleanup').style.display, 'none', 'no second step to press');
+  } finally { p.close(); }
+});
+await t('4l2. 1.95.112 clean silence: listens like an editor; another microphone is cut with the picture; captions follow only the cuts Premiere made; a list from before a scissors cut is found again', async () => {
+  const log = [];
+  let made = null;
+  const args = (jsx) => JSON.parse(JSON.parse(jsx.slice(jsx.indexOf('(') + 1, jsx.lastIndexOf(')'))));
+  const p = loadPanel({ evalLog: log, csiRaw: (jsx) => {
+    if (/amh_cutSounds/.test(jsx)) return JSON.stringify({ ok: true, sounds: [{ path: 'C:/v/guest.wav', start: 0, end: 60, ss: 5 }, { path: 'C:/v/song.mp3', start: 0, end: 60, ss: 0 }] });
+    if (/amh_textCutNow/.test(jsx)) return JSON.stringify({ ok: true, sequence: 'Talk', sequenceID: 's1', kept: 'Talk - before text edit', list: args(jsx).cuts, removedSeconds: 1 });
+    if (/amh_cleanupPrepare/.test(jsx)) return JSON.stringify({ ok: true, sequence: 'Talk - clean', sequenceID: 's2', fps: 25, list: args(jsx).cuts });
+    if (/amh_cleanupSome/.test(jsx)) return JSON.stringify(Object.assign({ ok: true, removedSeconds: 1 }, made));
+    return JSON.stringify({ ok: true });
+  } });
+  try {
+    await flush(5);
+    p.evalVm(`globalThis.asked = []; audioEnvelope = async () => null;
+      listenPauses = async (parts, judge) => { asked.push([JSON.parse(JSON.stringify(parts)), !!judge]);
+        return { ok: true, voices: ['C:/v/guest.wav'], parts: judge ? [] : [{ len: 30, speech: [[0, 4], [7, 12], [15, 30]], breaths: [] }] }; };
+      setPreviewMedia([{ path: 'C:/v/talk.mp4', offset: 2, from: 10, to: 40 }]);
+      reviewCues = [{ text: 'ሀ ለ', start: 10, end: 14 }, { text: 'ሐ መ', start: 17, end: 22 }, { text: 'ሠ ረ', start: 25, end: 40 }];
+      schedulePreview = () => {}; renderReview(); CLEAN_MODE = 'silence';`);
+    p.els('cleanupPanel').style.display = '';
+    await p.evalVm('analyzeCleanup(null)');
+    const asked = JSON.parse(p.evalVm('JSON.stringify(asked)'));
+    assert.deepStrictEqual(asked[0], [[{ path: 'C:/v/talk.mp4', ss: 12, t: 30, t0: 10, others: [{ path: 'C:/v/guest.wav', ss: 15, t: 30, at: 0 }, { path: 'C:/v/song.mp3', ss: 10, t: 30, at: 0 }] }], false], 'the footage and the sounds under it, each from its own place');
+    const pauses = () => JSON.parse(p.evalVm('JSON.stringify((CLEAN.items || []).filter((x) => x.kind === "pause").map((x) => [x.start, x.end]))'));
+    assert.deepStrictEqual(pauses(), [[14.15, 16.85], [22.15, 24.85]]);
+    // Premiere makes the later cut and refuses the first: the captions follow the one that was made
+    made = { made: [[22.15, 24.85]], cuts: 1, stopped: 'Premiere did not cut at 14.15-16.85 s.' };
+    await p.evalVm('applyCleanup()');
+    const some = args(log.find((j) => /amh_cleanupSome/.test(j)));
+    assert.deepStrictEqual(some.voices, ['C:/v/guest.wav'], 'the guest is cut with the picture, the song plays on');
+    const at = () => JSON.parse(p.evalVm('JSON.stringify(reviewCues.map((c) => Math.round(c.start * 100) / 100))'));
+    assert.deepStrictEqual(at(), [10, 17, 22.3], 'only the cut that was made moves the captions');
+    assert.ok(/did not cut at 14/.test(p.evalVm('CLEAN.done.error')), 'and it says so');
+    // a scissors cut after the pauses were found: the old list would cut the wrong places
+    await p.evalVm('analyzeCleanup(null)');
+    const n = JSON.parse(p.evalVm('asked.length'));
+    p.evalVm('cutCaptionsNow(0, false)');
+    await flush(20);
+    assert.deepStrictEqual(args(log.find((j) => /amh_textCutNow/.test(j))).voices, ['C:/v/guest.wav'], 'the scissors know the guest too');
+    assert.strictEqual(JSON.parse(p.evalVm('asked.length')), n + 1, 'listened to again');
+    p.els('cleanupPanel').style.display = 'none';
+    p.evalVm('cutCaptionsNow(0, false)');
+    await flush(20);
+    assert.strictEqual(p.evalVm('CLEAN'), null, 'closed: found again when it is opened');
   } finally { p.close(); }
 });
 await t('4n3v. 1.94.46 V8 undo ANY cut: "All cuts" lists every cut, ↶ on the first one rebuilds Premiere with the others and brings only its caption back', async () => {

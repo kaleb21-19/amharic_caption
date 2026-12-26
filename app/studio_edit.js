@@ -204,6 +204,28 @@
     PKK = k; PKC = out.length ? out : null;
     return PKC;
   }
+  // 1.95.112 ✂ Clean up listens to the files as an editor does (main.js
+  // listenPauses), once per file and session. -> { part } for pausesFrom,
+  // { busy: true } while it listens, or null when it cannot (loudness then).
+  const HEARD = {}, hearKey = (m) => m.path + '|' + fileStamp(m.path);
+  function heardEdit(ready, start) {
+    if (typeof listenPauses !== 'function') return null;
+    const ids = Array.from(new Set(clips.map((c) => c.m))).filter((id) => media[id] && !media[id].image && media[id].audio);
+    const need = ids.filter((id) => HEARD[hearKey(media[id])] === undefined);
+    if (need.length) {
+      if (!start) return null;
+      need.forEach((id) => {
+        const k = hearKey(media[id]);
+        HEARD[k] = 'busy';
+        listenPauses([{ path: media[id].path, ss: 0, t: media[id].dur || 0 }]).then((r) => { HEARD[k] = (r && r.parts && r.parts[0]) || null; ready(); });
+      });
+    }
+    const got = {};
+    ids.forEach((id) => { got[id] = HEARD[hearKey(media[id])]; });
+    if (ids.some((id) => got[id] === 'busy')) return { busy: true };
+    if (!ids.length || ids.some((id) => !got[id])) return null;
+    return { part: E.heardOnEdit(clips, media, got) };
+  }
   // the parts of the edit with no sound of their own (a photo is never a pause)
   const noSound = () => L().filter((c) => { const m = media[c.m]; return m && (m.image || !m.audio); }).map((c) => ({ start: c.s, end: c.e }));
   async function addMedia(p, opts) {
@@ -1833,6 +1855,8 @@
     popRoom();
     pmenu.textContent = '';
     pmenu.style.display = '';
+    // 1.95.112: the pauses are heard, not guessed from loudness
+    const listening = !done && !proBusy && window.__amhCuts && window.__amhCuts.hear && window.__amhCuts.hear(() => { if (pmenu.style.display !== 'none' && !proBusy) openPro(); });
     const P = proPlan();
     pmenu.appendChild(el('div', 'ed-pm-title', '✨ ' + tx('ፕሮ አድርግ', 'Make it pro')));
     if (proBusy) { pmenu.appendChild(proSay); return; }
@@ -1844,7 +1868,7 @@
     pmenu.appendChild(el('div', 'st-note', tx('አንድ ጊዜ በመጫን ቪዲዮዎን ያጸዳል — ምን እንደሚደረግ ይምረጡ።', 'Cleans up your video in one click — choose what it does.')));
     const steps = [
       ['cuts', '✂ ' + tx('ዝምታ፣ የተደገመና እ… ድምፆችን አስወግድ — ዝላዩ ሳይታይ', 'Remove pauses, repeats and እ… sounds — and hide the jumps'),
-        P.n ? P.n + ' ' + tx('ቦታዎች', P.n === 1 ? 'place' : 'places') + ' · −' + P.gone.toFixed(1) + ' ' + tx('ሰከንድ', 's') : tx('የሚወገድ የለም — አስቀድሞ ጥብቅ ነው', 'Nothing to remove — already tight'), P.n > 0],
+        listening ? '⏳ ' + tx('ዝምታዎችን እየሰማሁ ነው…', 'Listening for pauses…') : P.n ? P.n + ' ' + tx('ቦታዎች', P.n === 1 ? 'place' : 'places') + ' · −' + P.gone.toFixed(1) + ' ' + tx('ሰከንድ', 's') : tx('የሚወገድ የለም — አስቀድሞ ጥብቅ ነው', 'Nothing to remove — already tight'), P.n > 0],
       ['clean', '🎙 ' + tx('ድምፁን አጽዳ', 'Clean the voice'), P.clean ? tx('ጫጫታና ጉምጉምታ ይቀንሳል', 'Less noise and hum') : tx('✓ አስቀድሞ በርቷል', '✓ Already on'), P.clean],
       ['loud', '🔊 ' + tx('እንደ TikTok እና YouTube ጮክ አድርግ', 'Loud like TikTok and YouTube'),
         P.even ? tx('የ' + P.even + 'ቱ ፋይሎች ድምፅ እኩል ይሆናል', 'The ' + P.even + ' files evened out to one level') + (P.loud ? ' · −14 LUFS' : '') : (P.loud ? '−14 LUFS' : tx('✓ አስቀድሞ በርቷል', '✓ Already on')), P.loud || P.even > 0],
@@ -1867,7 +1891,7 @@
       if (can && PRO[k]) any = true;
     });
     const go = btn('st-btn primary st-wide', '✨ ' + tx('አድርግ', 'Do it'), '', () => { doPro(); });
-    go.disabled = !any;
+    go.disabled = !any || !!listening;
     pmenu.appendChild(go);
   }
   const proSay = el('div', 'ed-pm-done');
@@ -7463,6 +7487,6 @@
   ST.attachEditor({ draw, drawSoon, seek, duration: total, peaks: editPeaks, open, shown, saveState, loadState, exportVideo, markedPart, format: () => fmt, sourceShort,
     queueExports, stopExport, clearDone, detectGpu, gpuName: (e) => GPU_NAMES[e] || '', queue: () => QUEUE, onQueue: (f) => qWatch.push(f),
     setFormat: (f) => { if (f !== fmt) { change('format', () => { fmt = f; clips = autoFit(clips, media, fmt); reframeAll(); }); showRfOffer(); } } });
-  window.__amhEditor = { strips: () => STRIPS, renderJob, snapshot, open, copySel, paste, duplicate, togglePick, selected, state: () => ({ clips, ovl, txt, mus, snd, zm, media, SRC, fmt, sel, built }), addOverlay, addText, addZoom, autoZooms, addBroll, brollPicker, findFaces, followFaces, readable: async (p) => { const i = await probe(p); return !!(i.dur || (i.image && i.w)); }, frameClips, useSoundFolder, addMusic, addTransition, seek, play, pause, time, splitHere, deleteSel, cutRanges, cleanCut, offMouth, noSound, playing: () => playing, moveRange, total, redo,
+  window.__amhEditor = { heard: heardEdit, strips: () => STRIPS, renderJob, snapshot, open, copySel, paste, duplicate, togglePick, selected, state: () => ({ clips, ovl, txt, mus, snd, zm, media, SRC, fmt, sel, built }), addOverlay, addText, addZoom, autoZooms, addBroll, brollPicker, findFaces, followFaces, readable: async (p) => { const i = await probe(p); return !!(i.dur || (i.image && i.w)); }, frameClips, useSoundFolder, addMusic, addTransition, seek, play, pause, time, splitHere, deleteSel, cutRanges, cleanCut, offMouth, noSound, playing: () => playing, moveRange, total, redo,
     hideReady, hideGuide: () => { if (guideEl) closeGuide(); }, select: (id) => { sel = id; picks = []; renderInspector(); frame(); drawSoon(); }, addMedia: addAndPlace, transcribeAll, stopCaptions, capCard, captionsReady, capLeft, sourceShort, addToTimeline, insertMain, insertFound, startCrop, endCrop, cropState: () => cropEdit, setCropView: (v) => { if (cropEdit) { cropEdit.v = v; frame(); } }, freezeFrame, reverseClip, rampClip, guide: () => maybeGuide(true), queueExports, kinds, queue: () => QUEUE, markedPart, toggleMarker, markIO, clearIO, setShuttle, markers: () => mk, addToMedia, findFile, missingFiles, checkFiles, render, exportVideo, frame, setFormat: (f) => { if (f !== fmt) { change('format', () => { fmt = f; reframeAll(); }); showRfOffer(); } } };
 })();

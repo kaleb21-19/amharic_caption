@@ -595,4 +595,54 @@ test('follow: amh_playerPos reads the playhead in seconds and changes nothing', 
   assert.strictEqual(JSON.parse(vm.runInContext('amh_playerPos()', pp.ctx)).t, null, 'no sequence open: no time, no error');
 });
 
+// -- 1.95.112 what is not music is cut together with its picture
+const MIC = 'C:/v/lav.wav', BROLL = 'C:/v/broll.mp4';
+const srcAt = (track, t) => { const c = track.list.find((o) => o.start.seconds <= t + 1e-6 && o.end.seconds > t + 1e-6); return c ? r3(c.inPoint.seconds + t - c.start.seconds) : null; };
+const micSpec = () => ({ v: [[[0, 60, 'interview.mp4', VIDEO]]],
+  a: [[[0, 60, 'interview.mp4', VIDEO]], [[0, 60, 'lav.wav', MIC]], [[0, 60, 'music.mp3', MUSIC]]] });
+test('a second microphone is cut with the picture (it was left 2 s behind, as if it were music); the music still plays on', () => {
+  const pp = makePremiere(micSpec());
+  const r = nowCut(pp, { cuts: [[10, 12], [30, 31]], media: [VIDEO], voices: [MIC], keepMusic: true });
+  assert.ok(r.ok, JSON.stringify(r));
+  const s = pp.project.activeSequence;
+  for (const t of [5, 10.5, 20, 28.5, 40, 56]) assert.strictEqual(srcAt(s.at[1], t), srcAt(s.vt[0], t), 'mic and picture show the same moment at ' + t);
+  assert.deepStrictEqual(s.at[1].snap(), s.vt[0].snap().map((c) => [c[0], c[1], 'lav.wav']));
+  assert.deepStrictEqual(s.at[2].snap(), [[0, 57, 'music.mp3']], 'the music is one piece');
+});
+test('B-roll with its own sound over a cut: its sound is cut with its picture, nobody has to name it', () => {
+  const pp = makePremiere({ v: [[[0, 60, 'interview.mp4', VIDEO]], [[9, 20, 'broll.mp4', BROLL]]],
+    a: [[[0, 60, 'interview.mp4', VIDEO]], [[9, 20, 'broll.mp4', BROLL]], [[0, 60, 'music.mp3', MUSIC]]] });
+  const r = nowCut(pp, { cuts: [[10, 12]], media: [VIDEO], keepMusic: true });
+  assert.ok(r.ok && r.musicKept === 1, JSON.stringify(r));
+  const s = pp.project.activeSequence;
+  assert.deepStrictEqual(s.at[1].snap(), s.vt[1].snap());
+  for (const t of [9.5, 11, 17]) assert.strictEqual(srcAt(s.at[1], t), srcAt(s.vt[1], t));
+});
+test('a video file used only for its music (no picture on the timeline) still plays on', () => {
+  const pp = makePremiere({ v: [[[0, 60, 'interview.mp4', VIDEO]]], a: [[[0, 60, 'interview.mp4', VIDEO]], [[0, 60, 'song.mp4', 'C:/v/song.mp4']]] });
+  const r = nowCut(pp, { cuts: [[10, 12]], media: [VIDEO], keepMusic: true });
+  assert.ok(r.ok && r.musicKept === 1, JSON.stringify(r));
+});
+test('amh_cutSounds: the other sounds, with their place in the file; the captions\' own is left out; nothing changes', () => {
+  const pp = makePremiere(micSpec());
+  nowCut(pp, { cuts: [[10, 12]], media: [VIDEO], voices: [MIC], keepMusic: true });
+  const before = JSON.stringify(pp.project.activeSequence.at.map((t) => t.snap()));
+  const r = JSON.parse(vm.runInContext('amh_cutSounds(' + JSON.stringify(JSON.stringify({ media: [VIDEO] })) + ')', pp.ctx));
+  assert.deepStrictEqual(r.sounds, [{ path: MIC, start: 0, end: 10, ss: 0 }, { path: MIC, start: 10, end: 58, ss: 12 }, { path: MUSIC, start: 0, end: 58, ss: 0 }]);
+  assert.strictEqual(JSON.stringify(pp.project.activeSequence.at.map((t) => t.snap())), before);
+});
+test('clean-up says which cuts Premiere really made: one that it refuses is not counted, and stops there', () => {
+  const pp = makePremiere(base());
+  const call = (fn, a) => JSON.parse(vm.runInContext(fn + '(' + JSON.stringify(JSON.stringify(a)) + ')', pp.ctx));
+  const p = call('amh_cleanupPrepare', { cuts: [[10, 12], [20, 21], [30, 31]], media: [VIDEO] });
+  const s = pp.project.activeSequence;
+  s.vt.concat(s.at).forEach((t) => { const old = t.razor; t.razor = (x) => { if (x > 25) old(x); }; });   // the razor misses before 25 s
+  const r = call('amh_cleanupSome', { sequenceID: p.sequenceID, fps: p.fps, cuts: p.list, media: [VIDEO] });
+  assert.ok(r.ok, JSON.stringify(r));
+  assert.deepStrictEqual(r.made, [[30, 31]]);
+  assert.strictEqual(r.cuts, 1);
+  assert.strictEqual(r.removedSeconds, 1);
+  assert.match(r.stopped, /did not cut at 20\.00-21\.00/);
+});
+
 console.log('ALL PASS  (' + passed + ' tests)');
