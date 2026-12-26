@@ -754,6 +754,11 @@ _sc = "[Events]\nDialogue: 0,0:00:01.00,0:00:02.00,S,a\nDialogue: 0,0:00:01.50,0
 check([l[-1] for l in A._script_between(_sc, 3, 6).split("\n")[1:]] == ["b"], "a part gets the lines on screen in it")
 check([l[-1] for l in A._script_between(_sc, 3601, 3606).split("\n")[1:]] == ["c"], "past an hour too")
 
+# 1.95.123 the layer's frame rate: exact, never a hair faster than the sequence
+check([A._rate(x) for x in (23.976023976024, 24, 25, 29.97, 29.97002997003, 30, 50, 59.9400599400599)] ==
+      ["24000/1001", "24", "25", "30000/1001", "30000/1001", "30", "50", "60000/1001"], "the usual rates are exact")
+check(all(0 <= x - A._rate_value(A._rate(x)) < 2e-5 for x in (29.9670362601139, 29.8300878204792, 30.020023354159, 12.5, 23.98)), "a phone's odd rate is never rounded up")
+
 # ... and joined they are the very same frames at the same times as in one go
 if ff:
     tmp = tempfile.mkdtemp(prefix="amh_parts_")

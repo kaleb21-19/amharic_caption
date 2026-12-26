@@ -422,4 +422,77 @@ test('a caption that touches the next one stays on its own track; a real overlap
   assert.ok(r.ok && r.track === 3, 'overlaps the next caption: ' + JSON.stringify(r));
 });
 
+// ── 1.95.123 all captions at once: fewer steps in Premiere ──
+// a track that behaves like the real one: a new clip cuts what it lands on, an end can be set
+function realTrack(pp, i, noEnd) {
+  const t = pp.vt[i], F = 1 / 25, log = { place: 0, remove: 0, end: 0 };
+  const mk = (s, e, name, inn) => {
+    const c = { start: T(s), _e: e, inPoint: T(inn), projectItem: { name }, components: fxComps(), remove() { log.remove++; t.list.splice(t.list.indexOf(c), 1); } };
+    Object.defineProperty(c, 'end', { get: () => T(c._e), set: (v) => { log.end++; if (!noEnd) c._e = Math.floor(v / F + 1e-6) * F; } });
+    return c;
+  };
+  const old = t.list.splice(0).map((c) => mk(c.start.seconds, c.end.seconds, c.projectItem.name, 0));
+  t.list.push(...old);
+  t.overwriteClip = (item, at) => {
+    log.place++;
+    const e = at + item._out - item._in;
+    for (const c of t.list.slice()) {
+      const s0 = c.start.seconds;
+      if (s0 >= at - 1e-6 && c._e <= e + 1e-6) t.list.splice(t.list.indexOf(c), 1);
+      else if (s0 < at && c._e > at) c._e = at;
+      else if (s0 < e && c._e > e) { c.start = T(e); }
+    }
+    t.list.push(mk(at, e, item.name, item._in)); t.list.sort((x, y) => x.start.seconds - y.start.seconds);
+  };
+  return log;
+}
+const OLD = 'amhstyle_talk__old.mov', R2 = (x) => Math.round(x * 100) / 100;
+const shape = (pp, i) => pp.vt[i].list.map((c) => [c.projectItem.name === OLD ? 'old' : 'new', R2(c.start.seconds), R2(c.end.seconds), R2(c.inPoint.seconds)]);
+const SPR = [[0.24, 1.4], [1.4, 2.6], [4, 5.52], [5.52, 6]];
+function all(pp, noEnd, spans) {
+  const log = realTrack(pp, 1, noEnd), sp = spans || SPR;
+  const prep = pp.call('amh_overlayPrepare(' + J({ path: tmp, rangeStart: 10, rangeEnd: 16.6, replacePrefix: 'amhstyle_talk__', preferTrack: 2, wipeFrom: 10.24, wipeTo: 16.5 }) + ')');
+  const r = pp.call('amh_overlaySpans(' + J({ itemName: prep.itemName, track: prep.track, base: 10, spans: sp, check: true, tail: 6.6 }) + ')');
+  return { log, prep, r };
+}
+const WANT = [['new', 10.24, 11.4, 0.24], ['new', 11.4, 12.6, 1.4], ['new', 14, 15.52, 4], ['new', 15.52, 16, 5.52]];
+test('1.95.123 all captions again: the same clips, nothing taken off one by one, an end set only before a pause', () => {
+  const pp = makePremiere([[[0, 60]], [[10.24, 11.4, OLD], [11.4, 12.6, OLD], [14, 15.52, OLD], [15.52, 16, OLD], [30, 31, OLD]]], { range: 'floor' });
+  const { log, prep, r } = all(pp);
+  assert.ok(prep.ok && r.ok, JSON.stringify([prep, r]));
+  assert.strictEqual(prep.replaced, 4); assert.strictEqual(prep.track, 2);
+  assert.deepStrictEqual(shape(pp, 1), WANT.concat([['old', 30, 31, 0]]), 'exact, and the clip after the range stays');
+  assert.deepStrictEqual(log, { place: 4, remove: 0, end: 3 });
+});
+test('1.95.123 Effect Controls the editor set are still kept that way', () => {
+  const pp = makePremiere([[[0, 60]], [[10.24, 11.4, OLD], [11.4, 12.6, OLD], [14, 15.52, OLD], [15.52, 16, OLD]]], { range: 'floor' });
+  realTrack(pp, 1); fx(pp.vt[1].list[2], 'AE.ADBE Motion', 1).v = 80;
+  const prep = pp.call('amh_overlayPrepare(' + J({ path: tmp, rangeStart: 10, rangeEnd: 16.6, replacePrefix: 'amhstyle_talk__', preferTrack: 2, wipeFrom: 10.24, wipeTo: 16.5 }) + ')');
+  const r = pp.call('amh_overlaySpans(' + J({ itemName: prep.itemName, track: prep.track, base: 10, spans: SPR, check: true, tail: 6.6 }) + ')');
+  assert.ok(r.ok && r.keptLook === 1, JSON.stringify(r));
+  assert.deepStrictEqual(pp.vt[1].list.map((c) => fx(c, 'AE.ADBE Motion', 1).v), [100, 100, 80, 100]);
+});
+test('1.95.123 something else on the caption track, or a caption the editor moved out: taken off one by one as before, nothing lost', () => {
+  let pp = makePremiere([[[0, 60]], [[10.24, 11.4, OLD], [13, 13.5, 'title.mov'], [14, 15.52, OLD]], []], { range: 'floor' });
+  let x = all(pp);
+  assert.ok(x.r.ok, JSON.stringify(x));
+  assert.strictEqual(x.log.remove, 2); assert.strictEqual(x.prep.track, 3, 'above the title');
+  assert.deepStrictEqual(pp.vt[1].list.map((c) => c.projectItem.name), ['title.mov']);
+  pp = makePremiere([[[0, 60]], [[9.6, 10.6, OLD], [14, 15.52, OLD]], []], { range: 'floor' });   // starts before the new file
+  x = all(pp);
+  assert.strictEqual(x.log.remove, 2, 'none is left standing in front');
+});
+test('1.95.123 an empty phrase between two captions does not leave the first one standing too long', () => {
+  const pp = makePremiere([[[0, 60]], [[10.24, 11.4, OLD]]], { range: 'floor' });
+  const { r } = all(pp, false, [[0.24, 1.4], [1.4, 1.4], [4, 5.52]]);
+  assert.ok(r.ok && r.placed === 2);
+  assert.deepStrictEqual(shape(pp, 1), [WANT[0], ['new', 14, 15.52, 4]]);
+});
+test('1.95.123 a Premiere that does not take a new end: one clip at a time, the same result', () => {
+  const pp = makePremiere([[[0, 60]], [[10.24, 11.4, OLD], [14, 15.52, OLD]]], { range: 'floor' });
+  const { r } = all(pp, true);
+  assert.ok(r.ok && r.placed === 4, JSON.stringify(r));
+  assert.deepStrictEqual(shape(pp, 1), WANT);
+});
+
 console.log('\nALL PASS  (' + passed + ' tests)');

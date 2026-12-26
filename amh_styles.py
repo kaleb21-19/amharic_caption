@@ -4085,6 +4085,22 @@ def _exact_layer(size, w, h, script, shift=("", ""), ass="c.ass"):
             "[b][m]blend=all_mode=divide[c];[c][a]alphamerge%s[o]" % back, "-map", "[o]"]
 
 
+def _rate(fps):
+    """The frame rate for ffmpeg: exact, and never higher than the sequence's.
+    1.95.123: 29.97 went out as 29.97003, a hair too fast; Premiere then took
+    every caption clip one frame too early in the file, and its first frame
+    still showed the caption before (seen live at 29.97, 59.94 and phone rates)."""
+    for n in (24, 30, 48, 60, 120):
+        if abs(fps - n / 1.001) < 0.0005:
+            return "%d/1001" % (n * 1000)
+    return ("%.5f" % (math.floor(fps * 1e5 + 1e-4) / 1e5)).rstrip("0").rstrip(".")
+
+
+def _rate_value(rate):
+    a, _, b = rate.partition("/")
+    return float(a) / float(b or 1)
+
+
 # 1.95.123: a long caption layer is drawn in parts at the same time
 PART_MIN = 5.0          # seconds: a shorter part costs more to start than it saves
 
@@ -4185,8 +4201,9 @@ def _render_parts(job, tmp, script, w, h, fps, dur, exact, parts, out, progress)
     import shutil
     import subprocess
     import threading
-    rate = ("%.5f" % fps).rstrip("0").rstrip(".")
-    total = max(1, int(math.ceil(dur * float(rate) - 1e-6)))
+    rate = _rate(fps)
+    per = _rate_value(rate)
+    total = max(1, int(math.ceil(dur * per - 1e-6)))
     edge = [total * k // parts for k in range(parts + 1)]
     procs, done, errs = [], [0.0] * parts, []
 
@@ -4207,7 +4224,7 @@ def _render_parts(job, tmp, script, w, h, fps, dur, exact, parts, out, progress)
             a, b = edge[k], edge[k + 1]
             name = "c%d.ass" % k
             with open(os.path.join(tmp, name), "w", encoding="utf-8") as f:
-                f.write(_script_between(script, a / float(rate), b / float(rate)))
+                f.write(_script_between(script, a / per, b / per))
             size = "s=%dx%d:r=%s" % (w, h, rate)
             go, back = "trim=end_frame=%d,setpts=PTS+%d," % (b - a, a), ",setpts=PTS-%d" % a
             if exact:
@@ -4405,7 +4422,7 @@ def render(job, progress=None):
             parts = _part_count(dur, w, h, exact, asked=job.get("parts"))
             if parts > 1 and _render_parts(job, tmp, script, w, h, fps, dur, exact, parts, out, progress):
                 return {"t0": round(t0, 6), "duration": round(dur, 3), "out": out, "spans": [list(x) for x in spans]}
-            size = "s=%dx%d:r=%s:d=%.3f" % (w, h, ("%.5f" % fps).rstrip("0").rstrip("."), dur)
+            size = "s=%dx%d:r=%s:d=%.3f" % (w, h, _rate(fps), dur)
             if exact:
                 cmd = [job["ffmpeg"], "-y", "-v", "error"] + _exact_layer(size, w, h, script) + _overlay_codec(job)
             else:
