@@ -427,7 +427,7 @@ check([w[0] for w in _c[0]] != ["ዛሬ", "ስለ"], "a long caption is not cut 
 
 # ── the premium looks (every letter moves on its own curve; owner: "one line only") ──
 KIN = [t for t in A.template_ids() if A.template(t)["mode"] == "kin"]
-check(KIN == ["kvoice", "ksilk", "kgold", "kglide", "klight", "kpen", "kcarve", "kglass", "kpearl", "kember"] and len(set(A.template(t)["kin"] for t in KIN)) == 10, "ten premium looks, each its own movement: %s" % KIN)
+check(KIN == ["kvoice", "ksilk", "kgold", "kglide", "klight", "kpen", "kcarve", "kglass", "kpearl", "kember", "kcrystal", "krose", "kmended"] and len(set(A.template(t)["kin"] for t in KIN)) == 13, "thirteen premium looks, each its own movement: %s" % KIN)
 check(all("'%s'" % t in _js[_js.index("const PRO_LOOKS"):][:200] for t in KIN), "the panel offers them first")
 check(all(os.path.isfile(os.path.join(REPO, "panel", "img", "styles", t + x)) for t in KIN for x in (".jpg", ".webp")), "each has its picture and its moving picture")
 SAY = [("ዛሬ", .1, .42), ("ስለ", .42, .68), ("ህይወታችን", .68, 1.3), ("በጣም", 1.42, 1.75), ("አስፈላጊ", 1.75, 2.3), ("ነገር", 2.3, 2.62), ("እነግራችኋለሁ።", 2.62, 3.4),
@@ -443,7 +443,7 @@ def _kpieces(script, layer=5):
     out = []
     for l in events(script):
         f = l.split(",", 9)
-        if int(f[0].split(":")[1]) != layer:
+        if int(f[0].split(":")[1]) != layer or "\\p4" in l:        # (a drawn piece is no letter)
             continue
         tag, txt = re.match(r"\{([^}]*)\}(.*)$", f[9]).groups()
         fam = (re.search(r"\\fn([^\\]+)", tag) or [0, base[1]])[1]
@@ -496,6 +496,8 @@ for tid in KIN:
     mid = lambda sc: sorted((g[2], round(g[3]), round(g[5])) for g in _kpieces(sc) if g[0] <= 0.75 < g[1])
     if tid == "kpen":                                      # the pen writes a little faster when the next caption is close: compare the place
         mid = lambda sc: sorted(set((g[2], round(g[3]), round(g[5])) for g in _kpieces(sc) if g[1] <= 1.3))
+    if tid == "kmended":                                   # ... and so do the porcelain pieces: a whole letter follows them
+        mid = lambda sc: sorted(set((g[2], round(g[3]), round(g[5])) for g in _kpieces(sc) if g[0] < 1.2))
     check(mid(solo) and mid(solo) == mid(A.build([(w, a - .1, b - .1) for w, a, b in SAY], tid, 1080, 1920)), "%s: a caption alone (its own clip in Premiere) sits as it does in the whole video" % tid)
     # calm: no thick edge, a soft shadow that never re-blurs while it moves (it stands on whole steps)
     check(("\\bord" not in solo or tid == "kpen") and all("\\move" not in l for l in events(solo) if l[10] in "01"), "%s: shadow only, and quick to draw" % tid)
@@ -539,6 +541,22 @@ check("\\clip(4,m" not in A.build(SAY, "kpearl", 1080, 1920), "Pearl: no slanted
 for _id, _was in (("kpearl", "#FFD9E6"), ("kember", "#FF7A36"), ("kglass", "#D3E1F5"), ("kcarve", "#FFFFFF")):
     check(A.build(SAY[:3], _id, 1080, 1920) != A.build(SAY[:3], _id, 1080, 1920, opts={"color": "#33AAFF"}), "%s: the highlight colour is one choice" % _id)
 
+# Crystal, Rose gold, Mended: the prepared pieces cover every letter
+_miss = []
+for _c in list(range(0x1200, 0x1248)) + [0x12AD, 0x1303, 0x1325] + list(range(0x30, 0x3A)) + list(range(0x41, 0x5B)):
+    _m, _o = A._gem("Noto Sans Ethiopic V700", chr(_c)), A._facet("Noto Sans Ethiopic V700", chr(_c))
+    _k = lambda rs: abs(sum(_ar([(r[i], r[i + 1]) for i in range(0, len(r), 2)]) for r in rs)) / 1e6
+    _s = abs(sum(_ar(c) for _w, rs in _o[0] for c in rs))
+    if not _m or not 0.98 < _k([r for g in _m[0] for r in g]) / _s < 1.12 or any(not 0.98 < _k([r for p in b[0] for r in p[2:]]) / _s < 1.02 for b in _m[2]) or not _s > _k(_m[1][0]) > _k(_m[1][3]):
+        _miss.append(chr(_c))
+check(not _miss, "Crystal, Rose gold, Mended: the pieces cover every letter %s" % _miss[:5])
+for _id in ("kcrystal", "krose", "kmended"):
+    _c1, _c2 = A.build(SAY[:3], _id, 1080, 1920), A.build(SAY[:3], _id, 1080, 1920, opts={"font": "menbere"})
+    check("\\p4" in _c1 and "\\p4" not in _c2 and ("\\clip(0," in _c2 or "\\bord" in _c2), "%s in another font: its own simple finish" % _id)
+    check("\\clip" not in _c1, "%s: no clips (slow)" % _id)
+    check(_c1 != A.build(SAY[:3], _id, 1080, 1920, opts={"color": "#33AAFF"}), "%s: the highlight colour is one choice" % _id)
+    check("\\move" not in A.build(SAY[:3], _id, 1080, 1920, opts={"anim": "none"}), "%s: without movement it just stands" % _id)
+
 check([[w[0] for w in p] for p in A._kin_phrases([("መንገዱ", 0, .4), ("ግን", .42, .6), ("አልጋ", .62, .8), ("በአልጋ", .82, 1.0), ("አልነበረም።", 1.02, 1.6)], 3, {"lines": 1})][-1][:2] == ["አልጋ", "በአልጋ"], "a doubled word (አልጋ በአልጋ) stays on one caption")
 
 # the layer Premiere gets shows what the preview shows (alpha=1 alone: grey white, half the shadow, a dark rim)
@@ -546,7 +564,7 @@ _ff = os.environ.get("AMH_FFMPEG") or ""
 if os.path.isfile(_ff):
     import subprocess
     import tempfile
-    for _id in ("ksilk", "klight", "kpen", "kcarve", "kglass", "kpearl", "kember"):
+    for _id in ("ksilk", "klight", "kpen", "kcarve", "kglass", "kpearl", "kember", "kcrystal", "krose", "kmended"):
         _keep, _last = A.build, []
         A.build = lambda *a, **k: (_last.append(_keep(*a, **k)), _last[-1])[1]
         with tempfile.TemporaryDirectory() as _t:
