@@ -1211,7 +1211,10 @@ async function pruneOld() {
   // from being deleted unanswered; a code needs its order for the plan).
   const o = await DB.prepare("DELETE FROM orders WHERE created_at < datetime('now', '-30 days') AND status <> 'pending' " +
     'AND id NOT IN (SELECT order_id FROM activation_codes WHERE redeemed_mid IS NULL AND revoked = 0)').run();
-  const f = await DB.prepare("DELETE FROM funnel WHERE ts < datetime('now', '-30 days')").run();
+  // 45 days: for many people this row is the only trace of them, and the Genna
+  // message goes to everyone the bot knows (2026-12-26: 17 of 295 would have
+  // been deleted before 30 December).
+  const f = await DB.prepare("DELETE FROM funnel WHERE ts < datetime('now', '-45 days')").run();
   // key_activations stores raw source IPs for spread detection — keep a 30-day
   // window, then drop them (run_set ttl; privacy: do not hold IPs indefinitely).
   const k = await DB.prepare("DELETE FROM key_activations WHERE last_seen < datetime('now', '-30 days')").run();
@@ -7111,8 +7114,15 @@ async function processBroadcast(limit) {
   ).bind(b.id, b.id, limit).all();
   const ok = [];
   const bad = [];
+  const old = Date.now() - Date.parse(String(b.created_at).replace(' ', 'T') + 'Z') > 86400000;
   for (const r of results || []) {
     const res = b.kind === 'genna' ? await sendText(r.uid, b.text, GIFT_KB()) : await sendText(r.uid, b.text);
+    // A short problem (network, Telegram busy or asking to slow down) is not
+    // "blocked the bot": the row stays claimed and is tried again after 10
+    // minutes, for a day. Before, that person never got the message at all.
+    const code = (res && res.error_code) || 0;
+    const later = !(res && res.ok) && (!code || code === 429 || code >= 500);
+    if (later && !old) { if (code === 429) break; continue; }
     (res && res.ok ? ok : bad).push(r.uid);
     await sleep(40); // ~25 msg/s, under Telegram's 30/s bulk limit
   }
@@ -8448,11 +8458,13 @@ async function giftWindow() {
   const t = gennaTerms(s);
   return { on: t.gift && s.trial_enabled !== '0', open: t.gift && s.trial_enabled !== '0' && t.inside, start: t.start, end: t.end };
 }
+// The program speaks of the 7 days since 1.95.103. Newer than that needs no
+// "update first" (it updates by itself; a Mac is often a version behind).
+const GIFT_VERSION = '1.95.103';
 async function programIsCurrent(mid) {
   try {
     const b = JSON.parse((await kvGet('beacon:' + mid)) || 'null');
-    const rel = await latestRelease();
-    return !!(b && b.v && rel && rel.version && verAtLeast(b.v, rel.version));
+    return !!(b && b.v && verAtLeast(b.v, GIFT_VERSION));
   } catch (e) { return false; }
 }
 async function openGennaGift(uid, chatId) {
@@ -8478,6 +8490,8 @@ async function openGennaGift(uid, chatId) {
       `🎁 <b>ስጦታዎ፦ ${WEEK_DAYS} ቀን በነጻ፣ ሁሉም ክፍት!</b>\n<i>Your gift: ${WEEK_DAYS} days free, everything open!</i>\n\n` +
       '<b>①</b> በኮምፒውተርዎ ላይ ፕሮግራሙን ያውርዱና ይጫኑ · <i>download and install it on your computer</i>\n' +
       '<b>②</b> አንድ ሙሉ ቪዲዮ ያስገቡ፣ «ካፕሽን ፍጠር» ን ይጫኑ · <i>add one full video, press Make captions</i>\n\n' +
+      '💻 <b>ፕሮግራሙ አስቀድሞ አለዎት?</b> ይክፈቱትና <b>Update</b> ን ይጫኑ፤ ስጦታው እዚያው ይከፈታል።\n' +
+      '<i>Already have the program? Open it and press Update: your gift opens right there.</i>\n\n' +
       'ኮድ አያስፈልግም። ቀናቱ የሚጀምሩት ከመጀመሪያው ካፕሽን ነው።\n<i>No code needed. The days start with your first caption.</i>',
       [[INSTALL_BTN], [SUPPORT_BTN]]);
     return;
@@ -8530,6 +8544,13 @@ async function draftGiftBroadcast(chatId) {
     .bind(String(chatId), GIFT_TEXT).run();
   const id = ins.meta.last_row_id;
   await sendText(chatId, GIFT_TEXT, GIFT_KB());
+  // people without the program take it from here: an old file starts them on an old version
+  const files = await tgDlFiles();
+  const oldFiles = TG_DL_TARGETS.filter(([t]) => files[t] && !(files[t].version && verAtLeast(files[t].version, GIFT_VERSION)));
+  if (oldFiles.length) {
+    await sendText(chatId, '⚠️ <b>First send me the new program files.</b> The Telegram download is still old: ' +
+      oldFiles.map(([t, label]) => `${esc(label)} ${files[t].version ? 'v' + esc(files[t].version) : ''}`).join(', ') + '.');
+  }
   await sendText(chatId,
     `🎄 <b>Preview above.</b> It goes to <b>${c.n}</b> people: no license, no order waiting, not on the full week.\n` +
     '<i>Nothing has been sent yet. Each person gets it once.</i>',
