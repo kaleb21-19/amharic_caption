@@ -10981,46 +10981,64 @@ function lcVendor() {
   return c.find((d) => { try { return fs.existsSync(path.join(d, 'jassub', 'dist', 'jassub.js')); } catch (e) { return false; } }) || '';
 }
 // the style process: one JSON line in, one out; the newest answer is used
-function lcProcess() {
-  if (LC.child) return LC.child;
+// 1.95.122 live: the captions for the timeline are drawn in a second one (DRAW).
+// In the same process the preview waited until the timeline's caption was
+// drawn: another look was chosen and the picture showed the old one for seconds.
+const DRAW = { child: null, buf: '', wait: new Map() };
+function lcProcess(q) {
+  q = q || LC;
+  if (q.child) return q.child;
   const child = spawn(PYTHON, ['-E', '-s', runtimePath('amh_styles.py'), 'serve'], { env: AMH_ENV, windowsHide: true });
   child.stdout.on('data', (b) => {
-    LC.buf += b.toString('utf8');
+    q.buf += b.toString('utf8');
     let nl;
-    while ((nl = LC.buf.indexOf('\n')) >= 0) {
-      const line = LC.buf.slice(0, nl);
-      LC.buf = LC.buf.slice(nl + 1);
+    while ((nl = q.buf.indexOf('\n')) >= 0) {
+      const line = q.buf.slice(0, nl);
+      q.buf = q.buf.slice(nl + 1);
       let r = null;
       try { r = JSON.parse(line); } catch (e) {}
-      if (r && LC.wait.has(r.id)) { const fn = LC.wait.get(r.id); LC.wait.delete(r.id); fn(r); }
+      if (r && q.wait.has(r.id)) { const fn = q.wait.get(r.id); q.wait.delete(r.id); fn(r); }
     }
   });
   const gone = () => {
-    if (LC.child === child) { LC.child = null; LC.buf = ''; }
-    LC.wait.forEach((fn) => fn({ ok: false, error: 'the style process stopped' }));
-    LC.wait.clear();
+    if (q.child === child) { q.child = null; q.buf = ''; }
+    q.wait.forEach((fn) => fn({ ok: false, error: 'the style process stopped' }));
+    q.wait.clear();
   };
   child.on('exit', gone);
   child.on('error', gone);
   if (child.stdin && child.stdin.on) child.stdin.on('error', () => {});
-  LC.child = child;
+  q.child = child;
   return child;
 }
-function lcAsk(req, ms) {
+function lcAsk(req, ms, q) {
+  q = q || LC;
   return new Promise((resolve) => {
     let child;
-    try { child = lcProcess(); } catch (e) { resolve({ ok: false, error: String((e && e.message) || e) }); return; }
+    try { child = lcProcess(q); } catch (e) { resolve({ ok: false, error: String((e && e.message) || e) }); return; }
     const id = ++LC.seq;
-    const timer = setTimeout(() => { if (LC.wait.has(id)) { LC.wait.delete(id); resolve({ ok: false, error: 'the style process did not answer' }); } }, ms || 8000);
-    LC.wait.set(id, (r) => { clearTimeout(timer); resolve(r); });
+    const timer = setTimeout(() => { if (q.wait.has(id)) { q.wait.delete(id); resolve({ ok: false, error: 'the style process did not answer' }); } }, ms || 8000);
+    q.wait.set(id, (r) => { clearTimeout(timer); resolve(r); if (q === DRAW) drawRest(); });
     try { child.stdin.write(JSON.stringify(Object.assign({ id }, req)) + '\n'); }
-    catch (e) { LC.wait.delete(id); clearTimeout(timer); resolve({ ok: false, error: String((e && e.message) || e) }); }
+    catch (e) { q.wait.delete(id); clearTimeout(timer); resolve({ ok: false, error: String((e && e.message) || e) }); }
   });
 }
 // 1.94.75: one caption rendered in the warm style process (no new Python:
 // ~0.35 s less a fix); the usual renderStyled when that cannot
+let DRAW_REST = 0;
+// two minutes without a drawing: the second process goes
+function drawRest() {
+  clearTimeout(DRAW_REST);
+  DRAW_REST = setTimeout(() => { if (DRAW.wait.size) return drawRest(); drawStop(); }, 120000);
+  if (DRAW_REST && DRAW_REST.unref) DRAW_REST.unref();
+}
+function drawStop() {
+  clearTimeout(DRAW_REST);
+  if (DRAW.child) { try { DRAW.child.kill(); } catch (e) {} DRAW.child = null; }
+  DRAW.buf = '';
+}
 async function renderStyledFast(job) {
-  const r = await lcAsk({ op: 'render', job: Object.assign({ ffmpeg: FFMPEG, fonts: runtimePath('fonts') }, job) }, 60000);
+  const r = await lcAsk({ op: 'render', job: Object.assign({ ffmpeg: FFMPEG, fonts: runtimePath('fonts') }, job) }, 60000, DRAW);
   if (r && r.ok && r.result && r.result.out && Array.isArray(r.result.spans)) return r.result;
   return renderStyled(job);
 }
@@ -11295,6 +11313,7 @@ async function lcDraw(override) {
       if (!LC.want) lcPost({ type: 'play', cs: Number(cue.start), ce: Number(last.end), hold: 0.6, width: fr.width, height: fr.height });
       LC.lastMs = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
       LC.draws++;
+      if (INSP.rec && !DRAW.child) { lcProcess(DRAW); drawRest(); }      // ready before the first change
       LC.retried = false;
       stage.style.display = '';
     }
@@ -11329,7 +11348,7 @@ function lcStop() {
   LC.buf = '';
 }
 if (typeof window !== 'undefined' && window.addEventListener) {
-  window.addEventListener('beforeunload', () => { lcStop(); if (LC.http) { try { LC.http.close(); } catch (e) {} } });
+  window.addEventListener('beforeunload', () => { lcStop(); drawStop(); if (LC.http) { try { LC.http.close(); } catch (e) {} } });
 }
 // ── 📺 Live on the Program monitor (1.94.39 - removed 1.94.81) ───────────────
 // It drew the chosen look as a temporary clip on the timeline (seconds of

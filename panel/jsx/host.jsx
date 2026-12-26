@@ -1087,7 +1087,7 @@ function amh_overlaySpans(argsJSON) {
         try {
             for (var i = 0; i < spans.length; i++) {
                 var a = Number(spans[i][0]), b = Number(spans[i][1]);
-                if (frame > 0) { a = Math.round(a / frame) * frame; b = Math.round(b / frame) * frame; }   // 1.95.56 on the frame grid
+                if (frame > 0) { a = Math.round(a / frame + 0.005) * frame; b = Math.round(b / frame + 0.005) * frame; }   // 1.95.56 on the frame grid; 1.95.122 exactly between two frames: always the later one
                 if (!(b > a)) { continue; }
                 if (!amhSetRange(item, a, b, frame)) {
                     return JSON.stringify({ ok: false, range: true, placed: placed,

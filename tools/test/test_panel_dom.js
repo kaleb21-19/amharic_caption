@@ -2618,6 +2618,21 @@ await t('4v3. 1.95.122 the one caption editor: a look for one caption or for all
     assert.ok(a.length === 1 && a[0].style === 'kgold' && a[0].cues.length === 3, 'every caption, one drawing, in the new look');
     assert.ok(rec().placed.style === 'kgold' && !rec().cues.some((c) => c.look && (c.look.style || c.look.text)), 'the job has the look now; own colours of the old look are gone');
     assert.strictEqual(p.evalVm('STYLE'), 'kgold', 'the next video starts with it');
+    // the timeline's drawing never holds up the preview: two processes
+    p.evalVm(`globalThis.__sp = [0, 1].map(() => { const c = { got: [], kill() { c.dead = true; }, stdin: { write(x) { c.got.push(JSON.parse(x)); } } }; return c; });
+      DRAW.child = __sp[0]; LC.child = __sp[1]; globalThis.__a = [];
+      lcAsk({ op: 'render' }, 60000, DRAW).then((r) => __a.push('drawn')); lcAsk({ cues: [] }).then((r) => __a.push('preview ' + r.ok));`);
+    assert.deepStrictEqual(get('__sp.map((c) => c.got.length)'), [1, 1], 'one for the timeline, one for the preview');
+    p.evalVm('LC.wait.get(__sp[1].got[0].id)({ ok: true })');
+    await flush(3);
+    assert.deepStrictEqual(get('__a'), ['preview true'], 'the preview answers while the timeline caption is still being drawn');
+    p.evalVm('lcStop()');
+    assert.ok(p.evalVm('__sp[1].dead && !__sp[0].dead'), 'closing the preview does not stop a drawing');
+    p.evalVm('DRAW.wait.get(__sp[0].got[0].id)({ ok: true })');
+    await flush(3);
+    assert.strictEqual(p.evalVm('__a.length'), 2);
+    p.evalVm('drawStop()');
+    assert.ok(p.evalVm('__sp[0].dead && DRAW.child === null'));
     // ↶ gives every caption back exactly what it had
     p.evalVm('inspUndo()');
     await settle();
