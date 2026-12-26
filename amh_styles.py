@@ -2298,6 +2298,11 @@ TEMPLATES = {
     "kgarden": {"name": "Garden", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "garden", "font": "sanssemi", "text": "#2E9F62", "accent": "#FFFCDC", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
     "kprism": {"name": "Prism", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "prism", "font": "sanssemi", "text": "#FFFFFF", "accent": "#3C8CFF", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
     "klagoon": {"name": "Lagoon", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "lagoon", "font": "sanssemi", "text": "#27C4D2", "accent": "#FFFFFF", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
+    "ksapphire": {"name": "Sapphire", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "sapphire", "font": "sanssemi", "text": "#2E62F0", "accent": "#A9D2FF", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
+    "kchampagne": {"name": "Champagne", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "champagne", "font": "sanssemi", "text": "#EFCF8E", "accent": "#FFFBEA", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
+    "kwindow": {"name": "Window", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "window", "font": "sanssemi", "text": "#FFF0D0", "accent": "#A48CB4", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
+    "kvelvet": {"name": "Velvet", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "velvet", "font": "sanssemi", "text": "#E0304E", "accent": "#FFC2CB", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
+    "kduo": {"name": "Duo", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "duo", "font": "sanssemi", "text": "#7B55D9", "accent": "#FF4F7B", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
 
     # clean
     "modern": {"name": "Modern", "look": {
@@ -3176,6 +3181,11 @@ def _kinetic(words, look, width, height, o):
       garden  spots of sun move on deep green, as under a tree
       prism   colours close into white and stay as a thin line at the sides
       lagoon  the sun's net of light on the floor of clear water
+      sapphire  a star of light glides through deep blue stone, with the voice
+      champagne fine bubbles rise in pale gold
+      window  the sun comes in as blinds open
+      velvet  red cloth, bright at its edges, a shine strokes over it
+      duo     two studio lamps turn round each letter and settle
     Two lines only when the editor picks them."""
     portrait = height > width
     kind = look["kin"]
@@ -3343,10 +3353,30 @@ def _kinetic(words, look, width, height, o):
     elif kind == "lagoon":
         DEPTH, SHALLOW = shade_((0.86, 0.68, 0.26)), blend(text_, extra, 0.65)
         TONES = [(0.24, DEPTH), (0.6, text_), (1.0, SHALLOW)]
+    elif kind == "sapphire":
+        DEEP_, TOP_, FOOT_ = shade_((0.82, 0.64, 0.59)), blend(text_, extra, 0.68), [c * k for c, k in zip(blend(text_, extra, 0.72), (1.0, 1.0, 0.65))]
+        TONES = [(0.24, DEEP_), (0.6, text_), (0.85, TOP_), (1.0, extra)]
+    elif kind == "champagne":
+        FOOT_ = shade_((0.52, 0.744, 0.87))
+        TONES = [(0.24, FOOT_), (0.6, text_), (1.0, extra)]
+    elif kind == "window":
+        DUSK = [c * k for c, k in zip(extra, (0.89, 0.74, 0.80))]
+        WARM = shade_((0.66, 0.84, 1.0))
+        TONES = [(0.24, extra), (0.5, WARM), (0.8, text_), (1.0, blend(text_, [255] * 3, 0.8))]
+    elif kind == "velvet":
+        PILE = (shade_((0.80, 0.62, 0.95)), shade_((0.62, 0.36, 0.82)))
+        SHEEN_ = blend(text_, extra, 0.45)
+        TONES = [(0.24, PILE[1]), (0.55, text_), (1.0, SHEEN_)]
+    elif kind == "duo":
+        hue_ = colorsys.rgb_to_hls(*[c / 255.0 for c in extra[::-1]])
+        wheel = lambda h_, l_: [c * 255 for c in colorsys.hls_to_rgb((hue_[0] + h_) % 1, l_, min(1.0, 1.0 * hue_[2]))][::-1]
+        LAMPS = ((205, ((0.085, 0.030, extra), (0.050, 0.018, wheel(0.077, 0.71)), (0.022, 0.008, wheel(0.118, 0.86)))),      # the highlight colour, and its cool partner across
+                 (25, ((0.085, 0.030, wheel(-0.352, 0.59)), (0.050, 0.018, wheel(-0.418, 0.58)), (0.022, 0.008, wheel(-0.441, 0.885)))))
+        TONES = [(0.24, LAMPS[1][1][0][2]), (0.6, text_), (1.0, LAMPS[0][1][1][2])]
     elif kind == "lamp":
         OFF = [156, 136, 124]                              # glass with no light in it
     FLOW = kind in ("dust", "mercury", "mirror", "frost", "smoke")     # looks that form in front of the viewer
-    LIT = kind in ("satin", "lamp", "aurora", "titan", "sunrise", "moon", "amber", "garden", "prism", "lagoon")      # soft light inside the letters
+    LIT = kind in ("satin", "lamp", "aurora", "titan", "sunrise", "moon", "amber", "garden", "prism", "lagoon", "sapphire", "champagne", "window", "velvet", "duo")      # soft light inside the letters
     FIXED = FLOW or LIT or kind in ("light", "pen", "carve", "glass", "pearl", "ember", "crystal", "rose", "mend")
 
     def live(layer, c0, keys, head, body):
@@ -3703,7 +3733,7 @@ def _kinetic(words, look, width, height, o):
                         else:
                             g_ = _ez(_EZ_SOFT, (t - begin[i] - (lag * m + 0.30) * k_) / (0.30 * k_))
                         still[i] = still[i] and g_ >= 0.999
-                        seen[q].append((place[q], by, g_ * left, (E * {"light": 0.12, "pearl": 0.11, "ember": 0.11, "carve": 0.09, "glass": 0.07, "crystal": 0.10, "smoke": 0.15, "satin": 0.06, "aurora": 0.06, "sunrise": 0.06, "moon": 0.05, "amber": 0.05, "garden": 0.06, "prism": 0.05, "lagoon": 0.05, "lamp": 0.05}.get(kind, 0.0) * (1 - g_) if move else 0.0) + haze, (base_f, 1.0), None, None))
+                        seen[q].append((place[q], by, g_ * left, (E * {"light": 0.12, "pearl": 0.11, "ember": 0.11, "carve": 0.09, "glass": 0.07, "crystal": 0.10, "smoke": 0.15, "satin": 0.06, "aurora": 0.06, "sunrise": 0.06, "moon": 0.05, "amber": 0.05, "garden": 0.06, "prism": 0.05, "lagoon": 0.05, "sapphire": 0.05, "champagne": 0.05, "window": 0.05, "velvet": 0.05, "duo": 0.05, "lamp": 0.05}.get(kind, 0.0) * (1 - g_) if move else 0.0) + haze, (base_f, 1.0), None, None))
                         wid[q].append(unit_w(u, base_f, z))
                     for i in r:
                         if ready[i] is None and (still[i] or kind in ("light", "pearl", "ember", "glass", "lamp")):
@@ -3969,7 +3999,7 @@ def _kinetic(words, look, width, height, o):
                                      here_ + spin + "\\clip(0,%d,%d,%d)" % (round(hi), width, round(lo)), u)
                             continue
                         rise = [_ez(_EZ_SOFT, (s_ - 0.05) / 0.75) if move else 1.0 for s_ in since]
-                        live(5, c0, [(c, p[2], p[3], extra if kind == "moon" else blend(DARK, RESIN, f_) if kind == "amber" else text_) for c, p, f_ in zip(times, v, rise)], here_, u)
+                        live(5, c0, [(c, p[2], p[3], extra if kind in ("moon", "window") else blend(DARK, RESIN, f_) if kind == "amber" else text_) for c, p, f_ in zip(times, v, rise)], here_, u)
                     if not rings:
                         continue
                     dr8 = lambda x_, y_: " ".join(pts8([(a + x_, b + y_) for a, b in c]) for c in rings)
@@ -4138,6 +4168,82 @@ def _kinetic(words, look, width, height, o):
                                 run = [(c, a * f_, k) for (c, a, k), f_ in zip(keys_(a_, col), out_)]
                                 lit(7, run, path, E * b_, cl + sway(go, run), " ".join(net))
                         rim(blend(extra, [255] * 3, 0.5), shade_((0.59, 0.44, 0.15)), 1.0, 0.55, 0.024, 0.007)
+                    elif kind == "sapphire":               # a star of light, always by the word being said
+                        for y0_, y1_, col, a_, b_ in ((-1.25, -0.58, TOP_, 1.0, 0.11), (-0.42, -0.20, DEEP_, 0.85, 0.09), (-0.10, 0.45, FOOT_, 0.95, 0.08)):
+                            lit(6, keys_(a_, col), stand, E * b_, cl, bar8(w_ + 0.3 * E, y0_, y1_))
+                        def star(t):
+                            if not move:
+                                return ((left0 + right0) / 2.0, by - 0.40 * E)
+                            x_ = left0 - 1.2 * E
+                            for j_ in r:
+                                x_ += (place[next(q for a, b, _u, q in U if a == j_)] + word_w(txts[j_], z) / 2.0 + 0.12 * E - x_) * _ez((0.35, 0.0, 0.12, 1.0), (t - begin[j_]) / 1.0)
+                            return (x_ + 0.10 * E * math.sin(t * 1.1), by - E * 0.40)
+                        turn = lambda a, rx, ry: [(rx * math.cos(a), rx * math.sin(a)), (-ry * math.sin(a), ry * math.cos(a)), (-rx * math.cos(a), -rx * math.sin(a)), (ry * math.sin(a), -ry * math.cos(a))]
+                        rays = lambda long_, wide: " ".join(pts8([(a * E, b * E) for a, b in turn(0.16 + k * math.pi / 3, long_, wide)]) for k in range(3))
+                        for reach, a_, col, b_, ds in ((1.1, 0.75, extra, 0.17, ell8(0.62 * E, 0.50 * E)), (2.4, 0.9, blend(extra, [255] * 3, 0.52), 0.035, rays(2.3, 0.075)),
+                                                       (2.0, 1.0, [255] * 3, 0.008, rays(1.9, 0.032)), (0.3, 1.0, [255] * 3, 0.045, ell8(0.13 * E, 0.13 * E))):
+                            path = way(star, E * (0.022 + 0.25 * b_)) if move else [(c0,) + star(0.0)]
+                            near = lambda x_: x0 - reach * E < x_ < x0 + w_ + reach * E
+                            if len(path) == 1:
+                                if near(path[0][1]):
+                                    lit(7, keys_(a_, col), path, E * b_, cl, ds)
+                                continue
+                            for a, b in zip(path, path[1:]):
+                                if near(a[1]) or near(b[1]) or min(a[1], b[1]) < x0 < max(a[1], b[1]):
+                                    lit(7, keys_(a_, col), [a, b], E * b_, cl, ds)
+                        rim(blend(extra, [255] * 3, 0.65), shade_((0.42, 0.29, 0.22)), 1.0, 0.65, 0.026, 0.007)
+                    elif kind == "champagne":              # two sheets of bubbles, one faster; they rush up as the word comes
+                        lit(6, keys_(1.0, extra), stand, E * 0.10, cl, bar8(w_ + 0.3 * E, -1.25, -0.58))
+                        lit(6, keys_(1.0, FOOT_), stand, E * 0.15, cl, bar8(w_ + 0.3 * E, -0.20, 0.4))
+                        for g_, speed in enumerate((0.20, 0.36)):
+                            climb = speed * END if move else 0.0
+                            thick = 20.0                   # bubbles for one em of width and height
+                            white, inner = [], []
+                            v0 = int(math.floor((x0 - left0) / E * 5)) - 1
+                            for a in range(v0, int((x0 + w_ - left0) / E * 5) + 2):
+                                for b in range(int((1.15 + climb) * thick / 5) + 1):
+                                    rad = (0.012 + 0.020 * noise(a, b, 21 + g_) ** 1.6) * E
+                                    px = left0 - x0 + (a + noise(a, b, 23 + g_)) / 5.0 * E
+                                    py = (-1.0 + (b + noise(a, b, 25 + g_)) * 5 / thick) * E
+                                    dot = lambda ox, oy, r_: "m %d %d l " % (round((ox + r_) * 8), round(oy * 8)) + " ".join("%d %d" % (round((ox + r_ * math.cos(c * math.pi / 4)) * 8), round((oy + r_ * math.sin(c * math.pi / 4)) * 8)) for c in range(1, 8))
+                                    white.append(dot(px, py, rad))
+                                    inner.append(dot(px + rad * 0.22, py + rad * 0.25, rad * 0.55))
+                            rush = "\\org(%s,%s)\\frz%.3f\\t(0,1300,0.35,\\frz0)" % (num(x0 + w_ / 2.0 - 40 * E), num(by), -math.degrees(0.8 / 40.0)) if move else ""
+                            path = [(c0, x0, by), (c1, x0, by - climb * E)] if move else stand
+                            for layer, a_, col, b_, ds in ((7, 0.95, blend(extra, [255] * 3, 0.8), 0.005, white), (8, 0.75, blend(FOOT_, text_, 0.35), 0.006, inner)):
+                                lit(layer, keys_(a_, col), path, E * b_, cl + rush, " ".join(ds))
+                        rim([255] * 3, shade_((0.20, 0.435, 0.58)), 1.0, 0.55, 0.026, 0.007)
+                    elif kind == "window":                 # stripes of sun, slim first, then wide
+                        lit(6, keys_(0.8, DUSK), stand, E * 0.15, cl, bar8(w_ + 0.3 * E, -0.30, 0.4))
+                        drift = lambda t: (x0, by + E * (-0.05 + 0.045 * math.sin(t * 0.8) + 0.02 * t))
+                        path = way(drift, 0.008 * E) if move else [(c0,) + drift(0.0)]
+                        gap = 0.34
+                        for half, col, b_, a_, wait in ((1.12, WARM, 0.050, 0.9, 0.34), (0.80, text_, 0.026, 1.0, 0.20), (0.45, blend(text_, [255] * 3, 0.8), 0.030, 0.9, 0.06)):
+                            ds = []
+                            for k in range(-4, int((w_ / E * 0.26 + 1.3) / gap) + 4):
+                                f_ = lambda v, o: (-0.35 + k * gap + o * gap * 0.36 - 0.26 * v) * E
+                                ds.append(pts8([(-0.3 * E, f_(-0.3, -half)), (w_ + 0.3 * E, f_(w_ / E + 0.3, -half)), (w_ + 0.3 * E, f_(w_ / E + 0.3, half)), (-0.3 * E, f_(-0.3, half))]))
+                            out_ = [_ez(_EZ_SOFT, (s_ - wait) / 0.42) if move else 1.0 for s_ in since]
+                            lit(7, [(c, a * o_, k) for (c, a, k), o_ in zip(keys_(a_, col), out_)], path, E * b_, cl, " ".join(ds))
+                        rim([255] * 3, [c * 0.5 for c in extra], 1.0, 0.5, 0.022, 0.007)
+                    elif kind == "velvet":                 # the pile is dark where it is looked at straight, bright at the sides
+                        out_ = [0.35 + 0.65 * f_ for f_ in rise]
+                        for d_, col, a_, b_ in ((1, PILE[0], 0.95, 0.022), (2, PILE[1], 0.80, 0.026)):
+                            lit(6, [(c, a * o_, k) for (c, a, k), o_ in zip(keys_(a_, col), out_)], stand, E * b_, cl, " ".join(filter(None, cores[d_])))
+                        def stroke(k):
+                            vs = [-1.4 + 0.2 * h for h in range(15)]
+                            f_ = lambda v, o: (-0.52 + 0.05 * (k % 3) + 0.22 * math.sin(v * 1.6) + o * math.exp(-(v / 0.75) ** 2)) * E
+                            return by, pts8([(v * E, f_(v, -0.11)) for v in vs] + [(v * E, f_(v, 0.13)) for v in vs[::-1]]), 0.055, 0.85, SHEEN_
+                        belt(7, 3.3, 1.7, 1.45, stroke)
+                        rim(extra, shade_((0.23, 0.0625, 0.33)), 1.0, 0.6, 0.030, 0.011)
+                    elif kind == "duo":                    # the lamps stand across from each other and turn into place
+                        for from_, rows in LAMPS:
+                            for wide, b_, col in rows:
+                                def spot(t):
+                                    a_ = math.radians(from_ + (110 * (1 - _ez(_EZ_OUT, (t - begin[i]) / 1.2)) + 14 * math.sin(t * 1.1) if move else 0.0))
+                                    return (x0 + math.cos(a_) * wide * E, by + math.sin(a_) * wide * E)
+                                path = way(spot, E * max(0.004, 0.12 * wide)) if move else [(c0,) + spot(0.0)]
+                                lit(7, keys_(0.95, col), path, E * b_, cl, around)
                     else:                                  # lamp
                         rim([255] * 3, [c * 0.42 for c in OFF], 0.75, 0.55, 0.022, 0.008, 55, [1 - 0.55 * k_ for k_ in on])
                         flash = [math.exp(-max(0.0, t - said[i] - 0.05) * 3) if move else 0.0 for t in T]
