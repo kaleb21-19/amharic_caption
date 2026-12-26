@@ -100,7 +100,7 @@ def look(tid):
     check(mid(solo) and mid(solo) == mid(A.build([(w, a - .1, b - .1) for w, a, b in SAY], tid, 1080, 1920)), "%s: a caption alone (its own clip in Premiere) sits as it does in the whole video" % tid)
     # calm: no thick edge, a soft shadow that never re-blurs while it moves (it stands on whole steps)
     check(("\\bord" not in solo or tid == "kpen") and all("\\move" not in l for l in events(solo) if l[10] in "01"), "%s: shadow only, and quick to draw" % tid)
-    check(len(events(A.build(SAY, tid, 1080, 1920))) < (2600 if tid in ("klight", "kmirror", "kmercury") else 2000), "%s: a light script (%d lines for 6 s)" % (tid, len(events(A.build(SAY, tid, 1080, 1920)))))
+    check(len(events(A.build(SAY, tid, 1080, 1920))) < (2600 if tid in ("klight", "kmirror", "kmercury", "ktitan") else 2000), "%s: a light script (%d lines for 6 s)" % (tid, len(events(A.build(SAY, tid, 1080, 1920)))))
 
 
 if __name__ == "__main__":

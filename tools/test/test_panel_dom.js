@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.123');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.126');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -1537,7 +1537,7 @@ await t('4n3i. 1.94.5 a new Studio editor starts with a real style (Bold) and 3 
   } finally { p.close(); }
 });
 
-await t('4n3j. 1.94.5 the Studio shows the 26 good styles first; + More styles shows the rest (1.94.92: Premiere shows all, as a grid on demand)', async () => {
+await t('4n3j. 1.94.5 the Studio shows the 36 good styles first; + More styles shows the rest (1.94.92: Premiere shows all, as a grid on demand)', async () => {
   const p = loadPanel();
   try {
     await flush(5);
@@ -1547,7 +1547,7 @@ await t('4n3j. 1.94.5 the Studio shows the 26 good styles first; + More styles s
     const extra = chips.children.filter((c) => c.classList.contains('st-extra')).map((c) => c.dataset.style);
     const top = chips.children.filter((c) => c.dataset.style && !c.classList.contains('st-extra')).map((c) => c.dataset.style).sort();
     assert.strictEqual(JSON.stringify(top), JSON.stringify(p.evalVm('STUDIO_TOP_STYLES.slice().sort()')), 'the good ones are not hidden');
-    assert.strictEqual(p.evalVm('STUDIO_TOP_STYLES.length'), 26);
+    assert.strictEqual(p.evalVm('STUDIO_TOP_STYLES.length'), 36);
     // 1.95.79 only the Pro looks are offered; an older look in use (bold) still shows
     assert.ok(extra.indexOf('plain') >= 0 && extra.indexOf('bold') >= 0 && extra.indexOf('neon') < 0, JSON.stringify(extra));
     assert.match(p.els('styleMore').textContent, new RegExp('\(' + extra.length + '\)'));
@@ -1567,7 +1567,7 @@ await t('4n3j. 1.94.5 the Studio shows the 26 good styles first; + More styles s
     assert.ok(!qc.classList.contains('st-few'), 'Premiere: no style hidden');
     assert.strictEqual(qc.children.filter((c) => c.classList.contains('st-extra')).length, 0);
     const n = qc.children.filter((c) => c.dataset.style && c.dataset.style !== 'plain' && !c.dataset.my).length;
-    assert.strictEqual(n, 26, '1.95.79 (owner: the old 55 are not professional): the eighteen premium and the eight Pro looks only');
+    assert.strictEqual(n, 36, '1.95.79 (owner: the old 55 are not professional): the twenty-eight premium and the eight Pro looks only');
     assert.ok(q.els('styleMore').textContent.indexOf('See all styles (' + n + ')') >= 0, q.els('styleMore').textContent);
     q.els('styleMore').fire('click');
     assert.ok(qc.classList.contains('st-grid') && !qc.classList.contains('st-few'), 'See all styles: the grid');
@@ -3448,8 +3448,8 @@ await t('4f. caption styles (1.11): strip, choice remembered, styled layer place
     const chips = p.els('styleChips').children;
     // Plain + the 18 styles + the templates group + the 14 templates (1.66)
     // (1.95.78: minus the older looks a Pro look replaces, unless one is in use)
-    // 1.95.79: Plain + the 26 looks (+ an older look while it is in use)
-    const wantChips = 1 + 26 + p.evalVm("(PRO_LOOKS.indexOf(STYLE) < 0 && STYLE !== 'plain' ? 1 : 0)");
+    // 1.95.79: Plain + the 36 looks (+ an older look while it is in use)
+    const wantChips = 1 + 36 + p.evalVm("(PRO_LOOKS.indexOf(STYLE) < 0 && STYLE !== 'plain' ? 1 : 0)");
     assert.strictEqual(chips.length, wantChips, 'Plain + 18 styles + the templates');
     assert.strictEqual(chips[0].dataset.style, 'plain');
     // 1.94.35: a strong look (Bold) is the default; Plain is still the first tile, one click away
@@ -3682,7 +3682,7 @@ await t('4h. My styles (1.13): save a look under a name, one click to use it aga
     const mine = () => chips().filter((b) => b.dataset.my);
     assert.strictEqual(chips()[0].dataset.style, 'plain', 'Plain first');
     assert.strictEqual(chips()[1].dataset.my, saved[0].id, 'then My styles');
-    const wantChips = 1 + 1 + 26 + p.evalVm("(PRO_LOOKS.indexOf(STYLE) < 0 && STYLE !== 'plain' ? 1 : 0)");   // 1.95.79 Plain + saved + the Pro looks
+    const wantChips = 1 + 1 + 36 + p.evalVm("(PRO_LOOKS.indexOf(STYLE) < 0 && STYLE !== 'plain' ? 1 : 0)");   // 1.95.79 Plain + saved + the Pro looks
     assert.strictEqual(chips().length, wantChips, 'Plain + 1 saved + 18 styles + the templates: ' + chips().map((b) => b.dataset.my ? 'MY' : b.dataset.style).join(','));
     // the modern styles (1.16) come first after the saved looks; only the
     // newest pack (1.94.4) carries a NEW mark
