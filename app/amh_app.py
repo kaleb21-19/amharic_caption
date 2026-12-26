@@ -437,6 +437,12 @@ def sync_op(op, a):
     if op == "openCapcutState":
         import amh_ccopen
         return amh_ccopen.state["state"]
+    if op == "openCapcutOther":                          # the project CapCut has open instead
+        import amh_ccopen
+        return amh_ccopen.state["other"]
+    if op == "openCapcutSwitch":                         # the person's click: that one closed, ours opened
+        import amh_ccopen
+        return amh_ccopen.switch(a[0])
     if op == "copyText":
         return copy_text(str(a[0]))
     if op == "openURL":

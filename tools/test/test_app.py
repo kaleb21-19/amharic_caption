@@ -541,15 +541,23 @@ def t_capcut_opens():
     assert O.find_strip(page(), bits) is None
     assert O.find_strip(page((tile(bits, 155), 306, 780)), bits), "the lower part cut off by the window"
 
-    d = tempfile.mkdtemp()
+    root0 = tempfile.mkdtemp()
+    d = os.path.join(root0, "ours")
+    os.mkdir(d)
     ours = page((tile(bits, 123), 306, 500))
 
     class Win:
         def __init__(self, pages, opens=True):
             self.pages, self.opens, self.did, self.n = pages, opens, [], 0
 
-        def windows(self):
+        def windows(self, small=False):
             return [1]
+
+        def size(self, h):
+            return 1410, 900
+
+        def free(self, h):
+            return True
 
         def image(self, h):
             self.n += 1
@@ -571,7 +579,7 @@ def t_capcut_opens():
         now[0], said = 0.0, []
         if os.path.exists(os.path.join(d, ".locked")):
             os.remove(os.path.join(d, ".locked"))
-        r = O.run(d, bits, win, said.append, wait=60, sleep=lambda s: now.__setitem__(0, now[0] + s), clock=lambda: now[0] + 1000, **k)
+        r = O.run(d, bits, win, lambda s, o='': said.append((s, o) if o else s), wait=60, sleep=lambda s: now.__setitem__(0, now[0] + s), clock=lambda: now[0] + 1000, **k)
         return r, said, win.did
     try:
         assert go(Win(lambda w: ours)) == (True, ["open"], ["click"]), "one click, then CapCut's own mark says it is open"
@@ -583,7 +591,53 @@ def t_capcut_opens():
         assert r[:2] == (False, ["no"]) and r[2] == ["click"] * 3, "never more than three clicks"
         assert go(Win(lambda w: ours), wanted=lambda: False)[2] == [], "a newer send took over"
     finally:
-        shutil.rmtree(d, ignore_errors=True)
+        shutil.rmtree(root0, ignore_errors=True)
+
+    # another project is open in CapCut (seen on the owner's computer: the
+    # second video of the day never opened)
+    root = tempfile.mkdtemp()
+    d, mine, crash = [os.path.join(root, n) for n in ("new", "yesterday", "crashed")]
+    for x in (d, mine, crash):
+        os.mkdir(x)
+    mark = os.path.join(mine, ".locked")
+
+    class Busy(Win):
+        dialog = False
+
+        def home(self, h):
+            return not os.path.exists(mark)
+
+        def free(self, h):
+            return not self.dialog
+
+        def close(self, h):
+            self.did.append("close")
+            os.remove(mark)
+
+    def busy(win, **k):
+        for f, at in ((mark, 2000), (os.path.join(crash, ".locked"), 1000)):
+            open(f, "w").close()
+            os.utime(f, (at, at))
+        win.pages = lambda w: page() if os.path.exists(mark) else ours
+        return go(win, **k)
+    try:
+        r = busy(Busy(None), longest=200)
+        assert r[0] is False and set(r[1][:-1]) == {("busy", "yesterday")} and r[2] == [], "never closed unasked; the newest mark is the one on the screen"
+        assert 190 < now[0] < 300, "it waits longer than usual, not for ever"
+        r = busy(Busy(None), switch=lambda: now[0] > 5)
+        assert r[0] is True and r[2] == ["close", "click"] and r[1][-2:] == ["wait", "open"], "asked for: closed once, then ours is opened"
+        w = Busy(None)
+        w.dialog = True
+        r = busy(w, switch=lambda: True, longest=100)
+        assert r[0] is False and r[2] == [] and r[1][0] == ("dialog", "yesterday"), "an export is never interrupted, not even when asked"
+        w = Busy(None)
+        w.windows = lambda small=False: [] if small else [1]
+        assert O.others(d) == {"yesterday": 2000.0, "crashed": 1000.0}
+        w.home = lambda h: False
+        assert "close" not in busy(w, switch=lambda: True)[2], "marks from before CapCut was started mean nothing"
+    finally:
+        shutil.rmtree(root, ignore_errors=True)
+    assert O.switch(root) is False, "nothing waits: nothing to switch"
 
 
 t("CapCut opens the project we made by itself (its strip, one click, true or not)", t_capcut_opens)
