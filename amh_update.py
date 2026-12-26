@@ -31,6 +31,16 @@ run that crashed never blocks the next one.
 the panel had nowhere to go any more, which looked like a lost connection; now
 they are dropped and the update finishes. A file an antivirus holds for a
 moment is tried again for a few seconds before everything is put back.
+
+1.95.128: `repair --url URL --ext DIR` puts the engine itself right (Python,
+its packages, ffmpeg): an antivirus that removed a file, or a download that
+was not fully unzipped. The build lists every engine file with its SHA-256
+(runtime/engine_files.json, tools/make_engine_manifest.py; it reaches older
+installs with a signed update). Every file is compared, and only the wrong
+ones are fetched: single files out of the release zip, by HTTP Range (a broken
+python.exe is 45 KB, not 150 MB). It never touches a security setting. A file
+that is gone again a moment later is reported as "blocked", with its name.
+Panel twin for a Python that cannot start: panel/js/repair.js.
 """
 import argparse
 import hashlib
@@ -38,16 +48,22 @@ import json
 import os
 import shutil
 import ssl
+import struct
 import sys
 import time
 import urllib.request
 import zipfile
+import zlib
 
 KEEP_OUT = ("runtime/python/", "runtime/bin/", "runtime/model/")
 CHUNK = 1 << 16
 READ_TIMEOUT = 60
 TRIES = 6
 LOCK_WAIT = 30 * 60          # the longest a second window waits (a slow download)
+ENGINE_DIRS = ("runtime/python/", "runtime/bin/")   # what `repair` may write
+GROUP_GAP = 1 << 16          # neighbours in the zip closer than this: one request
+GROUP_MAX = 8 << 20
+RECHECK_S = 2.0              # an antivirus removes a new file within moments
 
 
 def runtime_id(runtime_dir):
@@ -312,6 +328,208 @@ def _apply(args, ext):
     return {"ok": True, "changed": len(todo), "version": args.version}
 
 
+# ── repair the engine (1.95.128) ─────────────────────────────────────────────
+def engine_list(ext):
+    """{relative path: (size, sha256)} from the build; only engine paths."""
+    with open(os.path.join(ext, "runtime", "engine_files.json"), encoding="utf-8") as f:
+        d = json.load(f)
+    out = {}
+    for name, (size, sha) in d["files"].items():
+        parts = name.split("/")
+        if not name.startswith(ENGINE_DIRS) or ".." in parts or "." in parts or "" in parts or ":" in name or "\\" in name:
+            raise ValueError("bad path in the engine list: %r" % name)
+        out[name] = (int(size), str(sha).lower())
+    return out
+
+
+def engine_file_ok(path, size, sha):
+    try:
+        return os.path.getsize(path) == size and sha256_of(path) == sha
+    except OSError:                          # missing, or Windows refuses to open it
+        return False
+
+
+def _ssl_ctx():
+    try:
+        import certifi
+        return ssl.create_default_context(cafile=certifi.where())
+    except Exception:
+        return ssl.create_default_context()
+
+
+class RemoteZip:
+    """Single files out of a zip on a web server (HTTP Range)."""
+
+    def __init__(self, url, progress=None):
+        self.url, self.progress, self.ctx = url, progress, _ssl_ctx()
+        self.total = 0
+        self.read(0, 1)                      # GitHub's storage refuses "the last N bytes": ask for the size first
+        tail = self.read(max(0, self.total - (1 << 16)), self.total)
+        i = tail.rfind(b"PK\x05\x06")
+        if i < 0:
+            raise RuntimeError("not a zip")
+        n, cd_size, cd_off = struct.unpack("<HII", tail[i + 10:i + 20])
+        cd = self.read(cd_off, cd_off + cd_size)
+        self.items, p = {}, 0                # name -> (offset, method, packed size)
+        for _ in range(n):
+            if cd[p:p + 4] != b"PK\x01\x02":
+                raise RuntimeError("bad zip directory")
+            method, = struct.unpack("<H", cd[p + 10:p + 12])
+            csize, = struct.unpack("<I", cd[p + 20:p + 24])
+            ln, le, lc = struct.unpack("<HHH", cd[p + 28:p + 34])
+            off, = struct.unpack("<I", cd[p + 42:p + 46])
+            name = cd[p + 46:p + 46 + ln].decode("utf-8", "replace").replace("\\", "/")
+            self.items[name] = (off, method, csize)
+            p += 46 + ln + le + lc
+        ends = sorted([v[0] for v in self.items.values()] + [cd_off])
+        self.end = {a: b for a, b in zip(ends, ends[1:])}
+
+    def _get(self, rng, sink):
+        req = urllib.request.Request(self.url, headers={"User-Agent": "amharic-captions-update", "Range": rng})
+        with urllib.request.urlopen(req, timeout=READ_TIMEOUT, context=self.ctx if self.url.startswith("https") else None) as res:
+            if res.status != 206:
+                raise RuntimeError("the server cannot send parts of a file")
+            self.total = int(res.headers["Content-Range"].rsplit("/", 1)[1])
+            while True:
+                b = res.read(CHUNK)
+                if not b:
+                    break
+                sink += b
+                if self.progress:
+                    self.progress(len(b))
+
+    def read(self, start, end):
+        """Bytes start..end, continuing after a dropped connection."""
+        buf, last = bytearray(), None
+        for attempt in range(TRIES):
+            try:
+                self._get("bytes=%d-%d" % (start + len(buf), end - 1), buf)
+                if len(buf) >= end - start:
+                    return bytes(buf[:end - start])
+            except Exception as e:
+                last = e
+                if getattr(e, "code", 0) in (403, 404):
+                    break
+            time.sleep(min(15, 2 * (attempt + 1)))
+        raise RuntimeError("download failed: %s" % last)
+
+    def groups(self, names):
+        """[(start, end, [name…])]: neighbours come in one request."""
+        out = []
+        for name in sorted(names, key=lambda n: self.items[n][0]):
+            a = self.items[name][0]
+            b = self.end[a]
+            if out and a - out[-1][1] <= GROUP_GAP and b - out[-1][0] <= GROUP_MAX:
+                out[-1][1] = b
+                out[-1][2].append(name)
+            else:
+                out.append([a, b, [name]])
+        return out
+
+    def unpack(self, name, blob, start):
+        off, method, csize = self.items[name]
+        p = off - start
+        ln, le = struct.unpack("<HH", blob[p + 26:p + 30])
+        data = blob[p + 30 + ln + le:p + 30 + ln + le + csize]
+        return zlib.decompress(data, -15) if method == 8 else data
+
+
+def write_engine_file(ext, name, data):
+    dst = os.path.join(ext, *name.split("/"))
+    os.makedirs(os.path.dirname(dst), exist_ok=True)
+    tmp = dst + ".amhnew"
+    try:
+        with open(tmp, "wb") as f:
+            f.write(data)
+        try:
+            replace_file(tmp, dst)
+        except PermissionError:              # in use: Windows lets a running file be renamed
+            old = "%s.amhold%d" % (dst, int(time.time()))
+            os.rename(dst, old)
+            os.replace(tmp, dst)
+            try:
+                os.remove(old)
+            except OSError:
+                pass
+    finally:
+        if os.path.exists(tmp):
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+
+
+def repair(args):
+    ext = os.path.realpath(args.ext)
+    want = engine_list(ext)
+    lock = open(ext + ".update.lock", "a+b")
+    try:
+        t0 = time.time()
+        while not _try_lock(lock):           # an update is running: after it
+            if time.time() - t0 > LOCK_WAIT:
+                return {"ok": False, "error": "busy"}
+            line("[wait] another window is updating")
+            time.sleep(1)
+        return _repair(args, ext, want)
+    finally:
+        lock.close()
+
+
+def _repair(args, ext, want):
+    def check(names):
+        return [n for n in names if not engine_file_ok(os.path.join(ext, *n.split("/")), *want[n])]
+    line("[check] %d" % len(want))
+    bad = check(want)
+    if not bad:
+        return {"ok": True, "checked": len(want), "fixed": []}
+    last, left = None, bad
+    for url in args.url:                     # the fast address first, then GitHub
+        got = [0, 0]
+
+        def progress(n):
+            got[0] += n
+            line("[up] %d %d" % (min(got[0], got[1] or got[0]), got[1]))
+        try:
+            z = RemoteZip(url)
+            inside = {}
+            for name in left:
+                hit = [k for k in (args.root + name, name) if k in z.items]
+                if not hit:
+                    raise RuntimeError("not in the download: " + name)
+                inside[hit[0]] = name
+            groups = z.groups(inside)
+            got[1] = sum(b - a for a, b, _ in groups)
+            z.progress = progress
+            for a, b, names in groups:
+                blob = z.read(a, b)
+                for k in names:
+                    data = z.unpack(k, blob, a)
+                    size, sha = want[inside[k]]
+                    if len(data) != size or hashlib.sha256(data).hexdigest() != sha:
+                        raise RuntimeError("checksum")
+                    try:
+                        write_engine_file(ext, inside[k], data)
+                    except OSError as e:
+                        if getattr(e, "winerror", 0) in (225, 226):   # "contains a virus"
+                            return {"ok": False, "error": "blocked", "files": [inside[k]], "bad": bad}
+                        return {"ok": False, "error": "replace: %s" % e, "files": [inside[k]], "bad": bad}
+            last = None
+            break
+        except (OSError, RuntimeError, ValueError, zlib.error, struct.error) as e:
+            last = e
+            left = check(left)               # keep what already arrived
+            if not left:
+                last = None
+                break
+    if last is not None:
+        return {"ok": False, "error": str(last)[:300], "bad": bad}
+    time.sleep(RECHECK_S)
+    gone = check(bad)
+    if gone:
+        return {"ok": False, "error": "blocked", "files": gone[:20], "bad": bad}
+    return {"ok": True, "checked": len(want), "fixed": bad}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -324,6 +542,10 @@ def main(argv=None):
     a.add_argument("--size", type=int, default=0)
     a.add_argument("--ext", required=True)
     a.add_argument("--version", required=True)
+    f = sub.add_parser("repair")
+    f.add_argument("--url", required=True, action="append")
+    f.add_argument("--ext", required=True)
+    f.add_argument("--root", default="com.amharic.captions/")   # the folder inside the zip
     args = ap.parse_args(argv)
     if args.cmd == "target":
         print(own_target())
@@ -332,7 +554,7 @@ def main(argv=None):
         print(runtime_id(args.runtime))
         return 0
     try:
-        out = apply(args)
+        out = repair(args) if args.cmd == "repair" else apply(args)
     except Exception as e:
         out = {"ok": False, "error": str(e)[:300]}
     say(out)

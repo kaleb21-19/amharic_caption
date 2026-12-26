@@ -251,6 +251,13 @@ Write-Host "  [ok] desktop app"
 & node (Join-Path $ROOT "tools\minify_panel.mjs") $BNAME
 if ($LASTEXITCODE -ne 0) { throw "minifying the panel failed" }
 
+# 1.95.128 "Fix it for me": every engine file with its SHA-256, so a file an
+# antivirus removed can be fetched again on its own (amh_update.py repair).
+# Before the update package: older installs get the list with an update.
+$EVER = ([regex]::Match((Get-Content (Join-Path $BNAME "CSXS\manifest.xml") -Raw), 'ExtensionBundleVersion="([^"]+)"')).Groups[1].Value
+& (Join-Path $PYOUT "python.exe") -E -s "$ROOT\tools\make_engine_manifest.py" (Join-Path $BNAME "runtime") $EVER $TARGET
+if ($LASTEXITCODE -ne 0) { throw "the engine list failed" }
+
 # 1.80 one-tap update: the program's own files without Python, ffmpeg and the
 # model (~15 MB instead of 110), plus update.json (version + runtime id: a
 # package built on another Python / packages / ffmpeg is refused by

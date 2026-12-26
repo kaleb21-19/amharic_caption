@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.127');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.128');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -5188,6 +5188,71 @@ await t('10f2. a failed run: error types, and "Send problem report" (scrubbed, o
     assert.strictEqual(sent.length, 2);
     assert.strictEqual(sent[1].error, '(no message)', 'never a blank error');
     assert.ok(sent[1].log.includes('before') && !sent[1].log.some((l) => /Review your captions/.test(l)), 'the Log of the failure, not the one after it');
+  } finally { p.close(); }
+});
+
+await t('10f2b. 1.95.128 "Fix it for me": repairs, runs again; blocked for good → the report goes out by itself', async () => {
+  const sent = [];
+  const p = loadPanel({ fetch: trialServer({ more: (u, init) => {
+    if (u.includes('/api/report')) { sent.push(JSON.parse(init.body)); return { ok: true, json: async () => ({ ok: true }) }; }
+    return null;
+  } }) });
+  const labels = () => p.els('runFix').children.map((c) => c.textContent);
+  const label = () => p.els('progLabel').textContent;
+  try {
+    await flush(10);
+    p.evalVm('engineFixOffered = () => false; failRun("spawn UNKNOWN");');
+    assert.ok(!labels().some((x) => /Fix it for me/.test(x)), 'no engine list (an older install, a Mac): as before');
+    p.evalVm('engineFixOffered = () => true; engineStarts = async () => true; run = () => { globalThis.__ran = (globalThis.__ran || 0) + 1; };' +
+      'reportChecks = async () => []; repairEngine = async (say) => { say("[up] 50 100"); globalThis.__mid = document.getElementById("progLabel").textContent; return __r; };');
+    const press = async (r, raw) => {
+      p.evalVm('globalThis.__r = ' + JSON.stringify(r) + '; failRun(' + JSON.stringify(raw || 'spawn UNKNOWN') + ');');
+      p.els('runFix').children[0].fire('click');
+      await flush(30);
+    };
+    // a file came back: the captions are made at once, nothing is sent
+    await press({ ok: true, checked: 9, fixed: ['runtime/bin/ffmpeg.exe'] });
+    assert.strictEqual(p.evalVm('__mid'), 'Downloading the missing part…');
+    // (this test runs on a developer's runtime: the page is loaded fresh instead of running at once)
+    assert.ok(/^✓ Repaired/.test(label()), label());
+    assert.strictEqual(sent.length, 0);
+    // the first button, in plain words, with what is sent said under it
+    p.evalVm('failRun("worker exited");');
+    assert.strictEqual(labels()[0], '🔧 Fix it for me', 'also when the engine stopped');
+    assert.ok(/error is sent to us/.test(labels()[labels().length - 1]), 'says that a report may go out');
+    assert.ok(/Fix it for me/.test(p.evalVm('humanError("spawn UNKNOWN")')));
+    p.evalVm('failRun("worker timeout"); ');
+    assert.ok(!labels().some((x) => /Fix it for me/.test(x)), 'not for a slow computer');
+    // taken again by the antivirus: the reason goes to us, with the file's name
+    await press({ ok: false, error: 'blocked', files: ['runtime/python/python.exe'], bad: ['runtime/python/python.exe'] });
+    assert.strictEqual(sent.length, 1, 'the report goes out by itself');
+    assert.ok(sent[0].log.some((l) => /blocked again: runtime\/python\/python\.exe/.test(l)), JSON.stringify(sent[0].log));
+    assert.ok(/now know the reason/.test(label()), label());
+    assert.strictEqual(p.els('runBtn').disabled, false, 'the panel is free again');
+    // no internet: said, the button stays, nothing is sent
+    await press({ ok: false, error: 'download failed: getaddrinfo ENOTFOUND', bad: ['x'] });
+    assert.ok(/internet stopped/.test(label()) && /Fix it for me/.test(labels()[0]), label());
+    assert.strictEqual(sent.length, 1);
+    // healthy files but the engine does not start: Windows blocks it
+    p.evalVm('engineStarts = async () => false;');
+    await press({ ok: true, checked: 9, fixed: [] });
+    assert.strictEqual(sent.length, 2);
+    assert.ok(sent[1].log.some((l) => /replaced nothing · engine starts: no/.test(l)));
+    // the Studio's own way of making captions: the same plain words, marked for its button
+    const extra = p.evalVm('modelReadyForRun = () => true; assertCanRun = () => true; refreshTrialFromServer = async () => {}; starterBeforeJob = async () => {}; audioTipWait = async () => {};' +
+      'RUNTIME && PYTHON && FFMPEG && fs.existsSync(PYTHON) && fs.existsSync(FFMPEG)');
+    if (extra) {
+      p.evalVm('transcribe = async () => { throw new Error("spawn UNKNOWN"); };');
+      const e = await p.evalVm('transcribeExtra("C:/v/a.mp4").then(() => null, (x) => x)');
+      assert.ok(e && e.engineFix === true && /Fix it for me/.test(e.message), e && e.message);
+      p.evalVm('transcribe = async () => { throw new Error("no speech found"); };');
+      assert.ok(!(await p.evalVm('transcribeExtra("C:/v/a.mp4").then(() => null, (x) => x)')).engineFix, 'only for the engine');
+    }
+    // Amharic
+    p.evalVm('AMH_LANG = "am";');
+    ['Fix it for me', 'Checking the program files…', 'Downloading the missing part…', '✓ Repaired. Making your captions…'].forEach((x) =>
+      assert.ok(/[ሀ-፿]/.test(p.evalVm('L(' + JSON.stringify(x) + ')')), x));
+    p.evalVm('AMH_LANG = "en";');
   } finally { p.close(); }
 });
 

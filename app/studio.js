@@ -1320,6 +1320,14 @@
   // the panel). A project of its own is opened as it was left.
   window.__amhOnChosen = (c) => {
     if (!c || running || reviewOpen) return;
+    // 1.95.128: Python or ffmpeg is gone (an antivirus): an empty black editor
+    // opened. The home says it, with the 🔧 button.
+    if (typeof RUNTIME !== 'undefined' && !RUNTIME && typeof engineFixOffered === 'function' && engineFixOffered()) {
+      engineMissing();
+      const box = $('runFix');
+      if (box && box.scrollIntoView) box.scrollIntoView({ block: 'center' });
+      return;
+    }
     const p = projectFor(c.path);
     if (p && (p.cues.length || (p.edit && Array.isArray(p.edit.clips) && p.edit.clips.length))) { openProject(p); return; }
     projDone = null; projTitle = '';
