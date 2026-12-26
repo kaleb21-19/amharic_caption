@@ -135,13 +135,14 @@
     klight: { text: '#ECBE68', hl: '#FFFFFF' }, kpen: { text: '#FFFFFF', hl: '#FFDFA3' },
     kcarve: { text: '#FFFFFF', hl: '#FFFFFF' }, kglass: { text: '#FFFFFF', hl: '#D3E1F5' }, kpearl: { text: '#FFFFFF', hl: '#FFD9E6' }, kember: { text: '#FFFFFF', hl: '#FF7A36' },
     kcrystal: { text: '#FFFFFF', hl: '#A3B8E6' }, krose: { text: '#EDB8A4', hl: '#FFE9DF' }, kmended: { text: '#FBFAF6', hl: '#F0C264' },
-    kdust: { text: '#E9B653', hl: '#FFF3D0' }, kmercury: { text: '#F4F8FC', hl: '#8FA0B3' }, kmirror: { text: '#FFFFFF', hl: '#A9BAD0' }, kfrost: { text: '#FFFFFF', hl: '#79B1E2' }, ksmoke: { text: '#FFFFFF', hl: '#E3E9F2' } };
+    kdust: { text: '#E9B653', hl: '#FFF3D0' }, kmercury: { text: '#F4F8FC', hl: '#8FA0B3' }, kmirror: { text: '#FFFFFF', hl: '#A9BAD0' }, kfrost: { text: '#FFFFFF', hl: '#79B1E2' }, ksmoke: { text: '#FFFFFF', hl: '#E3E9F2' },
+    ksatin: { text: '#E4C08C', hl: '#FFF0D2' }, klamp: { text: '#FFFFFF', hl: '#FFC873' }, kaurora: { text: '#FFFFFF', hl: '#B36BFF' }, ktitan: { text: '#C4CCD6', hl: '#FFFFFF' }, ksunrise: { text: '#FF9E66', hl: '#A9C6F2' } };
   const STYLE_SIZE = {
     proclean: [0.0599, 0.063], probold: [0.0703, 0.087], prohighlight: [0.0677, 0.0843], prokaraoke: [0.0677, 0.0843],
     prooneword: [0.0975, 0.114], protv: [0.0583, 0.063], procinema: [0.0557, 0.0593], progold: [0.0667, 0.0806],
     kvoice: [0.0922, 0.1111], ksilk: [0.0922, 0.1111], kgold: [0.0896, 0.1083], kglide: [0.0844, 0.1019], klight: [0.0884, 0.1062], kpen: [0.0884, 0.1062],
     kcarve: [0.0884, 0.1062], kglass: [0.0884, 0.1062], kpearl: [0.0884, 0.1062], kember: [0.0884, 0.1062],
-    kcrystal: [0.0884, 0.1062], krose: [0.0884, 0.1062], kmended: [0.0884, 0.1062], kdust: [0.0884, 0.1062], kmercury: [0.0884, 0.1062], kmirror: [0.0884, 0.1062], kfrost: [0.0884, 0.1062], ksmoke: [0.0884, 0.1062],
+    kcrystal: [0.0884, 0.1062], krose: [0.0884, 0.1062], kmended: [0.0884, 0.1062], kdust: [0.0884, 0.1062], kmercury: [0.0884, 0.1062], kmirror: [0.0884, 0.1062], kfrost: [0.0884, 0.1062], ksmoke: [0.0884, 0.1062], ksatin: [0.0884, 0.1062], klamp: [0.0884, 0.1062], kaurora: [0.0884, 0.1062], ktitan: [0.0884, 0.1062], ksunrise: [0.0884, 0.1062],
     glide: [0.0729, 0.0657], spotlight: [0.0703, 0.062], bounce: [0.0729, 0.0657], karaoke: [0.0651, 0.0602],
     fill: [0.0651, 0.0602], highlight: [0.0729, 0.0657], bold: [0.0755, 0.0676], podcast: [0.0521, 0.05], reveal: [0.0651, 0.0602],
     typewriter: [0.0599, 0.0556], pop: [0.0938, 0.0852], word: [0.1104, 0.0954], impact: [0.0911, 0.0824], neon: [0.0703, 0.0639],
@@ -314,7 +315,7 @@
   // words, font and colours are changed there like any caption. (One text per
   // spoken word looks closer to the MP4 but a word fix then means many clips.)
   // words: amh_styles.TEMPLATES (a test compares them).
-  const PHRASE = { kvoice: 3, ksilk: 3, kgold: 3, kglide: 3, klight: 3, kpen: 3, kcarve: 3, kglass: 3, kpearl: 3, kember: 3, kcrystal: 3, krose: 3, kmended: 3, kdust: 3, kmercury: 3, kmirror: 3, kfrost: 3, ksmoke: 3, proclean: 4, probold: 3, prohighlight: 3, prokaraoke: 3,
+  const PHRASE = { kvoice: 3, ksilk: 3, kgold: 3, kglide: 3, klight: 3, kpen: 3, kcarve: 3, kglass: 3, kpearl: 3, kember: 3, kcrystal: 3, krose: 3, kmended: 3, kdust: 3, kmercury: 3, kmirror: 3, kfrost: 3, ksmoke: 3, ksatin: 3, klamp: 3, kaurora: 3, ktitan: 3, ksunrise: 3, proclean: 4, probold: 3, prohighlight: 3, prokaraoke: 3,
     prooneword: 1, protv: 4, procinema: 5, progold: 3 };
   // the looks whose colour is part of the look: it goes on the phrase's key word
   const KEYED = { kgold: 1, probold: 1, prohighlight: 1, prokaraoke: 1, protv: 1, progold: 1 };

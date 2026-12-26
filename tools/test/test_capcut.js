@@ -518,7 +518,7 @@ test('1.95.69: the breaks reach CapCut, the ★ ranges stay on their words, the 
 test('1.95.100 the eight Pro looks reach CapCut as they are: colours, box, weight, size', () => {
   const py = require('fs').readFileSync(require('path').join(__dirname, '../../amh_styles.py'), 'utf8');
   const V = require('../../app/davinci_core.js');
-  assert.strictEqual(Object.keys(C.PRO).length, 26);
+  assert.strictEqual(Object.keys(C.PRO).length, 31);
   assert.deepStrictEqual(V.PRO, C.PRO, 'DaVinci has the same table');
   for (const id of Object.keys(C.PRO)) {
     const line = py.match(new RegExp('^    "' + id + '": .*$', 'm'))[0], p = C.PRO[id];
