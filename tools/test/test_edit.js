@@ -1518,4 +1518,18 @@ test('cutting a pause: other captions and other files stay exactly as they are; 
   assert.strictEqual(said(r.D), 'ሰላም ናችሁ');
   assert.deepStrictEqual(E.offPauses([{ id: 'a', m: 'v', in: 0, out: 10 }], S, []), S);
 });
+
+// 1.95.118: the calm view's strip
+test('the strip of the calm view: a block for each caption, close ones joined, cut ones apart, never outside', () => {
+  const c = (start, end, text) => ({ start, end, text: text || 'ሰላም' });
+  assert.deepStrictEqual(E.stripBlocks([c(1, 2), c(5, 6)], 10, 100), [{ x: 10, w: 10, cut: false }, { x: 50, w: 10, cut: false }]);
+  assert.strictEqual(E.stripBlocks([c(1, 2), c(2.1, 3)], 10, 100).length, 1, 'a gap under a pixel and a half is no gap');
+  assert.deepStrictEqual(E.stripBlocks([c(1, 2), c(2, 3, '~ሰላም~')], 10, 100).map((b) => b.cut), [false, true]);
+  assert.strictEqual(E.stripBlocks([c(1, 2, 'ሰላም ~ናችሁ~')], 10, 100)[0].cut, false, 'one word cut: the caption is still said');
+  const last = E.stripBlocks([c(9.99, 12)], 10, 100)[0];
+  assert.ok(last.x + last.w <= 100);
+  assert.deepStrictEqual([E.stripBlocks([], 10, 100), E.stripBlocks(null, 10, 100), E.stripBlocks([c(0, 1)], 0, 100), E.stripBlocks([c(0, 1)], 10, 0), E.stripBlocks([c(12, 13)], 10, 100)], [[], [], [], [], []]);
+  const many = Array.from({ length: 2000 }, (x, i) => c(i, i + 0.95));
+  assert.ok(E.stripBlocks(many, 2000, 600).length < 5, 'a long video is a few shapes, not two thousand');
+});
 console.log('ALL PASS  (' + passed + ' tests)');

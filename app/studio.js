@@ -681,9 +681,12 @@
     const d = typeof reviewDoubtCount === 'function' ? reviewDoubtCount() : 0;
     doubtB.style.display = d ? '' : 'none';
     doubtB.textContent = '⚠ ' + d;
+    // 1.95.118: the calm view has the room to say it in words
+    doubtB.dataset.say = tx(d === 1 ? 'የሚፈተሽ ቃል' : 'የሚፈተሹ ቃላት', d === 1 ? 'word to check' : 'words to check');
+    doubtB.dataset.go = tx('ይፈትሹ', 'Check');
     doubtB.title = d + ' ' + tx('የሚፈተሹ ቃላት — አንድ በአንድ ይፈትሹ (F7)', 'words to check — check them one by one (F7)');
     const c = window.__amhAppChosen && window.__amhAppChosen();
-    projEl.textContent = c ? '/ ' + c.name : '';
+    projEl.textContent = c ? c.name : '';
     memB.style.display = ($('revMemory') && $('revMemory').style.display !== 'none') ? '' : 'none';
   }
   window.goFirstDoubtStudio = () => { if (typeof goFirstDoubt === 'function') goFirstDoubt(); };

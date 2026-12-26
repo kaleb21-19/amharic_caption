@@ -37,9 +37,10 @@
   if (thead) thead.insertBefore(sw, thead.children[1] || null);
   // 1.89: the caption list is only built while it can be seen
   window.__amhListHidden = () => mode === 'script' || review.classList.contains('ed-mediamode');
-  function setMode(m) {
+  // keep: the calm view shows the text without changing what the person chose
+  function setMode(m, keep) {
     mode = m;
-    try { localStorage.setItem(VIEW_KEY, m); } catch (e) {}
+    if (!keep) try { localStorage.setItem(VIEW_KEY, m); } catch (e) {}
     review.classList.toggle('st-scriptmode', m === 'script');
     if (m === 'captions' && typeof ensureReviewRows === 'function') ensureReviewRows();
     bScript.classList.toggle('on', m === 'script');
@@ -50,6 +51,11 @@
     // Media has let go of the column too), so long captions aren't cut
     else if (typeof fitReviewBoxes === 'function') setTimeout(fitReviewBoxes, 0);
   }
+  window.__amhTextView = (calm) => {
+    let m = 'script';
+    if (!calm) try { m = localStorage.getItem(VIEW_KEY) === 'captions' ? 'captions' : 'script'; } catch (e) {}
+    if (m !== mode) setMode(m, true);
+  };
   bScript.addEventListener('click', () => setMode('script'));
   bCaps.addEventListener('click', () => setMode('captions'));
 
