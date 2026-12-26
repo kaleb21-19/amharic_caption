@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.126';
+const APP_VERSION = '1.95.127';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -9899,7 +9899,7 @@ async function placeSpans(file, spans, base, prep, show, done, total) {
   const CH = 40;
   let kept = 0, keyed = 0;   // 1.95.66 Effect Controls changes carried to the new clips
   for (let i = 0; i < spans.length; i += CH) {
-    const res = await hostCall('amh_overlaySpans', { itemName: prep.itemName, track: prep.track, base, spans: spans.slice(i, i + CH), check: i === 0, live: !!prep.live });
+    const res = await hostCall('amh_overlaySpans', { itemName: prep.itemName, track: prep.track, base, spans: spans.slice(i, i + CH), check: i === 0, live: !!prep.live, tail: prep.tail || 0 });
     if (!res || !res.ok) {
       const e = new Error((res && res.error) || HOST_NAME + ' did not place the captions');
       e.range = !!(res && res.range);
@@ -9972,6 +9972,7 @@ async function placeStyled(cues, label, startSeconds) {
     try {
       const prep = await hostCall('amh_overlayPrepare', { path: r.out, rangeStart: base, rangeEnd: base + (r.duration || 0), replacePrefix: prefix });
       if (!prep || !prep.ok) throw new Error((prep && prep.error) || 'prepare');
+      prep.tail = r.duration || 0;   // 1.95.123 the track is free for the whole file: placed the quick way
       await placeSpans(r.out, r.spans, base, prep, show, 0, r.spans.length);
       STYLED_LAST = { mode: 'cut', prefix, style: STYLE, opts, start: base0, frame: { width: fr.width, height: fr.height }, cues: sc, track: prep.track };
       await keepOwnLooks(cues, base0);
@@ -10392,8 +10393,9 @@ async function redrawAllCaptions(rec, opts, show, skip, newStyle) {
   const base = base0 + (r.t0 || 0);
   const first = base0 + Math.min(...list.map((c) => Number(c.start))) - 0.05, last = base0 + Math.max(...list.map((c) => Number(c.end))) + 0.6;
   const prep = await hostCall('amh_overlayPrepare', { path: r.out, rangeStart: Math.min(first, base), rangeEnd: Math.max(last, base + (r.duration || 0)),
-    replacePrefix: pl.prefix, preferTrack: pl.track });
+    replacePrefix: pl.prefix, preferTrack: pl.track, wipeFrom: base + r.spans[0][0], wipeTo: base + (r.duration || 0) - 0.1 });
   if (!prep || !prep.ok) throw new Error((prep && prep.error) || HOST_NAME + ' did not take the captions');
+  prep.tail = r.duration || 0;
   await placeSpans(r.out, r.spans, base, prep, show ? (x) => show(x) : null, 0, r.spans.length);
   pl.track = prep.track;
   return r;
