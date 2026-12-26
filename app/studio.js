@@ -50,14 +50,14 @@
   const chip = btn('st-chip', '', '', () => openLicense());
   const langB = btn('st-chip', 'EN', '', () => i18nSetLang(AMH_LANG === 'am' ? 'en' : 'am'));
   const exportB = btn('st-export', '', '', () => openExport());
-  // 1.45: the editor's goal is the main button — "Send to CapCut / DaVinci"
-  const sendB = btn('st-export st-send', '', '', () => openExport({ focus: sendTo(), run: true }));
-  sendB.style.display = 'none';
+  // 1.95.119 (owner: "Finish button"): ONE green button. A second one, Open in
+  // CapCut, stood beside it since 1.45; that way is now inside, and first for
+  // whoever used it last
   const keysB = btn('st-chip st-keysb', '?', '', () => openKeys());
   // 🔎 1.75: search what was said in all the footage
   const searchB = btn('st-chip st-searchb', '🔎', '', () => openSearchSheet());
   // 1.94.5: ↶ lives in the editor bar (the same Undo was here twice)
-  [homeB, logo, brandEl, projEl, savedEl, el('span', 'st-flex'), searchB, keysB, chip, langB, exportB, sendB].forEach((x) => top.appendChild(x));
+  [homeB, logo, brandEl, projEl, savedEl, el('span', 'st-flex'), searchB, keysB, chip, langB, exportB].forEach((x) => top.appendChild(x));
   review.insertBefore(top, review.firstChild);
 
   // ── text column head ──────────────────────────────────────────────────
@@ -224,6 +224,7 @@
     const card = $('searchCard');
     if (card && searchHome && sheet.contains(card)) { searchHome.parent.insertBefore(card, searchHome.next); card.classList.remove('open'); }
     sheet.style.display = 'none'; sheet.textContent = '';
+    if (review.classList.contains('st-finish')) { review.classList.remove('st-finish'); drawSoon(); }
   }
   // 1.94.57: the "captions are ready" card sat on top of the sheet (same layer)
   const hideReadyCard = () => { try { if (window.__amhEditor && window.__amhEditor.hideReady) window.__amhEditor.hideReady(); } catch (e) {} };
@@ -246,6 +247,14 @@
   }
   // opts (1.45): { focus: 'capcut' | 'davinci', run } — that editor's card
   // first, marked, and its main action started (the top bar's Send button)
+  // 1.95.119 the finish page: the video on the left (the player itself), on the
+  // right one question - where do you want it? The way used last comes first
+  const finishWay = () => {
+    let w = '';
+    try { w = loadSettings().finishWay || ''; } catch (e) {}
+    if (!w) { const ed = editorNow(); if (ed === 'capcut' || ed === 'davinci') w = ed; }
+    return w || 'video';
+  };
   let askedCheck = '';
   function openExport(opts) {
     opts = opts && opts.focus ? opts : {};
@@ -255,14 +264,28 @@
     // 1.95.95 (seen in the Studio): the first-time Welcome card stayed on top
     // of Export and covered its main button - Export was its last step anyway
     try { if (window.__amhEditor && window.__amhEditor.hideGuide) window.__amhEditor.hideGuide(); } catch (e) {}
-    sheet.textContent = '';
-    const box = el('div', 'st-sheet-box');
+    closeSheet();
+    const page = !(opts.focus && opts.run);     // (one editor asked for by name: its card alone, as before)
+    const box = el('div', page ? 'st-finbox' : 'st-sheet-box');
     const head = el('div', 'st-sheet-head');
     const ttl = el('b', '', '⬆ ' + tx('ይላኩ', 'Export'));
-    head.appendChild(ttl);
-    head.appendChild(el('span', 'st-flex'));
-    head.appendChild(btn('st-ico', '✕', tx('ዝጋ', 'Close'), closeSheet));
+    if (page) head.appendChild(btn('st-btn st-finback', '← ' + tx('ወደ ኤዲቲንጉ', 'Back to editing'), '', closeSheet));
+    if (!page) {
+      head.appendChild(ttl);
+      head.appendChild(el('span', 'st-flex'));
+      head.appendChild(btn('st-ico', '✕', tx('ዝጋ', 'Close'), closeSheet));
+    }
     box.appendChild(head);
+    if (page) {
+      box.appendChild(el('h2', 'st-finh', tx('ቪዲዮዎን የት ይፈልጋሉ?', 'Where do you want your video?')));
+      const left = typeof reviewDoubtCount === 'function' ? reviewDoubtCount() : 0;
+      if (left && window.__amhCheck) {
+        const row = el('div', 'st-findoubt');
+        row.appendChild(el('span', '', tx(left + (left === 1 ? ' ቃል ገና አልተፈተሸም' : ' ቃላት ገና አልተፈተሹም'), left + (left === 1 ? ' word is' : ' words are') + ' not checked yet')));
+        row.appendChild(btn('st-link', tx('መጀመሪያ ይፈትሹ', 'Check them first'), '', () => { closeSheet(); window.__amhCheck.start(); }));
+        box.appendChild(row);
+      }
+    }
     const card = (icon, title, sub) => {
       const c = el('div', 'st-card');
       const h = el('div', 'st-card-head');
@@ -306,44 +329,44 @@
     // captions drawn in when a caption style is chosen
     const styled = typeof STYLE !== 'undefined' && STYLE !== 'plain' && STYLE_OK;
     const fmtName = editor ? editor.format() : '16:9';
-    const v = card('🎬', tx('ቪዲዮ', 'Video'),
-      (styled ? tx('ካፕሽኑ በ ' + styleLabel(STYLE) + ' ስታይል ተጽፎበት', 'With the captions in the ' + styleLabel(STYLE) + ' style')
-        : tx('ያለ ካፕሽን — ካፕሽን ለመጻፍ ስታይል ይምረጡ', 'Without captions — choose a style to draw them in')) + ' · ' + fmtName);
+    const v = card('🎬', tx('የተጠናቀቀ ቪዲዮ', 'Finished video'),
+      styled ? tx('ካፕሽኑ በ«' + styleLabel(STYLE) + '» ስታይል ተጽፎበት፣ ለመለጠፍ ዝግጁ', 'With the captions in the «' + styleLabel(STYLE) + '» style, ready to post')
+        : tx('ያለ ካፕሽን — ካፕሽን ለመጻፍ ስታይል ይምረጡ', 'Without captions — choose a style to draw them in'));
     if (!styled) v.c.appendChild(btn('st-link', '🎨 ' + tx('ስታይል ይምረጡ', 'Choose a style'), '', () => { closeSheet(); showTab('style'); setCapEdit(false); }));
     if (editor && editor.queueExports) videoChoices(v, styled, fmtName);
     // 3. CapCut: the captions as editable texts in the editor's CapCut project (1.35)
     const eds = {};
     if (window.__amhCapCutCard) {
       eds.capcut = window.__amhCapCutCard(card);
-      // a CapCut user (1.38): CapCut first, right under the title
-      if (eds.capcut && sendTo() === 'capcut') box.insertBefore(eds.capcut.c, head.nextSibling);
     }
     // 3b. DaVinci: the captions as editable Text+ on the editor's timeline (1.43)
     if (window.__amhDaVinciCard) {
       eds.davinci = window.__amhDaVinciCard(card);
-      if (eds.davinci && editorNow() === 'davinci') box.insertBefore(eds.davinci.c, head.nextSibling);
     }
     // 4. more subtitle files (SRT + VTT + TXT, a folder you choose)
     const m = card('📄', tx('ሌሎች ፋይሎች (SRT · VTT · TXT)', 'More files (SRT · VTT · TXT)'), tx('እርስዎ በሚመርጡት ፎልደር', 'To a folder you choose'));
     m.h.appendChild(btn('st-btn', tx('ይምረጡ…', 'Choose…'), '', () => { if (typeof exportReviewFiles === 'function') exportReviewFiles(); }));
-    // 1.94.8: one clear thing first — the video; the files and the other
-    // editors are folded under "More ways" (the editor's own program stays up)
-    box.insertBefore(v.c, head.nextSibling);
-    const pref = eds[sendTo()];
-    if (pref) box.insertBefore(pref.c, head.nextSibling);
+    // 1.95.119: the ways as cards, the one used last first; an editor that is
+    // not on this computer and the text files are folded under them
+    let here = {};
+    try { here = (X.editors && X.editors()) || {}; } catch (e) {}
+    const ways = [['video', v.c, true], ['capcut', eds.capcut && eds.capcut.c, here.capcut], ['davinci', eds.davinci && eds.davinci.c, here.davinci]].filter((w) => w[1]);
+    const first = ways.find((w) => w[0] === finishWay() && w[2]) || ways[0];
+    first[1].classList.add('st-first');
+    [first].concat(ways.filter((w) => w !== first && w[2])).forEach((w) => box.appendChild(w[1]));
+    const away = ways.filter((w) => !w[2]).map((w) => (w[0] === 'capcut' ? 'CapCut' : 'DaVinci'));
     const more = el('details', 'st-more');
-    more.appendChild(el('summary', '', tx('ተጨማሪ መንገዶች — .srt፣ CapCut፣ DaVinci፣ ፋይሎች', 'More ways — .srt, CapCut, DaVinci, files')));
-    [a.c, eds.capcut && eds.capcut.c, eds.davinci && eds.davinci.c, m.c].forEach((c) => { if (c && c !== (pref && pref.c)) more.appendChild(c); });
+    more.appendChild(el('summary', '', tx('ሌሎች መንገዶች — የጽሑፍ ፋይል (SRT)', 'Other ways — the text file (SRT)') + away.map((n) => tx('፣ ', ', ') + n).join('')));
+    [a.c].concat(ways.filter((w) => !w[2]).map((w) => w[1]), [m.c]).forEach((c) => more.appendChild(c));
     box.appendChild(more);
-    // 1.95.96: opening More ways brings CapCut / DaVinci into view (they
-    // opened under the window's edge on a laptop screen)
     more.addEventListener('toggle', () => {
       if (!more.open) return;
       setTimeout(() => { try { more.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} }, 30);
     });
-    if (opts.focus) more.open = true;
     sheet.appendChild(box);
     sheet.style.display = '';
+    review.classList.toggle('st-finish', page);
+    if (page) { box.tabIndex = -1; try { box.focus({ preventScroll: true }); } catch (e) {} }
     const f = eds[opts.focus];
     if (f) {
       if (f.c !== head.nextSibling) box.insertBefore(f.c, head.nextSibling);
@@ -369,12 +392,14 @@
       }
     }
   }
-  sheet.addEventListener('click', (e) => { if (e.target === sheet) closeSheet(); });
+  sheet.addEventListener('click', (e) => { if (e.target === sheet && !review.classList.contains('st-finish')) closeSheet(); });
 
   // ── 🎬 video exports (1.25.0): where it goes (several at once), the
   // graphics card, the queue — editing goes on while it works ──────────────
-  const PRESETS = () => [['youtube', 'YouTube', '16:9'], ['shorts', 'TikTok · Reels · Shorts', '9:16'], ['insta', 'Instagram', '4:5'],
-    ['square', tx('ካሬ', 'Square'), '1:1'], ['telegram', tx('ቴሌግራም', 'Telegram'), tx('ቀላል ፋይል', 'small file')], ['master', tx('ማስተር', 'Master'), tx('ምርጥ ጥራት', 'best quality')]];
+  // the three places almost everybody posts to; the rest under «Other sizes»
+  const PRESETS = () => [['shorts', 'TikTok · Reels · Shorts', '9:16'], ['youtube', 'YouTube', '16:9'], ['telegram', tx('ቴሌግራም', 'Telegram'), tx('ቀላል ፋይል', 'small file')],
+    ['insta', 'Instagram', '4:5'], ['square', tx('ካሬ', 'Square'), '1:1'], ['master', tx('ማስተር', 'Master'), tx('ምርጥ ጥራት', 'best quality')]];
+  const COMMON = ['shorts', 'youtube', 'telegram'];
   const PFMT = { youtube: '16:9', shorts: '9:16', insta: '4:5', square: '1:1' };
   let picked = null;
   let pickedFor = '';      // 1.94.56: the format they were picked for
@@ -400,6 +425,7 @@
     // 1.94.56: another format (a new project) starts from its own size again
     if (!picked || pickedFor !== fmtName) { picked = [want]; pickedFor = fmtName; }
     const chips = el('div', 'st-presets');
+    let allSizes = picked.some((id) => COMMON.indexOf(id) < 0);
     const note = el('div', 'st-sub st-pnote');
     const gpuRow = el('div', 'st-sub st-gpu');
     const make = btn('st-btn primary', '', '', async () => {
@@ -412,6 +438,7 @@
     const paint = () => {
       chips.textContent = '';
       PRESETS().forEach(([id, name, sub]) => {
+        if (!allSizes && COMMON.indexOf(id) < 0) return;
         const b = btn('st-pchip' + (picked.indexOf(id) >= 0 ? ' on' : ''), '', '', () => {
           picked = picked.indexOf(id) >= 0 ? picked.filter((x) => x !== id) : picked.concat([id]);
           paint();
@@ -424,6 +451,7 @@
         if (sub) b.appendChild(el('span', '', sub));
         chips.appendChild(b);
       });
+      if (!allSizes) chips.appendChild(btn('st-pchip st-allsizes', tx('ሌላ መጠን', 'Other sizes'), '', () => { allSizes = true; paint(); }));
       const other = picked.map((id) => PFMT[id]).filter((f) => f && f !== fmtName);
       note.textContent = '';
       if (other.length) {
@@ -654,8 +682,6 @@
   function syncSend() {
     const ed = sendTo();
     const on = (ed === 'capcut' && !!window.__amhCapCutCard) || (ed === 'davinci' && !!window.__amhDaVinciCard);
-    sendB.style.display = on ? '' : 'none';
-    exportB.classList.toggle('ghost', on);
     edNote.style.display = on ? '' : 'none';
     if (!on) return;
     edNote.textContent = '';
@@ -668,9 +694,6 @@
     edNote.appendChild(el('div', 'st-sub', tx('በMP4 ብቻ፦ የቃላት እንቅስቃሴ (Bounce፣ Karaoke…)፣ የርዕሶች እንቅስቃሴ' + (ed === 'capcut' ? '' : 'ና ከጀርባቸው ያለው ሳጥን') + '፣ የምስሎች እንቅስቃሴና ከጀርባቸው ያለው ብዥታ' + (ed === 'capcut' ? '' : '፣ ከላይ ያሉ ፎቶዎች') + '።',
       'In the MP4 only: the word movement (Bounce, Karaoke…), the titles\' animation' + (ed === 'capcut' ? '' : ' and the box behind them') + ', the pictures\' animation and the blur behind them' + (ed === 'capcut' ? '' : ', photos on top') + '.')));
     if (typeof setStyleNote === 'function') setStyleNote($('styleNote'));
-    sendB.textContent = ed === 'capcut' ? '✂️ ' + tx('በCapCut ክፈት', 'Open in CapCut') : '🎞️ ' + tx('ወደ DaVinci ላክ', 'Send to DaVinci');
-    sendB.title = ed === 'capcut' ? tx('ካፕሽኖቹ በስታይሉ፣ እንደሚታረሙ ጽሑፎች በCapCut ፕሮጀክት ውስጥ', 'The captions, styled, as editable texts in a CapCut project')
-      : tx('ኤዲቱ እንደ DaVinci Timeline፣ ካፕሽኖቹ እንደ ተራ Subtitle ጽሑፍ', 'Your edit as a DaVinci timeline, the captions as plain subtitles');
   }
   function syncHead() {
     const cues = (typeof reviewCues !== 'undefined' && reviewCues) || [];
@@ -690,7 +713,10 @@
     memB.style.display = ($('revMemory') && $('revMemory').style.display !== 'none') ? '' : 'none';
   }
   window.goFirstDoubtStudio = () => { if (typeof goFirstDoubt === 'function') goFirstDoubt(); };
-  if (typeof i18nOnChange === 'function') i18nOnChange(() => setTimeout(() => { relabel(); renderRecent(); drawSoon(); }, 0));
+  if (typeof i18nOnChange === 'function') i18nOnChange(() => setTimeout(() => {
+    relabel(); renderRecent(); drawSoon();
+    if (review.classList.contains('st-finish')) openExport();     // written again in the new language
+  }, 0));
 
   // ── the player, the timeline and its keys: studio_edit.js (1.20.0) ──
   // (the real edit — several clips, split / trim / move, formats). Until it
@@ -721,7 +747,7 @@
     if (typeof reviewOpen === 'undefined' || !reviewOpen) return;
     const mac = process.platform === 'darwin';
     const C = mac ? '⌘' : 'Ctrl';
-    sheet.textContent = '';
+    closeSheet();
     const box = el('div', 'st-sheet-box st-keys');
     const head = el('div', 'st-sheet-head');
     head.appendChild(el('b', '', tx('የቁልፍ ሰሌዳ አቋራጮች', 'Keyboard shortcuts')));
@@ -781,6 +807,7 @@
   window.__amhMarkDone = (kind) => {
     projDone = { kind, at: Date.now() };
     try { saveProject(true); } catch (e) {}
+    if (kind !== 'srt') try { saveSettings({ finishWay: kind }); } catch (e) {}     // first on the finish page next time
     // 1.77: /funnel "Placed / saved" counted only the .srt; CapCut, DaVinci
     // and the finished video are the captions going out too.
     if (kind !== 'srt' && typeof track === 'function') track('placed');
@@ -882,7 +909,7 @@
     if (!c || typeof reviewOpen === 'undefined' || !reviewOpen) return;
     saveProject(true);
     const list = listVersions(c.path);
-    sheet.textContent = '';
+    closeSheet();
     const box = el('div', 'st-sheet-box st-vers');
     const head = el('div', 'st-sheet-head');
     head.appendChild(el('b', '', '🕘 ' + tx('የቀድሞ ቅጂዎች', 'Earlier versions')));

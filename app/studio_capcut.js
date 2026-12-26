@@ -562,6 +562,7 @@
       const bits = coverBits();
       const pic = await writeCover(s0 ? s0.path : video, s0 ? s0.in + Math.min(0.5, (s0.out - s0.in) / 2) : 0.5, dir, bits);
       wait.remove();
+      if (window.__amhMarkDone) window.__amhMarkDone('capcut');     // 1.95.119: (was never said here: no ✓ on the project)
       // 1.95.68: the captions first, in plain words; the edit's details folded
       // one click: CapCut opens by itself, and the project in it (Windows,
       // amh_ccopen.py). If that does not work, the picture and the name here
@@ -630,9 +631,8 @@
     // 1.95.68 (owner: "the user starts from the Studio, so he does not need
     // the open / close CapCut stuff"): Send = a NEW CapCut project with the
     // video and the captions - never an existing project, never "close CapCut"
-    const k = card('✂️', tx('ካፕሽን ወደ CapCut', 'Captions to CapCut'),
-      tx('ቪዲዮዎና የአማርኛ ካፕሽኖቹ እንደ አዲስ CapCut ፕሮጀክት — በ«' + sname + '» ስታይል፣ እንደሚታረም ጽሑፍ',
-        'Your video and its Amharic captions as a new CapCut project — in the «' + sname + '» style, as text you can edit'));
+    const k = card('✂️', 'CapCut', tx('እንደ አዲስ CapCut ፕሮጀክት — ካፕሽኑ በ«' + sname + '» ስታይል፣ እንደሚታረም ጽሑፍ',
+      'A new CapCut project — the captions in the «' + sname + '» style, as text you can change'));
     const go = btn('st-btn primary st-ccgo', '✂️ ' + tx('በCapCut ክፈት', 'Open in CapCut'), '', () => k.run());
     k.h.appendChild(go);
     // the CapCut animation: a choice for later, not a step (folded)

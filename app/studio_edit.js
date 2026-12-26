@@ -2481,6 +2481,7 @@
   try { Promise.all(['400', '700'].map((w) => document.fonts.load(w + ' 12px "AMH Ethiopic"', 'ሀ'))).then(() => drawSoon(), () => {}); } catch (e) {}
   function draw() {
     if (!ctx || !review.classList.contains('show')) return;
+    if (review.classList.contains('st-finish')) return;   // (behind the finish page)
     if (calm) { drawStrip(); return; }                   // (the timeline is folded away)
     relayout();
     renderLabels();
@@ -2835,6 +2836,7 @@
   // (an edit, hover, the view, the size) -> the full draw, which keeps it again
   function drawPlay() {
     if (!ctx || !bctx || !review.classList.contains('show')) return;
+    if (review.classList.contains('st-finish')) return;
     if (calm) { stripNow(time()); return; }
     const w = width(), dpr = window.devicePixelRatio || 1;
     if (!baseKey || baseKey !== drawKey(w) || canvas.width !== Math.round(w * dpr)) { draw(); return; }
