@@ -204,7 +204,7 @@
     PKK = k; PKC = out.length ? out : null;
     return PKC;
   }
-  // 1.95.111 ✂ Clean up listens to the files as an editor does (main.js
+  // 1.95.112 ✂ Clean up listens to the files as an editor does (main.js
   // listenPauses), once per file and session. -> { part } for pausesFrom,
   // { busy: true } while it listens, or null when it cannot (loudness then).
   const HEARD = {}, hearKey = (m) => m.path + '|' + fileStamp(m.path);
@@ -1855,7 +1855,7 @@
     popRoom();
     pmenu.textContent = '';
     pmenu.style.display = '';
-    // 1.95.111: the pauses are heard, not guessed from loudness
+    // 1.95.112: the pauses are heard, not guessed from loudness
     const listening = !done && !proBusy && window.__amhCuts && window.__amhCuts.hear && window.__amhCuts.hear(() => { if (pmenu.style.display !== 'none' && !proBusy) openPro(); });
     const P = proPlan();
     pmenu.appendChild(el('div', 'ed-pm-title', '✨ ' + tx('ፕሮ አድርግ', 'Make it pro')));

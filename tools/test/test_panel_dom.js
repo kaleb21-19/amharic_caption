@@ -1716,7 +1716,7 @@ await t('4n3. 1.93 ✂ one click on a caption cuts the Premiere timeline at once
     assert.strictEqual(p.els('revCleanup').style.display, 'none', 'no second step to press');
   } finally { p.close(); }
 });
-await t('4l2. 1.95.111 clean silence: listens like an editor; another microphone is cut with the picture; captions follow only the cuts Premiere made; a list from before a scissors cut is found again', async () => {
+await t('4l2. 1.95.112 clean silence: listens like an editor; another microphone is cut with the picture; captions follow only the cuts Premiere made; a list from before a scissors cut is found again', async () => {
   const log = [];
   let made = null;
   const args = (jsx) => JSON.parse(JSON.parse(jsx.slice(jsx.indexOf('(') + 1, jsx.lastIndexOf(')'))));

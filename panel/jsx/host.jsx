@@ -2254,7 +2254,7 @@ function amh_fadeProbe() {
 // same timing after it (later clips move left like a ripple) and the music
 // plays on without a jump. Picture and the voice are cut as before. If
 // Premiere does not accept the shorter end, that track is cut the old way.
-// 1.95.111: a sound whose own picture is on the timeline with it (B-roll with
+// 1.95.112: a sound whose own picture is on the timeline with it (B-roll with
 // its sound, a second camera) is not music: its picture is cut, so it must be
 // cut too, or the two no longer fit. A second microphone is not music either:
 // the panel listens to the other sounds first (amh_cutSounds, amh_pauses.py)
@@ -2481,7 +2481,7 @@ function amh_cleanupSome(argsJSON) {
         var made = [], stop = "";
         for (var n = cuts.length - 1; n >= 0; n--) {          // last first: earlier times stay valid
             var r = amhCleanupOne(seq, Number(cuts[n][0]), Number(cuts[n][1]), fps, !!args.fade, keep);
-            // 1.95.111: only what Premiere really took out counts (the captions
+            // 1.95.112: only what Premiere really took out counts (the captions
             // follow this list); a cut it did not make ends the clean-up here
             if (r.left || !r.removed) {
                 stop = (r.left ? "Premiere made the cut lines but kept the piece between them at " : "Premiere did not cut at ") +

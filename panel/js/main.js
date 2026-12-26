@@ -7770,7 +7770,7 @@ async function runTextCut(job) {
   syncReviewUndo();
   renderReview();
   schedulePreview();
-  cleanupStale();                     // 1.95.111: the pauses found before are somewhere else now
+  cleanupStale();                     // 1.95.112: the pauses found before are somewhere else now
   const sec = (Number(r.removedSeconds) || 0).toFixed(1);
   log('✂ Cut ' + job.what + ' — ' + sec + ' s out of "' + r.sequence + '"' + (r.kept ? ' (kept a copy: "' + r.kept + '")' : ''));
   textCutNote('✂ ' + L('Cut from the timeline') + ': ' + job.what + ' · ' + sec + ' s' +
@@ -8248,7 +8248,7 @@ function audioEnvelope(media, from, to, ff) {
     } catch (e) { resolve(null); }
   });
 }
-// 1.95.111: runtime/amh_pauses.py listens like an editor: where somebody
+// 1.95.112: runtime/amh_pauses.py listens like an editor: where somebody
 // speaks (a soft word ending and a quiet word are speech, a breath is not),
 // also under music, and which other sounds on the timeline are somebody
 // talking. -> its answer, or null (then the loudness finder does it, as before).

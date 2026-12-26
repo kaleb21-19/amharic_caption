@@ -134,7 +134,7 @@ function draftWith(video) {
       assert.ok(/new CapCut project/.test(made.sub) && /Highlight/.test(made.sub), 'says it makes a new CapCut project, in which style');
       const btns = k.h.children.filter((b) => b.tag === 'button');
       assert.strictEqual(btns.length, 1, 'one button, not Projects + New project');
-      assert.ok(/Send to CapCut/.test(btns[0].textContent));
+      assert.ok(/Open in CapCut/.test(btns[0].textContent));
       const det = k.c.children.find((n) => n.tag === 'details');
       assert.ok(det && /Options/.test(det.children[0].textContent), 'the animation sits under a folded Options');
       assert.ok(det.children.some((n) => /st-ccanim-pick/.test(n.className)), 'the animation picker is inside Options');
@@ -148,6 +148,44 @@ function draftWith(video) {
       assert.ok(!/Choose the CapCut project|Close CapCut/.test(said), 'no project list, no close-CapCut step');
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   });
+
+  // a new project was a black tile on CapCut's home until it was opened once,
+  // and "first in your projects" was not always true (CapCut sorts by last edit)
+  for (const coverOk of [true, false]) {
+    await t('a new project ' + (coverOk ? 'has its picture on CapCut\'s home' : 'is still made when the picture fails'), async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'amh-ccnew-'));
+      try {
+        const { sb } = load(dir, ['{}']);
+        const app = path.join(__dirname, '..', '..', 'app'), video = path.join(dir, 'talk.mp4');
+        fs.writeFileSync(video, 'x');
+        const root = sb.__amhCapCut.draftsDir();
+        fs.mkdirSync(root, { recursive: true });
+        Object.assign(sb.AmhCapCut, require(path.join(app, 'capcut_core.js')));
+        Object.assign(sb, {
+          FONT_FILES: { sans: ['none.ttf'] }, FFMPEG: 'ffmpeg', TextDecoder,
+          reviewCues: [{ start: 1, end: 3, text: 'ሰላም ጓደኞቼ' }],
+          fetch: async () => ({ json: async () => JSON.parse(fs.readFileSync(path.join(app, 'capcut_new.json'), 'utf8')) }),
+          execFile: (exe, args, o, cb) => {
+            if (args.indexOf('-frames:v') < 0) return cb(null, '', 'Duration: 00:00:05.00\nStream #0:0: Video: h264, 1080x1920\nStream #0:1: Audio: aac');
+            if (!coverOk) return cb(new Error('no picture'));
+            fs.writeFileSync(args[args.length - 1], 'jpg');
+            cb(null, '', '');
+          }
+        });
+        const calls = [];
+        sb.__amhApp.call = (op, a) => { calls.push(op + ' ' + a.join()); return op === 'openEditor' ? coverOk : 'x'; };
+        const out = fakeEl('div');
+        await sb.__amhCapCut.newProject(video, out);
+        const texts = (n) => [n.textContent].concat((n.children || []).map(texts)).join(' | '), said = texts(out);
+        const made = fs.readdirSync(root);
+        assert.strictEqual(made.length, 1, said);
+        assert.ok((coverOk ? /CapCut is opening/ : /Ready in CapCut/).test(said), said);
+        assert.ok(calls.indexOf('openEditor capcut') >= 0, 'CapCut opens by itself');
+        assert.strictEqual(fs.existsSync(path.join(root, made[0], 'draft_cover.jpg')), coverOk);
+        assert.ok(said.indexOf(made[0]) > 0 && !/is first/.test(said), 'names the project, promises no place: ' + said);
+      } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+    });
+  }
 
   console.log('\n' + passed + ' passed, ' + failed + ' failed');
   process.exit(failed ? 1 : 0);

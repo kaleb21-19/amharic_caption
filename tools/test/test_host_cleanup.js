@@ -595,7 +595,7 @@ test('follow: amh_playerPos reads the playhead in seconds and changes nothing', 
   assert.strictEqual(JSON.parse(vm.runInContext('amh_playerPos()', pp.ctx)).t, null, 'no sequence open: no time, no error');
 });
 
-// -- 1.95.111 what is not music is cut together with its picture
+// -- 1.95.112 what is not music is cut together with its picture
 const MIC = 'C:/v/lav.wav', BROLL = 'C:/v/broll.mp4';
 const srcAt = (track, t) => { const c = track.list.find((o) => o.start.seconds <= t + 1e-6 && o.end.seconds > t + 1e-6); return c ? r3(c.inPoint.seconds + t - c.start.seconds) : null; };
 const micSpec = () => ({ v: [[[0, 60, 'interview.mp4', VIDEO]]],
