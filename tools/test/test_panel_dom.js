@@ -2436,6 +2436,34 @@ await t('4v5. 1.95.67 a caption clip trimmed or lengthened in Premiere is drawn 
     assert.ok(keys.includes('f404.mov') && !keys.includes('f0.mov'));
   } finally { p.close(); }
 });
+await t('4v6. a caption changed alone stays on screen as long as before (held over a short pause), and old files are cleared only once the editor pauses', async () => {
+  const H = { clips: [] };
+  const p = loadPanel({ csiRaw: (jsx) => {
+    if (/^amh_styledClips/.test(jsx)) return JSON.stringify({ ok: true, clips: H.clips });
+    return JSON.stringify({ ok: true });
+  } });
+  try {
+    await flush(5);
+    const F = 'amhstyle_t__bold_F.mov';
+    p.evalVm(`localStorage.setItem('amh.styledBase', JSON.stringify({ '${F}': 10 })); noteFileSpans('C:/x/${F}', [[1, 2.5], [2.5, 4]]);`);
+    const rec = JSON.stringify({ startSeconds: 10, placed: { prefix: 'amhstyle_t__', track: 2 }, cues: [{ start: 1, end: 2, text: 'a' }, { start: 2.5, end: 4, text: 'b' }] });
+    const held = async (i) => p.evalVm('(async () => { const rec = ' + rec + '; const e = await cueOnTimeline(rec, ' + i + '); return heldTo(cueNow(rec.cues[' + i + '], e, 0), e); })()');
+    const next = { name: F, track: 2, start: 12.5, end: 14, inPoint: 2.5 };
+    H.clips = [{ name: F, track: 2, start: 11, end: 12.5, inPoint: 1 }, next];
+    assert.strictEqual(await held(0), 2.5, 'until the next caption starts');
+    assert.strictEqual(await held(1), 0, 'nothing to hold: its clip ends with its words');
+    H.clips = [{ name: F, track: 2, start: 11, end: 12.2, inPoint: 1 }, next];
+    assert.strictEqual(await held(0), 0, 'an end the editor dragged is theirs');
+    H.clips = [{ name: F, track: 2, start: 13, end: 14.5, inPoint: 1 }];
+    assert.strictEqual(await held(0), 4.5, 'moved by 2 s: the hold moves with it');
+    H.clips = [];
+    assert.strictEqual(await held(0), 0, 'clip not readable: as its words end');
+    // clean-up: one timer, started again by every change
+    p.evalVm('cleanOldSoon(); globalThis.__a = CLEAN_OLD_TIMER; cleanOldSoon();');
+    assert.ok(p.evalVm('CLEAN_OLD_TIMER && CLEAN_OLD_TIMER !== __a && CLEAN_IDLE_MS >= 8000'));
+    p.evalVm('clearTimeout(CLEAN_OLD_TIMER)');
+  } finally { p.close(); }
+});
 await t('4v4. 1.95.66 a caption drawn again keeps the editor\u2019s Effect Controls: the log says so, keyframes left behind get one clear notice', async () => {
   const H = { reply: [] };
   const p = loadPanel({ csiRaw: (jsx) => {

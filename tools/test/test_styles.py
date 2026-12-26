@@ -543,6 +543,18 @@ A._SPAN_LOG = None
 check(len(_sp) == 4 and _sp[0][0] == 0.0 and all(abs(_sp[i][1] - _sp[i + 1][0]) < 1e-9 for i in range(2)) and _sp[2][1] < _sp[3][0] - 1,
       "phrase times: held through short pauses, a long pause stays empty (%s)" % (_sp,))
 
+# a caption drawn again alone stays as long as it did next to the others
+def _alone(style, hold):
+    A._SPAN_LOG, A._HOLD_TO = [], hold
+    try:
+        A.build(A.words_from_cues([("ሰላም እንዴት", 1.0, 2.0)]), style, 1080, 1920)
+        return max(b for a, b in A._SPAN_LOG)
+    finally:
+        A._SPAN_LOG = A._HOLD_TO = None
+check(all(abs(_alone(s, 2.5) - 2.5) < 1e-6 for s in ("bold", "clean", "probold", "kvoice")), "alone: held until where its clip ended")
+check(abs(_alone("bold", None) - 2.0) < 1e-6 and abs(_alone("bold", 9.0) - 2.0) < 1e-6 and abs(_alone("bold", 1.5) - 2.0) < 1e-6,
+      "alone: no hold, a far one or an earlier one changes nothing")
+
 # script mode (1.25.0): only the ASS script, for the Studio's single render
 _sd = tempfile.mkdtemp()
 try:
