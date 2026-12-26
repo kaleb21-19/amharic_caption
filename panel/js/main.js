@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.111';
+const APP_VERSION = '1.95.112';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -7639,8 +7639,9 @@ async function runTextUncut(which) {
   // Premiere: rebuilt from the untouched copy with every cut but this one
   const rest = mergeRanges([].concat(...H.steps.filter((s, i) => i !== k).map((s) => s.cuts)));
   const media = Array.from(new Set((H.baseMedia || step.media).map((m) => m.path)));
+  const voices = await cutVoices();
   const r = await evalScript('amh_textUncut(' + escJson(JSON.stringify({ sequenceID: H.sequenceID, keepName: H.keepName,
-    cuts: rest.map((c) => [c.start, c.end]), media, fade: cutFadesOn(), keepMusic: cutKeepMusic() })) + ')', 300000);
+    cuts: rest.map((c) => [c.start, c.end]), media, voices, fade: cutFadesOn(), keepMusic: cutKeepMusic() })) + ')', 300000);
   if (!r || !r.ok) {
     log('↶ Undo: ' + ((r && r.error) || 'no answer'));
     textCutNote(L((r && r.error) || 'Premiere did not answer.'), true);
@@ -7657,9 +7658,9 @@ async function runTextUncut(which) {
   setPreviewMedia(med);
   REVIEW_UNDO.length = 0;
   syncReviewUndo();
-  if (CLEAN) CLEAN.envs = [];
   renderReview();
   schedulePreview();
+  cleanupStale();
   log('↶ Undo ' + step.what + ' — "' + r.sequence + '" rebuilt with ' + r.cuts + ' cut(s); the replaced one is "' + r.old + '"');
   textCutNote('↶ ' + L('Cut undone') + ': ' + step.what + ' — ' + L('your sequence before the undo is kept as') + ' “' + r.old + '”');
   return r;
@@ -7736,7 +7737,9 @@ async function runTextCut(job) {
   const media = Array.from(new Set(PREVIEW_MEDIA.map((m) => m.path)));
   const cuts = mergeRanges(job.ranges.filter((c) => c.end - c.start > 0.03));
   if (!cuts.length) return null;
-  const r = await evalScript('amh_textCutNow(' + escJson(JSON.stringify({ cuts: cuts.map((c) => [c.start, c.end]), media, fade: cutFadesOn(), keepMusic: cutKeepMusic() })) + ')', 120000);
+  const voices = await cutVoices();
+  if (job.cues !== reviewCues) { textCutNote(L('Press the scissors again — the captions moved after the last cut.'), true); return null; }
+  const r = await evalScript('amh_textCutNow(' + escJson(JSON.stringify({ cuts: cuts.map((c) => [c.start, c.end]), media, voices, fade: cutFadesOn(), keepMusic: cutKeepMusic() })) + ')', 120000);
   if (!r || !r.ok) {
     const msg = L((r && r.error) || 'Premiere did not answer.');
     log('✂ Cut: ' + ((r && r.error) || 'no answer'));
@@ -7765,9 +7768,9 @@ async function runTextCut(job) {
   setPreviewMedia(remapMediaAfterCut(PREVIEW_MEDIA, done));
   REVIEW_UNDO.length = 0;             // the old captions no longer match the timeline
   syncReviewUndo();
-  if (CLEAN) CLEAN.envs = [];         // the sound is measured again next time
   renderReview();
   schedulePreview();
+  cleanupStale();                     // 1.95.112: the pauses found before are somewhere else now
   const sec = (Number(r.removedSeconds) || 0).toFixed(1);
   log('✂ Cut ' + job.what + ' — ' + sec + ' s out of "' + r.sequence + '"' + (r.kept ? ' (kept a copy: "' + r.kept + '")' : ''));
   textCutNote('✂ ' + L('Cut from the timeline') + ': ' + job.what + ' · ' + sec + ' s' +
@@ -8245,6 +8248,73 @@ function audioEnvelope(media, from, to, ff) {
     } catch (e) { resolve(null); }
   });
 }
+// 1.95.112: runtime/amh_pauses.py listens like an editor: where somebody
+// speaks (a soft word ending and a quiet word are speech, a breath is not),
+// also under music, and which other sounds on the timeline are somebody
+// talking. -> its answer, or null (then the loudness finder does it, as before).
+let PAUSE_N = 0;
+function listenPauses(parts, judge) {
+  return new Promise((resolve) => {
+    let req = '';
+    try {
+      const script = runtimePath('amh_pauses.py');
+      if (!RUNTIME || !parts.length || !fs.existsSync(script) || !fs.existsSync(PYTHON)) { resolve(null); return; }
+      req = path.join(os.tmpdir(), 'amh_pauses_' + process.pid + '_' + Date.now() + '_' + (++PAUSE_N) + '.json');
+      fs.writeFileSync(req, JSON.stringify({ parts, judge: !!judge }), { encoding: 'utf8' });
+      execFile(PYTHON, ['-E', '-s', script, FFMPEG, req], { env: AMH_ENV, windowsHide: true, maxBuffer: 64 << 20, timeout: 20 * 60 * 1000 }, (err, out) => {
+        try { fs.unlinkSync(req); } catch (e) {}
+        let r = null;
+        try { r = JSON.parse(String(out).trim().split('\n').pop()); } catch (e) {}
+        if (!r || !r.ok) { log('Pauses: the finder did not run (' + String((r && r.error) || (err && err.message) || 'no answer').slice(0, 200) + ') — by loudness instead'); r = null; }
+        resolve(r);
+      });
+    } catch (e) { try { if (req) fs.unlinkSync(req); } catch (e2) {} resolve(null); }
+  });
+}
+// The other sounds under the captions' footage (Premiere): with each part of
+// it, the ones that play there -> parts for listenPauses
+async function cutParts(ranges) {
+  const media = Array.from(new Set(PREVIEW_MEDIA.map((m) => m.path)));
+  let sounds = [];
+  if (cleanupAvailable() && media.length) {
+    const r = await evalScript('amh_cutSounds(' + escJson(JSON.stringify({ media })) + ')', 60000);
+    if (r && r.ok && Array.isArray(r.sounds)) sounds = r.sounds;
+  }
+  const parts = ranges.map((r) => ({ path: r.m.path, ss: Math.max(0, r.a + r.m.offset), t: r.b - r.a, t0: r.a, others: [] }));
+  sounds.forEach((o) => parts.forEach((p) => {
+    const a = Math.max(o.start, p.t0), b = Math.min(o.end, p.t0 + p.t);
+    if (b - a >= 1) p.others.push({ path: o.path, ss: o.ss + a - o.start, t: b - a, at: a - p.t0 });
+  }));
+  return { parts, sounds };
+}
+// Which of the sounds on the timeline are somebody talking (a second
+// microphone): they are cut with the picture; only music and ambience play on.
+// A few samples of each file, remembered. A sound that could not be judged is
+// cut too: music with a jump is a pity, a voice out of step is a broken video.
+const VOICE_FILES = {};
+async function cutVoices() {
+  if (!cutKeepMusic()) return [];
+  const hi = Math.max.apply(null, reviewCues.map((c) => c.end).concat([0])) + 0.5;
+  const { parts, sounds } = await cutParts(PREVIEW_MEDIA.map((m) => ({ m, a: Math.max(0, m.from, -m.offset), b: m.to < 1e11 ? m.to : hi })).filter((r) => r.b - r.a > 0.5));
+  const files = Array.from(new Set(sounds.map((o) => o.path)));
+  const ask = files.filter((p) => VOICE_FILES[p] === undefined);
+  parts.forEach((p) => { p.others = p.others.filter((o) => ask.indexOf(o.path) >= 0); });
+  if (parts.some((p) => p.others.length)) {
+    const r = await listenPauses(parts.filter((p) => p.others.length), true);
+    if (r) parts.forEach((p) => p.others.forEach((o) => { VOICE_FILES[o.path] = r.voices.indexOf(o.path) >= 0; }));
+    else return files.filter((p) => VOICE_FILES[p] !== false);
+  }
+  const v = files.filter((p) => VOICE_FILES[p]);
+  if (v.length) log('🎙 Cut together with the picture (somebody talks there): ' + v.map((p) => path.basename(p)).join(', '));
+  return v;
+}
+// The timeline moved under a list of cuts found earlier: find them again
+function cleanupStale() {
+  if (!CLEAN || CLEAN.done) return;
+  CLEAN = null;
+  const p = $('cleanupPanel');
+  if (p && p.style.display !== 'none') analyzeCleanup();
+}
 function cleanupEnvAt(t) {
   return ((CLEAN && CLEAN.envs) || []).find((e) => t >= e.t0 && t <= e.t0 + e.db.length * e.step) || null;
 }
@@ -8255,20 +8325,28 @@ function cleanupPause() {
 // Find everything (the sound is measured once per review; the pause length
 // only re-reads it).
 async function analyzeCleanup(ff) {
-  CLEAN = { envs: [], items: [], busy: true };
+  const mine = CLEAN = { envs: [], items: [], busy: true };
   renderCleanupPanel();
   if (!reviewCues.length) { CLEAN.busy = false; renderCleanupPanel(); return CLEAN; }
   // 1.94.28: the WHOLE clip, not only from the first caption to the last -
   // dead air before the first word and after the last one is found too
   const hi = Math.max.apply(null, reviewCues.map((c) => c.end)) + 0.5;
-  for (const m of PREVIEW_MEDIA) {
+  const ranges = PREVIEW_MEDIA.map((m) => {
     const a = Math.max(0, m.from, -m.offset);               // never before the file's own start
-    const b = m.to < 1e11 ? m.to : Math.max(hi, a) + 3600;  // length unknown (a file): read to its end
-    if (b - a > 0.5) {
-      const env = await audioEnvelope(m, a, b, ff);
-      if (env) CLEAN.envs.push(env);
-    }
+    return { m, a, b: m.to < 1e11 ? m.to : Math.max(hi, a) + 3600 };   // length unknown (a file): read to its end
+  }).filter((r) => r.b - r.a > 0.5);
+  const listening = cutParts(ranges).then(async ({ parts, sounds }) => {
+    const r = await listenPauses(parts);
+    if (!r) return null;
+    parts.forEach((p) => p.others.forEach((o) => { VOICE_FILES[o.path] = r.voices.indexOf(o.path) >= 0; }));
+    return r.parts.map((p, i) => p && Object.assign(p, { t0: parts[i].t0 })).filter(Boolean);
+  });
+  for (const r of ranges) {
+    const env = await audioEnvelope(r.m, r.a, r.b, ff);
+    if (env) mine.envs.push(env);
   }
+  mine.heard = await listening;
+  if (CLEAN !== mine) return CLEAN;                         // the timeline changed meanwhile: a newer look is on its way
   cleanupFindAll();
   CLEAN.busy = false;
   renderCleanupPanel();
@@ -8276,10 +8354,17 @@ async function analyzeCleanup(ff) {
 }
 function cleanupFindAll() {
   const items = [];
-  CLEAN.envs.forEach((env) => findSilences(env, { minLen: cleanupPause() }).forEach((s) =>
-    items.push({ kind: 'pause', start: s.start, end: s.end, len: s.len, on: true })));
-  // 1.94.28: music or noise as loud as the voice - say so, never "already tight"
-  CLEAN.flat = CLEAN.envs.length > 0 && CLEAN.envs.every((env) => silenceLevels(env).flat);
+  const pause = (s, t0) => items.push({ kind: 'pause', start: s.start + t0, end: s.end + t0, len: s.len, on: true });
+  if (CLEAN.heard && CLEAN.heard.length) {
+    const said = cleanupWords(reviewCues).filter((w) => w.exact);
+    CLEAN.heard.forEach((p) => pausesFrom(p, { minLen: cleanupPause(),
+      words: said.filter((w) => w.e > p.t0 && w.s < p.t0 + p.len).map((w) => [w.s - p.t0, w.e - p.t0]) }).forEach((s) => pause(s, p.t0)));
+    CLEAN.flat = false;
+  } else {
+    CLEAN.envs.forEach((env) => findSilences(env, { minLen: cleanupPause() }).forEach((s) => pause(s, 0)));
+    // 1.94.28: music or noise as loud as the voice - say so, never "already tight"
+    CLEAN.flat = CLEAN.envs.length > 0 && CLEAN.envs.every((env) => silenceLevels(env).flat);
+  }
   findTextCuts(reviewCues).forEach((c) => {
     const env = cleanupEnvAt(c.start);
     const r = c.exact ? 0.06 : 0.15;                    // exact engine times: only a nudge
@@ -8446,6 +8531,7 @@ async function applyCleanup() {
   };
   log('✂ ' + cuts.length + ' cut(s) in: ' + PREVIEW_MEDIA.map((m) => path.basename(m.path) + ' ' + fmtClipTime(m.from) + '–' + fmtClipTime(m.to)).join('; '));
   log('  first: ' + cuts.slice(0, 3).map((c) => fmtClipTime(c.start) + '–' + fmtClipTime(c.end)).join(', ') + (cuts.length > 3 ? ' …' : ''));
+  const voices = await cutVoices();
   const p = await evalScript('amh_cleanupPrepare(' + escJson(JSON.stringify({ cuts: cuts.map((c) => [c.start, c.end]), media })) + ')', 120000);
   if (!p || !p.ok) return fail(p);
   const list = p.list || [];
@@ -8455,9 +8541,9 @@ async function applyCleanup() {
   let err = null;
   for (let end = list.length; end > 0 && !CLEAN.stop; end -= CLEAN_CHUNK) {
     const chunk = list.slice(Math.max(0, end - CLEAN_CHUNK), end);
-    const r = await evalScript('amh_cleanupSome(' + escJson(JSON.stringify({ sequenceID: p.sequenceID, fps: p.fps, cuts: chunk, fade: cutFadesOn(), media, keepMusic: cutKeepMusic() })) + ')', 120000);
+    const r = await evalScript('amh_cleanupSome(' + escJson(JSON.stringify({ sequenceID: p.sequenceID, fps: p.fps, cuts: chunk, fade: cutFadesOn(), media, voices, keepMusic: cutKeepMusic() })) + ')', 120000);
     if (!r || !r.ok) { err = r || { error: 'Premiere did not answer.' }; break; }
-    applied.push(...chunk);
+    applied.push(...(Array.isArray(r.made) ? r.made : chunk));   // only what Premiere really took out: the captions follow it
     removedSeconds += Number(r.removedSeconds) || 0;
     faded += Number(r.faded) || 0;
     if (r.fadeError && !fadeErr) fadeErr = r.fadeError;
@@ -8465,6 +8551,7 @@ async function applyCleanup() {
     if (r.musicError && !musicErr) musicErr = r.musicError;
     CLEAN.progress.done = applied.length;
     renderCleanupPanel();
+    if (r.stopped) { err = { error: r.stopped }; break; }
   }
   CLEAN.cutting = false;
   if (!applied.length) {

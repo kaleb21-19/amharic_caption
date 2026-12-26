@@ -86,6 +86,9 @@ if [[ -f "$ROOT/tools/vad/silero_vad.onnx" ]]; then
   cp "$ROOT/tools/vad/silero_vad.onnx" "$RT/silero_vad.onnx"
   cp "$ROOT/amh_vad.py" "$RT/amh_vad.py"
   echo "  [ok] silero_vad.onnx + amh_vad.py"
+  # Clean silence: where a pause really is (its own, newer Silero - MIT)
+  cp "$ROOT/tools/vad/silero_vad6.onnx" "$ROOT/tools/vad/silero_vad6.LICENSE.txt" "$ROOT/amh_pauses.py" "$RT/"
+  echo "  [ok] silero_vad6.onnx + amh_pauses.py"
 else
   if [[ "$ALLOW_DEGRADED" != "1" ]]; then echo "  [FAIL] Silero VAD model missing"; exit 1; fi
   echo "  [warn] tools/vad/silero_vad.onnx missing — VAD disabled (whole-clip transcribe)"

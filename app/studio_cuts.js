@@ -43,6 +43,20 @@
     return envCache;
   }
 
+  // 1.95.112: the listening starts when this tab opens (a long video takes a few seconds)
+  let hearing = false, wanted = null;                // wanted: ✨ Make it pro is waiting for the pauses
+  const open = () => pane.isConnected && pane.style.display !== 'none';
+  function pauses(cues, e) {
+    const ed = window.__amhEditor;
+    const h = ed && ed.heard ? ed.heard(() => analyze(), open() || !!wanted) : null;
+    hearing = !!(h && h.busy);
+    if (hearing) return [];
+    if (wanted) { const w = wanted; wanted = null; setTimeout(w, 0); }
+    if (h && h.part) {
+      return pausesFrom(h.part, { minLen: pause, solid: h.part.solid, words: cleanupWords(cues).filter((w) => w.exact).map((w) => [w.s, w.e]) });
+    }
+    return e ? findSilences(e, { minLen: pause }) : [];
+  }
   function analyze() {
     const cues = (typeof reviewCues !== 'undefined' && reviewCues) || [];
     const e = env();
@@ -52,7 +66,7 @@
       const r = c.exact ? 0.06 : 0.15;
       out.push(on({ kind: 'text', text: c.text, words: c.words, start: c.whole ? c.start : snapQuiet(c.start, e, r), end: c.whole ? c.end : snapQuiet(c.end, e, r) }, true));
     });
-    if (e) findSilences(e, { minLen: pause }).forEach((s) => out.push(on({ kind: 'pause', start: s.start, end: s.end }, true)));
+    pauses(cues, e).forEach((s) => out.push(on({ kind: 'pause', start: s.start, end: s.end }, true)));
     findRepeats(cues).forEach((r) => out.push(on({ kind: 'repeat', start: r.start, end: r.end, text: r.text, words: r.words }, true)));
     findFillers(cues).forEach((f) => {
       const r = f.exact ? 0.06 : 0.2;
@@ -62,6 +76,7 @@
     render();
     ST.drawSoon();
   }
+  const heardNot = () => { const ed = window.__amhEditor, h = ed && ed.heard ? ed.heard(null) : null; return !(h && h.part); };
   const cuts = () => mergeRanges(items.filter((x) => x.on));
   const active = () => items.some((x) => x.on);
   const fmt = (s) => S.fmtClock(Math.round(s));
@@ -135,9 +150,10 @@
     const go = active();
     if (done && !go) pane.appendChild(el('div', 'st-cutsum', done));
     const ex = el('button', 'st-btn primary st-wide', busy ? '⏳ ' + tx('እየቆረጥኩ ነው…', 'Cutting…')
+      : hearing ? '⏳ ' + tx('ዝምታዎችን እየሰማሁ ነው…', 'Listening for pauses…')
       : go ? '✂ ' + tx('አሁን ቁረጥ · −', 'Cut now · −') + secs(cuts().reduce((n, x) => n + x.end - x.start, 0)) : '✂ ' + tx('የሚቆረጥ የለም', 'Nothing to cut'));
     ex.type = 'button';
-    ex.disabled = busy || !go || !window.__amhEditor;
+    ex.disabled = busy || hearing || !go || !window.__amhEditor;
     ex.addEventListener('click', async () => {
       if (busy) return;
       const said = summary();
@@ -175,9 +191,9 @@
     tick1(preview, tx('ሳይቆረጥ አስቀድመው ይስሙ (ሲጫወት ይዘላል)', 'Hear it first (playing skips the cuts)'), tx('ይህ ክፍል ክፍት ሲሆን ብቻ', 'Only while this tab is open'), (v) => { preview = v; });
     if (!env()) pane.appendChild(el('div', 'st-note', tx('የድምፅ ሞገዱ እየተዘጋጀ ነው — ዝምታዎች በቅርቡ ይታያሉ።', 'The sound wave is being drawn — pauses appear in a moment.')));
     const list = el('div', 'st-cutlist');
-    if (!items.length) {
+    if (!items.length && !hearing) {
       const e = env();
-      list.appendChild(el('div', 'st-note', e && silenceLevels(e).flat
+      list.appendChild(el('div', 'st-note', e && heardNot() && silenceLevels(e).flat
         ? tx('ዝምታዎች ሊለዩ አይችሉም፦ ሙዚቃ ወይም ጫጫታ እንደ ድምፅዎ ከፍ ነው። የተደገሙ ወይም እ… ድምፆች አልተገኙም።',
              'Pauses cannot be told apart: music or noise is almost as loud as the voice. No repeated takes or እ… sounds found.')
         : tx('ከ' + pause + ' ሰከንድ የሚረዝሙ ዝምታዎች፣ የተደገሙ ወይም እ… ድምፆች የሉም።',
@@ -237,6 +253,8 @@
   // ── project ────────────────────────────────────────────────────────────
   window.__amhCuts = {
     active, cues: cleanCues, summary, render: renderClean, cleanPath, items: () => items, analyze,
+    // listen now, whatever tab is open; true = still listening (then() is called when it knows)
+    hear: (then) => { wanted = then; analyze(); if (!hearing) wanted = null; return hearing; },
     save: () => ({ pause, preview, hide, overrides }),
     load: (o) => {
       o = o || {};
@@ -255,6 +273,8 @@
   const soon = () => { clearTimeout(t); t = setTimeout(analyze, 350); };
   const list = $('reviewList');
   if (list) new MutationObserver(soon).observe(list, { childList: true });
+  let shown = false;
+  new MutationObserver(() => { const o = open(); if (o && !shown) analyze(); shown = o; }).observe(pane, { attributes: true, attributeFilter: ['style'] });
   let waveSeen = null;
   setInterval(() => { if (reviewOpen && ST.peaks() && ST.peaks() !== waveSeen) { waveSeen = ST.peaks(); analyze(); } }, 1000);
   new MutationObserver(() => {

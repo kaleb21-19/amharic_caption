@@ -473,6 +473,16 @@ t('1.94.28 clean up: dead air at the very start and end goes completely; music a
   assert.strictEqual(core.silenceLevels({ t0: 0, step: 0.02, db }).flat, false);
 });
 
+t('1.95.112 pausesFrom: whole pauses between what was said; air at each word; whole breaths; never a word the captions have; a photo is no pause', () => {
+  const part = { len: 20, speech: [[2, 5], [7, 9], [9.6, 12]], breaths: [[6.6, 6.95]] };
+  const f = (o, p) => core.pausesFrom(p || part, o).map((c) => [c.start, c.end, c.len]);
+  assert.deepStrictEqual(f({ minLen: 0.8 }), [[0, 1.85, 2], [5.15, 6.57, 2], [12.15, 20, 8]], 'start and end go to the very edge; the breath before 7 s stays whole');
+  assert.deepStrictEqual(f({ minLen: 0.5 })[2], [9.15, 9.45, 0.6]);
+  assert.deepStrictEqual(f({ minLen: 0.8, words: [[14, 14.5], [2.1, 2.6]] }).slice(2), [[12.15, 13.82, 1.97], [14.68, 20, 5.47]], 'a word the listening missed');
+  assert.deepStrictEqual(f({ minLen: 0.8, solid: [[13, 20]] }).slice(2), [[12.15, 12.85, 1]], 'the photo stays');
+  assert.deepStrictEqual(f({}, { len: 9, speech: [], breaths: [] }), [], 'nobody speaks: nothing is cut');
+  assert.deepStrictEqual(core.pausesFrom(null), []);
+});
 t('1.94.29 undo: uncutTime is the opposite of cutTime (a second at a join belongs to what follows)', () => {
   const cuts = [{ start: 10, end: 12 }, { start: 20, end: 25 }];
   [0, 9.5, 12, 15, 19.9, 25, 40].forEach((t) => assert.strictEqual(core.uncutTime(core.cutTime(t, cuts), cuts), t, 'at ' + t));
