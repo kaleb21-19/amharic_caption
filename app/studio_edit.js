@@ -1269,7 +1269,7 @@
   [fmtBar, meterEl, bFull].forEach((x) => tRight.appendChild(x));
   [tLeft, tMid, tRight].forEach((x) => transport.appendChild(x));
   if (pv) pv.appendChild(transport);
-  function syncPlay() { bPlay.textContent = playing ? '⏸' : '▶'; }
+  function syncPlay() { bPlay.textContent = cPlay.textContent = playing ? '⏸' : '▶'; }
   // the canvas fits the space; the picture is placed exactly as the export will place it
   // 1.94.64 (E3): the player area's size, kept (reading it in every edit forced a
   // layout of the whole page: 13-23 ms with 1,000 captions); a new size refits
@@ -1778,8 +1778,8 @@
   const bSplit = btn('ed-tool', '', '', () => splitHere());
   const bDel = btn('ed-tool', '', '', () => deleteSel());
   const bDup = btn('ed-tool', '', '', () => duplicate());
-  const bUndo = btn('ed-tool', '↶', '', () => undoReview());
-  const bRedo = btn('ed-tool', '↷', '', () => redo());
+  const bUndo = btn('ed-tool ed-undo', '↶', '', () => undoReview());
+  const bRedo = btn('ed-tool ed-undo', '↷', '', () => redo());
   const zOut = btn('tl-btn', '−', tx('ጊዜ መስመሩን አርቅ (−)', 'Zoom the timeline out (−)'), () => { view = S.zoomAt(view, 0.625, S.timeToX(time(), view), total(), width()); drawSoon(); });
   const zIn = btn('tl-btn', '+', tx('ጊዜ መስመሩን አቅርብ (+)', 'Zoom the timeline in (+)'), () => { view = S.zoomAt(view, 1.6, S.timeToX(time(), view), total(), width()); drawSoon(); });
   const zFit = btn('tl-btn', '⤢', tx('ሁሉንም አሳይ (Shift+Z)', 'Show it all (Shift+Z)'), () => { fitted = false; view = S.fitView(total(), width()); drawSoon(); });
@@ -1788,6 +1788,82 @@
   // colour grading, speed, exact zoom, music fades) — every choice made of
   // buttons stays. New users start in Simple; nothing is lost either way.
   const modeSw = el('span', 'st-seg ed-mode');
+  // 1.95.118 the calm view: Simple opens with one quiet bar - play, the time,
+  // a strip of the whole video, undo, Make it pro, Photo / music. The timeline
+  // and every tool come with «More tools» (remembered); Pro is as it was.
+  let calm = false;
+  const cPlay = btn('ed-play ed-calm', '▶', '', () => toggle());
+  const cTime = el('span', 'ed-time ed-calm');
+  const cNow = el('b', 'ed-time-now', '0:00');
+  const cTot = el('span', 'ed-time-tot', '/ 0:00');
+  cTime.appendChild(cNow); cTime.appendChild(cTot);
+  const strip = el('div', 'ed-cstrip ed-calm');
+  strip.setAttribute('role', 'slider'); strip.tabIndex = 0;
+  const stripCv = el('canvas'), stripHead = el('i', 'ed-cstrip-head');
+  strip.appendChild(stripCv); strip.appendChild(stripHead);
+  const cMedia = btn('ed-tool ed-calm ed-calm-media', '', '', () => setLeft(!review.classList.contains('ed-mediamode')));
+  const cTools = btn('ed-tool ed-tool-tools', '', '', () => setTools(calm));
+  // the same button leads back to the text
+  function nameMedia() {
+    const on = review.classList.contains('ed-mediamode');
+    cMedia.classList.toggle('on', on);
+    cMedia.textContent = on ? '← ' + tx('ወደ ጽሑፉ', 'Back to the text') : '📁 ' + tx('ፎቶ / ሙዚቃ', 'Photo / music');
+    cMedia.title = on ? '' : tx('ፎቶ፣ ሙዚቃ ወይም ሌላ ቪዲዮ ያስገቡ', 'Add a photo, music or another video');
+  }
+  let SW = 0;
+  try { new ResizeObserver(() => { SW = strip.clientWidth; drawSoon(); }).observe(strip); } catch (e) {}
+  // the strip: a block where somebody speaks, a thin gap where the video is cut
+  function drawStrip() {
+    const w = SW || strip.clientWidth, h = 32, T = total(), dpr = window.devicePixelRatio || 1;
+    const g = stripCv.getContext && stripCv.getContext('2d');
+    if (g && w > 0) {
+      if (stripCv.width !== Math.round(w * dpr)) stripCv.width = Math.round(w * dpr);
+      if (stripCv.height !== Math.round(h * dpr)) stripCv.height = Math.round(h * dpr);
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, w, h);
+      E.stripBlocks(reviewCues, T, w).forEach((b) => { g.fillStyle = b.cut ? '#5a2f2a' : '#2b6a4b'; g.fillRect(b.x, 7, b.w, h - 14); });
+      g.fillStyle = '#0d1311';
+      if (T > 0) L().forEach((c, i) => { if (i) g.fillRect(Math.round(c.s / T * w) - 1, 3, 2, h - 6); });
+    }
+    stripNow(time());
+  }
+  function stripNow(t) {
+    const w = SW || strip.clientWidth, T = total();
+    stripHead.style.transform = 'translateX(' + (T > 0 ? Math.min(1, t / T) * w : 0).toFixed(1) + 'px)';
+    const now = S.fmtClock(t), tot = '/ ' + S.fmtClock(T);
+    if (cNow.textContent !== now) { cNow.textContent = now; strip.setAttribute('aria-valuenow', String(Math.round(t))); strip.setAttribute('aria-valuetext', now); }
+    if (cTot.textContent !== tot) { cTot.textContent = tot; strip.setAttribute('aria-valuemax', String(Math.round(T))); }
+  }
+  strip.setAttribute('aria-valuemin', '0');
+  strip.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    const go = (ev) => { const r = strip.getBoundingClientRect(); if (r.width) seek(Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) * total()); };
+    let next = null, raf = 0;
+    const mv = (ev) => { next = ev; if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (next) go(next); next = null; }); };
+    const up = () => { ['pointerup', 'pointercancel'].forEach((k) => strip.removeEventListener(k, up)); strip.removeEventListener('pointermove', mv); };
+    try { strip.setPointerCapture(e.pointerId); } catch (x) {}
+    strip.addEventListener('pointermove', mv);
+    ['pointerup', 'pointercancel'].forEach((k) => strip.addEventListener(k, up));
+    go(e);
+  });
+  function setTools(open) {
+    try { saveSettings({ studioTools: !!open }); } catch (e) {}
+    renderModeSw();
+    drawSoon();
+  }
+  function syncCalm(simple) {
+    let open = false;
+    try { open = loadSettings().studioTools === true; } catch (e) {}
+    const was = calm;
+    calm = simple && !open;
+    document.documentElement.classList.toggle('amh-calm', calm);
+    cTools.textContent = calm ? '⋯ ' + tx('ተጨማሪ መሣሪያዎች', 'More tools') : '▾ ' + tx('ያነሱ መሣሪያዎች', 'Fewer tools');
+    cTools.title = calm ? tx('ጊዜ መስመሩን እና ሁሉንም መሣሪያዎች ክፈት', 'Open the timeline and all the tools') : tx('ጊዜ መስመሩን ዝጋ', 'Close the timeline');
+    if (was !== calm) {
+      [pmenu, tmenu, moreMenu].forEach((m) => { m.style.display = 'none'; });
+      if (window.__amhTextView) window.__amhTextView(calm);
+    }
+  }
   function studioMode() {
     let v = null;
     try { v = loadSettings().studioMode; } catch (e) {}
@@ -1801,14 +1877,14 @@
     return 'simple';
   }
   function setStudioMode(v) {
-    try { saveSettings({ studioMode: v }); } catch (e) {}
-    document.documentElement.classList.toggle('amh-simple', v === 'simple');
+    try { saveSettings({ studioMode: v, studioTools: false }); } catch (e) {}
     renderModeSw();
     drawSoon();          // the rows Simple hides
   }
   function renderModeSw() {
     const v = studioMode();
     document.documentElement.classList.toggle('amh-simple', v === 'simple');
+    syncCalm(v === 'simple');
     modeSw.textContent = '';
     [['simple', tx('ቀላል', 'Simple')], ['pro', tx('ፕሮ', 'Pro')]].forEach(([k, t]) => {
       const b = btn(v === k ? 'on' : '', t, k === 'simple' ? tx('ዋና ዋና አዝራሮች ብቻ', 'Only the main buttons') : tx('ሁሉም ትክክለኛ ማስተካከያዎች', 'Every exact setting too'), () => setStudioMode(k));
@@ -1826,7 +1902,7 @@
   const bPro = btn('ed-tool ed-tool-pro', '', '', () => { if (pmenu.style.display === 'none') openPro(); else pmenu.style.display = 'none'; });
   const pmenu = el('div', 'ed-pmenu');
   pmenu.style.display = 'none';
-  const pdrop = el('span', 'ed-tdrop');
+  const pdrop = el('span', 'ed-tdrop ed-prodrop');
   pdrop.appendChild(bPro); pdrop.appendChild(pmenu);
   // 1.94.4 (owner: "the UI is not interesting" — 7 tools in a row): the
   // everyday ones stay; Duplicate, Transition and Zoom go under ⋯ More
@@ -1842,7 +1918,7 @@
     e.preventDefault(); moreMenu.style.display = 'none';
     try { bMore.focus(); } catch (err) {}
   });
-  [pdrop, bSplit, bDel, tdrop, moreDrop, bUndo, bRedo, hint, el('span', 'st-flex'), modeSw, zOut, zIn, zFit].forEach((x) => tbar.appendChild(x));
+  [cPlay, cTime, strip, pdrop, bSplit, bDel, tdrop, moreDrop, bUndo, bRedo, hint, el('span', 'st-flex'), modeSw, zOut, zIn, zFit, cMedia, cTools].forEach((x) => tbar.appendChild(x));
   document.addEventListener('mousedown', (e) => { if (pmenu.style.display !== 'none' && !pdrop.contains(e.target)) pmenu.style.display = 'none'; });
   document.addEventListener('mousedown', (e) => { if (tmenu.style.display !== 'none' && !tdrop.contains(e.target)) tmenu.style.display = 'none'; });
   // 1.95.95 (seen in the Studio): Esc closed More, but not Make it pro or
@@ -2405,6 +2481,8 @@
   try { Promise.all(['400', '700'].map((w) => document.fonts.load(w + ' 12px "AMH Ethiopic"', 'ሀ'))).then(() => drawSoon(), () => {}); } catch (e) {}
   function draw() {
     if (!ctx || !review.classList.contains('show')) return;
+    if (review.classList.contains('st-finish')) return;   // (behind the finish page)
+    if (calm) { drawStrip(); return; }                   // (the timeline is folded away)
     relayout();
     renderLabels();
     if (cwrap.style.height !== LH + 'px') cwrap.style.height = LH + 'px';
@@ -2758,6 +2836,8 @@
   // (an edit, hover, the view, the size) -> the full draw, which keeps it again
   function drawPlay() {
     if (!ctx || !bctx || !review.classList.contains('show')) return;
+    if (review.classList.contains('st-finish')) return;
+    if (calm) { stripNow(time()); return; }
     const w = width(), dpr = window.devicePixelRatio || 1;
     if (!baseKey || baseKey !== drawKey(w) || canvas.width !== Math.round(w * dpr)) { draw(); return; }
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(base, 0, 0); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -3365,6 +3445,7 @@
   function setLeft(m) {
     review.classList.toggle('ed-mediamode', !!m);
     bMedia.classList.toggle('on', !!m);
+    nameMedia();
     // 1.95.73: leaving Media by itself lights the tab that shows now (none was lit)
     const on = m ? -1 : (review.classList.contains('st-scriptmode') ? 0 : 1);
     if (sw) [].slice.call(sw.querySelectorAll('button')).filter((b) => b !== bMedia).forEach((b, i) => b.classList.toggle('on', i === on));
@@ -4290,7 +4371,7 @@
     clipPane.textContent = '';
     setTimeout(() => {
       if (clipPane.querySelector('.ed-row:not(.simple-ok), .pro-only') && !clipPane.querySelector('.ed-simplenote')) {
-        const n = el('div', 'st-note ed-simplenote', tx('ተጨማሪ ትክክለኛ ማስተካከያዎች በ «ፕሮ» ውስጥ ናቸው (ከጊዜ መስመሩ በላይ)።', 'More exact settings are in «Pro» (above the timeline).'));
+        const n = el('div', 'st-note ed-simplenote', calm ? tx('ተጨማሪ ትክክለኛ ማስተካከያዎች፦ «ተጨማሪ መሣሪያዎች»፣ ከዚያ «ፕሮ»።', 'More exact settings: «More tools», then «Pro».') : tx('ተጨማሪ ትክክለኛ ማስተካከያዎች በ «ፕሮ» ውስጥ ናቸው (ከጊዜ መስመሩ በላይ)።', 'More exact settings are in «Pro» (above the timeline).'));
         clipPane.appendChild(n);
       }
     }, 0);
@@ -7356,7 +7437,9 @@
     bTrans.title = tx('ከማጫወቻው አጠገብ ባለው ቁርጥ ላይ ሽግግር', 'A transition on the cut nearest the playhead');
     bUndo.title = tx('መልስ (Ctrl+Z)', 'Undo (Ctrl+Z)');
     bRedo.title = tx('እንደገና (Ctrl+Shift+Z)', 'Redo (Ctrl+Shift+Z)');
-    bPlay.title = tx('አጫውት / አቁም (Space)', 'Play / pause (Space)');
+    bPlay.title = cPlay.title = tx('አጫውት / አቁም (Space)', 'Play / pause (Space)');
+    strip.setAttribute('aria-label', tx('በቪዲዮው ውስጥ ያለው ቦታ', 'Place in the video'));
+    nameMedia();
     // 1.95.1: these were set once, in the language the editor opened in
     bStart.title = tx('ወደ መጀመሪያው (Home)', 'To the start (Home)');
     bEnd.title = tx('ወደ መጨረሻው (End)', 'To the end (End)');

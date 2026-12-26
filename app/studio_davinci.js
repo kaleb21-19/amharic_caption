@@ -170,10 +170,9 @@
   window.__amhDaVinciCard = function (card) {
     const c = window.__amhAppChosen && window.__amhAppChosen();
     if (!c) return;
-    const k = card('🎞️', 'DaVinci Resolve — ' + tx('ኤዲቱና ካፕሽኖቹ', 'the edit + captions'),
-      tx('ኤዲትዎ እንደ DaVinci Timeline፣ ካፕሽኖቹም እንደ ተራ Subtitle ጽሑፍ — ስታይሉን በDaVinci ያድርጉ። ነፃው DaVinciም ይሰራል።',
-        'Your edit as a DaVinci timeline, the captions as plain subtitles — style them in DaVinci. The free DaVinci works too.'));
-    k.h.appendChild(btn('st-btn primary st-dv-send', tx('ወደ DaVinci ላክ', 'Send to DaVinci'), '', () => send(c.path, k.out)));
+    const k = card('🎞️', 'DaVinci Resolve', tx('ኤዲትዎና ተራ ጽሑፉ — ስታይሉን እዚያ ያድርጉ። ነፃው DaVinciም ይሰራል።',
+      'Your edit and the plain text — style it there. The free DaVinci works too.'));
+    k.h.appendChild(btn('st-btn primary st-dv-send', tx('ወደ DaVinci ላክ', 'Send to DaVinci'), '', () => k.run()));
     k.run = () => send(c.path, k.out);
     return k;
   };

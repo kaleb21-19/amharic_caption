@@ -263,4 +263,88 @@ test('1.95.117: every cut of pauses tells the words first (Clean up and Make it 
   ['quiet', 'P.quiet'].forEach((q) => { const i = ed.indexOf('SRC = E.offPauses(clips, SRC, ' + q + ');'); assert.ok(i > 0 && ed.slice(i, i + 200).indexOf('E.cutRange(') > 0, q); });
 });
 
+test('1.95.118: the calm view: Simple folds the timeline, More tools opens it (remembered), Pro is untouched', () => {
+  const vm = require('vm');
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'app', 'studio_edit.js'), 'utf8').replace(/\r\n/g, '\n');
+  const code = src.slice(src.indexOf('  function setTools(open)'), src.indexOf("  const bTrans = btn('ed-tool'"));
+  const run = (set, projects) => {
+    const cls = new Set(), views = [];
+    const sb = { set, cls, views, projects };
+    sb.window = { __amhTextView: (c) => views.push(c) };
+    sb.document = { documentElement: { classList: { toggle: (k, on) => (on ? cls.add(k) : cls.delete(k)) } } };
+    vm.runInNewContext(`
+      let calm = false; const el = () => ({ style: {}, appendChild() {} }), btn = el, tx = (a, e) => e, drawSoon = () => {};
+      const modeSw = el(), cTools = el(), pmenu = el(), tmenu = el(), moreMenu = el();
+      const ST = { listProjects: () => Array(projects) };
+      const loadSettings = () => set, saveSettings = (o) => Object.assign(set, o);
+      ${code}
+      this.T = { start: renderModeSw, tools: () => setTools(calm), mode: setStudioMode, label: () => cTools.textContent };
+    `, sb);
+    sb.T.start();
+    return Object.assign(sb.T, { is: () => (cls.has('amh-simple') ? 'simple' : 'pro') + (cls.has('amh-calm') ? ' calm' : ''), views });
+  };
+  const set = {};
+  let T = run(set, 0);
+  assert.strictEqual(T.is(), 'simple calm', 'a new customer starts calm'); assert.ok(/More tools/.test(T.label()));
+  T.tools(); assert.strictEqual(T.is(), 'simple'); assert.ok(/Fewer tools/.test(T.label()));
+  T = run(set, 5); assert.strictEqual(T.is(), 'simple', 'tomorrow the tools are still open');
+  T.tools(); assert.strictEqual(T.is(), 'simple calm');
+  T.mode('pro'); assert.strictEqual(T.is(), 'pro'); T.mode('simple'); assert.strictEqual(T.is(), 'simple calm', 'Simple is calm again');
+  assert.deepStrictEqual(T.views, [true, false, true], 'the text column follows, only when it changes');
+  assert.strictEqual(run({}, 4).is(), 'pro', 'who works in Pro sees no change');
+  assert.strictEqual(run({ studioMode: 'pro' }, 9).is(), 'pro');
+});
+
+test('1.95.118: the calm view only hides: every tool is still in the page, and its text view is never saved', () => {
+  const read = (n) => require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'app', n), 'utf8').replace(/\r\n/g, '\n');
+  const ed = read('studio_edit.js'), css = read('app.css');
+  const bar = /\[cPlay, cTime, strip,([^\]]*)\]\.forEach\(\(x\) => tbar\.appendChild\(x\)\)/.exec(ed.replace(/\[pmenu[^\]]*\]/g, ''));
+  assert.ok(bar, 'one bar'); ['pdrop', 'bSplit', 'bDel', 'tdrop', 'moreDrop', 'bUndo', 'bRedo', 'modeSw', 'cMedia', 'cTools'].forEach((k) => assert.ok(bar[1].indexOf(k) > 0, k));
+  assert.ok(/html:not\(\.amh-calm\) #review \.ed-calm \{ display: none !important; \}/.test(css), 'the calm buttons never show twice');
+  assert.ok(/function draw\(\) \{[^}]*if \(calm\) \{ drawStrip\(\); return; \}/.test(ed));
+  const sc = read('studio_script.js');
+  assert.ok(/if \(!keep\) try \{ localStorage\.setItem\(VIEW_KEY, m\)/.test(sc) && /setMode\(m, true\)/.test(sc));
+});
+
+test('1.95.119: one Finish button; the way used last comes first, a failed send never does', () => {
+  const vm = require('vm');
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'app', 'studio.js'), 'utf8').replace(/\r\n/g, '\n');
+  const cut = (a, b) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert.ok(i > 0 && j > i, a); return src.slice(i, j); };
+  assert.ok(!/st-send/.test(src), 'no second green button on top');
+  const code = cut('  const finishWay = () => {', '  function openExport(opts)');
+  const order = cut("    const ways = [['video', v.c, true]", "    const away = ways.filter");
+  const run = (set, here) => {
+    const box = [], c = (n) => ({ n, classList: { add: (k) => { c.first = n; } } });
+    vm.runInNewContext(`const loadSettings = () => set, editorNow = () => set.editor || ''; ${code}
+      const v = { c: c('video') }, eds = { capcut: { c: c('capcut') }, davinci: { c: c('davinci') } }; const box = { appendChild: (x) => out.push(x.n) }; ${order}`, { set, here, c, out: box });
+    return box.join(' ') + ' first:' + c.first;
+  };
+  const both = { capcut: true, davinci: true };
+  assert.strictEqual(run({}, both), 'video capcut davinci first:video', 'a new customer: the finished video');
+  assert.strictEqual(run({ finishWay: 'capcut' }, both), 'capcut video davinci first:capcut');
+  assert.strictEqual(run({ finishWay: 'davinci' }, both), 'davinci video capcut first:davinci');
+  assert.strictEqual(run({ editor: 'capcut' }, both), 'capcut video davinci first:capcut', 'who said "I use CapCut"');
+  assert.strictEqual(run({ editor: 'capcut', finishWay: 'video' }, both), 'video capcut davinci first:video', 'what they did last wins');
+  assert.strictEqual(run({ finishWay: 'capcut' }, {}), 'video first:video', 'CapCut is gone from this computer: folded away');
+  assert.strictEqual(run({ editor: 'premiere' }, both), 'video capcut davinci first:video');
+  // remembered where the work is done, not where the button is pressed
+  const done = cut('  window.__amhMarkDone = (kind) => {', '  function currentProject()');
+  const set = {}, sb = { window: {}, Date, saveProject() {}, saveSettings: (o) => Object.assign(set, o), projDone: null };
+  vm.runInNewContext(done, sb);
+  sb.window.__amhMarkDone('srt'); assert.strictEqual(set.finishWay, undefined, 'a text file is not a way to finish');
+  sb.window.__amhMarkDone('capcut'); assert.strictEqual(set.finishWay, 'capcut');
+  assert.strictEqual((src.match(/saveSettings\(\{ finishWay/g) || []).length, 1);
+  const cc = require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'app', 'studio_capcut.js'), 'utf8');
+  assert.ok(/__amhMarkDone\('capcut'\)/.test(cc.slice(cc.indexOf('async function newProject('), cc.indexOf('window.__amhCapCutCard ='))), 'Open in CapCut says it is done');
+});
+
+test('1.95.119: the finish page leaves with every way out, and nothing is drawn behind it', () => {
+  const read = (n) => require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'app', n), 'utf8').replace(/\r\n/g, '\n');
+  const st = read('studio.js');
+  const close = st.slice(st.indexOf('  function closeSheet() {'), st.indexOf('  const hideReadyCard'));
+  assert.ok(/classList\.remove\('st-finish'\); drawSoon\(\);/.test(close));
+  assert.strictEqual((st.match(/sheet\.textContent = ''/g) || []).length, 1, 'every window closes the one before it');
+  const ed = read('studio_edit.js');
+  ['  function draw() {', '  function drawPlay() {'].forEach((f) => { const i = ed.indexOf(f); assert.ok(/contains\('st-finish'\)\) return;/.test(ed.slice(i, i + 330)), f); });
+});
 console.log('ALL PASS  (' + passed + ' tests)');
