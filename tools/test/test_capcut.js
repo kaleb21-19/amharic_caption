@@ -261,7 +261,7 @@ test('two lines: the caption text breaks at the middle space, ★ ranges unchang
   assert.strictEqual(one.lines, 1); assert.strictEqual(two.lines, 2);
 });
 
-// 1.95.129: the light inside the letters. FOUR colours crash CapCut 9.6 the
+// 1.95.130: the light inside the letters. FOUR colours crash CapCut 9.6 the
 // moment the caption is drawn: never more than three, whatever the table says
 test('light inside the letters: three colours at most, top to bottom, only where it was seen to work', () => {
   Object.keys(C.GRAD).forEach((k) => {

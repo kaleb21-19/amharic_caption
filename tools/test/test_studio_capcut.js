@@ -47,7 +47,7 @@ function load(dir, reads) {
     normPath: (p) => String(p || '').replace(/\\/g, '/'),
     videosOf: (d) => ((d && d.materials && d.materials.videos) || []).filter((v) => v.type !== 'photo').map((v) => v.path),
     summary: () => ({ videos: [], ours: false }),
-    ourTracks: () => [], expectedSent: () => null, userEdits: () => [],
+    PRO: {}, CC_ANIMS: {}, ourTracks: () => [], expectedSent: () => null, userEdits: () => [],
     keepEdits: (b) => b, sentMap: () => ({}), lookFor: () => ({}),
     buildTrackAll: () => { built++; return { placed: 1 }; },
     addTrack: (d) => d

@@ -86,7 +86,7 @@
   // colours come from the drawn looks). "RRGGBB" spread evenly, or "RRGGBB@40"
   // = at 40 % of the letters' height. Looks that are plain white stay solid.
   // NEVER more than three colours: a fourth one crashes CapCut 9.6 the moment
-  // the caption is drawn (seen every time; 16 looks with three: never).
+  // the caption is drawn (seen every time; 29 looks with three: never).
   const GRAD = {
     klight: 'F1E8CB F0D9A3 DDB158', kcarve: 'EDEFF4 C3C6CF 9A9DAA', kpearl: 'EFE9FB FFF7EC E2EAFB', kember: 'FFFDF8@45 FDE3AE@75 F6A74F',
     kcrystal: 'EEF2FD BAC4E8@50 DDE3F8', krose: 'E5AE9D F6D3C6@45 C58472', kdust: 'FAEBC4 EBCB7F D5A84C',
@@ -95,7 +95,8 @@
     ktitan: 'FAFAFC 7F8490@55 D6D8DE', ksunrise: 'C3C8E0 F7BFA0@45 FF8A4C', kmoon: 'F6F9FF CCD4E8@45 5166A0',
     kamber: 'E9A541 FFDC98@48 DB8C22', kgarden: 'D9F2C2 86C684@45 24804C', klagoon: 'CFF6F9 6AD2E0@45 1997B1',
     ksapphire: 'A9C4FC 2249DA@48 5E8CF4', kchampagne: 'FDF6E2 EED7A5@50 C99C50', kwindow: 'FFF8EE D2B8B0@50 FFF1E1',
-    kvelvet: 'EC6A82 C81F41@38 9E0E2D', kduo: '57B8F8 7158DC@50 F5568F' };
+    kvelvet: 'EC6A82 C81F41@38 9E0E2D', kduo: '57B8F8 7158DC@50 F5568F',
+    kheat: 'E0327C FFB347@52 F0583A', kiris: 'A6E4F5 FFEFF4@45 7A4DFF', kink: 'FBF7FF 9A6CF5@45 5A2BD6', kpolar: '8F86E8 3CDDB0@52 1F7FC0', kgloss: 'FFF2F8 F7719F@42 D8175B' };
   const GRAD_KEY = { ksilk: 'FFF3D6 FFDFA3 EDB95E', kgold: 'FFF3D6 FFDFA3 EDB95E' };      // the word that matters
   // CapCut spreads the colours over its text box; the letters stand from 22 %
   // to 77 % of it (measured on Noto Sans Ethiopic in 9.6)

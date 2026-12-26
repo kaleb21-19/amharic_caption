@@ -79,3 +79,4 @@ new; merge duplicates; keep < 80 lines.
 - `tools/test/mac_smoke.py --app-from app` without `--ext` copies app/* into the INSTALLED product and starts it: always pass `--ext <own copy>` and a fake USERPROFILE.
 - CapCut's home list is not sorted as you think (a project closed a moment ago stands before the new one): never click "the first tile". `.locked` in a draft folder = CapCut has it open.
 - A new file in `app/` must be added to `tools/build.sh` (Mac) AND `tools/build_win.ps1` (Windows); test_cmd_syntax.py checks it. The same for `tools/fonts/*.json` (both copy them all).
+- CapCut 9.6 crashes the moment it draws a text whose fill gradient has FOUR colours; three are fine (percent 0 - 1, angle 90 = top to bottom, the letters stand at 22 - 77 % of it). Its main window is disabled while a dialog of its own is open; old `.locked` files stay after a crash (the newest one counts).
