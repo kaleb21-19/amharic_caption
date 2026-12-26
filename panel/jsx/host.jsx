@@ -1113,9 +1113,13 @@ function amh_overlaySpans(argsJSON) {
                     var old = amhOldLookFor(at, at + (b - a));
                     if (old) {
                         var nc = null;
-                        for (var c2 = 0; c2 < track.clips.numItems; c2++) {
-                            var cl2 = track.clips[c2];
-                            if (Math.abs(Number(cl2.start.seconds) - at) < 0.05) { nc = cl2; }
+                        // 1.95.123 from the last clip back (the clips are in time
+                        // order and the new one is near the end): the whole
+                        // track was read again for every caption
+                        for (var c2 = track.clips.numItems - 1; c2 >= 0; c2--) {
+                            var cl2 = track.clips[c2], s2 = Number(cl2.start.seconds);
+                            if (Math.abs(s2 - at) < 0.05) { nc = cl2; break; }
+                            if (s2 < at - 0.05) { break; }
                         }
                         if (nc) {
                             try { if (amhApplyLook(nc, old.look) > 0) { kept++; } } catch (eL) {}

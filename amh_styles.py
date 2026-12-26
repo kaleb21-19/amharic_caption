@@ -4312,7 +4312,7 @@ def plan(cues, fps=None):
     return t0, dur, moved
 
 
-def _exact_layer(size, w, h, script):
+def _exact_layer(size, w, h, script, shift=("", ""), ass="c.ass"):
     """The transparent layer exactly as the preview shows it. ffmpeg's own
     alpha=1 squares every half-transparent value (a 50 % shadow comes out at
     25 %) and leaves a dark rim on soft edges; so the caption is drawn on black
@@ -4332,12 +4332,170 @@ def _exact_layer(size, w, h, script):
     y0 = max(0, int(top) // 2 * 2)
     bh = max(2, (min(h, int(bottom) + 2) - y0) // 2 * 2)
     strip = "" if bh >= h - 2 else ",crop=%d:%d:0:%d" % (w, bh, y0)
-    draw = "format=gbrp,subtitles=c.ass:fontsdir=fonts" + strip
+    draw = "format=gbrp,%ssubtitles=%s:fontsdir=fonts%s" % (shift[0], ass, shift[1]) + strip
     back = ",pad=%d:%d:0:%d:color=black@0" % (w, h, y0) if strip else ""
     # two inputs: ffmpeg draws them at the same time
     return ["-f", "lavfi", "-i", "color=c=black:%s,%s" % (size, draw), "-f", "lavfi", "-i", "color=c=white:%s,%s" % (size, draw),
             "-filter_complex", "[0:v]split[b][k];[1:v][k]blend=all_mode=difference,negate,split[m][n];[n]extractplanes=g[a];"
             "[b][m]blend=all_mode=divide[c];[c][a]alphamerge%s[o]" % back, "-map", "[o]"]
+
+
+# 1.95.123: a long caption layer is drawn in parts at the same time
+PART_MIN = 5.0          # seconds: a shorter part costs more to start than it saves
+
+
+def _free_memory():
+    """Bytes of memory free now, or None when this computer does not say."""
+    try:
+        if sys.platform == "win32":
+            import ctypes
+
+            class Mem(ctypes.Structure):
+                _fields_ = [("size", ctypes.c_ulong), ("load", ctypes.c_ulong)] + [(n, ctypes.c_ulonglong) for n in "abcdefg"]
+            m = Mem()
+            m.size = ctypes.sizeof(Mem)
+            return int(m.b) if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)) else None
+        import subprocess
+        out = subprocess.run(["vm_stat"], capture_output=True, universal_newlines=True, timeout=5).stdout
+        page = int(re.search(r"page size of (\d+)", out).group(1))
+        return page * sum(int(x) for x in re.findall(r"Pages (?:free|inactive|speculative):\s+(\d+)", out))
+    except Exception:
+        return None
+
+
+def _part_count(dur, w, h, exact, cores=None, free=-1, asked=None):
+    """How many ffmpegs draw one layer: one for two cores, at most six, and
+    never more than half of the free memory (Premiere needs the rest). One
+    ffmpeg takes about 16 whole frames, an exact layer 36 (measured at 1080p:
+    0.13 and 0.3 GB); counted a little higher."""
+    if asked:
+        return max(1, int(asked))
+    n = min(6, (cores or os.cpu_count() or 2) // 2, int(dur // PART_MIN))
+    if n < 2:
+        return 1
+    free = _free_memory() if free == -1 else free
+    if free is None:
+        return min(n, 2)
+    return max(1, min(n, int(free * 0.5 // ((42 if exact else 20) * 4 * w * h))))
+
+
+_JOB = None
+
+
+def _stop_with_me(proc):
+    """Windows: an ffmpeg we started ends when we end. The panel's Cancel kills
+    only this program, and its ffmpegs went on drawing for nobody. (On a Mac
+    they end by themselves at the next progress line: the pipe is gone.)"""
+    global _JOB
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+        from ctypes import wintypes
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        k.CreateJobObjectW.restype = wintypes.HANDLE
+        k.CreateJobObjectW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p]
+        k.SetInformationJobObject.argtypes = [wintypes.HANDLE, ctypes.c_int, ctypes.c_void_p, wintypes.DWORD]
+        k.AssignProcessToJobObject.argtypes = [wintypes.HANDLE, wintypes.HANDLE]
+        if _JOB is None:
+            class Basic(ctypes.Structure):
+                _fields_ = [("t1", ctypes.c_int64), ("t2", ctypes.c_int64), ("flags", wintypes.DWORD),
+                            ("lo", ctypes.c_size_t), ("hi", ctypes.c_size_t), ("n", wintypes.DWORD),
+                            ("aff", ctypes.c_size_t), ("prio", wintypes.DWORD), ("sched", wintypes.DWORD)]
+
+            class Limits(ctypes.Structure):
+                _fields_ = [("basic", Basic), ("io", ctypes.c_uint64 * 6), ("mem", ctypes.c_size_t * 4)]
+            job = k.CreateJobObjectW(None, None)
+            lim = Limits()
+            lim.basic.flags = 0x2000                    # end them when the last handle (ours) is gone
+            if not job or not k.SetInformationJobObject(job, 9, ctypes.byref(lim), ctypes.sizeof(lim)):
+                return
+            _JOB = job                                  # kept open for as long as we live
+        k.AssignProcessToJobObject(_JOB, int(proc._handle))
+    except Exception:
+        pass
+
+
+def _ass_secs(t):
+    a, b, c = t.split(":")
+    return int(a) * 3600 + int(b) * 60 + float(c)
+
+
+def _script_between(script, a, b):
+    """The script with only the lines on screen between a and b (seconds)."""
+    out = []
+    for l in script.split("\n"):
+        if l.startswith("Dialogue"):
+            f = l.split(",", 3)
+            if _ass_secs(f[2]) < a - 0.1 or _ass_secs(f[1]) > b + 0.1:
+                continue
+        out.append(l)
+    return "\n".join(out)
+
+
+def _render_parts(job, tmp, script, w, h, fps, dur, exact, parts, out, progress):
+    """Draw the layer in `parts` pieces at the same time, each on whole frames
+    with the time it has in the full layer, and join them without encoding
+    again. True when the file is there; False -> the caller draws it in one."""
+    import shutil
+    import subprocess
+    import threading
+    rate = ("%.5f" % fps).rstrip("0").rstrip(".")
+    total = max(1, int(math.ceil(dur * float(rate) - 1e-6)))
+    edge = [total * k // parts for k in range(parts + 1)]
+    procs, done, errs = [], [0.0] * parts, []
+
+    def listen(k, p):
+        for line in p.stdout:
+            if line.startswith("out_time_us=") and progress:
+                try:
+                    done[k] = max(done[k], int(line.split("=")[1]) / 1e6)
+                    progress(min(0.98, sum(done) / dur))
+                except ValueError:
+                    pass
+
+    def drain(p):
+        errs.append(p.stderr.read())
+    threads = []
+    try:
+        for k in range(parts):
+            a, b = edge[k], edge[k + 1]
+            name = "c%d.ass" % k
+            with open(os.path.join(tmp, name), "w", encoding="utf-8") as f:
+                f.write(_script_between(script, a / float(rate), b / float(rate)))
+            size = "s=%dx%d:r=%s" % (w, h, rate)
+            go, back = "trim=end_frame=%d,setpts=PTS+%d," % (b - a, a), ",setpts=PTS-%d" % a
+            if exact:
+                cmd = _exact_layer(size, w, h, script, (go, back), name)
+            else:
+                cmd = ["-f", "lavfi", "-i", "color=c=black@0.0:%s,format=rgba" % size,
+                       "-vf", "%ssubtitles=%s:fontsdir=fonts:alpha=1%s" % (go, name, back)]
+            cmd = [job["ffmpeg"], "-y", "-v", "error"] + cmd + _overlay_codec(job) + ["-progress", "pipe:1", "-nostats", "p%d.mov" % k]
+            p = subprocess.Popen(cmd, cwd=tmp, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                 universal_newlines=True, encoding="utf-8", errors="replace")
+            procs.append(p)
+            _stop_with_me(p)
+            for fn, args in ((listen, (k, p)), (drain, (p,))):
+                t = threading.Thread(target=fn, args=args, daemon=True)
+                t.start()
+                threads.append(t)
+        for p in procs:
+            if p.wait() != 0:
+                return False
+        with open(os.path.join(tmp, "parts.txt"), "w", encoding="utf-8") as f:
+            f.write("".join("file 'p%d.mov'\n" % k for k in range(parts)))
+        r = subprocess.run([job["ffmpeg"], "-y", "-v", "error", "-f", "concat", "-safe", "0", "-i", "parts.txt", "-c", "copy", out],
+                           cwd=tmp, capture_output=True)
+        return r.returncode == 0 and os.path.exists(out)
+    except (OSError, ValueError):
+        return False
+    finally:
+        for p in procs:
+            if p.poll() is None:
+                p.kill()
+                p.wait()
+        for t in threads:
+            t.join(5)
 
 
 def _overlay_codec(job):
@@ -4499,6 +4657,9 @@ def render(job, progress=None):
                     else ["-loop", "0", "-f", "gif"])
             out = os.path.splitext(out)[0] + (".webp" if webp else ".gif")
         else:
+            parts = _part_count(dur, w, h, exact, asked=job.get("parts"))
+            if parts > 1 and _render_parts(job, tmp, script, w, h, fps, dur, exact, parts, out, progress):
+                return {"t0": round(t0, 6), "duration": round(dur, 3), "out": out, "spans": [list(x) for x in spans]}
             size = "s=%dx%d:r=%s:d=%.3f" % (w, h, ("%.5f" % fps).rstrip("0").rstrip("."), dur)
             if exact:
                 cmd = [job["ffmpeg"], "-y", "-v", "error"] + _exact_layer(size, w, h, script) + _overlay_codec(job)
@@ -4508,6 +4669,7 @@ def render(job, progress=None):
         cmd += ["-progress", "pipe:1", "-nostats", out]
         proc = subprocess.Popen(cmd, cwd=tmp, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                 universal_newlines=True, encoding="utf-8", errors="replace")
+        _stop_with_me(proc)
         for line in proc.stdout:
             if line.startswith("out_time_us=") and progress and dur > 0:
                 try:
