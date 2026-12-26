@@ -151,6 +151,7 @@ function draftWith(video) {
 
   // a new project was a black tile on CapCut's home until it was opened once,
   // and "first in your projects" was not always true (CapCut sorts by last edit)
+  let filter = '';
   for (const coverOk of [true, false]) {
     await t('a new project ' + (coverOk ? 'has its picture on CapCut\'s home' : 'is still made when the picture fails'), async () => {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'amh-ccnew-'));
@@ -168,12 +169,13 @@ function draftWith(video) {
           execFile: (exe, args, o, cb) => {
             if (args.indexOf('-frames:v') < 0) return cb(null, '', 'Duration: 00:00:05.00\nStream #0:0: Video: h264, 1080x1920\nStream #0:1: Audio: aac');
             if (!coverOk) return cb(new Error('no picture'));
+            filter = args[args.indexOf('-vf') + 1];
             fs.writeFileSync(args[args.length - 1], 'jpg');
             cb(null, '', '');
           }
         });
-        const calls = [];
-        sb.__amhApp.call = (op, a) => { calls.push(op + ' ' + a.join()); return op === 'openEditor' ? coverOk : 'x'; };
+        const calls = []; let bits = '', polls = 0;
+        sb.__amhApp.call = (op, a) => { calls.push(op + ' ' + a.join()); if (op === 'openCapcut') { bits = a[1]; return true; } if (op === 'openCapcutState') return ++polls < 2 ? 'wait' : 'open'; return op === 'openEditor' ? coverOk : 'x'; };
         const out = fakeEl('div');
         await sb.__amhCapCut.newProject(video, out);
         const texts = (n) => [n.textContent].concat((n.children || []).map(texts)).join(' | '), said = texts(out);
@@ -181,6 +183,14 @@ function draftWith(video) {
         assert.strictEqual(made.length, 1, said);
         assert.ok((coverOk ? /CapCut is opening/ : /Ready in CapCut/).test(said), said);
         assert.ok(calls.indexOf('openEditor capcut') >= 0, 'CapCut opens by itself');
+        if (coverOk) {      // ... and the project in it: the strip in its picture is the one asked for
+          assert.ok(/^1[01]{14}1$/.test(bits) && bits.split('1').length === 10, bits);
+          const at = (filter.match(/x=(\d+):y=29/g) || []).map((x) => (Number(x.slice(2).split(':')[0]) - 48) / 24);
+          assert.strictEqual(Array.from({ length: 16 }, (_, i) => (at.indexOf(i) >= 0 ? '1' : '0')).join(''), bits);
+          assert.ok(/opens by itself/.test(said) && !/click this project/.test(said), said);
+          await new Promise((res) => setTimeout(res, 1700));
+          assert.ok(/Your project is open/.test(texts(out)) && /Open in CapCut/.test(texts(out)), texts(out));
+        } else assert.ok(/click this project/.test(said) && !bits, 'no picture: the person clicks');
         assert.strictEqual(fs.existsSync(path.join(root, made[0], 'draft_cover.jpg')), coverOk);
         assert.ok(said.indexOf(made[0]) > 0 && !/is first/.test(said), 'names the project, promises no place: ' + said);
       } finally { fs.rmSync(dir, { recursive: true, force: true }); }
