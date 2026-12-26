@@ -15,6 +15,14 @@ import re
 import threading
 import time
 
+if os.name == "nt":   # the VC++ runtime files in runtime/vcrt, for numpy (see ethio_srt.py)
+    _vc = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "runtime", "vcrt")
+    if os.path.isdir(_vc):
+        try:
+            _vcrt = os.add_dll_directory(_vc)
+        except (OSError, AttributeError):
+            pass
+
 N = 16                   # fields in the strip
 INSET = 0.10             # the strip: from 10 % to 90 % of the picture's width ...
 STRIP_MID = 0.085        # ... its middle at 8.5 % of the height
