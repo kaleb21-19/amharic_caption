@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.119';
+const APP_VERSION = '1.95.120';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -5319,6 +5319,19 @@ function oursToDelete(p) {
   const b = path.basename(String(p || ''));
   return !!p && inCaptionsDir(p) && STYLED_FILE.test(b) && !/^amhstyle_livepreview/i.test(b);
 }
+// After a change on the timeline the old files are cleared once the editor has
+// paused: Premiere does one thing at a time, and clearing in the middle of the
+// next change made that change about 1.4 s slower (measured in Premiere).
+const CLEAN_IDLE_MS = 12000;
+let CLEAN_OLD_TIMER = 0;
+function cleanOldSoon() {
+  clearTimeout(CLEAN_OLD_TIMER);
+  CLEAN_OLD_TIMER = setTimeout(() => {
+    CLEAN_OLD_TIMER = 0;
+    if (INSP.busy || INSP.timer || QFIX.busy) { cleanOldSoon(); return; }
+    cleanOldCaptionFiles();
+  }, CLEAN_IDLE_MS);
+}
 async function cleanOldCaptionFiles() {
   if (IS_AE || IS_APP_MODE() || CLEAN_OLD_BUSY) return 0;
   CLEAN_OLD_BUSY = true;
@@ -10048,6 +10061,15 @@ function cueNow(cue, e, d) {
   const t = cueTrimmed(cue, e);
   return cueMoved(t, e ? e.d : (d || 0));
 }
+// A caption is held on screen over a short pause, until the next one starts.
+// Drawn again alone it has no next one, and it went away up to 0.6 s sooner
+// than before: it stays until where its clip ends on the timeline now
+// (record time; 0 = as its words end, or its end was dragged by the editor).
+function heldTo(c2, e) {
+  if (!e || e.tail || !isFinite(Number(e.zT))) return 0;
+  const z = shiftT(e.zT, e.d || 0), gap = z - Number(c2.end);
+  return gap > 0.02 && gap <= 0.7 ? z : 0;
+}
 function setCueTimes(cue, c2) {
   cue.start = c2.start; cue.end = c2.end;
   if (c2.wt) cue.wt = c2.wt;
@@ -10240,7 +10262,7 @@ async function quickFixApply(rec, i, value) {
     const dd = e ? e.d : d;
     // the engine's word times stay when the words are the same in number
     if (!(Array.isArray(cue.wt) && cue.wt.length === text.split(' ').length)) delete c2.wt;
-    const r1 = await redrawOneCaption(rec, c2, cueLookOpts(rec, cue));
+    const r1 = await redrawOneCaption(rec, c2, cueLookOpts(rec, cue), false, heldTo(c2, e));
     if (dd || cue.f) cue.f = path.basename(String(r1.out || ''));
     if (moved) { cue.start = c2.start; cue.end = c2.end; if (c2.wt) cue.wt = c2.wt; }
     if (dd || moved) INSP.shift = 0;
@@ -10262,7 +10284,7 @@ async function quickFixApply(rec, i, value) {
     log('✎ Fixed on the timeline: “' + was + '” → “' + text + '” (' + (QFIX.lastMs / 1000).toFixed(1) + ' s).');
     note('✓ ' + L('Fixed on the timeline') + ' (' + (QFIX.lastMs / 1000).toFixed(1) + ' s)');
     if (!INSP.rec) setTimeout(() => { quickFixClose(); }, 1800);     // the card stays open
-    setTimeout(() => { cleanOldCaptionFiles(); }, 2500);
+    cleanOldSoon();
     return true;
   } catch (e) {
     note(L('Could not fix it on the timeline') + ': ' + L((e && e.message) || String(e)), true);
@@ -10303,14 +10325,16 @@ function inspY(rec, o) {
   return { bottom: tall ? 0.76 : 0.9, middle: 0.54, top: 0.16, safe: tall ? 0.7 : 0.84 }[o.pos] || 0.85;
 }
 // Draw ONE caption (c2 = {start, end, text, wt?}) in `opts` and swap its clip.
-async function redrawOneCaption(rec, c2, opts, noSelect) {
+async function redrawOneCaption(rec, c2, opts, noSelect, hold) {
   const pl = rec.placed;
   const fr = await evalScript('amharic_getFrame()');
   if (!fr || !fr.ok) throw new Error((fr && fr.error) || 'could not read the sequence frame size');
   const base = Number(rec.startSeconds) || 0;
   const style = recStyle(rec);
   const out = path.join(ensureCaptionsDir(), pl.prefix + style + '_' + Date.now() + '.mov');
-  const r = await renderStyledFast({ cues: styleCues([c2]), style, opts, width: fr.width, height: fr.height, fps: fr.fps, out, mode: 'overlay', tag: needsTag() });
+  const job = { cues: styleCues([c2]), style, opts, width: fr.width, height: fr.height, fps: fr.fps, out, mode: 'overlay', tag: needsTag() };
+  if (hold) job.hold = hold;
+  const r = await renderStyledFast(job);
   if (!Array.isArray(r.spans) || !r.spans.length) throw new Error('nothing to place');
   // 1.95.63 live: only the time this caption really covers (its old clip or the
   // new one). A padded range reached the NEXT caption's clip, so its own track
@@ -10355,7 +10379,7 @@ async function redrawOwnLooks(rec, skip) {
     if (!c || !c.look || !Object.keys(c.look).length || !String(c.text || '').trim()) continue;
     const c2 = { start: Number(c.start), end: Number(c.end), text: String(c.text) };
     if (Array.isArray(c.wt) && c.wt.length) c2.wt = c.wt;
-    await redrawOneCaption(rec, c2, cueLookOpts(rec, c), true);   // other captions: the selection stays where it is
+    await redrawOneCaption(rec, c2, cueLookOpts(rec, c), true, heldTo(c2, await cueOnTimeline(rec, k)));   // other captions: the selection stays where it is
     n++;
   }
   return n;
@@ -10644,7 +10668,7 @@ async function inspApply() {
           Object.keys(INSP.pend).forEach((k) => { delete own[k]; });
           o1 = styleOpts(recStyle(rec), Object.assign({}, recBaseOpts(rec), own, INSP.pend));
         }
-        const r1 = await redrawOneCaption(rec, c2, o1);
+        const r1 = await redrawOneCaption(rec, c2, o1, false, heldTo(c2, e));
         if (d || cue.f) cue.f = path.basename(String(r1.out || ''));
         if (c2.start !== Number(cue.start) || c2.end !== Number(cue.end)) setCueTimes(cue, c2);
         INSP.shift = 0;
@@ -10655,7 +10679,7 @@ async function inspApply() {
     if (INSP.pend && INSP.scope === 'all') inspNote('✓ ' + L('Shown on this caption.') + ' ' + L('Apply it to all captions when it looks right.'));
     else inspNote('✓ ' + L('On the timeline') + ' (' + (INSP.lastMs / 1000).toFixed(1) + ' s)');
     inspRefresh();
-    setTimeout(() => { cleanOldCaptionFiles(); }, 2500);
+    cleanOldSoon();
     return true;
   } catch (e) {
     INSP.doAll = false;

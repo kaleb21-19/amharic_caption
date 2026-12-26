@@ -409,4 +409,17 @@ test('old caption items: only ours, only unused, the bin item goes (then its fil
   assert.ok(r.ok && r.complete === false && r.items.length === 0, 'fail closed: ' + JSON.stringify(r));
 });
 
+test('a caption that touches the next one stays on its own track; a real overlap still goes to a free one', () => {
+  const me = 'amhstyle_talk__bold_1.mov', next = 'amhstyle_talk__bold_2.mov';
+  const mk = () => makePremiere([[[0, 60]], [[9.84, 13.44, me], [13.44, 15.72, next]], []]);
+  const go = (pp, a, z) => pp.call('amh_overlayPrepare(' + J({ path: tmp, rangeStart: a, rangeEnd: z, replacePrefix: 'amhstyle_talk__', preferTrack: 2 }) + ')');
+  let pp = mk();
+  let r = go(pp, 9.826, 13.4401);           // a hair past the next clip's first frame
+  assert.ok(r.ok && r.track === 2 && r.replaced === 1 && !r.addedTrack, JSON.stringify(r));
+  assert.deepStrictEqual(pp.vt[1].list.map((c) => c.projectItem.name), [next], 'the neighbour is not touched');
+  pp = mk();
+  r = go(pp, 9.826, 13.6);
+  assert.ok(r.ok && r.track === 3, 'overlaps the next caption: ' + JSON.stringify(r));
+});
+
 console.log('\nALL PASS  (' + passed + ' tests)');
