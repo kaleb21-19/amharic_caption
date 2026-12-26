@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.126';
+const APP_VERSION = '1.95.127';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -9324,7 +9324,7 @@ const STYLE_LIST = ['plain', 'glide', 'spotlight', 'bounce', 'karaoke', 'fill', 
 const TEMPLATE_LIST = [
   // 1.95.78 the Pro looks: first everywhere (PRO_LOOKS)
   'proclean', 'probold', 'prohighlight', 'prokaraoke', 'prooneword', 'protv', 'procinema', 'progold',
-  'kvoice', 'ksilk', 'kgold', 'kglide', 'klight', 'kpen', 'kcarve', 'kglass', 'kpearl', 'kember', 'kcrystal', 'krose', 'kmended', 'kdust', 'kmercury', 'kmirror', 'kfrost', 'ksmoke', 'ksatin', 'klamp', 'kaurora', 'ktitan', 'ksunrise', 'kmoon', 'kamber', 'kgarden', 'kprism', 'klagoon',   // the premium looks: every letter moves on its own curve (amh_styles._kinetic)
+  'kvoice', 'ksilk', 'kgold', 'kglide', 'klight', 'kpen', 'kcarve', 'kglass', 'kpearl', 'kember', 'kcrystal', 'krose', 'kmended', 'kdust', 'kmercury', 'kmirror', 'kfrost', 'ksmoke', 'ksatin', 'klamp', 'kaurora', 'ktitan', 'ksunrise', 'kmoon', 'kamber', 'kgarden', 'kprism', 'klagoon', 'ksapphire', 'kchampagne', 'kwindow', 'kvelvet', 'kduo',   // the premium looks: every letter moves on its own curve (amh_styles._kinetic)
   'modern', 'minimal', 'subtitle', 'documentary', 'editorial', 'boldpop', 'creator', 'bouncy', 'limepunch',
   'snap', 'comic', 'sweep', 'arch', 'gradient', 'ocean', 'fire', 'hotpink', 'story', 'neonglow', 'flicker',
   'ice', 'retrowave', 'hacker', 'luxgold', 'royal', 'goldword', 'archgold', 'goldbox', 'goldchips', 'glass',
@@ -9332,7 +9332,7 @@ const TEMPLATE_LIST = [
 const TEMPLATE_NAMES = {
   proclean: 'Clean', probold: 'Bold', prohighlight: 'Highlight', prokaraoke: 'Karaoke', prooneword: 'One word',
   protv: 'TV box', procinema: 'Cinema', progold: 'Gold',
-  kvoice: 'Voice', ksilk: 'Silk', kgold: 'Key word', kglide: 'Card', klight: 'Gold light', kpen: 'Pen', kcarve: 'Carved', kglass: 'Glass', kpearl: 'Pearl', kember: 'Ember', kcrystal: 'Crystal', krose: 'Rose gold', kmended: 'Mended', kdust: 'Gold dust', kmercury: 'Mercury', kmirror: 'Mirror', kfrost: 'Frost', ksmoke: 'Smoke', ksatin: 'Satin', klamp: 'Lamp', kaurora: 'Aurora', ktitan: 'Titanium', ksunrise: 'Sunrise', kmoon: 'Moon', kamber: 'Amber', kgarden: 'Garden', kprism: 'Prism', klagoon: 'Lagoon',
+  kvoice: 'Voice', ksilk: 'Silk', kgold: 'Key word', kglide: 'Card', klight: 'Gold light', kpen: 'Pen', kcarve: 'Carved', kglass: 'Glass', kpearl: 'Pearl', kember: 'Ember', kcrystal: 'Crystal', krose: 'Rose gold', kmended: 'Mended', kdust: 'Gold dust', kmercury: 'Mercury', kmirror: 'Mirror', kfrost: 'Frost', ksmoke: 'Smoke', ksatin: 'Satin', klamp: 'Lamp', kaurora: 'Aurora', ktitan: 'Titanium', ksunrise: 'Sunrise', kmoon: 'Moon', kamber: 'Amber', kgarden: 'Garden', kprism: 'Prism', klagoon: 'Lagoon', ksapphire: 'Sapphire', kchampagne: 'Champagne', kwindow: 'Window', kvelvet: 'Velvet', kduo: 'Duo',
   modern: 'Modern', minimal: 'Minimal', subtitle: 'Subtitle', documentary: 'Documentary',
   editorial: 'Editorial', boldpop: 'Bold Pop', creator: 'Creator', bouncy: 'Bouncy', limepunch: 'Lime Punch',
   snap: 'Snap', comic: 'Comic', sweep: 'Sweep', arch: 'Arch', gradient: 'Gradient', ocean: 'Ocean',
@@ -9346,7 +9346,7 @@ const TEMPLATE_NAMES = {
 const TEMPLATE_FONTS = {
   proclean: 'sansmedium', probold: 'sansblack', prohighlight: 'sansblack', prokaraoke: 'sansblack',
   prooneword: 'sansblack', protv: 'sansmedium', procinema: 'serifmedium', progold: 'serifblack',
-  kvoice: 'sanssemi', ksilk: 'sanssemi', kgold: 'sanssemi', kglide: 'sanssemi', klight: 'sanssemi', kpen: 'sanssemi', kcarve: 'sanssemi', kglass: 'sanssemi', kpearl: 'sanssemi', kember: 'sanssemi', kcrystal: 'sanssemi', krose: 'sanssemi', kmended: 'sanssemi', kdust: 'sanssemi', kmercury: 'sanssemi', kmirror: 'sanssemi', kfrost: 'sanssemi', ksmoke: 'sanssemi', ksatin: 'sanssemi', klamp: 'sanssemi', kaurora: 'sanssemi', ktitan: 'sanssemi', ksunrise: 'sanssemi', kmoon: 'sanssemi', kamber: 'sanssemi', kgarden: 'sanssemi', kprism: 'sanssemi', klagoon: 'sanssemi',
+  kvoice: 'sanssemi', ksilk: 'sanssemi', kgold: 'sanssemi', kglide: 'sanssemi', klight: 'sanssemi', kpen: 'sanssemi', kcarve: 'sanssemi', kglass: 'sanssemi', kpearl: 'sanssemi', kember: 'sanssemi', kcrystal: 'sanssemi', krose: 'sanssemi', kmended: 'sanssemi', kdust: 'sanssemi', kmercury: 'sanssemi', kmirror: 'sanssemi', kfrost: 'sanssemi', ksmoke: 'sanssemi', ksatin: 'sanssemi', klamp: 'sanssemi', kaurora: 'sanssemi', ktitan: 'sanssemi', ksunrise: 'sanssemi', kmoon: 'sanssemi', kamber: 'sanssemi', kgarden: 'sanssemi', kprism: 'sanssemi', klagoon: 'sanssemi', ksapphire: 'sanssemi', kchampagne: 'sanssemi', kwindow: 'sanssemi', kvelvet: 'sanssemi', kduo: 'sanssemi',
   modern: 'sansblack', minimal: 'sansmedium', subtitle: 'sansmedium', documentary: 'serifmedium',
   editorial: 'serifmedium', boldpop: 'sansblack', creator: 'sansblack', bouncy: 'sansblack',
   limepunch: 'sanscondblack', snap: 'sansblack', comic: 'washra', sweep: 'sansblack', arch: 'sansblack',
@@ -9399,7 +9399,7 @@ const STYLE_NAMES_AM = {
   brush: 'ብሩሽ', handwritten: 'የእጅ ጽሑፍ',
   proclean: 'ንጹሕ', probold: 'ደማቅ', prohighlight: 'ማድመቂያ', prokaraoke: 'ካራኦኬ', prooneword: 'አንድ ቃል',
   protv: 'የቲቪ ሳጥን', procinema: 'ሲኒማ', progold: 'ወርቅ',
-  kvoice: 'ድምፅ', ksilk: 'ሐር', kgold: 'ቁልፍ ቃል', kglide: 'ካርድ', klight: 'የወርቅ ብርሃን', kpen: 'ብዕር', kcarve: 'የተቀረጸ', kglass: 'መስታወት', kpearl: 'ዕንቁ', kember: 'ፍም', kcrystal: 'ክሪስታል', krose: 'ሮዝ ወርቅ', kmended: 'የተጠገነ', kdust: 'የወርቅ ብናኝ', kmercury: 'ሜርኩሪ', kmirror: 'መስታወት ስባሪ', kfrost: 'ውርጭ', ksmoke: 'ጭስ', ksatin: 'ሳቲን', klamp: 'ፋኖስ', kaurora: 'የሰማይ ቀለማት', ktitan: 'ቲታኒየም', ksunrise: 'ንጋት', kmoon: 'ጨረቃ', kamber: 'ማር', kgarden: 'የአትክልት ቦታ', kprism: 'ፕሪዝም', klagoon: 'ሐይቅ',
+  kvoice: 'ድምፅ', ksilk: 'ሐር', kgold: 'ቁልፍ ቃል', kglide: 'ካርድ', klight: 'የወርቅ ብርሃን', kpen: 'ብዕር', kcarve: 'የተቀረጸ', kglass: 'መስታወት', kpearl: 'ዕንቁ', kember: 'ፍም', kcrystal: 'ክሪስታል', krose: 'ሮዝ ወርቅ', kmended: 'የተጠገነ', kdust: 'የወርቅ ብናኝ', kmercury: 'ሜርኩሪ', kmirror: 'መስታወት ስባሪ', kfrost: 'ውርጭ', ksmoke: 'ጭስ', ksatin: 'ሳቲን', klamp: 'ፋኖስ', kaurora: 'የሰማይ ቀለማት', ktitan: 'ቲታኒየም', ksunrise: 'ንጋት', kmoon: 'ጨረቃ', kamber: 'ማር', kgarden: 'የአትክልት ቦታ', kprism: 'ፕሪዝም', klagoon: 'ሐይቅ', ksapphire: 'ሰንፔር', kchampagne: 'ሻምፓኝ', kwindow: 'መስኮት', kvelvet: 'ቬልቬት', kduo: 'ሁለት ብርሃን',
 };
 function styleLabel(id) {
   const en = (typeof TEMPLATE_NAMES !== 'undefined' && TEMPLATE_NAMES[id]) || STYLE_NAMES[id] || id;
@@ -9676,7 +9676,7 @@ function renderStyleStrip() {
 // first - in the Studio and in Premiere / After Effects; every other look is
 // still there under "See all styles" / "More styles"
 // the thirteen premium looks lead, then the eight Pro looks
-const PRO_LOOKS = ['kvoice', 'ksilk', 'kgold', 'kglide', 'klight', 'kpen', 'kcarve', 'kglass', 'kpearl', 'kember', 'kcrystal', 'krose', 'kmended', 'kdust', 'kmercury', 'kmirror', 'kfrost', 'ksmoke', 'ksatin', 'klamp', 'kaurora', 'ktitan', 'ksunrise', 'kmoon', 'kamber', 'kgarden', 'kprism', 'klagoon',
+const PRO_LOOKS = ['kvoice', 'ksilk', 'kgold', 'kglide', 'klight', 'kpen', 'kcarve', 'kglass', 'kpearl', 'kember', 'kcrystal', 'krose', 'kmended', 'kdust', 'kmercury', 'kmirror', 'kfrost', 'ksmoke', 'ksatin', 'klamp', 'kaurora', 'ktitan', 'ksunrise', 'kmoon', 'kamber', 'kgarden', 'kprism', 'klagoon', 'ksapphire', 'kchampagne', 'kwindow', 'kvelvet', 'kduo',
   'proclean', 'probold', 'prohighlight', 'prokaraoke', 'prooneword', 'protv', 'procinema', 'progold'];
 const STUDIO_TOP_STYLES = PRO_LOOKS;
 let STYLE_MORE = false;
