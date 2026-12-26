@@ -98,6 +98,25 @@
     kvelvet: 'EC6A82 C81F41@38 9E0E2D', kduo: '57B8F8 7158DC@50 F5568F',
     kheat: 'E0327C FFB347@52 F0583A', kiris: 'A6E4F5 FFEFF4@45 7A4DFF', kink: 'FBF7FF 9A6CF5@45 5A2BD6', kpolar: '8F86E8 3CDDB0@52 1F7FC0', kgloss: 'FFF2F8 F7719F@42 D8175B' };
   const GRAD_KEY = { ksilk: 'FFF3D6 FFDFA3 EDB95E', kgold: 'FFF3D6 FFDFA3 EDB95E' };      // the word that matters
+  // How that light MOVES (CapCut's own keyframes on the text's colour spread
+  // and its angle; seen moving in CapCut 9.6): [how far it slides, how far it
+  // turns in degrees, seconds for once there and back]. Never keyframes on
+  // the colours themselves: a colour the editor picks in CapCut would then
+  // hold for one moment only.
+  const FLOW = [0.20, 45, 3.0], METAL = [0.26, 28, 2.6], WARM = [0.13, 14, 3.4];   // colours that run / metal under a light / a lamp that breathes
+  const MOVE = {};
+  'kpearl ksatin kaurora kmoon kgarden klagoon kduo kheat kiris kink kpolar'.split(' ').forEach((k) => { MOVE[k] = FLOW; });
+  'klight kcarve kcrystal krose kdust kmercury kmirror kfrost ktitan ksapphire kchampagne kwindow kvelvet kgloss ksilk kgold'.split(' ').forEach((k) => { MOVE[k] = METAL; });
+  'kember klamp ksunrise kamber'.split(' ').forEach((k) => { MOVE[k] = WARM; });
+  function lightKeys(grad, move, dur, rand) {
+    if (!grad || !move || !(dur > 0)) return [];
+    const g = gradient(grad), step = move[2] / 8, at = [];
+    for (let t = 0; t < dur - 0.05; t += step) at.push(t);
+    at.push(dur);
+    const r3 = (v) => Math.round(v * 1000) / 1000, turn = (t) => 2 * Math.PI * t / move[2];
+    return [kfEntry('KFTypeTextGradientPercent', at.map((t) => [t, g.percent.map((p) => r3(Math.min(0.99, Math.max(0.01, p - move[0] * Math.cos(turn(t))))))]), rand),
+      kfEntry('KFTypeTextGradientAngle', at.map((t) => [t, r3(g.angle + move[1] * Math.sin(turn(t)))]), rand)];
+  }
   // CapCut spreads the colours over its text box; the letters stand from 22 %
   // to 77 % of it (measured on Noto Sans Ethiopic in 9.6)
   // Only a CapCut this was seen to work in: 9.6 and newer on Windows
@@ -209,7 +228,7 @@
       boxColor: o.box_col || pro.box || '#000000', boxA: o.box_a || pro.boxA || 0.6,
       bold: !PRO[style],        // a Pro look's weight is its own font file, never made bolder
       // a colour of the person's own is that colour
-      grad: !o.light || o.text ? '' : GRAD[style] || '', hlGrad: !o.light || o.color ? '' : GRAD_KEY[style] || '',
+      move: MOVE[style], grad: !o.light || o.text ? '' : GRAD[style] || '', hlGrad: !o.light || o.color ? '' : GRAD_KEY[style] || '',
       popNumbers: o.emph !== 'off', y: Math.round((1 - 2 * centre) * 1000) / 1000, lines: Number(o.lines) === 2 ? 2 : 1,
       room: lineRoom(ccSize(style, portrait, k, hw), hw > 0 ? hw : (portrait ? 16 / 9 : 9 / 16), fitOf(fontPath)),
       em: fontEm(fontPath),
@@ -480,6 +499,7 @@
       const ca = look.ccAnim ? ccAnimEntry(look.ccAnim, look.ccCache, seg.target_timerange.duration) : null;
       if (ca) an.animations = [ca];
       seg.clip.transform = { x: 0, y: look.y };
+      seg.common_keyframes = lightKeys(look.grad || (t.ranges.length ? look.hlGrad : ''), look.move, place.end - place.start, rand);
       seg.render_index = ++order;
       texts.push(mat); animations.push(an); segs.push(seg);
     });
@@ -790,7 +810,7 @@
   // move its centre in half-frames (y up).
   function kfEntry(type, list, rand, t0, k) {
     return { id: uuid(rand), keyframe_list: list.map((q) => ({ curveType: 'Line', graphID: '', id: uuid(rand),
-      left_control: { x: 0, y: 0 }, right_control: { x: 0, y: 0 }, string_value: '', time_offset: Math.round(((t0 || 0) + q[0] * (k || 1)) * US), values: [q[1]] })),
+      left_control: { x: 0, y: 0 }, right_control: { x: 0, y: 0 }, string_value: '', time_offset: Math.round(((t0 || 0) + q[0] * (k || 1)) * US), values: [].concat(q[1]) })),
     material_id: '', property_type: type };
   }
   function clipPlace(s, q, W, H) {
@@ -1003,7 +1023,7 @@
     for (let i = 2; ; i++) { const n = clean + ' (' + i + ')'; if (low.indexOf(n.toLowerCase()) < 0) return n; }
   }
 
-  const api = { phraseCues, keyWord, PHRASE, editDraft, ccTitleSize, titleTrack, TITLES_NAME, clipPlace, ccSize, STYLE_SIZE, PRO, CC_ANIMS, ccAnimEntry, twoLines, fitLines, lineRoom, fontEm, textEm, FONT_EM, newDraft, freeName, TEMPLATE, NAME, uuid, rgb, placements, placeCue, styledText, contentOf, lookFor, GRAD, canGradient, customDrafts, buildTrack, buildTrackAll, videosOf, addTrack, chosenAnims, spreadAnims, fitAnims, sentMap, userEdits, keepEdits, wordPairs, textOf, expectedSent, removeOurs, ourTracks, summary, normPath };
+  const api = { MOVE, lightKeys, phraseCues, keyWord, PHRASE, editDraft, ccTitleSize, titleTrack, TITLES_NAME, clipPlace, ccSize, STYLE_SIZE, PRO, CC_ANIMS, ccAnimEntry, twoLines, fitLines, lineRoom, fontEm, textEm, FONT_EM, newDraft, freeName, TEMPLATE, NAME, uuid, rgb, placements, placeCue, styledText, contentOf, lookFor, GRAD, canGradient, customDrafts, buildTrack, buildTrackAll, videosOf, addTrack, chosenAnims, spreadAnims, fitAnims, sentMap, userEdits, keepEdits, wordPairs, textOf, expectedSent, removeOurs, ourTracks, summary, normPath };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AmhCapCut = api;
 })(typeof window !== 'undefined' ? window : this);

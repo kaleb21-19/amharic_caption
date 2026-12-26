@@ -135,10 +135,8 @@ function draftWith(video) {
       const btns = k.h.children.filter((b) => b.tag === 'button');
       assert.strictEqual(btns.length, 1, 'one button, not Projects + New project');
       assert.ok(/Open in CapCut/.test(btns[0].textContent));
-      const det = k.c.children.find((n) => n.tag === 'details');
-      assert.ok(det && /Options/.test(det.children[0].textContent), 'the animation sits under a folded Options');
-      assert.ok(det.children.some((n) => /st-ccanim-pick/.test(n.className)), 'the animation picker is inside Options');
-      assert.ok(!k.c.children.some((n) => /st-ccanim-pick/.test(n.className)), 'not on the card itself');
+      const deep = (n) => [n].concat(...(n.children || []).map(deep));
+      assert.ok(!deep(k.c).some((n) => n.tag === 'details' || n.tag === 'select'), 'no Options: one button and nothing to choose');
       k.run();
       assert.strictEqual(btns[0].style.display, 'none', 'pressed once: the button makes room for the result');
       // 1.95.68 (owner: the user starts from the Studio): straight to a NEW

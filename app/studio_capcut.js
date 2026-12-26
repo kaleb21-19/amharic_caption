@@ -48,29 +48,15 @@
     const local = env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
     try { return C.canGradient(fs.readdirSync(path.join(local, 'CapCut', 'Apps'))); } catch (e) { return false; }
   }
-  // CapCut's own animation on every caption (1.51): the choice is kept in
-  // the settings ('none' = no animation); CapCut's effect cache next to its projects
-  // (nothing chosen yet: a Pro look comes in softly; the cyan flash fought
-  // with its own colours, gold and red above all)
-  const ccAnimNow = () => {
-    const first = typeof STYLE !== 'undefined' && C.PRO[STYLE] ? 'fadein' : 'cyan';
-    try { const v = loadSettings().ccAnim; return v === 'none' || C.CC_ANIMS[v] ? v : first; } catch (e) { return first; }
-  };
+  // CapCut's own entrance on every caption. No question about it (the owner,
+  // 2026-12-26: Options is the most unnecessary thing there): a Pro look comes
+  // in softly, the others with the cyan flash. A choice saved before is not
+  // read: nothing on the screen could change it back.
+  const ccAnimNow = () => (typeof STYLE !== 'undefined' && C.PRO[STYLE] ? 'fadein' : 'cyan');
   function withAnim(look) {
-    const k = ccAnimNow();
-    if (k !== 'none') { look.ccAnim = k; look.ccCache = path.join(path.dirname(path.dirname(draftsDir())), 'Cache'); }
+    look.ccAnim = ccAnimNow();
+    look.ccCache = path.join(path.dirname(path.dirname(draftsDir())), 'Cache');
     return look;
-  }
-  function animPicker() {
-    const row = el('div', 'st-row st-ccanim-pick');
-    row.appendChild(el('span', 'st-sub', '✨ ' + tx('የCapCut እንቅስቃሴ፦', 'CapCut animation:')));
-    const sel = el('select', 'st-sel');
-    Object.keys(C.CC_ANIMS).map((k) => [k, C.CC_ANIMS[k].name]).concat([['none', tx('የለም', 'None')]]).forEach(([v, n]) => {
-      const o = el('option', '', n); o.value = v; if (v === ccAnimNow()) o.selected = true; sel.appendChild(o);
-    });
-    sel.addEventListener('change', () => { try { saveSettings({ ccAnim: sel.value }); } catch (e) {} });
-    row.appendChild(sel);
-    return row;
   }
   // CapCut running? (Windows: tasklist; Mac: pgrep)
   function capcutRunning() {
@@ -605,6 +591,9 @@
       pick.appendChild(how);
       out.appendChild(pick);
       const tip = say(tx('ካፕሽን ይጫኑ፦ ቃሉን፣ ፎንቱን፣ ቀለሙንና እንቅስቃሴውን በCapCut ውስጥ ይቀይራሉ።', 'Click a caption there to change its words, font, colour or animation.'));
+      // CapCut's Color button does not take a colour light off (seen in 9.6): a ready style does
+      if (look.grad || look.hlGrad) tip.textContent = tx('ካፕሽን ይጫኑ፦ ቃሉን፣ ፎንቱንና እንቅስቃሴውን ይቀይራሉ። ሌላ ቀለም ከፈለጉ መጀመሪያ «Preset style» አንዱን፣ ከዚያ «Color» ይጫኑ።',
+        'Click a caption there to change its words, font or animation. For another colour: first one of Preset style, then Color.');
       if (wasOpen && uiFontNew) say(tx('CapCut ክፍት ነበር፦ አማርኛው በጽሑፍ ሳጥኑ ውስጥ እንዲታይ አንድ ጊዜ ዘግተው ይክፈቱት።', 'CapCut was already open: close it and open it once, so Amharic shows in its text box too.'), 'st-warn');
       else if (wasOpen && !auto) say(tx('CapCut ሌላ ፕሮጀክት ላይ ከሆነ መጀመሪያ ያንን ይዝጉ።', 'If CapCut shows another project, close that one first.'));
       const at = el('div');
@@ -680,11 +669,6 @@
       'A new CapCut project — the captions in the «' + sname + '» style, as text you can change'));
     const go = btn('st-btn primary st-ccgo', '✂️ ' + tx('በCapCut ክፈት', 'Open in CapCut'), '', () => k.run());
     k.h.appendChild(go);
-    // the CapCut animation: a choice for later, not a step (folded)
-    const opt = el('details', 'st-ccopt');
-    opt.appendChild(el('summary', '', '⚙ ' + tx('አማራጮች', 'Options')));
-    opt.appendChild(animPicker());
-    k.c.appendChild(opt);
     k.run = () => { go.style.display = 'none'; newProject(c.path, k.out); };
     return k;
   };
