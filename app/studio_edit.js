@@ -3746,7 +3746,7 @@
       endLive(id);
       CAPJOBS[id] = (CAPJOBS[id] && CAPJOBS[id].stopping)
         ? { busy: false, note: '■ ' + tx('ቆሟል — ምንም ደቂቃ አልተቀነሰም።', 'Stopped — no minutes were used.') }
-        : { busy: false, err: (e && e.message) ? e.message : String(e) };
+        : { busy: false, err: (e && e.message) ? e.message : String(e), fix: !!(e && e.engineFix) };
     }
     renderMedia();
   }
@@ -3873,12 +3873,23 @@
       await makeCaptions(id);
       if (capAll && capAll.stop) { capAll = null; capSoon(); return; }
       const j = CAPJOBS[id] || {};
-      if (j.err && !(SRC[id] || []).length && ids.length === 1) { capAll = { state: 'err', msg: j.err }; capSoon(); return; }
+      if (j.err && !(SRC[id] || []).length && ids.length === 1) { capAll = { state: 'err', msg: j.err, fix: j.fix }; capSoon(); return; }
       capAll = Object.assign({}, capAll, { done: capAll.done + 1 });
       capSoon();
     }
     capAll = null;
     capSoon();
+  }
+  // 🔧 1.95.128: the engine is blocked or damaged: repaired here, then the captions are made
+  async function fixEngineHere() {
+    if (typeof repairAndCheck !== 'function' || (capAll && capAll.state === 'fix')) return;
+    capAll = { state: 'fix', pct: 0, msg: '' };
+    capSoon();
+    const r = await repairAndCheck((pct, text) => { if (capAll && capAll.state === 'fix') { capAll = { state: 'fix', pct, msg: window.L(text) }; capSoon(); } });
+    if (r.ok && !r.reload) { capAll = null; Object.keys(CAPJOBS).forEach((k) => { if (CAPJOBS[k].fix) CAPJOBS[k] = { busy: false }; }); transcribeAll(); return; }
+    capAll = r.ok ? { state: 'fix', pct: 1, msg: window.L(r.text) } : { state: 'err', msg: window.L(r.text), fix: !!r.again };
+    capSoon();
+    if (r.ok) { ST.saveProject(true); reopenRepaired(); }
   }
   const capSoon = () => { if (window.__amhScriptRender) window.__amhScriptRender(); };
   // 1.95.73: what the 📝 card says (the model download, no sound) was written
@@ -7598,5 +7609,5 @@
     queueExports, stopExport, clearDone, detectGpu, gpuName: (e) => GPU_NAMES[e] || '', queue: () => QUEUE, onQueue: (f) => qWatch.push(f),
     setFormat: (f) => { if (f !== fmt) { change('format', () => { fmt = f; clips = autoFit(clips, media, fmt); reframeAll(); }); showRfOffer(); } } });
   window.__amhEditor = { heard: heardEdit, strips: () => STRIPS, renderJob, snapshot, open, copySel, paste, duplicate, togglePick, selected, state: () => ({ clips, ovl, txt, mus, snd, zm, media, SRC, fmt, sel, built }), addOverlay, addText, addZoom, autoZooms, addBroll, brollPicker, findFaces, followFaces, readable: async (p) => { const i = await probe(p); return !!(i.dur || (i.image && i.w)); }, frameClips, useSoundFolder, addMusic, addTransition, seek, play, pause, time, splitHere, deleteSel, cutRanges, cleanCut, offMouth, noSound, playing: () => playing, moveRange, total, redo,
-    hideReady, hideGuide: () => { if (guideEl) closeGuide(); }, select: (id) => { sel = id; picks = []; renderInspector(); frame(); drawSoon(); }, addMedia: addAndPlace, transcribeAll, stopCaptions, capCard, captionsReady, capLeft, sourceShort, addToTimeline, insertMain, insertFound, startCrop, endCrop, cropState: () => cropEdit, setCropView: (v) => { if (cropEdit) { cropEdit.v = v; frame(); } }, freezeFrame, reverseClip, rampClip, guide: () => maybeGuide(true), queueExports, kinds, queue: () => QUEUE, markedPart, toggleMarker, markIO, clearIO, setShuttle, markers: () => mk, addToMedia, findFile, missingFiles, checkFiles, render, exportVideo, frame, setFormat: (f) => { if (f !== fmt) { change('format', () => { fmt = f; reframeAll(); }); showRfOffer(); } } };
+    hideReady, hideGuide: () => { if (guideEl) closeGuide(); }, select: (id) => { sel = id; picks = []; renderInspector(); frame(); drawSoon(); }, addMedia: addAndPlace, transcribeAll, fixEngineHere, stopCaptions, capCard, captionsReady, capLeft, sourceShort, addToTimeline, insertMain, insertFound, startCrop, endCrop, cropState: () => cropEdit, setCropView: (v) => { if (cropEdit) { cropEdit.v = v; frame(); } }, freezeFrame, reverseClip, rampClip, guide: () => maybeGuide(true), queueExports, kinds, queue: () => QUEUE, markedPart, toggleMarker, markIO, clearIO, setShuttle, markers: () => mk, addToMedia, findFile, missingFiles, checkFiles, render, exportVideo, frame, setFormat: (f) => { if (f !== fmt) { change('format', () => { fmt = f; reframeAll(); }); showRfOffer(); } } };
 })();

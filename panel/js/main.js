@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.127';
+const APP_VERSION = '1.95.128';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -2417,11 +2417,11 @@ async function updateSignatureOk(u) {
   } catch (e) { return false; }
 }
 // One run of amh_update.py: resolves with the JSON line it ends with.
-function runUpdater(args, onLine) {
+function runUpdater(args, onLine, exe) {
   return new Promise((resolve) => {
     let child;
     try {
-      child = spawn(PYTHON, ['-E', '-s', runtimePath('amh_update.py')].concat(args), { env: AMH_ENV, windowsHide: true });
+      child = spawn(exe || PYTHON, ['-E', '-s', exe ? path.join(EXT_DIR, 'runtime', 'amh_update.py') : runtimePath('amh_update.py')].concat(args), { env: AMH_ENV, windowsHide: true });
     } catch (e) { resolve({ ok: false, error: 'could not start the updater' }); return; }
     let out = '';
     let last = null;
@@ -13847,6 +13847,7 @@ async function run() {
     log('The extension folder is missing the bundled "runtime" directory.');
     log('Reinstall the correct platform build, then restart Premiere.');
     if (typeof EXT_DIR !== 'undefined') log('Looking in: ' + EXT_DIR);
+    engineMissing();
     return;
   }
   if (!PYTHON || !FFMPEG || !fs.existsSync(PYTHON) || !fs.existsSync(FFMPEG)) {
@@ -13855,6 +13856,7 @@ async function run() {
     log('python: ' + PYTHON + ' -> ' + (fs.existsSync(PYTHON) ? 'OK' : 'MISSING'));
     log('ffmpeg: ' + FFMPEG + ' -> ' + (fs.existsSync(FFMPEG) ? 'OK' : 'MISSING'));
     log('Reinstall the correct platform build and restart Premiere.');
+    engineMissing();
     return;
   }
   if (!modelReadyForRun(() => run())) return;
@@ -13913,6 +13915,7 @@ function humanError(raw) {
   }
   if (kind === 'err_av_blocked' && !workerDllError && !t.includes('dll load failed')) {
     if (SAC_STATE === 'on') return 'Windows Smart App Control stopped the transcription engine. Press «Open Windows Security», choose Smart App Control settings → Off, then restart Premiere.';
+    if (engineFixOffered()) return ENGINE_FIX_MSG;
     if (process.platform === 'win32') return 'Windows could not start the transcription engine: an antivirus blocked it, or the install is damaged. Press «Open Windows Security» and Allow anything blocked. If nothing is listed there, install Amharic Captions again from your download.';
     return 'Windows or an antivirus blocked the transcription engine. Allow Amharic Captions in your antivirus, then try again.';
   }
@@ -13920,6 +13923,7 @@ function humanError(raw) {
     return 'The transcription engine stopped responding. Close other programs, plug in the charger, and try again.';
   }
   if (workerDllError || t.includes('dll load failed')) {
+    if (engineFixOffered()) return ENGINE_FIX_MSG;
     return 'Your antivirus or an incomplete install blocked part of the transcription engine. Add the extension folder to your antivirus exclusions, then reinstall and restart Premiere.';
   }
   if (kind === 'err_clock') return clockHelp();
@@ -14012,18 +14016,175 @@ function showRunFix(step) {
     b.type = 'button';
     b.className = 'btn ' + (box.children.length ? 'btn-neutral' : 'btn-primary');
     b.textContent = text;
-    b.addEventListener('click', () => { track(ev); hideRunFix(); fn(); });
+    b.addEventListener('click', () => { if (ev) track(ev); hideRunFix(); fn(); });
     box.appendChild(b);
   };
   // 1.94.76: the computer clock (3 stops in 30 days): the settings page in one tap
   if (step === 'err_clock') add('🕒 ' + L('Open date & time settings'), 'fix_clock', openClockSettings);
+  // 1.95.128: the program repairs its own engine (Smart App Control: a new copy
+  // of the file changes nothing, its settings page stays the first way out)
+  const fixFirst = ENGINE_FIX_STEPS.indexOf(step) >= 0 && engineFixOffered();
+  const addFix = () => { add('🔧 ' + L('Fix it for me'), '', fixEngine); };
+  if (fixFirst && SAC_STATE !== 'on') addFix();
   // 1.95.11: the engine was blocked - the right Windows Security page in one tap
   if (step === 'err_av_blocked' && process.platform === 'win32') add('🛡 ' + L('Open Windows Security'), 'fix_av', openWindowsSecurity);
+  if (fixFirst && SAC_STATE === 'on') addFix();
   if (RUN_FIX_SELECTION.indexOf(step) >= 0 && SOURCE !== 'whole') {
     add('▶ ' + L(IS_AE ? 'Caption the whole comp instead' : 'Caption the whole edit instead'), 'fix_whole', () => { pickSource('whole'); run(); });
   }
-  if (!/license|trial/.test(String(step || ''))) add('↻ ' + L('Try again'), 'fix_retry', () => { run(); });
+  if (!/license|trial|runtime/.test(String(step || ''))) add('↻ ' + L('Try again'), 'fix_retry', retryRun);
+  if (fixFirst) {
+    const hint = document.createElement('div');
+    hint.className = 'hint run-fix-hint';
+    hint.textContent = L('Finds the broken part of the program and downloads it again. If that does not help, the error is sent to us (no video, audio or captions).');
+    box.appendChild(hint);
+  }
   box.style.display = box.children.length ? '' : 'none';
+}
+
+// The same job once more. In the Studio that is the chosen file: run() would
+// look for a Premiere sequence there.
+let LAST_RUN_FILE = null;
+function retryRun() {
+  return IS_APP_MODE() && LAST_RUN_FILE ? runFile(LAST_RUN_FILE.path, LAST_RUN_FILE.name) : run();
+}
+
+// ── 🔧 Fix it for me (1.95.128) ─────────────────────────────────────────────
+// A paying, non-technical customer (2026-12-26) had to be sent to Windows
+// Security: Protection history, Actions, Allow. Now one button compares every
+// engine file with the build's own list, downloads only the wrong ones, checks
+// that the engine starts and makes the captions. When Windows still refuses,
+// the report with the exact reason goes to us. No security setting is touched.
+const ENGINE_FIX_STEPS = ['err_av_blocked', 'err_engine', 'err_runtime'];
+const ENGINE_FIX_MSG = 'Windows stopped a part of the program, or a file is damaged. Press «Fix it for me».';
+let ENGINE_FIX = { running: false, retried: false };
+function engineFixOffered() {
+  try {
+    if (!IS_WIN || ENGINE_FIX.running) return false;
+    const own = path.join(EXT_DIR, 'runtime');
+    if (RUNTIME && path.resolve(RUNTIME) !== path.resolve(own)) return false;       // a developer's runtime
+    return fs.existsSync(path.join(own, 'engine_files.json')) && fs.existsSync(path.join(own, 'amh_update.py'));
+  } catch (e) { return false; }
+}
+function engineFixUrls() {
+  const d = JSON.parse(fs.readFileSync(path.join(EXT_DIR, 'runtime', 'engine_files.json'), 'utf8'));
+  if (!/^\d+\.\d+\.\d+$/.test(d.version) || !/^win-[a-z0-9]+$/.test(d.target)) throw new Error('engine list');
+  const file = 'v' + d.version + '/amharic-captions-' + d.target + '-lite.zip';
+  return [UPDATE_FAST_PREFIX + file, UPDATE_URL_PREFIX + file];
+}
+async function repairEngine(onLine) {
+  const urls = engineFixUrls();
+  const args = ['repair', '--ext', EXT_DIR];
+  urls.forEach((u) => args.push('--url', u));
+  const noStart = (r) => !r || r.error === 'could not start the updater' || r.error === 'the updater stopped';
+  let r = null;
+  for (const exe of ['python.exe', 'pythonw.exe']) {       // one of them may be the blocked file
+    const f = path.join(EXT_DIR, 'runtime', 'python', exe);
+    if (!fs.existsSync(f)) continue;
+    r = await runUpdater(args, onLine, f);
+    if (!noStart(r)) return r;
+  }
+  // nothing of ours starts: the panel's own Node.js does it (Premiere / After Effects)
+  if (!IS_APP_MODE() && window.AmhRepair) {
+    return window.AmhRepair.make({ fs, path, crypto, zlib: nodeRequire('zlib'), http: nodeRequire('http'), https: nodeRequire('https') })
+      .repair({ ext: EXT_DIR, urls, onLine });
+  }
+  return r || { ok: false, error: 'could not start the updater' };
+}
+async function engineStarts() {
+  const dir = path.join(EXT_DIR, 'runtime');
+  const py = await runQuiet(path.join(dir, 'python', 'python.exe'), ['-E', '-s', '-c', 'import numpy, ctranslate2, soundfile; print(12345)']);
+  if (py.out !== '12345') return false;
+  const ff = await runQuiet(path.join(dir, 'bin', 'ffmpeg.exe'), ['-hide_banner', '-version']);
+  return !ff.err;
+}
+// The work, for both places that have the button: the panel's run card
+// (fixEngine) and the Studio's text column (studio_script.js). say(part, text)
+// shows progress; the answer is { ok, reload, again, text }.
+async function repairAndCheck(say) {
+  if (ENGINE_FIX.running) return { ok: false, busy: true, text: '' };
+  ENGINE_FIX.running = true;
+  track('fix_engine');
+  say(0.02, 'Checking the program files…');
+  try { if (warmChild && !warmChild.killed) warmChild.kill(); } catch (e) {}
+  warmChild = null; warmReady = false;
+  let r, starts = false;
+  try {
+    r = await repairEngine((line) => {
+      if (/^\[wait\]/.test(line)) { say(0.02, 'Another window of the program is updating — waiting for it…'); return; }
+      const m = /^\[up\] (\d+) (\d+)$/.exec(line);
+      if (m && Number(m[2])) say(0.05 + 0.85 * Math.min(1, Number(m[1]) / Number(m[2])), 'Downloading the missing part…');
+    });
+    if (r && r.ok) { say(0.95, 'Checking that the engine starts…'); starts = await engineStarts(); }
+  } catch (e) { r = { ok: false, error: String((e && e.message) || e) }; }
+  ENGINE_FIX.running = false;
+  const fixed = (r && r.fixed) || [];
+  const said = 'repair: ' + (r && r.ok ? 'ok' : 'FAILED ' + ((r && r.error) || '')) + ' · replaced ' + (fixed.length ? fixed.slice(0, 6).join(', ') + (fixed.length > 6 ? ' +' + (fixed.length - 6) : '') : 'nothing') +
+    (r && r.files ? ' · blocked again: ' + r.files.slice(0, 6).join(', ') : '') + ' · engine starts: ' + (starts ? 'yes' : 'no');
+  log(said);
+  // healthy files and the engine starts: whatever held it is over - but the same
+  // failure right after such a "repair" is not repaired twice
+  if (r && r.ok && starts && (fixed.length || !ENGINE_FIX.retried)) {
+    ENGINE_FIX.retried = !fixed.length;
+    track('fix_engine_ok');
+    workerDllError = false;
+    WORKER_TAIL = [];
+    LAST_FAIL = null;
+    // the window opened without its engine: load it fresh
+    const reload = !RUNTIME || !FFMPEG || path.resolve(PYTHON) !== path.resolve(path.join(EXT_DIR, 'runtime', 'python', 'python.exe'));
+    return { ok: true, reload, text: reload ? '✓ Repaired. The program opens again…' : '✓ Repaired. Making your captions…' };
+  }
+  track('fix_engine_fail');
+  const why = failBucket(r && r.error);
+  if (r && !r.ok && ['net', 'ssl', 'disk'].indexOf(why) >= 0) {
+    return { ok: false, again: true, text: why === 'disk' ? 'The disk is full. Free some space, then press «Fix it for me» again.'
+      : 'The internet stopped. Connect, then press «Fix it for me» again — it continues where it stopped.' };
+  }
+  if (!LAST_FAIL) LAST_FAIL = { raw: 'engine repair', step: 'err_av_blocked', at: Date.now(), log: [] };
+  LAST_FAIL.log = (LAST_FAIL.log || []).concat([said]);
+  say(0, 'We could not repair it on this computer. We are sending the reason to our support…');
+  const sent = await sendReport();
+  return { ok: false, text: sent ? 'We could not repair it on this computer, but we now know the reason. Write to @AmharicCaptionsBot and we will help you.'
+    : 'We could not repair it on this computer. Press «Send problem report», or write to @AmharicCaptionsBot.' };
+}
+function reopenRepaired() { setTimeout(() => { try { location.reload(); } catch (e) {} }, 1500); }
+async function fixEngine() {
+  if (ENGINE_FIX.running) return;
+  const btn = $('runBtn'), cancel = $('cancelBtn');
+  const cancelWas = cancel ? cancel.style.display : '', btnWas = !!(btn && btn.disabled);
+  if (btn) btn.disabled = true;
+  if (cancel) cancel.style.display = 'none';
+  showReportOffer(false);
+  setStatus('busy', 'working…');
+  const r = await repairAndCheck(setProgress);
+  if (btn) btn.disabled = btnWas;
+  if (cancel) cancel.style.display = cancelWas;
+  if (r.ok) {
+    setProgress(1, r.text);
+    setStatus('ready', '✓ Done');
+    if (r.reload) { reopenRepaired(); return; }
+    await retryRun();
+    return;
+  }
+  setStatus('err', 'failed');
+  setProgress(0, r.text);
+  const st = $('reportStatus');
+  const told = st && st.style.display !== 'none' ? st.textContent : '';
+  showReportOffer(true);
+  if (told) { st.textContent = told; st.style.display = ''; const b = $('reportBtn'); if (b) b.disabled = true; }
+  if (r.again) showRunFix('err_av_blocked');
+}
+// Python or ffmpeg is gone (an antivirus removed it): this used to be a line in
+// the closed Log and nothing else.
+function engineMissing() {
+  if (!engineFixOffered()) return;
+  const wrap = $('progWrap');
+  if (wrap) wrap.style.display = '';
+  setStatus('err', 'failed');
+  setProgress(0, ENGINE_FIX_MSG);
+  LAST_FAIL = { raw: 'runtime incomplete', step: 'err_runtime', at: Date.now(), log: String(($('logBox') || {}).textContent || '').split('\n').slice(-60) };
+  showReportOffer(true);
+  showRunFix('err_runtime');
 }
 const USER_FIXABLE = ['err_no_sequence', 'err_no_clip', 'err_no_clips', 'err_too_short', 'err_no_audio', 'err_no_speech', 'err_no_media', 'err_clock', 'err_license'];
 function failRun(raw) {
@@ -14185,6 +14346,7 @@ async function sendReport() {
     st.style.display = '';
   }
   if (b && !(r && r.ok)) b.disabled = false;
+  return !!(r && r.ok);
 }
 // ── Feedback (1.10.12) ──────────────────────────────────────────────────────
 // "💡 Ideas" in the footer: a short message (and, if they like, their
@@ -14527,6 +14689,7 @@ async function runFromFile(input) {
 }
 
 async function runFile(filePath, fileName) {
+  LAST_RUN_FILE = { path: filePath, name: fileName };
   if (reviewOpen) closeReview();
   setPreviewMedia([{ path: filePath, offset: 0 }]);
   track('run_click');
@@ -14539,6 +14702,7 @@ async function runFile(filePath, fileName) {
     track('blocked_runtime');
     log('ERROR: Transcription runtime is missing or incomplete.');
     log('Reinstall the correct platform build and restart Premiere.');
+    engineMissing();
     return;
   }
   if (!modelReadyForRun(() => runFile(filePath, fileName))) return;
@@ -14659,7 +14823,17 @@ async function transcribeExtra(filePath, hooks) {
     return (r.cues || []).map((c) => Object.assign({}, c));
   } catch (e) {
     runFailed = true;
-    if (!cancelRequested) { const step = errorStep(e && e.message || e); if (step) track(step); }
+    if (!cancelRequested) {
+      const step = errorStep(e && e.message || e);
+      if (step) track(step);
+      // 1.95.128: the Studio showed "spawn UNKNOWN" as it is, with no way out
+      if (ENGINE_FIX_STEPS.indexOf(step) >= 0 && engineFixOffered()) {
+        LAST_FAIL = { raw: String((e && e.message) || e), step, at: Date.now(), log: String(($('logBox') || {}).textContent || '').split('\n').slice(-60) };
+        const err = new Error(L(humanError(e && e.message || e)));
+        err.engineFix = true;
+        throw err;
+      }
+    }
     throw e;
   } finally {
     EXTRA_HOOKS = null;
@@ -15082,6 +15256,7 @@ function setup() {
     log('or if runtime/ is missing/nested inside another folder, re-extract the');
     log('zip so that js/, runtime/, jsx/ and CSXS/ sit directly inside the');
     log('com.amharic.captions folder. Then restart Premiere.');
+    engineMissing();
   } else if (MODEL_MISSING && fs.existsSync(PYTHON) && fs.existsSync(FFMPEG)) {
     setStatus('busy', 'model needed');
     log('The Amharic model is not on this computer yet (' + Math.round(MODEL_TOTAL_BYTES / 1e6) + ' MB).');

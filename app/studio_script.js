@@ -209,6 +209,10 @@
       }
       tipsTo(card);
       capTick = setTimeout(renderSoon, 1000);
+    } else if (st.state === 'fix') {
+      card.appendChild(el('div', 'st-capcard-t', '🔧 ' + (st.msg || tx('የፕሮግራሙን ፋይሎች በመፈተሽ ላይ…', 'Checking the program files…'))));
+      const bar = el('div', 'st-capbar'); const fill = el('i'); fill.style.width = Math.round((st.pct || 0) * 100) + '%'; bar.appendChild(fill);
+      card.appendChild(bar);
     } else {
       card.appendChild(el('div', 'st-capcard-t', '⚠ ' + (st.msg || tx('ጽሑፍ አልተሰራም።', 'The text was not made.'))));
       if (st.nosound) {
@@ -217,6 +221,15 @@
         return;
       }
       const row = el('div', 'st-capcard-r');
+      if (st.fix && ed.fixEngineHere) {
+        const fix = el('button', 'st-btn primary', '🔧 ' + tx('አስተካክልልኝ', 'Fix it for me')); fix.type = 'button';
+        fix.addEventListener('click', () => { ed.fixEngineHere(); });
+        row.appendChild(fix);
+        card.appendChild(row);
+        card.appendChild(el('div', 'st-capcard-s st-capcard-why', L('Finds the broken part of the program and downloads it again. If that does not help, the error is sent to us (no video, audio or captions).')));
+        into.appendChild(card);
+        return;
+      }
       const again = el('button', 'st-btn primary', '📝 ' + tx('እንደገና ይሞክሩ', 'Try again')); again.type = 'button';
       again.addEventListener('click', () => { ed.transcribeAll(); });
       row.appendChild(again);

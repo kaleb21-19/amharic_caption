@@ -7920,6 +7920,8 @@ const EVENT_NAMES = new Set([
   'err_media_unreadable', 'err_no_audio', 'err_disk_full', 'err_engine', 'err_runtime', 'err_license', 'err_other',
   'err_memory', 'err_engine_hang', 'err_clock', 'err_id_unsaved', 'report_sent', 'feedback_sent',
   'err_host_empty', 'err_host_timeout',
+  // 1.95.128: "Fix it for me" pressed, and how it ended
+  'fix_engine', 'fix_engine_ok', 'fix_engine_fail',
   // the editor a Studio user says they use (1.38)
   'editor_capcut', 'editor_davinci', 'editor_premiere', 'editor_other',
 ]);

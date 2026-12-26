@@ -16,6 +16,7 @@ the same PR that moves or renames the code. Keep this file under ~120 lines.
 - `panel/js/main.js` :: `function saveMyStyle` — My styles (saved looks, max 20)
 - `panel/js/main.js` :: `function errorStep` — error type for telemetry (err_no_audio, err_memory, ...)
 - `panel/js/main.js` :: `function humanError` — the message the user sees for an error (English key, Amharic in i18n.js)
+- `panel/js/main.js` :: `function fixEngine` — 🔧 Fix it for me: repairs the engine's files (amh_update.py `repair`, panel/js/repair.js; list: tools/make_engine_manifest.py)
 - `panel/js/main.js` :: `function engineAuth` — license lease or trial ticket before the engine runs
 - `panel/js/main.js` :: `TRIAL_GATE` — free-minutes gate (Telegram trial, 30 min / 7 days)
 - `panel/js/main.js` :: `function liveReviewAllowed` — review opens while long videos still transcribe
