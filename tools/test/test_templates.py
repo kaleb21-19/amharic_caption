@@ -551,7 +551,7 @@ if os.path.isfile(_ff):
             shutil.copytree(os.path.join(REPO, "tools", "fonts"), os.path.join(_t, "fonts"), ignore=shutil.ignore_patterns("*.py", "*.txt", "*.json"))
             grab = lambda args: subprocess.run([_ff, "-v", "error"] + args + ["-f", "rawvideo", "-"], cwd=_t, capture_output=True).stdout
             _l = grab(["-i", _o, "-vf", "select=eq(n\\,45)", "-frames:v", "1", "-pix_fmt", "rgba"])
-            _v = grab(["-f", "lavfi", "-i", "color=c=0xC8783C:s=540x960:r=30:d=3,format=gbrp", "-vf", "subtitles=c.ass:fontsdir=fonts,select=eq(n\\,45)",
+            _v = grab(["-f", "lavfi", "-i", "color=c=0xC8783C:s=540x960:r=30:d=3,format=gbrp", "-vf", "settb=AVTB,setpts=(N+0.495)/30/TB,subtitles=c.ass:fontsdir=fonts,select=eq(n\\,45)",
                        "-frames:v", "1", "-pix_fmt", "rgb24"])
             _n = 540 * 960
             _bad = max((abs(_l[4 * i + c] * _l[4 * i + 3] / 255.0 + _v[c] * (1 - _l[4 * i + 3] / 255.0) - _v[3 * i + c]) for i in range(_n) if _l[4 * i + 3] for c in (0, 1, 2)), default=255)

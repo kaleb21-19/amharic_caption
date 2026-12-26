@@ -757,7 +757,24 @@ check([l[-1] for l in A._script_between(_sc, 3601, 3606).split("\n")[1:]] == ["c
 # 1.95.123 the layer's frame rate: exact, never a hair faster than the sequence
 check([A._rate(x) for x in (23.976023976024, 24, 25, 29.97, 29.97002997003, 30, 50, 59.9400599400599)] ==
       ["24000/1001", "24", "25", "30000/1001", "30000/1001", "30", "50", "60000/1001"], "the usual rates are exact")
-check(all(0 <= x - A._rate_value(A._rate(x)) < 2e-5 for x in (29.9670362601139, 29.8300878204792, 30.020023354159, 12.5, 23.98)), "a phone's odd rate is never rounded up")
+check(all(-1e-12 <= x - A._rate_value(A._rate(x)) < 1e-7 for x in (29.9670362601139, 29.8300878204792, 30.020023354159, 12.5, 23.98, 29.9)), "a phone's odd rate is exact and never rounded up")
+# 1.95.123 the timeline cuts a phrase at the nearest frame: that very frame must already show it
+if ff:
+    tmp = tempfile.mkdtemp(prefix="amh_cut_")
+    try:
+        ws = "\u1230\u120b\u121d \u12cd\u12f5 \u1313\u12f0\u129e\u127c \u12db\u122c \u1208\u1293\u1295\u1270 \u12a0\u12f2\u1235 \u1290\u1308\u122d \u12a0\u1208\u129d".split()
+        for rate in (25, 30, 30000 / 1001.0, 24000 / 1001.0):
+            cues = [[ws[i], 0.66 + 0.617 * i, 0.66 + 0.617 * (i + 1)] for i in range(8)]
+            r = A.render({"cues": cues, "style": "prooneword", "width": 180, "height": 320, "fps": rate, "out": os.path.join(tmp, "c.mov"), "ffmpeg": ff, "fonts": fonts})
+            raw = subprocess.run([ff, "-v", "error", "-i", r["out"], "-vf", "alphaextract", "-f", "rawvideo", "-pix_fmt", "gray", "-"], capture_output=True).stdout
+            fr = [raw[i:i + 57600] for i in range(0, len(raw), 57600)]
+
+            def far(x, y):
+                return sum(1 for p, q in zip(x, y) if abs(p - q) > 60)
+            old = [i for i, (a, b) in enumerate(r["spans"][1:]) for k in [int(math.floor(a * rate + 0.505))] if far(fr[k], fr[k - 1]) <= far(fr[k + 1], fr[k])]
+            check(len(r["spans"]) >= 6 and not old, "%.3f fps: the first frame of every clip shows its own words (%d clips, wrong: %s)" % (rate, len(r["spans"]), old))
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
 
 # ... and joined they are the very same frames at the same times as in one go
 if ff:
