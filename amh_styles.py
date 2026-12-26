@@ -4032,7 +4032,7 @@ def _tag_line(width, height, start, end):
                                        size, size * 0.08, FONT, TAG_TEXT)
 
 
-def plan(cues):
+def plan(cues, fps=None):
     """(t0, duration, words shifted to t0): the overlay covers only the
     captions (from a moment before the first to a moment after the last)."""
     global _CUE_ENDS, _CUE_SIG
@@ -4040,6 +4040,11 @@ def plan(cues):
     if not words:
         return 0.0, 0.0, []
     t0 = max(0.0, words[0][1] - 0.25)
+    # 1.95.122 live: the file starts ON a frame. A quarter second is 7.5 frames
+    # at 30 fps, so the same caption drawn alone came one frame later than in the
+    # whole job (one empty frame between two captions).
+    if fps:
+        t0 = math.floor(t0 * fps + 1e-3) / fps
     dur = words[-1][2] - t0 + 0.6
     moved = [(w[0], w[1] - t0, w[2] - t0) for w in words]
     # 1.95.60 the captions' ends move with the words. They stayed at the old
@@ -4162,7 +4167,7 @@ def render(job, progress=None):
         t0, words = 0.0, words_from_cues(job["cues"])
         dur = float(job.get("duration") or (words[-1][2] if words else 0))
     else:
-        t0, dur, words = plan(job["cues"])
+        t0, dur, words = plan(job["cues"], fps)
     if mode == "preview":
         # A few seconds of the first captions, small, on a neutral background:
         # an animated picture the panel can show while the editor customizes.
@@ -4178,7 +4183,7 @@ def render(job, progress=None):
     _HOLD_TO = float(job["hold"]) - t0 if job.get("hold") else None
     try:
         script = build(words, style, w, h, opts=job.get("opts"))
-        spans = sorted((round(a, 3), round(b, 3)) for a, b in _SPAN_LOG)
+        spans = sorted((round(a, 6), round(b, 6)) for a, b in _SPAN_LOG)
     finally:
         _SPAN_LOG = _HOLD_TO = None
     captions_only = script
@@ -4259,7 +4264,7 @@ def render(job, progress=None):
             if not used_video:
                 raise RuntimeError("ffmpeg could not draw the styled captions: " + err.strip()[-300:])
         else:
-            return {"t0": round(t0, 3), "duration": round(dur, 3), "out": out, "spans": [list(x) for x in spans]}
+            return {"t0": round(t0, 6), "duration": round(dur, 3), "out": out, "spans": [list(x) for x in spans]}
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     # the footage could not be read (audio-only file, odd codec): plain background

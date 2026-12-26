@@ -5,6 +5,7 @@ transparent layer and a burned-in MP4 are really drawn.
 
   python tools/test/test_styles.py
 """
+import math
 import os
 import re
 import shutil
@@ -726,6 +727,17 @@ t0, scr = _screens(cap)
 check(not any("እንነጋገራለን በ2018" in x for x in scr), "a phrase does not join two captions after the time shift %s" % ascii(scr))
 check(A._phrases([("አ", 0, 0.2), ("ለት።", 0.2, 0.4), ("ነገር", 0.45, 0.6)], 3) == [[("አ", 0, 0.2), ("ለት።", 0.2, 0.4)], [("ነገር", 0.45, 0.6)]],
       "no caption ends known: a sentence's end still ends the group")
+
+# 1.95.122 the overlay file starts on a frame, so a caption drawn alone lands on
+# the same timeline frames as in the whole job (it came one frame late)
+for fps in (30.0, 25.0, 24000 / 1001.0, 30000 / 1001.0):
+    up = lambda x: math.floor(x + 0.505)
+    fr = lambda t0, s: round((t0 + up((s - t0) * fps) / fps) * fps)          # as host.jsx places it
+    one = [("ሰላም", 0.66, 1.4), ("ነህ", 3.89, 5.2), ("ወይ", 7.02, 9.236), ("አለ", 13.436, 15.156)]
+    T = A.plan(one, fps)[0]
+    check(abs(T * fps - round(T * fps)) < 0.01, "the file starts on a frame (%.2f fps)" % fps)
+    for w in one[1:]:
+        check(fr(T, w[1]) == fr(A.plan([w], fps)[0], w[1]) == up(w[1] * fps), "alone = in the job: %.3f s at %.2f fps" % (w[1], fps))
 
 print("\nALL PASS" if not fails else "\nFAILURES: %d" % fails)
 sys.exit(1 if fails else 0)

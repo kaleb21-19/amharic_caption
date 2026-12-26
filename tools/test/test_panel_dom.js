@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.121');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.122');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -1999,16 +1999,22 @@ await t('4f2. 1.94.35 Premiere styling: the star tip once, a labelled Customize,
     assert.match(tog.textContent, /Customize|አስተካክል/, 'Customize in words, not a bare icon');
     tog.fire('click');
     const find = (n, id) => { if (n.id === id) return n; for (const c of (n.children || [])) { const x = find(c, id); if (x) return x; } return null; };
+    p.evalVm('ED.more = true; renderStyleCustom()');       // 1.95.122 rare things are under More choices
     const name = find(p.els('styleOpts'), 'myStyleName');
     const save = find(p.els('styleOpts'), 'myStyleSave');
     assert.ok(name && save, 'Save as My style is in the Premiere box');
-    // 1.95.84: Reset is in the page's top bar (one pinned bar at the bottom); it puts the look back
-    assert.strictEqual(p.els('customReset').title.indexOf(p.evalVm("L('Reset')")), 0, 'Reset in the top bar');
     const size0 = p.evalVm('styleOpts(STYLE).size');
     p.evalVm("setStyleOpt('size', 1.4)");
     assert.notStrictEqual(p.evalVm('styleOpts(STYLE).size'), size0);
-    p.els('customReset').fire('click');
+    find(p.els('styleOpts'), 'edReset').fire('click');
     assert.strictEqual(p.evalVm('styleOpts(STYLE).size'), size0, 'Reset puts the size back');
+    // 1.95.122 ↶ in the top line: one change back at a time, the reset too
+    assert.strictEqual(p.els('edUndo').disabled, false);
+    p.els('edUndo').fire('click');
+    assert.strictEqual(p.evalVm('styleOpts(STYLE).size'), 1.4, '↶ undoes the reset');
+    p.els('edUndo').fire('click');
+    assert.strictEqual(p.evalVm('styleOpts(STYLE).size'), size0, '↶ undoes the size');
+    assert.strictEqual(p.els('edUndo').disabled, true, 'nothing left to undo');
     // 1.94.38: Animation in two groups - the six used most, then More (every animation still there)
     p.evalVm("STYLE_SECTION = 'motion'; renderStyleCustom()");      // 1.94.39: in its own section
     // 1.94.85: chips, not a drop-down - the six common ones, then the rest
@@ -2141,7 +2147,7 @@ await t('4t. 1.94.73 Customize: Premiere is drawn once when it closes (not on ev
       FOLLOW.busy = false; EVAL_INFLIGHT = 0; followOn = () => true; cleanupAvailable = () => true; followTick(); followStop();`);
     assert.strictEqual(p.evalVm('__pos'), 0, 'no playhead polling while Customize is open');
     // ↺ on a slider set by the editor: back to the look's own value
-    p.evalVm("STYLE_SECTION = 'outline'; renderStyleCustom();");
+    p.evalVm("ED.more = true; STYLE_SECTION = 'outline'; renderStyleCustom();");
     const find = (n, test) => { if (test(n)) return n; for (const c of (n.children || [])) { const x = find(c, test); if (x) return x; } return null; };
     const auto = find(p.els('styleOpts'), (n) => n.dataset && n.dataset.auto === 'outline');
     assert.ok(auto, 'a ↺ next to the outline slider the editor set');
@@ -2179,6 +2185,9 @@ await t('4u. 1.94.74 old caption files: deleted only when no sequence uses them 
   try {
     await flush(5);
     p.evalVm('ensureCaptionsDir = () => ' + JSON.stringify(dir) + ';');
+    // 1.95.122 replaced two days ago (Undo keeps the ones replaced today)
+    const ago = (h, ...n) => p.evalVm('saveSettings({ oldCaptionsSeen: Object.assign({}, loadSettings().oldCaptionsSeen, ' + JSON.stringify(Object.fromEntries(n.map((x) => ['amhstyle_' + x + '.mov', Date.now() - h * 3600e3]))) + ') })');
+    ago(48, 'talk__bold_1', 'talk__bold_2', 'talk__bold_3');
     H.unused = { ok: true, complete: true, projectPath: prj, items: [
       { name: 'amhstyle_talk__bold_1.mov', path: oldA }, { name: 'amhstyle_talk__bold_2.mov', path: oldB }, { name: 'amhstyle_talk__bold_3.mov', path: elsewhere }] };
     assert.strictEqual(await p.evalVm('cleanOldCaptionFiles()'), 1, 'one file removed at once');
@@ -2194,8 +2203,28 @@ await t('4u. 1.94.74 old caption files: deleted only when no sequence uses them 
     assert.ok(!fs.existsSync(oldB));
     // a project never saved: nothing on disk names it - it goes at once
     const fresh = mk(dir, 'amhstyle_new__bold_1.mov');
+    ago(48, 'new__bold_1');
     H.unused = { ok: true, complete: true, projectPath: '', items: [{ name: 'amhstyle_new__bold_1.mov', path: fresh }] };
     assert.strictEqual(await p.evalVm('cleanOldCaptionFiles()'), 1, 'never saved: goes');
+    // 1.95.122 changed today: Ctrl+Z in Premiere can still go back to it - it stays in the bin and on disk
+    const today = mk(dir, 'amhstyle_talk__bold_4.mov');
+    fs.utimesSync(today, 1e9, 1e9);                       // drawn long ago, replaced now: the day starts now
+    const nT = H.dropped.length;
+    H.unused = { ok: true, complete: true, projectPath: '', items: [{ name: 'amhstyle_talk__bold_4.mov', path: today }] };
+    assert.strictEqual(await p.evalVm('cleanOldCaptionFiles()'), 0, 'a caption replaced today is kept');
+    ago(23, 'talk__bold_4');
+    assert.strictEqual(await p.evalVm('cleanOldCaptionFiles()'), 0, 'the whole day');
+    assert.ok(fs.existsSync(today) && H.dropped.length === nT, 'Undo still finds it');
+    ago(25, 'talk__bold_4');
+    assert.strictEqual(await p.evalVm('cleanOldCaptionFiles()'), 1, 'then it goes');
+    // ... unless they fill the disk: the oldest go first
+    const t5 = mk(dir, 'amhstyle_talk__bold_5.mov'), t6 = mk(dir, 'amhstyle_talk__bold_6.mov');
+    H.unused = { ok: true, complete: true, projectPath: '', items: [{ name: 'amhstyle_talk__bold_5.mov', path: t5 }, { name: 'amhstyle_talk__bold_6.mov', path: t6 }] };
+    ago(3, 'talk__bold_5'); ago(1, 'talk__bold_6');
+    const st0 = fs.statSync;
+    fs.statSync = (f, ...r) => (/__bold_[56]\.mov$/.test(String(f)) ? { size: 3 * 1024 ** 3 } : st0(f, ...r));
+    try { await p.evalVm('cleanOldCaptionFiles()'); } finally { fs.statSync = st0; }
+    assert.ok(!fs.existsSync(t5) && fs.existsSync(t6), 'over the limit: the older one goes, the newest stays');
     // Premiere could not show everything: nothing leaves the bin
     const n0 = H.dropped.length;
     H.unused = { ok: true, complete: false, items: [] };
@@ -2226,9 +2255,13 @@ await t('4v. 1.95.63 the selected caption\u2019s card: text (Enter redraws ONLY 
   const byId = (id) => find((n) => n.id === id);
   const byText = (t) => find((n) => n.tagName === 'BUTTON' && String(n.textContent).indexOf(t) >= 0);
   const byCls = (c) => find((n) => String(n.className).split(/\s+/).includes(c));
+  // 1.95.122 the same sliders and swatches as on the Customize page
+  const slide = (k, v) => { const r = find((n) => n.dataset && n.dataset.k === k); r.value = String(v); r.fire('input'); r.fire('change'); };
+  const swatch = (k, c) => find((n) => n.dataset && n.dataset.k === k + c);
+  const look = (id) => find((n) => n.dataset && n.dataset.style === id);
   const jobs = () => JSON.parse(p.evalVm('JSON.stringify(__jobs)'));
   const rec = () => JSON.parse(fs.readFileSync(recFile, 'utf8'));
-  const settle = async (n) => { await new Promise((r) => setTimeout(r, 700)); for (let k = 0; k < 60 && p.evalVm('INSP.busy || !!INSP.timer'); k++) await flush(5); await flush(5); };
+  const settle = async (n) => { await new Promise((r) => setTimeout(r, 1000)); for (let k = 0; k < 60 && p.evalVm('INSP.busy || !!INSP.timer'); k++) await flush(5); await flush(5); };
   try {
     await flush(5);
     p.evalVm(`LICENSED = true; reviewOpen = false; globalThis.__jobs = []; globalThis.__all = [];
@@ -2237,10 +2270,10 @@ await t('4v. 1.95.63 the selected caption\u2019s card: text (Enter redraws ONLY 
     await p.evalVm('checkSelectedCaption()');
     assert.strictEqual(bar().style.display, '', 'the card shows for the selected styled caption');
     assert.ok(String(bar().className).indexOf('insp') >= 0, 'as the caption card');
-    has(byCls('insp-title').textContent, '1/2');
+    has(byCls('insp-at').textContent, '1 / 2');
     assert.strictEqual(byId('selCapInput').value, 'ሰላም ውድ', 'its text, ready to change (no review opened)');
     assert.strictEqual(p.evalVm('reviewOpen'), false, 'the review did not open');
-    has(byCls('insp-val').textContent, '120%');
+    has(byCls('cc-val').textContent, '120%');
     // asked again while it is open (the 2 s look): nothing is rebuilt, what is typed stays
     byId('selCapInput').value = 'ሰላም ው';
     await p.evalVm('checkSelectedCaption()');
@@ -2270,9 +2303,9 @@ await t('4v. 1.95.63 the selected caption\u2019s card: text (Enter redraws ONLY 
     await new Promise((r) => setTimeout(r, 1900));
     assert.strictEqual(bar().style.display, '', 'the card stays open after a fix');
 
-    // A+ twice and ↑: drawn ONCE, only this caption, bigger and higher; kept as its own look
-    byText('A+').fire('click'); byText('A+').fire('click'); byText('↑').fire('click');
-    has(byCls('insp-val').textContent, '140%');
+    // bigger twice and higher: drawn ONCE, only this caption; kept as its own look
+    slide('size', 130); slide('size', 140); slide('y', 28);
+    has(byCls('cc-val').textContent, '140%');
     await settle();
     j = jobs();
     assert.strictEqual(j.length, 2, 'three quick changes are drawn once');
@@ -2283,26 +2316,35 @@ await t('4v. 1.95.63 the selected caption\u2019s card: text (Enter redraws ONLY 
     assert.ok(!rec().cues[1].look, 'the other caption is untouched');
     has(byId('selCapNote').textContent, 'On the timeline');
     // a text colour for this caption
-    find((n) => n.dataset && n.dataset.value === '#FFC857' && n.parentNode && n.parentNode === byCls('sc-swatches')).fire('click');
+    swatch('text', '#FFC857').fire('click');
     await settle();
     assert.strictEqual(jobs()[2].opts.text, '#FFC857');
-    assert.ok(String(find((n) => n.dataset && n.dataset.value === '#FFC857').className).indexOf('active') >= 0, 'the chosen colour is marked');
+    assert.ok(String(swatch('text', '#FFC857').className).indexOf('active') >= 0, 'the chosen colour is marked');
     // ↺ back to the look of all captions
-    assert.notStrictEqual(byCls('insp-reset').style.display, 'none', '↺ shows for a caption with its own look');
-    byCls('insp-reset').fire('click');
+    p.evalVm('ED.more = true; inspRefresh()');
+    byId('inspReset').fire('click');
     await settle();
     assert.strictEqual(jobs()[3].opts.size, 1.2, 'back to the job look');
     assert.ok(!rec().cues[0].look, 'its own look is gone');
 
     // All captions: one render of EVERY caption, the job look and the next Place change
-    byText('A+').fire('click');                                // own look again (1.3)
-    await settle();
     byText('All captions').fire('click');
     assert.strictEqual(byId('inspApply').style.display, 'none', 'nothing to apply yet');
+    byText('This caption').fire('click');
+    slide('size', 130);                                        // own look again (1.3)
+    await settle();
+    // 1.95.122 the look tried on this caption is offered for all; only offered
+    const pj0 = jobs().length;
+    byText('All captions').fire('click');
+    assert.strictEqual(byId('inspApply').style.display, '', 'one click more gives it to all');
+    byText('This caption').fire('click');
+    assert.deepStrictEqual(rec().cues[0].look, { size: 1.3 }, 'back to this caption: nothing lost');
+    assert.ok(p.evalVm('INSP.pend === null') && jobs().length === pj0, 'and nothing drawn');
+    byText('All captions').fire('click');
     // 1.95.87 (owner: "one change redraws everything"): each change is shown on
     // THIS caption only; every caption is drawn once, with Apply
     const pj = jobs().length;
-    byText('A−').fire('click'); byText('A−').fire('click'); byText('A+').fire('click');   // all: 1.2 -> 1.1
+    slide('size', 100); slide('size', 105); slide('size', 110);   // all: 1.2 -> 1.1
     await settle();
     assert.strictEqual(JSON.parse(p.evalVm('JSON.stringify(__all)')).length, 0, 'no caption but this one is drawn while choosing');
     assert.strictEqual(jobs().length, pj + 1, 'three quick changes: one drawing');
@@ -2329,7 +2371,7 @@ await t('4v. 1.95.63 the selected caption\u2019s card: text (Enter redraws ONLY 
     assert.strictEqual(byId('inspApply').style.display, 'none', 'applied: the button goes');
     // 1.95.87 All changes still waiting when another caption is selected: applied
     // once first (never half done), and the new selection is left alone
-    byText('A+').fire('click');                                // all: 1.1 -> 1.2, shown on this caption
+    slide('size', 120);                                        // all: 1.1 -> 1.2, shown on this caption
     await settle();
     const s1 = H.selAt.length;
     H.sel = { ok: true, name: 'amhstyle_qfixtalk__bold_2.mov', start: 13, end: 14 };
@@ -2341,10 +2383,10 @@ await t('4v. 1.95.63 the selected caption\u2019s card: text (Enter redraws ONLY 
     assert.strictEqual(rec().placed.opts.size, 1.2);
     assert.strictEqual(H.selAt.length, s1, 'the caption the editor went to stays selected');
     await p.evalVm('checkSelectedCaption()');
-    has(byCls('insp-title').textContent, '2/2');
+    has(byCls('insp-at').textContent, '2 / 2');
     H.sel = { ok: true, name: 'amhstyle_qfixtalk__bold_1.mov', start: 11, end: 12 };
     await p.evalVm('checkSelectedCaption()');
-    has(byCls('insp-title').textContent, '1/2');
+    has(byCls('insp-at').textContent, '1 / 2');
 
     // ✕ hides it until another caption is selected
     byCls('insp-x').fire('click');
@@ -2355,12 +2397,12 @@ await t('4v. 1.95.63 the selected caption\u2019s card: text (Enter redraws ONLY 
     await p.evalVm('checkSelectedCaption()');
     assert.strictEqual(bar().style.display, '', 'another caption: its card');
     assert.strictEqual(byId('selCapInput').value, 'ናችሁ');
-    has(byCls('insp-title').textContent, '2/2');
+    has(byCls('insp-at').textContent, '2 / 2');
     // 1.95.63 live: EN / አማ while it is open builds it again in that language, the text kept
     byId('selCapInput').value = 'ናችሁ ዛሬ';
     p.evalVm("i18nSetLang('am')");
     has(byCls('insp-title').textContent, 'የተመረጠው ካፕሽን');
-    has(byCls('insp-title').textContent, '2/2');
+    has(byCls('insp-at').textContent, '2 / 2');
     assert.strictEqual(byId('selCapInput').value, 'ናችሁ ዛሬ', 'what was typed stays');
     p.evalVm("i18nSetLang('en')");
     has(byCls('insp-title').textContent, 'Selected caption');
@@ -2522,6 +2564,103 @@ await t('4v3. 1.95.65 placing captions again where Premiere hides caption tracks
     assert.strictEqual(Object.keys(JSON.parse(p.evalVm("localStorage.getItem('amh.captionedSeqs')"))).length, 200);
   } finally { p.close(); }
 });
+await t('4v3. 1.95.122 the one caption editor: a look for one caption or for all, ↶, ‹ ›, and a preview that shows what the timeline shows', async () => {
+  const dir = process.env.AMH_CAPTIONS_DIR;
+  const recFile = path.join(dir, 'edone_talk.srt.amh.json');
+  fs.writeFileSync(recFile, JSON.stringify({ v: 1, at: Date.now() + 5000, srt: path.join(dir, 'edone_talk.srt'), label: 'edone', startSeconds: 10,
+    cues: [{ start: 1, end: 2, text: 'አንድ' }, { start: 3, end: 4, text: 'ሁለት' }, { start: 5, end: 6, text: 'ሶስት', look: { text: '#FFC857' } }],
+    placed: { mode: 'cut', prefix: 'amhstyle_edone__', track: 3, style: 'probold', opts: { size: 1.2, y: 0.6 }, frame: { width: 1080, height: 1920 } } }));
+  const H = { selAt: [], seek: [], sel: { ok: true, name: 'amhstyle_edone__probold_1.mov', start: 11, end: 12 } };
+  const p = loadPanel({ realPanel: true, csiRaw: (jsx) => {
+    const arg = () => JSON.parse(JSON.parse(jsx.slice(jsx.indexOf('(') + 1, jsx.lastIndexOf(')'))));
+    if (/^amh_selectedStyled/.test(jsx)) return H.fail ? '{"ok":false}' : JSON.stringify(H.sel);
+    if (/^amharic_getFrame/.test(jsx)) return JSON.stringify({ ok: true, width: 1080, height: 1920, fps: 30 });
+    if (/^amh_overlayPrepare/.test(jsx)) return JSON.stringify({ ok: true, itemName: 'x.mov', track: 3, addedTrack: false, replaced: 1 });
+    if (/^amh_overlaySpans/.test(jsx)) return JSON.stringify({ ok: true, placed: 1 });
+    if (/^amh_selectStyledAt/.test(jsx)) { H.selAt.push(arg()); return JSON.stringify({ ok: true, selected: true }); }
+    if (/^amharic_seekPlayhead/.test(jsx)) { H.seek.push(jsx); return '{"ok":true}'; }
+    if (/^amh_unusedStyledItems/.test(jsx)) return JSON.stringify({ ok: true, complete: true, items: [], projectPath: '' });
+    return JSON.stringify({ ok: true });
+  } });
+  const bar = () => p.els('selCapBar');
+  const find = (pred) => bar()._all().find(pred) || null;
+  const byCls = (c) => find((n) => String(n.className).split(/\s+/).includes(c));
+  const byText = (x) => find((n) => n.tagName === 'BUTTON' && String(n.textContent).indexOf(x) >= 0);
+  const look = (id) => find((n) => n.dataset && n.dataset.style === id);
+  const rec = () => JSON.parse(fs.readFileSync(recFile, 'utf8'));
+  const get = (js) => JSON.parse(p.evalVm('JSON.stringify(' + js + ')'));
+  const settle = async () => { await new Promise((r) => setTimeout(r, 1000)); for (let k = 0; k < 60 && p.evalVm('INSP.busy || !!INSP.timer'); k++) await flush(5); await flush(5); };
+  try {
+    await flush(5);
+    p.evalVm(`LICENSED = true; reviewOpen = false; globalThis.__jobs = []; globalThis.__all = []; lcDraw = async () => true;
+      renderStyledFast = async (job) => { __jobs.push(job); return { out: job.out, t0: 0, duration: 1, spans: [[0, 1]] }; };
+      renderStyled = async (job) => { __all.push(job); return { out: job.out, t0: 0, duration: 6, spans: [[1, 2], [3, 4], [5, 6]] }; };`);
+    await p.evalVm('checkSelectedCaption()');
+    has(byCls('insp-at').textContent, '1 / 3');
+    assert.ok(look('probold').classList.contains('active'), 'its look is marked');
+    // another look, two clicks in all: this caption only, at its place and size
+    look('kgold').fire('click');
+    assert.strictEqual(p.evalVm('edShown(lcCue()).style'), 'kgold', 'the preview shows it at once, before anything is drawn');
+    await settle();
+    let j = get('__jobs');
+    assert.strictEqual(j.length, 1);
+    assert.ok(j[0].style === 'kgold' && j[0].opts.y === 0.6 && j[0].opts.size === 1.2, 'the new look where the caption was, as big as it was: ' + JSON.stringify([j[0].style, j[0].opts.y, j[0].opts.size]));
+    assert.strictEqual(rec().cues[0].look.style, 'kgold', 'kept');
+    assert.strictEqual(rec().placed.style, 'probold', 'the others keep theirs');
+    // Premiere does not answer for a moment: the page stays
+    H.fail = true; await p.evalVm('checkSelectedCaption()'); H.fail = false;
+    assert.strictEqual(bar().style.display, '', 'never blinks away');
+    // the same look for all: one click, then Apply
+    byText('All captions').fire('click');
+    find((n) => n.id === 'inspApply').fire('click');
+    await settle();
+    let a = get('__all');
+    assert.ok(a.length === 1 && a[0].style === 'kgold' && a[0].cues.length === 3, 'every caption, one drawing, in the new look');
+    assert.ok(rec().placed.style === 'kgold' && !rec().cues.some((c) => c.look && (c.look.style || c.look.text)), 'the job has the look now; own colours of the old look are gone');
+    assert.strictEqual(p.evalVm('STYLE'), 'kgold', 'the next video starts with it');
+    // the timeline's drawing never holds up the preview: two processes
+    p.evalVm(`globalThis.__sp = [0, 1].map(() => { const c = { got: [], kill() { c.dead = true; }, stdin: { write(x) { c.got.push(JSON.parse(x)); } } }; return c; });
+      DRAW.child = __sp[0]; LC.child = __sp[1]; globalThis.__a = [];
+      lcAsk({ op: 'render' }, 60000, DRAW).then((r) => __a.push('drawn')); lcAsk({ cues: [] }).then((r) => __a.push('preview ' + r.ok));`);
+    assert.deepStrictEqual(get('__sp.map((c) => c.got.length)'), [1, 1], 'one for the timeline, one for the preview');
+    p.evalVm('LC.wait.get(__sp[1].got[0].id)({ ok: true })');
+    await flush(3);
+    assert.deepStrictEqual(get('__a'), ['preview true'], 'the preview answers while the timeline caption is still being drawn');
+    p.evalVm('lcStop()');
+    assert.ok(p.evalVm('__sp[1].dead && !__sp[0].dead'), 'closing the preview does not stop a drawing');
+    p.evalVm('DRAW.wait.get(__sp[0].got[0].id)({ ok: true })');
+    await flush(3);
+    assert.strictEqual(p.evalVm('__a.length'), 2);
+    p.evalVm('drawStop()');
+    assert.ok(p.evalVm('__sp[0].dead && DRAW.child === null'));
+    // ↶ gives every caption back exactly what it had
+    p.evalVm('inspUndo()');
+    await settle();
+    a = get('__all');
+    assert.ok(a.length === 2 && a[1].style === 'probold' && a[1].opts.size === 1.2, 'all in the old look again');
+    assert.deepStrictEqual(rec().cues[2].look, { text: '#FFC857' }, 'the third caption has its own colour back');
+    assert.strictEqual(rec().cues[0].look.style, 'kgold', 'and the first its own look');
+    p.evalVm('inspUndo()');
+    await settle();
+    assert.ok(!rec().cues[0].look, '↶ once more: the first caption as it was placed');
+    assert.strictEqual(p.evalVm('INSP.hist.length'), 0);
+    // › the next caption: selected on the timeline, the playhead on it, the same page
+    const root = p.evalVm('INSP.els.body');
+    H.selAt.length = 0;
+    await p.evalVm('inspGo(1)'); await p.evalVm('inspGo(1)');
+    has(byCls('insp-at').textContent, '3 / 3');
+    assert.deepStrictEqual([H.selAt[1].rangeStart, H.selAt[1].rangeEnd, H.seek.length], [15, 16, 2]);
+    assert.strictEqual(p.evalVm('INSP.els.body'), root, 'the page is not built again (the live picture stays)');
+    assert.strictEqual(p.evalVm('edShown(lcCue()).o.text'), '#FFC857', 'the preview has this caption’s own colour');
+    assert.strictEqual(await p.evalVm('inspGo(1)'), false, 'not past the last');
+    // before Place too: a caption with its own colour is shown with it (it was shown white)
+    p.evalVm(`inspClose(); reviewOpen = true; STYLE = 'probold'; reviewCues = [{ start: 0, end: 1, text: 'ሀ' }, { start: 1, end: 2, text: 'ለ', look: { text: '#FFC857' } }];`);
+    assert.strictEqual(p.evalVm('edShown(reviewCues[1]).o.text'), '#FFC857');
+    assert.strictEqual(p.evalVm('edShown(reviewCues[0]).o.text'), '');
+    assert.strictEqual(p.evalVm('lcWindow(reviewCues[0]).length'), 1, 'and never mixed with its neighbours');
+  } finally { p.close(); try { fs.unlinkSync(recFile); } catch (e) {} }
+});
+
 await t('4v2. 1.95.64 captions moved in Premiere (ripple, nudge, delete): the card finds the right one, draws it where it is now, All keeps deleted ones deleted', async () => {
   const dir = process.env.AMH_CAPTIONS_DIR;
   const recFile = path.join(dir, 'moved_talk.srt.amh.json');
@@ -2547,9 +2686,13 @@ await t('4v2. 1.95.64 captions moved in Premiere (ripple, nudge, delete): the ca
   const byId = (id) => find((n) => n.id === id);
   const byText = (t) => find((n) => n.tagName === 'BUTTON' && String(n.textContent).indexOf(t) >= 0);
   const byCls = (c) => find((n) => String(n.className).split(/\s+/).includes(c));
+  // 1.95.122 the same sliders and swatches as on the Customize page
+  const slide = (k, v) => { const r = find((n) => n.dataset && n.dataset.k === k); r.value = String(v); r.fire('input'); r.fire('change'); };
+  const swatch = (k, c) => find((n) => n.dataset && n.dataset.k === k + c);
+  const look = (id) => find((n) => n.dataset && n.dataset.style === id);
   const jobs = () => JSON.parse(p.evalVm('JSON.stringify(__jobs)'));
   const rec = () => JSON.parse(fs.readFileSync(recFile, 'utf8'));
-  const settle = async () => { await new Promise((r) => setTimeout(r, 700)); for (let k = 0; k < 60 && p.evalVm('INSP.busy || !!INSP.timer || QFIX.busy'); k++) await flush(5); await flush(5); };
+  const settle = async () => { await new Promise((r) => setTimeout(r, 1000)); for (let k = 0; k < 60 && p.evalVm('INSP.busy || !!INSP.timer || QFIX.busy'); k++) await flush(5); await flush(5); };
   try {
     await flush(5);
     p.evalVm(`LICENSED = true; reviewOpen = false; globalThis.__jobs = []; globalThis.__all = [];
@@ -2563,7 +2706,7 @@ await t('4v2. 1.95.64 captions moved in Premiere (ripple, nudge, delete): the ca
     assert.strictEqual(p.evalVm(`clipShift({ name: '${F1}', start: 13, inPoint: null })`), 0, 'no in point (older host): not moved');
     await p.evalVm('checkSelectedCaption()');
     assert.strictEqual(bar().style.display, '');
-    has(byCls('insp-title').textContent, '3/3');
+    has(byCls('insp-at').textContent, '3 / 3');
     assert.strictEqual(byId('selCapInput').value, 'እንዴት ናችሁ', 'the moved caption itself, not the one whose old time is there now (ናችሁ)');
     // a text fix: drawn where the caption is now, and the record follows the timeline
     const i1 = byId('selCapInput'); i1.value = 'እንዴት ናችሁ ዛሬ'; i1.fire('keydown', { key: 'Enter', preventDefault() {} });
@@ -2580,7 +2723,7 @@ await t('4v2. 1.95.64 captions moved in Premiere (ripple, nudge, delete): the ca
     assert.strictEqual(p.evalVm(`fileBases()['${F2}']`), 10);
     H.sel = { ok: true, name: F2, start: 13, end: 14, inPoint: 3 };
     await p.evalVm('checkSelectedCaption()');
-    byText('A+').fire('click');
+    slide('size', Math.round(p.evalVm('sizeNum(inspShown().o.size)') * 100) + 10);
     await settle();
     j = jobs();
     assert.deepStrictEqual([j[1].cues[0][1], j[1].cues[0][2]], [3, 4]);
@@ -2591,7 +2734,7 @@ await t('4v2. 1.95.64 captions moved in Premiere (ripple, nudge, delete): the ca
     // the editor nudged the 1st caption 0.5 s later and deleted the 2nd caption's clip; then All captions
     H.clips = [{ name: F1, track: 2, start: 11.5, end: 12.5, inPoint: 0.5 }, { name: F3, track: 2, start: 13, end: 14, inPoint: 3 }];
     byText('All captions').fire('click');
-    byText('A−').fire('click');
+    slide('size', Math.round(p.evalVm('sizeNum(inspShown().o.size)') * 100) - 10);
     await settle();
     H.clips[1].name = path.basename(jobs()[jobs().length - 1].out);   // the shown caption's clip was swapped (as in Premiere)
     byId('inspApply').fire('click');                           // 1.95.87 every caption: once, with Apply
@@ -3193,14 +3336,19 @@ await t('4f0. 1.94.39 the panel Customize: four sections (one open at a time), a
     p.els('styleCustomToggle').fire('click');
     assert.notStrictEqual(p.els('styleCustom').style.display, 'none', 'open');
     const kids = () => Array.from(p.els('styleOpts').children);
+    // 1.95.122 what almost every change is, first; everything else behind one line
+    const lab0 = kids().filter((r) => /cc-row/.test(r.className)).map((r) => r.children[0].textContent);
+    assert.deepStrictEqual(lab0, ['Size', 'Position', 'Text colour', 'Highlight colour'], 'four settings, no tabs');
+    assert.ok(!kids().some((r) => r.className === 'cc-tabs'), 'More choices is closed');
+    kids().find((r) => /ed-more/.test(r.className)).fire('click');
     // 1.94.85: the six sections are one row of icon tabs
     const bar = () => kids().find((r) => r.className === 'cc-tabs');
     const secs = () => Array.from(bar().children).filter((r) => r.className && r.className.indexOf('cc-sec') === 0);
-    assert.deepStrictEqual(secs().map((b) => b.dataset.sec), ['text', 'emph', 'outline', 'box', 'place', 'motion'], 'six sections (1.94.40)');
+    assert.deepStrictEqual(secs().map((b) => b.dataset.sec), ['text', 'outline', 'box', 'place', 'motion'], 'five sections (the highlight colour is up front)');
     assert.strictEqual(secs().filter((b) => b.getAttribute('aria-selected') === 'true').map((b) => b.dataset.sec).join(), 'text', 'one tab chosen');
     const rows = () => kids().filter((r) => r.className && r.className.split(' ')[0] === 'cc-row');
     const label = (r) => r.children[0].textContent;
-    assert.deepStrictEqual(rows().map(label).map((x) => x.replace(/[^A-Za-z ]/g, '').trim()).filter(Boolean).length, 3, 'Text open: font, size, colour');
+    assert.deepStrictEqual(rows().map(label).map((x) => x.replace(/[^A-Za-z ]/g, '').trim()).filter(Boolean).length, 6, 'the four settings, then Font and Highlight');
     const find = (n, test) => { if (test(n)) return n; for (const c of (n.children || [])) { const x = find(c, test); if (x) return x; } return null; };
     // the size slider (was S / M / L / XL)
     // 1.94.85: every font is a tile that shows its own letters
@@ -3232,13 +3380,14 @@ await t('4f0. 1.94.39 the panel Customize: four sections (one open at a time), a
     // one section at a time: Place & lines
     secs().find((b) => b.dataset.sec === 'place').fire('click');
     assert.strictEqual(p.evalVm('STYLE_SECTION'), 'place');
-    assert.ok(!find(p.els('styleOpts'), (n) => n.className === 'cc-pick'), 'the Text section closed');
-    const pos = rows().find((r) => /Position|ቦታ/.test(label(r)));
+    assert.ok(!find(p.els('styleOpts'), (n) => n.className === 'cc-fonts'), 'the Text section closed');
+    const pos = rows().filter((r) => /Position|ቦታ/.test(label(r)))[1];
     pos.children[1].children.find((b) => b.dataset.value === 'top').fire('click');
     assert.strictEqual(p.evalVm('styleOpts("bounce").pos'), 'top');
-    const h = find(p.els('styleOpts'), (n) => n.className === 'cc-range');
-    h.value = '40'; h.fire('change');
-    assert.strictEqual(p.evalVm('styleOpts("bounce").y'), 0.4, 'the fine height');
+    const byK = (k) => find(p.els('styleOpts'), (n) => n.dataset && n.dataset.k === k);
+    const h = byK('y');
+    h.value = '60'; h.fire('change');
+    assert.strictEqual(p.evalVm('styleOpts("bounce").y'), 0.4, 'the fine height: right = higher, 60 % from the bottom');
     const words = rows().find((r) => /Words|ቃላት/.test(label(r)));
     words.children[1].children.find((b) => String(b.dataset.value) === '2').fire('click');
     assert.strictEqual(p.evalVm('styleOpts("bounce").words'), 2);
@@ -3246,24 +3395,24 @@ await t('4f0. 1.94.39 the panel Customize: four sections (one open at a time), a
     lines.children[1].children.find((b) => String(b.dataset.value) === '2').fire('click');
     assert.strictEqual(p.evalVm('styleOpts("bounce").lines'), 2);
     // Highlight word: a colour dot, on / off
-    secs().find((b) => b.dataset.sec === 'emph').fire('click');
-    find(p.els('styleOpts'), (n) => n.dataset && n.dataset.value === '#FF5A5F').fire('click');
+    secs().find((b) => b.dataset.sec === 'text').fire('click');
+    byK('color#FF5A5F').fire('click');
     assert.strictEqual(p.evalVm('styleOpts("bounce").color'), '#FF5A5F');
-    rows().find((r) => /Highlight|ማጉላት/.test(label(r))).children[1].children.find((b) => b.dataset.value === 'off').fire('click');
+    rows().find((r) => /^(Highlight|ማጉላት)$/.test(label(r))).children[1].children.find((b) => b.dataset.value === 'off').fire('click');
     assert.strictEqual(p.evalVm('styleOpts("bounce").emph'), 'off');
     // 1.94.40 Outline & shadow: Auto until moved, then the editor's own
     secs().find((b) => b.dataset.sec === 'outline').fire('click');
-    const ol = find(p.els('styleOpts'), (n) => n.className === 'cc-range');
-    assert.match(find(p.els('styleOpts'), (n) => n.className === 'cc-val').textContent, /Auto|ራሱ/, 'Auto until moved');
+    const ol = byK('outline');
+    assert.match(rows().find((r) => /Outline|ጠርዝ/.test(label(r))).children[2].textContent, /Auto|ራሱ/, 'Auto until moved');
     ol.value = '8'; ol.fire('change');
     assert.strictEqual(p.evalVm('styleOpts("bounce").outline'), 0.08);
-    find(p.els('styleOpts'), (n) => n.dataset && n.dataset.value === '#FFFFFF').fire('click');
+    byK('outline_col#FFFFFF').fire('click');
     assert.strictEqual(p.evalVm('styleOpts("bounce").outline_col'), '#FFFFFF');
     // Box: on, colour, opacity; roundness only for a template
     secs().find((b) => b.dataset.sec === 'box').fire('click');
     rows().find((r) => /Box|ሳጥን/.test(label(r))).children[1].children.find((b) => String(b.dataset.value) === 'true').fire('click');
     assert.strictEqual(p.evalVm('styleOpts("bounce").box'), true);
-    const op = find(p.els('styleOpts'), (n) => n.className === 'cc-range');
+    const op = byK('box_a');
     op.value = '40'; op.fire('change');
     assert.strictEqual(p.evalVm('styleOpts("bounce").box_a'), 0.4);
     assert.ok(!rows().some((r) => /Roundness|ክብነት/.test(label(r))), 'an older style: no roundness (its box is square)');
@@ -3708,13 +3857,12 @@ await t('4i2. styled captions you can edit (1.27.0): one clip per caption, an ed
     assert.strictEqual(p.els('selCapBar').style.display, '', 'the bar shows');
     const cardEl = (pred) => p.els('selCapBar')._all().find(pred) || null;
     assert.strictEqual(cardEl((n) => n.id === 'selCapInput').value, 'ተቀይሯል', '1.95.63 the caption card, with its text');
-    const more = cardEl((n) => n.tagName === 'BUTTON' && String(n.textContent).indexOf('More looks') >= 0);
-    assert.ok(more, '🎨 More looks');
+    assert.ok(cardEl((n) => n.dataset && n.dataset.style === 'progold'), '1.95.122 every look is on the caption page itself');
 
     // 1.93 🎨 style on the timeline: the look controls open on that caption, the
     // playhead goes there, a change redraws ONLY that caption in its place
     evalLog.length = 0;
-    more.fire('click');
+    p.evalVm('{ const r = INSP.rec, t = INSP.t; inspReset(); styleSelectedCaption(r, t); }');      // captions placed as one layer still use it
     await flush(10);
     assert.strictEqual(p.evalVm('reviewOpen'), true);
     assert.strictEqual(p.evalVm('TL.on && STYLE_CUSTOM_OPEN'), true, 'the look controls are open');

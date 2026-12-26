@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.121';
+const APP_VERSION = '1.95.122';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -5303,7 +5303,30 @@ const USER_CAPTIONS_DIR = (typeof process !== 'undefined' && process.env && proc
 // name it, it goes at once. Only amhstyle_*.mov in our captions folder; a file
 // Premiere still holds is tried next time. (Measured in the owner's Premiere:
 // a saved project names every bin item, used or not.)
+// 1.95.122 (found live): Ctrl+Z after a change first undid this clean-up, and
+// then Premiere asked for missing media - the old captions it went back to were
+// deleted already. An old caption now stays a whole day, in the bin and on
+// disk, so Premiere's own Undo always finds it. Only when they take more than
+// KEEP_BYTES do the oldest go sooner (a full disk stops the editor completely).
 let CLEAN_OLD_BUSY = false;
+const KEEP_MS = 24 * 3600 * 1000;
+const KEEP_BYTES = 4 * 1024 * 1024 * 1024;
+// the day counts from when a caption was REPLACED (first seen unused), not from
+// when it was drawn: one placed last week and changed today must stay too
+function oldEnough(items) {
+  const now = Date.now(), was = loadSettings().oldCaptionsSeen || {}, seen = {}, young = [], go = [];
+  items.forEach((it) => {
+    const at = Number(was[it.name]) || now;
+    seen[it.name] = at;
+    let size = -1;
+    try { size = fs.statSync(String(it.path)).size; } catch (e) {}
+    if (size < 0 || now - at > KEEP_MS) go.push(it); else young.push({ it, at, size });
+  });
+  saveSettings({ oldCaptionsSeen: seen });
+  let kept = 0;
+  young.sort((a, b) => b.at - a.at).forEach((y) => { kept += y.size; if (kept > KEEP_BYTES) go.push(y.it); });
+  return go;
+}
 const STYLED_FILE = /^amhstyle_[^\/:]+\.mov$/i;
 function savedProjectText(pp) {
   if (!pp) return null;
@@ -5354,8 +5377,8 @@ async function cleanOldCaptionFiles() {
     let pend = settle((loadSettings().oldCaptionsPending || []).filter((it) => it && typeof it === 'object'));
     const r = await hostCall('amh_unusedStyledItems', {});
     if (r && r.ok && r.complete && Array.isArray(r.items) && r.items.length) {
-      const names = r.items.filter((it) => it && STYLED_FILE.test(String(it.name)) && oursToDelete(it.path) &&
-        path.basename(String(it.path)) === String(it.name)).map((it) => String(it.name));
+      const names = oldEnough(r.items.filter((it) => it && STYLED_FILE.test(String(it.name)) && oursToDelete(it.path) &&
+        path.basename(String(it.path)) === String(it.name))).map((it) => String(it.name));
       if (names.length) {
         const d = await hostCall('amh_dropStyledItems', { names });
         if (d && d.ok && Array.isArray(d.dropped) && d.dropped.length) {
@@ -9457,15 +9480,16 @@ function activeMyStyle() {
   const cur = styleOpts(STYLE);
   return myStyles().find((x) => x.style === STYLE && sameLook(styleOpts(null, x.opts), cur)) || null;
 }
-function saveMyStyle(name) {
+function saveMyStyle(name, style, opts) {
+  style = style || STYLE;
   name = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 24);
-  if (!name || STYLE === 'plain') return false;
+  if (!name || style === 'plain') return false;
   const list = myStyles().filter((x) => x.name.toLowerCase() !== name.toLowerCase());
   if (list.length >= MY_MAX) list.shift();
   // unique even for two saves in the same millisecond (same id = ✕ deleted both)
   let id = 'm' + Date.now().toString(36);
   for (let n = 1; list.some((x) => x.id === id); n++) id = 'm' + Date.now().toString(36) + '_' + n;
-  list.push({ id, name, style: STYLE, opts: styleOpts(STYLE) });
+  list.push({ id, name, style, opts: opts || styleOpts(style) });
   saveSettings({ myStyles: list });
   renderStyleStrip();
   const note = $('styleNote');
@@ -10143,9 +10167,11 @@ async function checkSelectedCaption() {
   if (!bar || IS_AE || SELCAP_BUSY) return;
   if ((bar.classList && bar.classList.contains('editing')) || QFIX.busy) return;     // 1.94.75: a quick fix is open
   if (reviewOpen) { bar.style.display = 'none'; return; }
+  if (INSP.busy) return;                               // 1.95.122 its clip is being swapped: nothing is selected for a moment
   SELCAP_BUSY = true;
   try {
     const r = await evalScript('amh_selectedStyled()', 5000);
+    if (INSP.busy || ((!r || !r.ok) && edCard())) return;     // Premiere did not answer: the open caption stays open
     // 1.95.64 a clip moved in Premiere is found by where it was placed
     const d = r && r.ok && !r.none ? clipShift(r) : 0;
     const r0 = r && r.ok && !r.none ? Object.assign({}, r, { start: Number(r.start) - d, end: Number(r.end) - d }) : r;
@@ -10182,7 +10208,7 @@ async function checkSelectedCaption() {
     bar.appendChild(txt);
     bar.style.display = '';
   } catch (e) {
-    bar.style.display = 'none';
+    if (!edCard()) bar.style.display = 'none';
   } finally { SELCAP_BUSY = false; }
 }
 // ── 1.94.75 ✎ Fix a placed caption in one move ────────────────────────────
@@ -10262,7 +10288,7 @@ async function quickFixApply(rec, i, value) {
     const dd = e ? e.d : d;
     // the engine's word times stay when the words are the same in number
     if (!(Array.isArray(cue.wt) && cue.wt.length === text.split(' ').length)) delete c2.wt;
-    const r1 = await redrawOneCaption(rec, c2, cueLookOpts(rec, cue), false, heldTo(c2, e));
+    const r1 = await redrawOneCaption(rec, c2, cueLookOpts(rec, cue), false, heldTo(c2, e), lookStyle(rec, cue.look));
     if (dd || cue.f) cue.f = path.basename(String(r1.out || ''));
     if (moved) { cue.start = c2.start; cue.end = c2.end; if (c2.wt) cue.wt = c2.wt; }
     if (dd || moved) INSP.shift = 0;
@@ -10302,10 +10328,9 @@ async function quickFixApply(rec, i, value) {
 // - no Place button, no review to open. A caption's own changes are kept in
 // the record (cue.look) and survive a later Place of the whole review.
 const INSP = { key: '', rec: null, i: -1, t: 0, shift: 0, scope: 'one', timer: 0, busy: false, again: false, closed: '', pend: null, lastMs: 0, els: null,
-  doAll: false, leaving: false, after: null };
-const INSP_TEXT = ['', '#FFFFFF', '#000000', '#FFC857', '#FF5A5F', '#4C9BFF'];
-const INSP_HL = ['', '#FFC857', '#3DDC97', '#FF5A5F', '#4C9BFF', '#FF6FA8'];
-const INSP_WAIT_MS = 600;
+  doAll: false, leaving: false, after: null, hist: [], carried: false };
+// the preview answers at once, so the timeline can wait until the editor stops
+const INSP_WAIT_MS = 900;
 function saveRecord(rec) {
   try { if (rec && rec.file && String(rec.file).endsWith(HISTORY_EXT)) { const keep = Object.assign({}, rec); delete keep.file; fs.writeFileSync(rec.file, JSON.stringify(keep), { encoding: 'utf8', mode: 0o600 }); } } catch (e) {}
 }
@@ -10315,22 +10340,24 @@ function recBaseOpts(rec) { const pl = (rec && rec.placed) || {}; return pl.opts
 function cueLookOpts(rec, cue) {
   const base = recBaseOpts(rec);
   if (!cue || !cue.look || !Object.keys(cue.look).length) return base;
-  return styleOpts(recStyle(rec), Object.assign({}, base, cue.look));
+  return ownOpts(rec, cue.look);
 }
-// where the caption's bottom edge sits now (0-1 of the frame from the top)
-function inspY(rec, o) {
-  if (typeof o.y === 'number') return o.y;
-  const f = (rec && rec.placed && rec.placed.frame) || {};
-  const tall = Number(f.height) > Number(f.width);
-  return { bottom: tall ? 0.76 : 0.9, middle: 0.54, top: 0.16, safe: tall ? 0.7 : 0.84 }[o.pos] || 0.85;
+// 1.95.122 a caption's own changes can name another look (look.style). Another
+// look starts from its own colours and letters, at the place and with the
+// words per caption the job has.
+function lookStyle(rec, look) { return look && look.style && LOOK_LIST.indexOf(look.style) >= 0 ? look.style : recStyle(rec); }
+function ownOpts(rec, look) {
+  const st = lookStyle(rec, look), b = recBaseOpts(rec), own = Object.assign({}, look || {});
+  delete own.style;
+  return styleOpts(st, Object.assign({}, st === recStyle(rec) ? b : { pos: b.pos, y: b.y, words: b.words, lines: b.lines }, own));
 }
 // Draw ONE caption (c2 = {start, end, text, wt?}) in `opts` and swap its clip.
-async function redrawOneCaption(rec, c2, opts, noSelect, hold) {
+async function redrawOneCaption(rec, c2, opts, noSelect, hold, ownStyle) {
   const pl = rec.placed;
   const fr = await evalScript('amharic_getFrame()');
   if (!fr || !fr.ok) throw new Error((fr && fr.error) || 'could not read the sequence frame size');
   const base = Number(rec.startSeconds) || 0;
-  const style = recStyle(rec);
+  const style = ownStyle || recStyle(rec);
   const out = path.join(ensureCaptionsDir(), pl.prefix + style + '_' + Date.now() + '.mov');
   const job = { cues: styleCues([c2]), style, opts, width: fr.width, height: fr.height, fps: fr.fps, out, mode: 'overlay', tag: needsTag() };
   if (hold) job.hold = hold;
@@ -10350,12 +10377,12 @@ async function redrawOneCaption(rec, c2, opts, noSelect, hold) {
   return r;
 }
 // Draw EVERY caption of a record again in `opts` (one render, one swap).
-async function redrawAllCaptions(rec, opts, show, skip) {
+async function redrawAllCaptions(rec, opts, show, skip, newStyle) {
   const pl = rec.placed;
   const fr = await evalScript('amharic_getFrame()');
   if (!fr || !fr.ok) throw new Error((fr && fr.error) || 'could not read the sequence frame size');
   const base0 = Number(rec.startSeconds) || 0;
-  const style = recStyle(rec);
+  const style = newStyle || recStyle(rec);
   const out = path.join(ensureCaptionsDir(), pl.prefix + style + '_' + Date.now() + '.mov');
   const list = rec.cues.filter((c, i) => !(skip && skip.has(i)));
   if (!list.length) throw new Error('nothing to place');
@@ -10379,7 +10406,7 @@ async function redrawOwnLooks(rec, skip) {
     if (!c || !c.look || !Object.keys(c.look).length || !String(c.text || '').trim()) continue;
     const c2 = { start: Number(c.start), end: Number(c.end), text: String(c.text) };
     if (Array.isArray(c.wt) && c.wt.length) c2.wt = c.wt;
-    await redrawOneCaption(rec, c2, cueLookOpts(rec, c), true, heldTo(c2, await cueOnTimeline(rec, k)));   // other captions: the selection stays where it is
+    await redrawOneCaption(rec, c2, cueLookOpts(rec, c), true, heldTo(c2, await cueOnTimeline(rec, k)), lookStyle(rec, c.look));   // other captions: the selection stays where it is
     n++;
   }
   return n;
@@ -10389,23 +10416,30 @@ async function redrawOwnLooks(rec, skip) {
 if (typeof i18nOnChange === 'function') i18nOnChange(() => {
   const bar = $('selCapBar');
   if (!INSP.rec || INSP.busy || !bar || bar.style.display === 'none') return;
-  const { rec, i, t, scope } = INSP;
-  const typed = INSP.els && INSP.els.input ? INSP.els.input.value : null;
+  const { rec, i, t, scope, pend, carried, hist, shift } = INSP;
+  const box = INSP.els && INSP.els.input;
+  const typed = box && box.value !== box.dataset.was ? box.value : null;
   INSP.key = '';
-  inspShow(rec, i, t);
-  if (INSP.els && typed !== null) INSP.els.input.value = typed;
-  if (scope === 'all') { INSP.scope = 'all'; inspRefresh(); }
+  bar.textContent = '';
+  INSP.els = null;
+  inspShow(rec, i, t, shift);
+  Object.assign(INSP, { scope, typed, pend, carried, hist });
+  if (typed != null && INSP.els) { INSP.els.input.value = typed; INSP.els.go.style.display = ''; }
+  inspRefresh();
 });
 function inspReset() {
   clearTimeout(INSP.timer);
   const bar = $('selCapBar');
-  if (bar && bar.classList) bar.classList.remove('insp');
-  Object.assign(INSP, { key: '', rec: null, i: -1, timer: 0, pend: null, els: null });
+  if (bar && bar.classList) { bar.classList.remove('insp'); bar.classList.remove('ed'); }
+  Object.assign(INSP, { key: '', rec: null, i: -1, timer: 0, pend: null, els: null, typed: null, carried: false, hist: [] });
 }
 function inspClose() {
-  if (INSP.pend && INSP.rec) { INSP.after = inspClose; inspLeave(); return; }   // 1.95.87 All first, then closed
+  if (inspLeave()) { INSP.after = inspClose; return; }   // 1.95.87 All first, then closed
   INSP.closed = INSP.key;                // hidden until another caption is selected
   const bar = $('selCapBar');
+  // a change made just now is still drawn, the page need not wait for it
+  if (INSP.timer && INSP.rec && !INSP.busy) { clearTimeout(INSP.timer); INSP.timer = 0; if (bar) bar.style.display = 'none'; inspApply().then(inspClose); return; }
+  if (INSP.busy) { if (bar) bar.style.display = 'none'; INSP.after = inspClose; return; }
   inspReset();
   QFIX.rec = null; QFIX.i = -1; QFIX.note = null; QFIX.btn = null;
   if (bar) { bar.style.display = 'none'; bar.textContent = ''; }
@@ -10416,13 +10450,100 @@ function inspNote(m, bad) {
   n.textContent = m;
   n.className = 'sel-cap-note' + (bad ? ' bad' : '');
 }
-// the look the card shows: that caption's (This caption) or the job's (All)
-function inspCurrent() {
-  const rec = INSP.rec;
-  const cue = rec && rec.cues[INSP.i];
-  if (!cue) return null;
-  if (INSP.scope === 'all') return styleOpts(recStyle(rec), Object.assign({}, recBaseOpts(rec), INSP.pend || {}));
-  return cueLookOpts(rec, cue);
+// The look on screen: this caption's own, with what is being tried for all.
+// The controls, the preview and the drawing on the timeline all use this one.
+function inspShown() {
+  const rec = INSP.rec, cue = rec.cues[INSP.i];
+  if (!INSP.pend) return { style: lookStyle(rec, cue.look), o: cueLookOpts(rec, cue) };
+  const own = {};
+  Object.keys(cue.look || {}).forEach((k) => { if (!INSP.pend.style || ['y', 'pos', 'size'].indexOf(k) >= 0) own[k] = cue.look[k]; });
+  const look = Object.assign(own, INSP.pend);
+  return { style: lookStyle(rec, look), o: ownOpts(rec, look) };
+}
+function inspBusyNow() { return !!(INSP.busy || INSP.timer || QFIX.busy); }
+// the caption's page: built once, then only its parts change (the live
+// picture stays, so the next caption shows at once)
+function inspShell(bar) {
+  const mk = edEl;
+  const btn = (cls, text, title, fn) => {
+    const b = mk('button', cls, text);
+    b.type = 'button';
+    if (title) { b.title = title; b.setAttribute('aria-label', title); }
+    b.addEventListener('click', fn);
+    return b;
+  };
+  const els = {};
+  bar.textContent = '';
+  const head = mk('div', 'insp-head');
+  head.appendChild(btn('insp-x', '✕', L('Close'), inspClose));
+  els.title = mk('span', 'insp-title', L('Selected caption'));
+  head.appendChild(els.title);
+  els.grid = btn('ed-btn', '', '', () => { INSP.grid = !INSP.grid; inspChips(); });
+  els.undo = btn('ed-btn', '', '', inspUndo);
+  edBarButtons(els.grid, els.undo);
+  head.appendChild(els.grid); head.appendChild(els.undo);
+  const nav = mk('span', 'custom-nav');
+  els.prev = btn('', '‹', L('Previous caption'), () => inspGo(-1));
+  els.at = mk('span', 'insp-at');
+  els.next = btn('', '›', L('Next caption'), () => inspGo(1));
+  nav.appendChild(els.prev); nav.appendChild(els.at); nav.appendChild(els.next);
+  head.appendChild(nav);
+  bar.appendChild(head);
+  const body = els.body = mk('div', 'ed-body');
+  els.chips = mk('div', 'style-chips');
+  els.chips.setAttribute('role', 'group');
+  els.chips.setAttribute('aria-label', L('Caption style'));
+  body.appendChild(els.chips);
+  const pin = mk('div', 'sc-stage-pin');
+  els.stage = mk('div', 'sc-stage');
+  if (!liveCanvasOn() || LC.failed) els.stage.style.display = 'none';
+  pin.appendChild(els.stage);
+  body.appendChild(pin);
+  edDrag(els.stage);
+  // the text (Enter = on the timeline)
+  const trow = mk('div', 'insp-text');
+  const inp = els.input = mk('input', 'sel-cap-input');
+  inp.type = 'text';
+  inp.id = 'selCapInput';
+  inp.setAttribute('data-amh-type', '');
+  inp.setAttribute('lang', 'am');
+  inp.setAttribute('aria-label', L('Caption text'));
+  els.go = btn('btn btn-primary sel-cap-btn', '✓', L('Fix on the timeline') + ' (Enter)', () => inspText());
+  els.go.id = 'selCapGo';
+  const typed = () => {
+    INSP.typed = inp.value === inp.dataset.was ? null : inp.value;
+    els.go.style.display = INSP.typed == null ? 'none' : '';
+    lcDraw();
+  };
+  inp.addEventListener('input', typed);
+  inp.addEventListener('keydown', (e) => {
+    if (e && e.key === 'Enter') { if (e.preventDefault) e.preventDefault(); inspText(); }
+    else if (e && e.key === 'Escape') { if (e.preventDefault) e.preventDefault(); if (e.stopPropagation) e.stopPropagation(); if (INSP.typed == null) { inp.blur(); return; } inp.value = inp.dataset.was; typed(); }
+  });
+  trow.appendChild(inp); trow.appendChild(els.go);
+  body.appendChild(trow);
+  els.ctl = mk('div', 'sc-compact ed-ctl');
+  body.appendChild(els.ctl);
+  bar.appendChild(body);
+  // for this caption or every caption, and where the change is
+  const foot = mk('div', 'ed-foot');
+  const seg = mk('span', 'sc-seg');
+  els.one = btn('sc-opt', L('This caption'), L('Changes only this caption'), () => inspScope('one'));
+  els.all = btn('sc-opt', L('All captions'), L('Changes every caption of this video'), () => inspScope('all'));
+  seg.appendChild(els.one); seg.appendChild(els.all);
+  foot.appendChild(seg);
+  els.note = mk('div', 'sel-cap-note');
+  els.note.id = 'selCapNote';
+  els.note.setAttribute('role', 'status');
+  foot.appendChild(els.note);
+  // 1.95.87 (owner: "one change redraws everything - unprofessional"): with
+  // All captions, a change is shown on THIS caption at once; every caption is
+  // drawn ONCE, here (or by itself when the card is left)
+  els.apply = btn('btn btn-primary insp-apply', '', L('Draws every caption of this video in this look, once'), inspApplyAll);
+  els.apply.id = 'inspApply';
+  foot.appendChild(els.apply);
+  bar.appendChild(foot);
+  return els;
 }
 function inspShow(rec, i, t, shift) {
   const bar = $('selCapBar');
@@ -10433,170 +10554,183 @@ function inspShow(rec, i, t, shift) {
   if (INSP.key !== key && inspLeave()) return;             // 1.95.87 another caption: "All captions" is applied first
   INSP.closed = '';
   if (INSP.key === key && bar.style.display !== 'none') { if (!INSP.busy && !QFIX.busy) INSP.shift = Number(shift) || 0; return; }   // already open: keep what is typed
-  if (INSP.busy) return;                                   // drawing: the card stays on its caption
-  const a = typeof document !== 'undefined' ? document.activeElement : null;
-  if (INSP.els && a === INSP.els.input && INSP.els.input.value !== String(INSP.els.input.dataset.was || '')) return;   // typing
-  clearTimeout(INSP.timer);
-  Object.assign(INSP, { key, rec, i, t, shift: Number(shift) || 0, timer: 0, pend: null, again: false, scope: 'one', doAll: false, leaving: false, after: null });   // a new caption: changes start on it alone
+  if (INSP.busy || QFIX.busy) return;                      // drawing: the page stays on its caption
+  if (INSP.typed != null && INSP.els && bar.style.display !== 'none') return;     // a text not kept yet
+  if (INSP.timer && INSP.rec) { clearTimeout(INSP.timer); INSP.timer = 0; inspApply(); return; }   // the last change first, then this caption (the next look finds it)
+  const els = INSP.els && INSP.els.body && INSP.els.body.parentNode === bar ? INSP.els : inspShell(bar);
+  Object.assign(INSP, { key, rec, i, t, shift: Number(shift) || 0, timer: 0, pend: null, again: false, scope: 'one', doAll: false, leaving: false, after: null,
+    typed: null, carried: false, hist: [], els });   // a new caption: changes start on it alone
   QFIX.rec = rec; QFIX.i = i; QFIX.t = t;
-  bar.textContent = '';
-  bar.className = 'sel-cap-bar insp';
-  if (bar.classList) { bar.classList.remove('editing'); bar.classList.add('insp'); }
-  const mk = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
-  const btn = (cls, text, title, fn) => {
-    const b = mk('button', cls, text);
-    b.type = 'button';
-    if (title) { b.title = title; b.setAttribute('aria-label', title); }
-    b.addEventListener('click', fn);
-    return b;
-  };
-  const els = {};
-  // head: which caption, ✕
-  const head = mk('div', 'insp-head');
-  head.appendChild(mk('span', 'insp-title', '✎ ' + L('Selected caption') + ' · ' + (i + 1) + '/' + rec.cues.length));
-  head.appendChild(btn('insp-x', '✕', L('Close'), inspClose));
-  bar.appendChild(head);
-  // the text (Enter = on the timeline)
-  const trow = mk('div', 'insp-text');
-  const inp = mk('input', 'sel-cap-input');
-  inp.type = 'text';
-  inp.id = 'selCapInput';
-  inp.value = String(cue.text || '');
-  inp.dataset.was = inp.value;
-  inp.setAttribute('data-amh-type', '');
-  inp.setAttribute('aria-label', L('Caption text'));
-  const go = btn('btn btn-primary sel-cap-btn', '✓', L('Fix on the timeline') + ' (Enter)', () => inspText());
-  go.id = 'selCapGo';
-  inp.addEventListener('keydown', (e) => {
-    if (e && e.key === 'Enter') { if (e.preventDefault) e.preventDefault(); inspText(); }
-    else if (e && e.key === 'Escape') { if (e.preventDefault) e.preventDefault(); inp.value = inp.dataset.was; }
-  });
-  trow.appendChild(inp); trow.appendChild(go);
-  bar.appendChild(trow);
-  els.input = inp;
-  // size and place
-  const r1 = mk('div', 'insp-row');
-  r1.appendChild(mk('span', 'sc-label', L('Size')));
-  els.size = mk('span', 'insp-val', '');
-  r1.appendChild(btn('sc-opt insp-step', 'A−', L('Smaller'), () => inspStep('size', -1)));
-  r1.appendChild(els.size);
-  r1.appendChild(btn('sc-opt insp-step', 'A+', L('Bigger'), () => inspStep('size', 1)));
-  bar.appendChild(r1);
-  // 1.95.63 live: its own row (in English, Size and Position on one row pushed ↓ onto a line of its own)
-  const r2 = mk('div', 'insp-row');
-  r2.appendChild(mk('span', 'sc-label', L('Position')));
-  r2.appendChild(btn('sc-opt insp-step', '↑', L('Move up'), () => inspStep('y', -1)));
-  r2.appendChild(btn('sc-opt insp-step', '↓', L('Move down'), () => inspStep('y', 1)));
-  bar.appendChild(r2);
-  // colours
-  const swRow = (label, list, key) => {
-    const row = mk('div', 'insp-row');
-    row.appendChild(mk('span', 'sc-label', L(label)));
-    const box = mk('span', 'sc-swatches');
-    list.forEach((c) => {
-      const title = c ? c : L('Style colour');
-      const b = btn('sc-sw' + (c ? '' : ' auto'), '', title, () => inspSet(key, c));
-      b.dataset.value = c;
-      if (c) b.style.background = c;
-      b.style.setProperty('--sw-ink', inkFor(c));
-      box.appendChild(b);
-    });
-    row.appendChild(box);
-    bar.appendChild(row);
-    return box;
-  };
-  els.text = swRow('Text colour', INSP_TEXT, 'text');
-  els.color = swRow('Highlight colour', INSP_HL, 'color');
-  // for this caption or every caption; back; every look
-  const r4 = mk('div', 'insp-row insp-foot');
-  const seg = mk('span', 'sc-seg');
-  els.one = btn('sc-opt', L('This caption'), L('Changes only this caption'), () => inspScope('one'));
-  els.all = btn('sc-opt', L('All captions'), L('Changes every caption of this video'), () => inspScope('all'));
-  seg.appendChild(els.one); seg.appendChild(els.all);
-  r4.appendChild(seg);
-  els.reset = btn('sc-opt insp-reset', '↺', L('Back to the look of all captions'), inspResetLook);
-  r4.appendChild(els.reset);
-  r4.appendChild(btn('sc-opt insp-more', '🎨 ' + L('More looks'), L('Every look and setting, seen on this caption'), () => {
-    const go = () => { inspReset(); styleSelectedCaption(rec, t); };
-    if (INSP.pend) { INSP.after = go; inspLeave(); return; }   // 1.95.87 what was asked for All first
-    go();
-  }));
-  bar.appendChild(r4);
-  // 1.95.87 (owner: "one change redraws everything - unprofessional"): with
-  // All captions, a change is shown on THIS caption at once; every caption is
-  // drawn ONCE, here (or by itself when the card is left)
-  els.apply = btn('btn btn-primary insp-apply', '', L('Draws every caption of this video in this look, once'), inspApplyAll);
-  els.apply.id = 'inspApply';
-  bar.appendChild(els.apply);
-  els.note = mk('div', 'sel-cap-note', L('Changes show on the timeline by themselves.'));
-  els.note.id = 'selCapNote';
-  bar.appendChild(els.note);
-  INSP.els = els;
+  bar.className = 'sel-cap-bar insp ed';
+  els.input.value = String(cue.text || '');
+  els.input.dataset.was = els.input.value;
+  els.go.style.display = 'none';
   QFIX.note = els.note;
-  QFIX.btn = { click() { try { inp.focus(); } catch (e) {} } };   // E = into the text
+  QFIX.btn = { click() { try { els.input.focus(); } catch (e) {} } };   // E = into the text
   bar.style.display = '';
+  inspNote('✓ ' + L('On the timeline'));
   inspRefresh();
+  lcDraw();
+}
+// the looks: the same tiles as on the Customize page (Plain is Premiere's own
+// captions, a placed picture cannot become one)
+function inspChips(again) {
+  const els = INSP.els;
+  if (!els || !INSP.rec) return;
+  const now = inspShown(), mine = myStyles();
+  const ids = PRO_LOOKS.concat(PRO_LOOKS.indexOf(now.style) < 0 ? [now.style] : []);
+  const sig = JSON.stringify([typeof AMH_LANG !== 'undefined' ? AMH_LANG : '', ids.length, mine.map((m) => [m.id, m.name])]);
+  if (els.chipSig !== sig || again) {
+    els.chipSig = sig;
+    els.chips.textContent = '';
+    mine.forEach((m) => {
+      const b = styleChip(m.id, m.name, m.style, () => inspLook(m.style, m.opts));
+      b.classList.add('mine');
+      b.dataset.my = m.id;
+      if (m.opts && m.opts.color) b.style.setProperty('--my-color', m.opts.color);
+      b.appendChild(edEl('i', 'my-star', '★'));
+      els.chips.appendChild(b);
+    });
+    ids.forEach((id) => { const b = styleChip(id, styleLabel(id), id, () => inspLook(id)); b.dataset.style = id; els.chips.appendChild(b); });
+  }
+  const my = mine.find((m) => m.style === now.style && sameLook(styleOpts(m.style, m.opts), styleOpts(now.style, now.o)));
+  Array.from(els.chips.children).forEach((b) => {
+    const on = my ? b.dataset.my === my.id : !b.dataset.my && b.dataset.style === now.style;
+    const was = b.classList.contains('active');
+    b.classList.toggle('active', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    syncStyleMotion(b);
+    if (on && !was && b.scrollIntoView) try { b.scrollIntoView({ block: 'nearest', inline: 'center' }); } catch (e) {}
+  });
+  els.chips.classList.toggle('st-grid', !!INSP.grid);
+  els.grid.classList.toggle('on', !!INSP.grid);
+  els.grid.setAttribute('aria-pressed', INSP.grid ? 'true' : 'false');
 }
 function inspRefresh() {
   const els = INSP.els;
-  const o = inspCurrent();
-  if (!els || !o) return;
-  els.size.textContent = Math.round(sizeNum(o.size) * 100) + '%';
-  const mark = (box, v) => Array.from(box.children || []).forEach((b) => {   // a real HTMLCollection has no forEach
-    const on = String(b.dataset.value || '') === String(v || '');
-    b.className = 'sc-sw' + (b.dataset.value ? '' : ' auto') + (on ? ' active' : '');
-  });
-  mark(els.text, o.text);
-  mark(els.color, o.color);
+  if (!els || !INSP.rec || !INSP.rec.cues[INSP.i]) return;
+  const now = inspShown(), n = INSP.rec.cues.length;
+  els.at.textContent = (INSP.i + 1) + ' / ' + n;
+  els.prev.disabled = inspNext(-1) < 0;
+  els.next.disabled = inspNext(1) < 0;
+  els.undo.disabled = !INSP.hist.length;
+  inspChips();
+  edControls(els.ctl, { card: true, style: now.style, o: now.o, set: inspSet, live: (ov) => lcDraw(ov) });
   els.one.className = 'sc-opt' + (INSP.scope === 'one' ? ' active' : '');
   els.all.className = 'sc-opt' + (INSP.scope === 'all' ? ' active' : '');
   els.one.setAttribute('aria-pressed', INSP.scope === 'one' ? 'true' : 'false');
-  if (els.apply) {
-    const n = INSP.rec.cues.filter((c) => !c.off).length;
-    els.apply.textContent = '✓ ' + L('Apply to all captions') + ' (' + n + ')';
-    els.apply.style.display = INSP.scope === 'all' && INSP.pend && Object.keys(INSP.pend).length ? '' : 'none';
-    els.apply.disabled = !!(INSP.busy && INSP.doAll);
-  }
   els.all.setAttribute('aria-pressed', INSP.scope === 'all' ? 'true' : 'false');
-  const cue = INSP.rec.cues[INSP.i];
-  els.reset.style.display = INSP.scope === 'one' && cue && cue.look && Object.keys(cue.look).length ? '' : 'none';
+  els.apply.textContent = '✓ ' + L('Apply to all captions') + ' (' + INSP.rec.cues.filter((c) => !c.off).length + ')';
+  els.apply.style.display = INSP.scope === 'all' && INSP.pend && Object.keys(INSP.pend).length ? '' : 'none';
+  els.apply.disabled = !!(INSP.busy && INSP.doAll);
 }
+// This caption / All captions. A look tried on this caption goes with it: All
+// captions offers it for every caption, and nothing is drawn until Apply.
 function inspScope(scope) {
-  if (INSP.scope === scope) return;
-  if (INSP.pend) inspApplyAll();                                  // what was asked for All is drawn first
+  if (INSP.scope === scope || !INSP.rec) return;
+  const cue = INSP.rec.cues[INSP.i];
+  if (scope === 'all') { if (hasOwnLook(cue)) { INSP.pend = Object.assign({}, cue.look); INSP.carried = true; } }
+  else if (INSP.carried) { INSP.pend = null; INSP.carried = false; }
+  else if (INSP.pend) inspApplyAll();                             // what was asked for All is drawn first
   INSP.scope = scope;
   inspRefresh();
 }
-function inspSet(key, value) {
-  const rec = INSP.rec;
-  const cue = rec && rec.cues[INSP.i];
+function lookCopy(l) { return l ? JSON.parse(JSON.stringify(l)) : null; }
+// ↶ one step back: a change of this caption, a change being tried for all, or
+// "Apply to all" (every caption gets back the look it had)
+function allSnap(rec) { return { full: true, style: recStyle(rec), opts: lookCopy(recBaseOpts(rec)), looks: rec.cues.map((c) => lookCopy(c && c.look)) }; }
+function inspStepNow() {
+  const all = INSP.scope === 'all';
+  INSP.hist.push({ all, carried: INSP.carried, look: lookCopy(all ? INSP.pend : INSP.rec.cues[INSP.i].look) });
+  if (INSP.hist.length > 60) INSP.hist.shift();
+}
+function inspUndo() {
+  const rec = INSP.rec, h = INSP.hist.pop();
+  if (!rec || !h) return false;
+  const cue = rec.cues[INSP.i];
+  const put = (c, look) => { if (look && Object.keys(look).length) c.look = look; else delete c.look; };
+  if (h.full) {
+    rec.placed.style = rec.style = h.style;
+    rec.placed.opts = rec.opts = h.opts;
+    rec.cues.forEach((c, i) => put(c, h.looks[i]));
+    INSP.pend = {}; INSP.undoing = true;
+    inspApplyAll();
+  } else {
+    if (h.all) { INSP.scope = 'all'; INSP.pend = h.look; INSP.carried = !!h.carried; }
+    else { INSP.scope = 'one'; INSP.pend = null; INSP.carried = false; put(cue, h.look); }
+    inspSchedule();
+  }
+  inspRefresh();
+  lcDraw();
+  return true;
+}
+function inspTake(change) {
+  const cue = INSP.rec && INSP.rec.cues[INSP.i];
   if (!cue) return;
-  if (INSP.scope === 'all') INSP.pend = Object.assign({}, INSP.pend || {}, { [key]: value });
-  else cue.look = Object.assign({}, cue.look || {}, { [key]: value });
+  inspStepNow();
+  if (INSP.scope === 'all') { INSP.pend = change(INSP.pend || {}); INSP.carried = false; }
+  else cue.look = change(cue.look || {});
   inspRefresh();
   inspSchedule();
+  lcDraw();
 }
-function inspStep(what, dir) {
-  const o = inspCurrent();
-  if (!o) return;
-  if (what === 'size') {
-    const n = Math.max(0.6, Math.min(1.8, Math.round((sizeNum(o.size) + dir * 0.1) * 20) / 20));
-    inspSet('size', n);
-  } else {
-    const y = Math.max(0.1, Math.min(0.97, Math.round((inspY(INSP.rec, o) + dir * 0.04) * 1000) / 1000));
-    inspSet('y', y);
-  }
+function inspSet(key, value) {
+  inspTake((l) => { const n = Object.assign({}, l, { [key]: value }); if (key === 'pos') n.y = null; return n; });
+}
+// another look: its own colours and letters, at the caption's place and size
+function inspLook(id, opts) {
+  if (INSP.grid) INSP.grid = false;
+  const o = inspShown().o;
+  inspTake((l) => {
+    const n = { style: id };
+    ['y', 'pos', 'size'].forEach((k) => { if (l[k] !== undefined) n[k] = l[k]; });
+    if (opts) return Object.assign(n, lookCopy(opts), typeof o.y === 'number' ? { y: o.y } : {});
+    if (n.size === undefined && sizeNum(o.size) !== 1) n.size = o.size;
+    return n;
+  });
 }
 function inspResetLook() {
   const cue = INSP.rec && INSP.rec.cues[INSP.i];
-  if (!cue || !cue.look) return;
-  delete cue.look;
+  if (!cue) return;
+  if (INSP.scope === 'all') { inspStepNow(); INSP.pend = Object.assign({}, styleOpts(inspShown().style, {}), { style: inspShown().style }); INSP.carried = false; }
+  else { if (!cue.look) return; inspStepNow(); delete cue.look; }
   inspRefresh();
   inspSchedule();
+  lcDraw();
 }
+// ‹ › the caption before / after, selected on the timeline too
+function inspNext(d) {
+  const cs = INSP.rec ? INSP.rec.cues : [];
+  let j = INSP.i + d;
+  while (cs[j] && (cs[j].off || !String(cs[j].text || '').trim())) j += d;
+  return cs[j] ? j : -1;
+}
+async function inspGo(d) {
+  const rec = INSP.rec, j = inspNext(d);
+  if (!rec || j < 0 || SELCAP_BUSY) return false;
+  if (INSP.typed != null) { if (!(await inspText())) return false; }
+  if (inspLeave() || INSP.busy) { INSP.after = () => inspGo(d); return false; }
+  if (INSP.timer) { clearTimeout(INSP.timer); INSP.timer = 0; await inspApply(); }
+  SELCAP_BUSY = true;                                      // the 2 s look must not answer with the old selection
+  try {
+    const e = await cueOnTimeline(rec, j), c = cueNow(rec.cues[j], e, 0), base = Number(rec.startSeconds) || 0;
+    const from = base + Number(c.start), to = base + Number(c.end);
+    try { await hostCall('amh_selectStyledAt', { prefix: rec.placed.prefix, track: rec.placed.track, rangeStart: from, rangeEnd: to }); } catch (x) {}
+    try { await seekPlayhead((from + to) / 2); } catch (x) {}
+    inspShow(rec, j, (Number(rec.cues[j].start) + Number(rec.cues[j].end)) / 2, e ? e.d : 0);
+  } finally { SELCAP_BUSY = false; }
+  return true;
+}
+if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('keydown', (e) => {
+  if (!e || e.key !== 'Escape' || !edCard() || e.defaultPrevented) return;
+  const a = document.activeElement;
+  if (a && a === INSP.els.input) return;
+  inspClose();
+});
 // every caption, once: the Apply button, or leaving the card with All changes waiting
 function inspApplyAll() {
   if (!INSP.pend || !INSP.rec) return false;
+  INSP.carried = false;
   clearTimeout(INSP.timer);
   INSP.timer = 0;
   INSP.doAll = true;
@@ -10608,6 +10742,7 @@ function inspApplyAll() {
 // the card is about to change or close: All changes still waiting are applied
 // first (never left half done: the shown caption in one look, the rest in another)
 function inspLeave() {
+  if (INSP.carried) { INSP.pend = null; INSP.carried = false; return false; }   // only offered, never asked for
   if (!INSP.pend || !INSP.rec || !Object.keys(INSP.pend).length) return false;
   INSP.leaving = true;
   if (!INSP.doAll) inspApplyAll();
@@ -10632,15 +10767,21 @@ async function inspApply() {
         const pend = INSP.pend;
         INSP.pend = null;
         INSP.doAll = false;
-        const style = recStyle(rec);
-        const opts = styleOpts(style, Object.assign({}, recBaseOpts(rec), pend));
-        // "All captions" wins over a caption's own change of the same thing
-        rec.cues.forEach((c) => { if (c.look) { Object.keys(pend).forEach((k) => { delete c.look[k]; }); if (!Object.keys(c.look).length) delete c.look; } });
+        const style = lookStyle(rec, pend);
+        const opts = ownOpts(rec, pend);
+        if (!INSP.undoing) { INSP.hist = INSP.hist.filter((h) => !h.all); INSP.hist.push(allSnap(rec)); }
+        INSP.undoing = false;
+        // "All captions" wins over a caption's own change of the same thing;
+        // another look for all takes every own colour too (its place and size stay)
+        const wins = pend.style ? ['style'].concat(Object.keys(styleOpts(style, {})).filter((k) => ['y', 'pos', 'size'].indexOf(k) < 0), Object.keys(pend)) : Object.keys(pend);
+        rec.cues.forEach((c) => { if (c.look) { wins.forEach((k) => { delete c.look[k]; }); if (!Object.keys(c.look).length) delete c.look; } });
         // 1.95.64 every caption where it is on the timeline now; deleted ones stay deleted
         const sync = await syncFromTimeline(rec);
         INSP.shift = 0;
         const n = rec.cues.length - sync.gone.size;
-        await redrawAllCaptions(rec, opts, (x) => inspNote('⏳ ' + L('Updating all captions…') + ' ' + Math.round(Math.max(0, Math.min(1, x)) * 100) + '%'), sync.gone);
+        await redrawAllCaptions(rec, opts, (x) => inspNote('⏳ ' + L('Updating all captions…') + ' ' + Math.round(Math.max(0, Math.min(1, x)) * 100) + '%'), sync.gone, style);
+        rec.placed.style = style;
+        rec.style = style;
         rec.placed.opts = opts;
         rec.opts = opts;
         rec.cues.forEach((c, i) => { delete c.f; if (sync.gone.has(i)) c.off = true; });   // one file (one time) for all again
@@ -10652,7 +10793,7 @@ async function inspApply() {
         const cc = rec.cues[INSP.i], b0 = Number(rec.startSeconds) || 0;
         if (cc && !INSP.leaving) try { await hostCall('amh_selectStyledAt', { prefix: rec.placed.prefix, track: rec.placed.track, rangeStart: b0 + Number(cc.start), rangeEnd: b0 + Number(cc.end) }); } catch (e) {}
         // the next Place (and the next video) start from this look
-        try { const all = loadSettings().styleOpts || {}; all[style] = opts; saveSettings({ styleOpts: all }); } catch (e) {}
+        try { const all = loadSettings().styleOpts || {}; all[style] = opts; STYLE = style; saveSettings({ style, styleOpts: all }); renderStyleStrip(); } catch (e) {}
         log('🎨 Changed every caption on the timeline (' + n + ').');
       } else {
         const cue = rec.cues[INSP.i];
@@ -10662,13 +10803,8 @@ async function inspApply() {
         const d = e ? e.d : (INSP.shift || 0);
         const c2 = cueNow(cue, e, INSP.shift || 0);
         // 1.95.87 All captions: shown on this caption first (its own changes of other things stay)
-        let o1 = cueLookOpts(rec, cue);
-        if (INSP.pend) {
-          const own = Object.assign({}, cue.look || {});
-          Object.keys(INSP.pend).forEach((k) => { delete own[k]; });
-          o1 = styleOpts(recStyle(rec), Object.assign({}, recBaseOpts(rec), own, INSP.pend));
-        }
-        const r1 = await redrawOneCaption(rec, c2, o1, false, heldTo(c2, e));
+        const now = inspShown();
+        const r1 = await redrawOneCaption(rec, c2, now.o, false, heldTo(c2, e), now.style);
         if (d || cue.f) cue.f = path.basename(String(r1.out || ''));
         if (c2.start !== Number(cue.start) || c2.end !== Number(cue.end)) setCueTimes(cue, c2);
         INSP.shift = 0;
@@ -10676,7 +10812,7 @@ async function inspApply() {
       saveRecord(rec);
     } while (INSP.again && INSP.rec === rec);
     INSP.lastMs = Date.now() - t0;
-    if (INSP.pend && INSP.scope === 'all') inspNote('✓ ' + L('Shown on this caption.') + ' ' + L('Apply it to all captions when it looks right.'));
+    if (INSP.pend && INSP.scope === 'all') inspNote('✓ ' + L('Shown on this caption.'));
     else inspNote('✓ ' + L('On the timeline') + ' (' + (INSP.lastMs / 1000).toFixed(1) + ' s)');
     inspRefresh();
     cleanOldSoon();
@@ -10696,9 +10832,10 @@ async function inspApply() {
 async function inspText() {
   const els = INSP.els;
   if (!els || !INSP.rec || INSP.busy) return false;
+  if (els.input.value.replace(/\s+/g, ' ').trim() === String(INSP.rec.cues[INSP.i].text || '').trim()) { els.go.style.display = 'none'; return true; }
   QFIX.note = els.note;
   const ok = await quickFixApply(INSP.rec, INSP.i, els.input.value);
-  if (ok) els.input.dataset.was = String(INSP.rec.cues[INSP.i].text || '');
+  if (ok && INSP.els) { INSP.typed = null; INSP.els.input.dataset.was = String(INSP.rec.cues[INSP.i].text || ''); INSP.els.go.style.display = 'none'; }
   return ok;
 }
 // E (or Enter) in the panel with a styled caption selected: the quick fix
@@ -10844,46 +10981,64 @@ function lcVendor() {
   return c.find((d) => { try { return fs.existsSync(path.join(d, 'jassub', 'dist', 'jassub.js')); } catch (e) { return false; } }) || '';
 }
 // the style process: one JSON line in, one out; the newest answer is used
-function lcProcess() {
-  if (LC.child) return LC.child;
+// 1.95.122 live: the captions for the timeline are drawn in a second one (DRAW).
+// In the same process the preview waited until the timeline's caption was
+// drawn: another look was chosen and the picture showed the old one for seconds.
+const DRAW = { child: null, buf: '', wait: new Map() };
+function lcProcess(q) {
+  q = q || LC;
+  if (q.child) return q.child;
   const child = spawn(PYTHON, ['-E', '-s', runtimePath('amh_styles.py'), 'serve'], { env: AMH_ENV, windowsHide: true });
   child.stdout.on('data', (b) => {
-    LC.buf += b.toString('utf8');
+    q.buf += b.toString('utf8');
     let nl;
-    while ((nl = LC.buf.indexOf('\n')) >= 0) {
-      const line = LC.buf.slice(0, nl);
-      LC.buf = LC.buf.slice(nl + 1);
+    while ((nl = q.buf.indexOf('\n')) >= 0) {
+      const line = q.buf.slice(0, nl);
+      q.buf = q.buf.slice(nl + 1);
       let r = null;
       try { r = JSON.parse(line); } catch (e) {}
-      if (r && LC.wait.has(r.id)) { const fn = LC.wait.get(r.id); LC.wait.delete(r.id); fn(r); }
+      if (r && q.wait.has(r.id)) { const fn = q.wait.get(r.id); q.wait.delete(r.id); fn(r); }
     }
   });
   const gone = () => {
-    if (LC.child === child) { LC.child = null; LC.buf = ''; }
-    LC.wait.forEach((fn) => fn({ ok: false, error: 'the style process stopped' }));
-    LC.wait.clear();
+    if (q.child === child) { q.child = null; q.buf = ''; }
+    q.wait.forEach((fn) => fn({ ok: false, error: 'the style process stopped' }));
+    q.wait.clear();
   };
   child.on('exit', gone);
   child.on('error', gone);
   if (child.stdin && child.stdin.on) child.stdin.on('error', () => {});
-  LC.child = child;
+  q.child = child;
   return child;
 }
-function lcAsk(req, ms) {
+function lcAsk(req, ms, q) {
+  q = q || LC;
   return new Promise((resolve) => {
     let child;
-    try { child = lcProcess(); } catch (e) { resolve({ ok: false, error: String((e && e.message) || e) }); return; }
+    try { child = lcProcess(q); } catch (e) { resolve({ ok: false, error: String((e && e.message) || e) }); return; }
     const id = ++LC.seq;
-    const timer = setTimeout(() => { if (LC.wait.has(id)) { LC.wait.delete(id); resolve({ ok: false, error: 'the style process did not answer' }); } }, ms || 8000);
-    LC.wait.set(id, (r) => { clearTimeout(timer); resolve(r); });
+    const timer = setTimeout(() => { if (q.wait.has(id)) { q.wait.delete(id); resolve({ ok: false, error: 'the style process did not answer' }); } }, ms || 8000);
+    q.wait.set(id, (r) => { clearTimeout(timer); resolve(r); if (q === DRAW) drawRest(); });
     try { child.stdin.write(JSON.stringify(Object.assign({ id }, req)) + '\n'); }
-    catch (e) { LC.wait.delete(id); clearTimeout(timer); resolve({ ok: false, error: String((e && e.message) || e) }); }
+    catch (e) { q.wait.delete(id); clearTimeout(timer); resolve({ ok: false, error: String((e && e.message) || e) }); }
   });
 }
 // 1.94.75: one caption rendered in the warm style process (no new Python:
 // ~0.35 s less a fix); the usual renderStyled when that cannot
+let DRAW_REST = 0;
+// two minutes without a drawing: the second process goes
+function drawRest() {
+  clearTimeout(DRAW_REST);
+  DRAW_REST = setTimeout(() => { if (DRAW.wait.size) return drawRest(); drawStop(); }, 120000);
+  if (DRAW_REST && DRAW_REST.unref) DRAW_REST.unref();
+}
+function drawStop() {
+  clearTimeout(DRAW_REST);
+  if (DRAW.child) { try { DRAW.child.kill(); } catch (e) {} DRAW.child = null; }
+  DRAW.buf = '';
+}
 async function renderStyledFast(job) {
-  const r = await lcAsk({ op: 'render', job: Object.assign({ ffmpeg: FFMPEG, fonts: runtimePath('fonts') }, job) }, 60000);
+  const r = await lcAsk({ op: 'render', job: Object.assign({ ffmpeg: FFMPEG, fonts: runtimePath('fonts') }, job) }, 60000, DRAW);
   if (r && r.ok && r.result && r.result.out && Array.isArray(r.result.spans)) return r.result;
   return renderStyled(job);
 }
@@ -11004,12 +11159,21 @@ function lcHttp() {
   return LC.httpP;
 }
 function lcStage() {
+  if (edCard()) return INSP.els.stage;
   const wrap = $('styleCustom');
   return wrap && wrap.querySelector ? wrap.querySelector('.sc-stage') : null;
 }
-function lcShown() { return reviewOpen && STYLE_OK && STYLE !== 'plain' && STYLE_CUSTOM_OPEN && liveCanvasOn() && !LC.failed; }
+function lcShown() {
+  if (edCard()) return STYLE_OK && liveCanvasOn() && !LC.failed;
+  return reviewOpen && STYLE_OK && STYLE !== 'plain' && STYLE_CUSTOM_OPEN && liveCanvasOn() && !LC.failed;
+}
 // the caption shown: the one the live caption last used, else the first
 function lcCue() {
+  if (edCard()) {
+    const c = INSP.rec.cues[INSP.i];
+    if (!c || INSP.typed == null || !INSP.typed.trim()) return c || null;
+    return { start: c.start, end: c.end, text: INSP.typed };
+  }
   const list = reviewCues || [];
   if (!list.length) return null;
   return list[Math.max(0, Math.min(list.length - 1, LC.i || 0))];
@@ -11025,7 +11189,8 @@ function lcWindow(cue) {
   if (k < 0) return [cue];
   const win = [cue];
   const s0 = Number(cue.start);
-  while (++k < list.length && win.length < 12 && Number(list[k].end) - s0 <= 3.5) win.push(list[k]);
+  if (hasOwnLook(cue)) return win;                 // drawn in its own look, so alone
+  while (++k < list.length && win.length < 12 && !hasOwnLook(list[k]) && Number(list[k].end) - s0 <= 3.5) win.push(list[k]);
   return win;
 }
 function lcTime(cue) { return Number(cue.start) + 0.7 * Math.max(0, Number(cue.end) - Number(cue.start)); }   // the look settled, not mid-entrance
@@ -11034,7 +11199,7 @@ function lcFrame(cue) {
   const frame = LC.frame;
   if (!frame) return;
   const t = lcTime(cue);
-  const m = previewMediaFor([[String(cue.text || ''), t, t]]);
+  const m = previewMediaFor([[String(cue.text || ''), t, t]], edCard() ? (INSP.rec.media || []) : null);
   const still = (src) => { LC.still = src; lcPost({ type: 'still', src }); };
   if (!m || !FFMPEG) { still(''); return; }
   const src = Math.max(0, t + (Number(m.offset) || 0));
@@ -11067,16 +11232,6 @@ async function lcEnsureCanvas(stage, fr) {
     LC.frame.src = base + 'c/live.html';
     stage.appendChild(LC.frame);
   }
-  // the frame's own shape, never taller than 220 px (a 9:16 video stays small)
-  const ratio = fr.height / fr.width;
-  stage.style.aspectRatio = fr.width + ' / ' + fr.height;
-  const page = $('review') && $('review').classList.contains('customizing');
-  // 1.94.54: a third of the panel; 1.95.77: under 680 px high 30 % (a 560 px panel:
-  // 168 px, was 202) so the settings under the pinned preview have room
-  const winH = window.innerHeight || 800;
-  const maxH = page ? Math.max(140, Math.min(360, Math.round(winH * (winH <= 680 ? 0.30 : 0.36)))) : 220;
-  stage.style.maxHeight = maxH + 'px';
-  stage.style.maxWidth = ratio > 1 ? Math.round(maxH / ratio) + 'px' : '';
 }
 // 1.95.76: Customize's tabs stick right under the pinned preview, so its
 // height is kept in --cc-pin-h on #review (the preview's size follows the
@@ -11142,11 +11297,13 @@ async function lcDraw(override) {
       const t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
       const win = lcWindow(cue);
       const last = win[win.length - 1];
-      const r = await lcAsk({ cues: styleCues(win), style: STYLE, opts: Object.assign(styleOpts(STYLE), ov), width: fr.width, height: fr.height,
+      const shown = edShown(cue, ov);
+      const r = await lcAsk({ cues: styleCues(win), style: shown.style, opts: shown.o, width: fr.width, height: fr.height,
         duration: Number(last.end) + 1, tag: needsTag() });
       if (!r || !r.ok) throw new Error((r && r.error) || 'no script');
       if (!lcShown()) break;
       await lcEnsureCanvas(stage, fr);
+      edLay(stage, win.map((c) => c.text), shown.o, shown.style);
       lcFrame(cue);
       await lcRender(r.script, r.fonts, fr, lcTime(cue));
       // 1.94.65 (owner: 'it shows one word of the caption, hard to customize -
@@ -11156,6 +11313,7 @@ async function lcDraw(override) {
       if (!LC.want) lcPost({ type: 'play', cs: Number(cue.start), ce: Number(last.end), hold: 0.6, width: fr.width, height: fr.height });
       LC.lastMs = Math.round((typeof performance !== 'undefined' ? performance.now() : Date.now()) - t0);
       LC.draws++;
+      if (INSP.rec && !DRAW.child) { lcProcess(DRAW); drawRest(); }      // ready before the first change
       LC.retried = false;
       stage.style.display = '';
     }
@@ -11190,7 +11348,7 @@ function lcStop() {
   LC.buf = '';
 }
 if (typeof window !== 'undefined' && window.addEventListener) {
-  window.addEventListener('beforeunload', () => { lcStop(); if (LC.http) { try { LC.http.close(); } catch (e) {} } });
+  window.addEventListener('beforeunload', () => { lcStop(); drawStop(); if (LC.http) { try { LC.http.close(); } catch (e) {} } });
 }
 // ── 📺 Live on the Program monitor (1.94.39 - removed 1.94.81) ───────────────
 // It drew the chosen look as a temporary clip on the timeline (seconds of
@@ -11583,9 +11741,9 @@ function setPreviewMedia(list) {
   PREVIEW_MEDIA = (list || []).filter((m) => m && m.path)
     .map((m) => ({ path: m.path, offset: Number(m.offset) || 0, from: Number(m.from) || 0, to: Number(m.to) || 1e12 }));
 }
-function previewMediaFor(cues) {
+function previewMediaFor(cues, media) {
   const t = cues.length ? Number(cues[0][1]) || 0 : 0;
-  return PREVIEW_MEDIA.find((m) => t >= m.from - 0.5 && t < m.to) || null;
+  return (media || PREVIEW_MEDIA).find((m) => t >= m.from - 0.5 && t < m.to) || null;
 }
 const HEX_COLOR = /^#[0-9A-Fa-f]{6}$/;
 // Size (1.32): a slider, 60-180 % (S/M/L/XL of older settings still work).
@@ -11637,8 +11795,8 @@ function optNum(v, lo, hi) {
   const n = Number(v);
   return isNaN(n) ? null : Math.max(lo, Math.min(hi, n));
 }
-// 1.95.117 the Studio: a look is one ↶ step (studio_edit.js); Premiere has none
-function lookStep(key) { if (typeof window !== 'undefined' && typeof window.__amhLookStep === 'function') window.__amhLookStep(key); }
+// 1.95.117 the Studio: a look is one ↶ step (studio_edit.js); 1.95.122 Premiere's Customize page keeps its own (edRemember)
+function lookStep(key) { edRemember(); if (typeof window !== 'undefined' && typeof window.__amhLookStep === 'function') window.__amhLookStep(key); }
 function setStyleOpt(key, value) {
   lookStep('opt:' + key);
   const s = loadSettings();
@@ -11789,10 +11947,9 @@ const CLEAN_ANIMS = ['auto', 'none', 'fade', 'pop', 'slide', 'fadeup'];
 // 1.94.85 the Customize tabs: id, name, icon (24 x 24, drawn with the text colour)
 const CC_TABS = [
   ['text', 'Text', '<path d="M5 6V4h14v2M12 4v16M9 20h6"/>'],
-  ['emph', 'Highlight', '<path d="m14 4 6 6-9 9H5v-6z"/><path d="M4 21h16"/>'],
   ['outline', 'Outline', '<path d="M6 19 11 5h2l5 14M8.2 13h7.6"/><circle cx="12" cy="12" r="10" stroke-dasharray="2.5 2.5"/>'],
   ['box', 'Box', '<rect x="3" y="7" width="18" height="10" rx="3"/><path d="M8 12h8"/>'],
-  ['place', 'Layout', '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 15h10M9 18h6"/>'],
+  ['place', 'Words', '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 15h10M9 18h6"/>'],
   ['motion', 'Motion', '<path d="M4 12h9M4 7h5M4 17h5"/><path d="m15 7 5 5-5 5"/>'],
 ];
 let STYLE_SECTION = 'text';          // 1.94.39: the open Customize section
@@ -11807,6 +11964,8 @@ function customPage(open) {
   if (!rv) return;
   const was = rv.classList.contains('customizing');
   rv.classList.toggle('customizing', !!open);
+  rv.classList.toggle('ed', !!open);
+  if (open && !was) ED.undo = [];                     // ↶ goes back to how the page was opened
   if (!open) {
     if (was) premiereNow();                            // 1.94.73: Premiere follows once, now
     if (was) {                                         // back at the caption that was being looked at
@@ -11821,28 +11980,21 @@ function customPage(open) {
     back.textContent = '← ' + L('Captions');
     const title = $('customBar').querySelector ? $('customBar').querySelector('.custom-title') : null;
     if (title) title.textContent = L('Customize');
-    const rs = $('customReset');
-    if (rs) {
-      rs.textContent = '';
-      const ic = document.createElement('span'); ic.className = 'cr-i'; ic.textContent = '↺';
-      const tx = document.createElement('span'); tx.className = 'cr-t'; tx.textContent = L('Reset');
-      rs.appendChild(ic); rs.appendChild(tx);                  // the word shows when the panel has room
-      rs.title = L('Reset') + ' — ' + L('Back to the style’s own');
-      rs.setAttribute('aria-label', L('Reset'));
-      if (!rs.dataset.wired) { rs.dataset.wired = '1'; rs.addEventListener('click', resetStyleOpts); }
-    }
+    edBarButtons($('edGrid'), $('edUndo'));
     $('customPrev').setAttribute('aria-label', L('Previous caption'));
     $('customNext').setAttribute('aria-label', L('Next caption'));
   }
   if (back && !back.dataset.wired) {
     back.dataset.wired = '1';
     back.addEventListener('click', () => { STYLE_CUSTOM_OPEN = false; renderStyleCustom(); });
+    if ($('edGrid')) $('edGrid').addEventListener('click', () => { const m = $('styleMore'); if (m) m.click(); edSync(); });
+    if ($('edUndo')) $('edUndo').addEventListener('click', edUndo);
     const step = (d) => {
       const n = (reviewCues || []).length;
       if (!n) return;
       LC.i = Math.max(0, Math.min(n - 1, (LC.i || 0) + d));
       customBarSync();
-      lcDraw();
+      renderStyleCustom();                 // its text, and its own look if it has one
     };
     $('customPrev').addEventListener('click', () => step(-1));
     $('customNext').addEventListener('click', () => step(1));
@@ -11868,6 +12020,406 @@ function customBarSync() {
   if ($('customPrev')) $('customPrev').disabled = i <= 0;
   if ($('customNext')) $('customNext').disabled = i >= n - 1;
 }
+// ── 1.95.122 The one caption editor ───────────────────────────────────────
+// The owner picked it from four designs: ONE page for how a caption looks, the
+// same before Place (Customize) and for a caption selected on the timeline.
+// The caption is shown close up (about three times bigger than the whole
+// frame in a small panel), with the looks, the text, size, position and the
+// two colours right there; everything else is under "More choices".
+//   place - #review.customizing: the whole job (STYLE + styleOpts)
+//   card  - #selCapBar.insp: one caption on the timeline, or all of them
+// Both give the same small object to the same controls:
+//   { card, style, o, set(key, value), live(changes) }
+const ED = { undo: [], quiet: false, more: false, drag: null };
+const ED_TEXT = ['', '#FFFFFF', '#000000', '#FFC857', '#3DDC97', '#4C9BFF'];
+const ED_HL = ['', '#FFC857', '#3DDC97', '#FF5A5F', '#4C9BFF', '#FF6FA8'];
+function hasOwnLook(cue) { return !!(cue && cue.look && typeof cue.look === 'object' && Object.keys(cue.look).length); }
+function edCard() {
+  if (reviewOpen || !INSP.rec || !INSP.els || !INSP.els.stage) return false;
+  const bar = $('selCapBar');
+  return !!bar && bar.style.display !== 'none';
+}
+function edPlace() { return { card: false, style: STYLE, o: styleOpts(STYLE), set: setStyleOpt, live: (ov) => lcDraw(ov) }; }
+function edNow() {
+  if (!edCard()) return edPlace();
+  const now = inspShown();
+  return { card: true, style: now.style, o: now.o, set: inspSet, live: (ov) => lcDraw(ov) };
+}
+// what the preview draws: exactly what the timeline shows for this caption,
+// its own look included (before, Customize showed every caption in the common one)
+function edShown(cue, ov) {
+  if (edCard()) { const now = inspShown(); return { style: now.style, o: Object.assign({}, now.o, ov || {}) }; }
+  const opts = Object.assign(styleOpts(STYLE), ov || {});
+  if (!hasOwnLook(cue)) return { style: STYLE, o: opts };
+  const rec = { placed: { style: STYLE, opts } };
+  return { style: lookStyle(rec, cue.look), o: ownOpts(rec, cue.look) };
+}
+// ↶ on the Customize page: every change asks lookStep first, so each is a step
+function edRemember() {
+  if (ED.quiet || IS_APP_MODE() || !STYLE_CUSTOM_OPEN) return;
+  try { ED.undo.push({ style: STYLE, all: JSON.stringify(loadSettings().styleOpts || {}) }); if (ED.undo.length > 60) ED.undo.shift(); } catch (e) {}
+}
+function edUndo() {
+  const b = ED.undo.pop();
+  if (!b) return false;
+  STYLE = b.style;
+  saveSettings({ style: b.style, styleOpts: JSON.parse(b.all) });
+  renderStyleStrip();
+  schedulePreview();
+  return true;
+}
+// where the caption's bottom edge sits (0-1 of the frame from the top)
+// - the same numbers as amh_styles.py, where the word-by-word looks (k…) sit a little higher
+const edKin = (style) => /^k/.test(style || '') && PRO_LOOKS.indexOf(style) >= 0;
+function edY(o, style, fr) {
+  if (typeof o.y === 'number') return o.y;
+  const f = fr || previewFrame(), tall = Number(f.height) > Number(f.width), k = edKin(style);
+  return { bottom: tall ? (k ? 0.74 : 0.76) : (k ? 0.89 : 0.9), middle: 0.54, top: 0.16, safe: tall ? 0.7 : 0.84 }[o.pos] || 0.85;
+}
+// The close-up: the whole frame is drawn as wide as the panel (a wide video
+// wider still, as long as the caption fits) and moved so the caption is in the
+// middle. `keep` = while dragging: the picture follows only at the edges.
+function edLay(stage, texts, o, style, keep) {
+  if (!stage || !LC.frame || LC.frame.parentNode !== stage) return;
+  const sw = stage.clientWidth || 0, h = stage.clientHeight || 0;
+  if (!sw || !h) return;
+  const fr = previewFrame(), ratio = fr.height / fr.width, size = sizeNum(o.size);
+  const longest = Math.max(1, ...(texts || []).map((t) => String(t || '').replace(/[*~]/g, '').trim().length));
+  let w = ratio > 1 ? sw : sw * Math.max(1, Math.min(1.9, 38 / (longest * size)));
+  w = Math.max(Math.min(w, h / 0.2 / ratio), Math.min(sw, h / ratio));      // never closer than a fifth of the frame
+  const fh = w * ratio, cy = (edY(o, style, fr) - (edKin(style) ? 0.052 : 0.035) * size) * fh;
+  let top = h / 2 - cy;
+  if (keep && stage.__ed) { const edge = Math.min(30, h / 3); top = Math.max(edge - cy, Math.min(h - edge - cy, stage.__ed.top)); }
+  top = Math.min(0, Math.max(h - fh, top));
+  if (fh < h) top = (h - fh) / 2;
+  const f = LC.frame.style;
+  f.width = w + 'px'; f.height = fh + 'px'; f.left = (sw - w) / 2 + 'px'; f.top = top + 'px';
+  stage.__ed = { texts, o, style, top, fh };
+  // the small frame in the corner: where in the video the caption is
+  let map = stage.__map;
+  if (!map || map.parentNode !== stage) {
+    map = stage.__map = document.createElement('span');
+    map.className = 'ed-map';
+    map.setAttribute('aria-hidden', 'true');
+    map.appendChild(document.createElement('i'));
+    stage.appendChild(map);
+  }
+  const mh = ratio > 1 ? (sw < 300 ? 30 : 44) : (sw < 300 ? 16 : 22);
+  map.style.height = mh + 'px';
+  map.style.width = Math.round(mh / ratio) + 'px';
+  map.children[0].style.top = Math.max(0, edY(o, style, fr) * mh - 5) + 'px';
+  map.style.display = fh > h + 4 ? '' : 'none';
+}
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('resize', () => {
+  const st = LC.frame && LC.frame.parentNode;
+  if (st && st.__ed) edLay(st, st.__ed.texts, st.__ed.o, st.__ed.style);
+});
+// the caption is dragged up and down in the picture itself
+function edDrag(stage) {
+  if (!stage || !stage.dataset || stage.dataset.drag || !stage.addEventListener) return;
+  stage.dataset.drag = '1';
+  stage.title = L('Drag the caption up or down');
+  const yAt = (e) => Math.max(0.1, Math.min(0.97, Math.round((ED.drag.y + (e.clientY - ED.drag.at) / ED.drag.fh) * 200) / 200));
+  stage.addEventListener('pointerdown', (e) => {
+    if (!stage.__ed || (e.button !== undefined && e.button !== 0)) return;
+    const ed = edNow();
+    ED.drag = { y: edY(ed.o, ed.style), at: e.clientY, fh: stage.__ed.fh, now: null, ed };
+    try { stage.setPointerCapture(e.pointerId); } catch (x) {}
+    stage.classList.add('dragging');
+  });
+  stage.addEventListener('pointermove', (e) => {
+    if (!ED.drag) return;
+    const y = yAt(e);
+    if (y === ED.drag.now || (ED.drag.now === null && Math.abs(e.clientY - ED.drag.at) < 3)) return;
+    ED.drag.now = y;
+    edLay(stage, stage.__ed.texts, Object.assign({}, ED.drag.ed.o, { y }), ED.drag.ed.style, true);
+    ED.drag.ed.live({ y });
+  });
+  const end = () => {
+    const d = ED.drag;
+    ED.drag = null;
+    stage.classList.remove('dragging');
+    if (d && d.now !== null) d.ed.set('y', d.now);
+  };
+  stage.addEventListener('pointerup', end);
+  stage.addEventListener('pointercancel', end);
+}
+// the buttons both pages have in their top line
+function edBarButtons(grid, undo) {
+  if (grid) {
+    grid.textContent = '▦ ' + PRO_LOOKS.length;
+    grid.title = L('See all styles') + ' (' + PRO_LOOKS.length + ')';
+    grid.setAttribute('aria-label', grid.title);
+  }
+  if (undo) {
+    undo.textContent = '↶';
+    undo.title = L('Undo the last change');
+    undo.setAttribute('aria-label', undo.title);
+  }
+}
+// the Customize page after any change: text, buttons
+function edSync() {
+  const g = $('edGrid'), u = $('edUndo');
+  if (g) { g.classList.toggle('on', !!STYLE_MORE); g.setAttribute('aria-pressed', STYLE_MORE ? 'true' : 'false'); }
+  if (u) u.disabled = !ED.undo.length;
+  const host = $('edText');
+  if (!host) return;
+  let inp = host.children && host.children[0];
+  if (!inp) {
+    inp = document.createElement('input');
+    inp.type = 'text';
+    inp.className = 'sel-cap-input';
+    inp.setAttribute('data-amh-type', '');
+    inp.setAttribute('lang', 'am');
+    host.appendChild(inp);
+    // the same caption as in the list: typed here, it changes there
+    inp.addEventListener('input', () => {
+      const c = lcCue(), i = (reviewCues || []).indexOf(c);
+      if (!c) return;
+      ensureReviewRows();
+      const row = $('reviewList') && $('reviewList').children[i];
+      const ta = row && row.querySelector ? row.querySelector('textarea') : null;
+      if (ta && ta.dispatchEvent && typeof Event === 'function') { ta.value = inp.value; ta.dispatchEvent(new Event('input', { bubbles: true })); }
+      else c.text = inp.value;
+      lcDraw();
+    });
+    inp.addEventListener('keydown', (e) => { if (e && e.key === 'Enter') { if (e.preventDefault) e.preventDefault(); inp.blur(); } });
+  }
+  inp.setAttribute('aria-label', L('Caption text'));
+  const cue = lcCue();
+  if (typeof document === 'undefined' || document.activeElement !== inp) inp.value = cue ? String(cue.text || '') : '';
+}
+function edEl(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+// ↓ the settings, the same on both pages
+function edControls(opts, ed) {
+  const o = ed.o, el = edEl;
+  // the control in use stays in use after its change is drawn (arrow keys on a slider)
+  const act = typeof document !== 'undefined' ? document.activeElement : null;
+  const inUse = act && act.dataset && act.dataset.k && opts.contains && opts.contains(act) ? act.dataset.k : '';
+  opts.textContent = '';
+  let host = opts;
+  const line = (label) => { const r = el('div', 'cc-row'); r.appendChild(el('span', 'cc-label', L(label))); host.appendChild(r); return r; };
+  const seg = (row, items, current, onPick) => {
+    const box = el('span', 'cc-seg');
+    items.forEach(([v, t]) => {
+      const b = el('button', 'cc-opt' + (String(v) === String(current) ? ' active' : ''), t);
+      b.type = 'button';
+      b.dataset.value = v;
+      b.setAttribute('aria-pressed', String(v) === String(current) ? 'true' : 'false');
+      b.addEventListener('click', () => onPick(v));
+      box.appendChild(b);
+    });
+    row.appendChild(box);
+    return box;
+  };
+  const colours = (row, list, current, key, fallback) => {
+    if (row.classList) row.classList.add('cc-has-dots');      // 1.95.84: a narrow panel puts the swatches under the name
+    const box = el('span', 'cc-dots');
+    list.forEach((c) => {
+      const b = el('button', 'cc-dot' + (c === current ? ' active' : '') + (c ? '' : ' auto'));
+      b.type = 'button';
+      b.dataset.value = c;
+      b.dataset.k = key + c;
+      b.title = c || L('Style colour');
+      b.setAttribute('aria-label', L(row.__label || '') + ': ' + b.title);
+      b.setAttribute('aria-pressed', c === current ? 'true' : 'false');
+      if (c) b.style.background = c;
+      b.addEventListener('click', () => ed.set(key, c));
+      box.appendChild(b);
+    });
+    const c = el('input', 'cc-pick' + (current && list.indexOf(current) < 0 ? ' active' : ''));
+    c.type = 'color';
+    c.title = L('Any colour');
+    c.setAttribute('aria-label', L('Any colour'));
+    c.value = HEX_COLOR.test(current || '') ? current : (fallback || '#FFFFFF');
+    c.addEventListener('input', () => { const o2 = {}; o2[key] = String(c.value).toUpperCase(); ed.live(o2); });   // 1.94.42 while picking
+    c.addEventListener('change', () => ed.set(key, String(c.value).toUpperCase()));
+    box.appendChild(c);
+    row.appendChild(box);
+    return box;
+  };
+  const slider = (row, min, max, step, value, fmt, onDone, autoLabel, liveKey, toOpt) => {
+    const conv = toOpt || ((x) => x / 100);
+    const r = el('input', 'cc-range');
+    r.type = 'range'; r.min = min; r.max = max; r.step = step; r.value = value;
+    r.dataset.k = liveKey;
+    r.setAttribute('aria-label', L(row.__label || ''));
+    const v = el('span', 'cc-val', autoLabel ? L('Auto') : fmt(value));
+    if (autoLabel) r.classList.add('cc-isauto');      // 1.94.85: a hollow handle = the style's own value
+    r.addEventListener('input', () => {
+      r.classList.remove('cc-isauto');
+      v.textContent = fmt(Number(r.value));
+      const o2 = {}; o2[liveKey] = conv(Number(r.value)); ed.live(o2);     // 1.94.42 while it moves
+    });
+    r.addEventListener('change', () => onDone(Number(r.value)));     // kept when the slider is let go
+    row.appendChild(r);
+    row.appendChild(v);
+    // 1.94.73: back to the look's own value (only "Reset all" did that)
+    if (!autoLabel && AUTO_KEYS.indexOf(liveKey) >= 0) {
+      const a = el('button', 'cc-auto', '↺');
+      a.type = 'button';
+      a.dataset.auto = liveKey;
+      a.title = L('Back to the style’s own');
+      a.setAttribute('aria-label', L('Back to the style’s own'));
+      a.addEventListener('click', () => ed.set(liveKey, null));
+      row.appendChild(a);
+    }
+    return r;
+  };
+  const named = (label) => { const r = line(label); r.__label = label; return r; };
+  const pctOf = (x) => Math.round(x * 100);
+  // the five things almost every change is
+  slider(named('Size'), 60, 180, 5, pctOf(sizeNum(o.size)), (x) => x + '%', (x) => ed.set('size', x / 100), false, 'size');
+  // right = higher, like the caption in the picture; the number is the height from the bottom
+  slider(named('Position'), 3, 90, 1, Math.round((1 - edY(o, ed.style)) * 100), (x) => x + '%', (x) => ed.set('y', (100 - x) / 100), false, 'y', (x) => (100 - x) / 100);
+  colours(named('Text colour'), ED_TEXT, o.text, 'text');
+  colours(named('Highlight colour'), ED_HL, o.color, 'color', '#FFC857');
+  const more = el('button', 'ed-more' + (ED.more ? ' open' : ''));
+  more.type = 'button';
+  more.dataset.k = 'more';
+  more.setAttribute('aria-expanded', ED.more ? 'true' : 'false');
+  more.appendChild(el('span', 'ed-more-t', (ED.more ? '▾ ' : '▸ ') + L('More choices')));
+  if (!ED.more) more.appendChild(el('span', 'ed-more-s', L('font, outline, box, words, motion')));
+  more.addEventListener('click', () => { ED.more = !ED.more; edAgain(); if (ED.more) edScrollTo(opts); });
+  opts.appendChild(more);
+  if (ED.more) edMore();
+  if (inUse) { const k = Array.from(opts.querySelectorAll ? opts.querySelectorAll('[data-k]') : []).find((n) => n.dataset.k === inUse); if (k) try { k.focus({ preventScroll: true }); } catch (e) {} }
+
+  function edMore() {
+    // 1.94.85: one row of tabs, one group on screen
+    if (!CC_TABS.some((t) => t[0] === STYLE_SECTION)) STYLE_SECTION = 'text';
+    const bar = el('div', 'cc-tabs');
+    bar.setAttribute('role', 'tablist');
+    CC_TABS.forEach(([id, label]) => {
+      const on = STYLE_SECTION === id;
+      const b = el('button', 'cc-sec' + (on ? ' open' : ''));
+      b.type = 'button';
+      b.dataset.sec = id;
+      b.dataset.k = 'sec' + id;
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
+      b.appendChild(el('span', 'cc-tab-name', L(label)));
+      b.addEventListener('click', () => { if (STYLE_SECTION !== id) { STYLE_SECTION = id; edAgain(); } });
+      bar.appendChild(b);
+    });
+    opts.appendChild(bar);
+    const section = (id) => STYLE_SECTION === id;
+    if (section('text')) {
+      // every font as a tile that shows ሰላም in its own letters (a name alone
+      // does not show how an Amharic font looks)
+      const fr = line('Font');
+      fr.classList.add('cc-stack');
+      const grid = el('div', 'cc-fonts');
+      grid.setAttribute('role', 'listbox');
+      const later = [];
+      // 1.95.88: one tile per family (+ a font in use that is in none of them, + the editor's own)
+      const curFam = fontFamilyOf(o.font);
+      const tiles = FONT_FAMILIES.map((f) => [f === curFam ? o.font : familyFont(f, o.font, ed.style), L(f[1]), f]);
+      if (!curFam && !isUserFont(o.font)) { const n = STYLE_FONTS.find((f) => f[0] === o.font); if (n) tiles.push([o.font, L(n[1]), null]); }
+      userFonts().forEach(([v, t]) => tiles.push([v, t, null]));
+      tiles.forEach(([v, t, fam]) => {
+        const on = fam ? fam === curFam : v === o.font;
+        v = on ? o.font : v;
+        const b = el('button', 'cc-font' + (on ? ' active' : ''));
+        b.type = 'button';
+        b.dataset.value = v;
+        b.dataset.k = 'font' + t;
+        b.title = t;
+        b.setAttribute('role', 'option');
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+        const sample = el('span', 'cc-fsample', 'ሰላም');
+        if (FONT_LOADED[v] !== undefined) fontSample(sample, v);
+        else if (on) later.unshift([sample, v]);
+        else later.push([sample, v]);
+        b.appendChild(sample);
+        b.appendChild(el('span', 'cc-fname', t));
+        b.addEventListener('click', () => { if (!on) ed.set('font', v); });
+        grid.appendChild(b);
+      });
+      fr.appendChild(grid);
+      addFontButton(fr);
+      // 1.94.85: 30 font files are ~19 MB - read one at a time between frames
+      // (the chosen one first), never all at once while Premiere waits
+      const step = () => {
+        const it = later.shift();
+        if (!it) return;
+        fontSample(it[0], it[1]);
+        setTimeout(step, 16);
+      };
+      if (later.length) setTimeout(step, 0);
+      seg(line('Highlight'), [['auto', L('On')], ['off', L('Off')]], o.emph, (v) => ed.set('emph', v));
+    }
+    // 1.94.40 Outline & shadow, Box
+    if (section('outline')) {
+      // 1.95.81: up to 8 % - more is the thick black stroke the owner found cheap
+      slider(named('Outline'), 0, 8, 1, o.outline === null ? 0 : pctOf(o.outline), (x) => x + '%', (x) => ed.set('outline', x / 100), o.outline === null, 'outline');
+      colours(named('Colour'), OUTLINE_COLORS, o.outline_col, 'outline_col', '#000000');
+      slider(named('Shadow'), 0, 15, 1, o.shadow === null ? 0 : pctOf(o.shadow), (x) => x + '%', (x) => ed.set('shadow', x / 100), o.shadow === null, 'shadow');
+    }
+    if (section('box')) {
+      seg(line('Box'), [[true, L('On')], [false, L('Off')]], o.box, (v) => ed.set('box', v === true || v === 'true'));
+      colours(named('Colour'), BOX_COLORS, o.box_col, 'box_col', '#000000');
+      slider(named('Opacity'), 10, 100, 5, o.box_a === null ? 75 : pctOf(o.box_a), (x) => x + '%', (x) => ed.set('box_a', x / 100), o.box_a === null, 'box_a');
+      if (isTemplate(ed.style)) {                     // the older styles draw a square box
+        slider(named('Roundness'), 0, 60, 5, o.box_r === null ? 0 : pctOf(o.box_r), (x) => x + '%', (x) => ed.set('box_r', x / 100), o.box_r === null, 'box_r');
+      }
+    }
+    if (section('place')) {
+      seg(line('Position'), [['bottom', L('Bottom')], ['middle', L('Middle')], ['top', L('Top')], ['safe', 'TikTok']], typeof o.y === 'number' ? '' : o.pos,
+        (v) => ed.set('pos', v));
+      seg(line('Words per caption'), [[0, L('Auto')], [1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']], o.words, (v) => ed.set('words', Number(v)));
+      seg(line('Lines'), [[1, '1'], [2, '2']], o.lines, (v) => ed.set('lines', Number(v)));
+    }
+    if (section('motion')) {
+      // 1.94.85: every animation is a chip; 1.95.81: only the clean ones (one row)
+      const r = line('Animation');
+      r.classList.add('cc-stack');
+      const box = el('div', 'cc-chips');
+      box.dataset.group = 'common';
+      STYLE_ANIMS.filter(([id]) => CLEAN_ANIMS.indexOf(id) >= 0 || id === o.anim).forEach(([v, t]) => {
+        // 1.95.88 (live in Premiere): words only - "☁ Fade up" / "↑ Slide" had odd symbols the others did not
+        const b = el('button', 'cc-opt' + (v === o.anim ? ' active' : ''), String(L(t)).replace(/^[^\p{L}\p{N}]+/u, '').trim() || L(t));
+        b.type = 'button';
+        b.dataset.value = v;
+        b.dataset.k = 'anim' + v;
+        b.addEventListener('click', () => ed.set('anim', v));
+        box.appendChild(b);
+      });
+      r.appendChild(box);
+    }
+    // rare things last: back to the look's own, and keep it as My style
+    const foot = el('div', 'cc-foot');
+    const reset = el('button', 'cc-reset', '↺ ' + L('Reset'));
+    reset.type = 'button';
+    reset.id = ed.card ? 'inspReset' : 'edReset';
+    reset.title = L('Back to the style’s own');
+    reset.addEventListener('click', () => (ed.card ? inspResetLook() : resetStyleOpts()));
+    foot.appendChild(reset);
+    // 1.94.35: keep a look for the next video (it becomes a ★ tile at the start of the strip)
+    const name = el('input', 'cc-name');
+    name.type = 'text';
+    name.id = 'myStyleName';
+    name.maxLength = 24;
+    name.placeholder = L('Name, e.g. My channel');
+    const save = el('button', 'cc-save', '★ ' + L('Save as My style'));
+    save.type = 'button';
+    save.id = 'myStyleSave';
+    const doSave = () => { if (saveMyStyle(name.value, ed.style, ed.o)) { name.value = ''; if (ed.card) inspChips(true); } else if (name.focus) name.focus(); };
+    save.addEventListener('click', doSave);
+    name.addEventListener('keydown', (e) => { if (e && e.key === 'Enter') { if (e.preventDefault) e.preventDefault(); doSave(); } });
+    foot.appendChild(name);
+    foot.appendChild(save);
+    opts.appendChild(foot);
+  }
+}
+// the opened choices come up right under the picture
+function edScrollTo(opts) {
+  const box = opts.closest ? opts.closest('.ed-body, .style-strip') : null, m = opts.querySelector ? opts.querySelector('.ed-more') : null;
+  const pin = box && box.querySelector ? box.querySelector('.sc-stage-pin') : null;
+  if (!box || !m || !box.scrollTo) return;
+  box.scrollTo({ top: box.scrollTop + m.getBoundingClientRect().top - box.getBoundingClientRect().top - (pin ? pin.offsetHeight : 0), behavior: 'smooth' });
+}
+function edAgain() { if (edCard()) inspRefresh(); else renderStyleCustom(); }
 function renderCompactCustom(wrap, opts) {
   const styled = STYLE_OK && STYLE !== 'plain';
   const open = styled && STYLE_CUSTOM_OPEN;
@@ -11893,228 +12445,12 @@ function renderCompactCustom(wrap, opts) {
   const stage = wrap.querySelector ? wrap.querySelector('.sc-stage') : null;
   ['stylePreview', 'stylePreviewNote'].forEach((id) => { const e = $(id); if (e) e.style.display = 'none'; });
   const canvasNow = open && liveCanvasOn() && !LC.failed;
-  if (stage && !(canvasNow && LC.frame && LC.frame.parentNode === stage)) stage.style.display = 'none';
+  if (stage) stage.style.display = canvasNow ? '' : 'none';     // its place is kept from the start: nothing jumps
   if (!open) { opts.textContent = ''; return; }
   if (canvasNow) lcDraw();
-  const o = styleOpts(STYLE);
-  opts.textContent = '';
-  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-  const line = (label) => { const r = el('div', 'cc-row'); r.appendChild(el('span', 'cc-label', L(label))); opts.appendChild(r); return r; };
-  const seg = (row, items, current, onPick) => {
-    const box = el('span', 'cc-seg');
-    items.forEach(([v, t]) => {
-      const b = el('button', 'cc-opt' + (String(v) === String(current) ? ' active' : ''), t);
-      b.type = 'button';
-      b.dataset.value = v;
-      b.addEventListener('click', () => onPick(v));
-      box.appendChild(b);
-    });
-    row.appendChild(box);
-    return box;
-  };
-  const dots = (row, list, current, key) => {
-    if (row.classList) row.classList.add('cc-has-dots');      // 1.95.84: a narrow panel puts the swatches under the name
-    const box = el('span', 'cc-dots');
-    list.forEach((c) => {
-      const b = el('button', 'cc-dot' + (c === current ? ' active' : '') + (c ? '' : ' auto'));
-      b.type = 'button';
-      b.dataset.value = c;
-      b.title = c || L('Style colour');
-      if (c) b.style.background = c;
-      b.addEventListener('click', () => setStyleOpt(key, c));
-      box.appendChild(b);
-    });
-    row.appendChild(box);
-    return box;
-  };
-  const pick = (row, items, current, key) => {
-    const sel = el('select', 'cc-select');
-    items.forEach(([v, t]) => { const op = el('option', '', t); op.value = v; if (v === current) op.selected = true; sel.appendChild(op); });
-    sel.addEventListener('change', () => setStyleOpt(key, sel.value));
-    row.appendChild(sel);
-    return sel;
-  };
-  // 1.94.39 (owner: "deeper than S / M / L"): four sections, one open at a
-  // time - deep, but only one section takes room
-  const anyColour = (row, current, key) => {
-    const c = el('input', 'cc-pick');
-    c.type = 'color';
-    c.title = L('Any colour');
-    c.value = HEX_COLOR.test(current || '') ? current : '#FFFFFF';
-    c.addEventListener('input', () => { const o2 = {}; o2[key] = String(c.value).toUpperCase(); lcDraw(o2); });   // 1.94.42 while picking
-    c.addEventListener('change', () => setStyleOpt(key, String(c.value).toUpperCase()));
-    row.appendChild(c);
-    return c;
-  };
-  const slider = (row, min, max, step, value, fmt, onDone, autoLabel, liveKey, liveScale) => {
-    const r = el('input', 'cc-range');
-    r.type = 'range'; r.min = min; r.max = max; r.step = step; r.value = value;
-    const v = el('span', 'cc-val', autoLabel ? L('Auto') : fmt(value));
-    if (autoLabel) r.classList.add('cc-isauto');      // 1.94.85: a hollow handle = the style's own value
-    r.addEventListener('input', () => {
-      r.classList.remove('cc-isauto');
-      v.textContent = fmt(Number(r.value));
-      if (liveKey) { const o2 = {}; o2[liveKey] = Number(r.value) / (liveScale || 100); lcDraw(o2); }   // 1.94.42 while it moves
-    });
-    r.addEventListener('change', () => onDone(Number(r.value)));     // drawn when the slider is let go
-    row.appendChild(r);
-    row.appendChild(v);
-    // 1.94.73: back to the look's own value (only "Reset all" did that)
-    if (!autoLabel && liveKey && AUTO_KEYS.indexOf(liveKey) >= 0) {
-      const a = el('button', 'cc-auto', '↺');
-      a.type = 'button';
-      a.dataset.auto = liveKey;
-      a.title = L('Back to the style’s own');
-      a.setAttribute('aria-label', L('Back to the style’s own'));
-      a.addEventListener('click', () => setStyleOpt(liveKey, null));
-      row.appendChild(a);
-    }
-    return r;
-  };
-  // 1.94.85 (owner: "everything professional, elite level"): the six groups
-  // are one row of icon tabs - every group one tap away, one group on screen
-  // (was a list of ▸ headers that opened one at a time and pushed the rest down)
-  if (!CC_TABS.some((t) => t[0] === STYLE_SECTION)) STYLE_SECTION = 'text';
-  const bar = el('div', 'cc-tabs');
-  bar.setAttribute('role', 'tablist');
-  CC_TABS.forEach(([id, label, icon]) => {
-    const on = STYLE_SECTION === id;
-    const b = el('button', 'cc-sec' + (on ? ' open' : ''));
-    b.type = 'button';
-    b.dataset.sec = id;
-    b.setAttribute('role', 'tab');
-    b.setAttribute('aria-selected', on ? 'true' : 'false');
-    b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + icon + '</svg>';
-    b.appendChild(el('span', 'cc-tab-name', L(label)));
-    b.addEventListener('click', () => { if (STYLE_SECTION !== id) { STYLE_SECTION = id; renderStyleCustom(); } });
-    bar.appendChild(b);
-  });
-  opts.appendChild(bar);
-  const section = (id) => STYLE_SECTION === id;
-  if (section('text')) {
-    // 1.94.93 (owner: "weird things when the user edits and scrolls"): the
-    // quick settings first (size, colour), then every font in full - no list
-    // that scrolls inside the page, and the page never jumps by itself
-    slider(line('Size'), 60, 180, 5, Math.round(sizeNum(o.size) * 100), (x) => x + '%', (x) => setStyleOpt('size', x / 100), false, 'size');
-    const tr = line('Colour');
-    dots(tr, TEXT_COLORS, o.text, 'text');
-    anyColour(tr, o.text, 'text');
-    // every font as a tile that shows ሰላም in its own letters (a name alone
-    // does not show how an Amharic font looks)
-    const fr = line('Font');
-    fr.classList.add('cc-stack');
-    const grid = el('div', 'cc-fonts');
-    grid.setAttribute('role', 'listbox');
-    let active = null;
-    const later = [];
-    // 1.95.88: one tile per family (+ a font in use that is in none of them, + the editor's own)
-    const curFam = fontFamilyOf(o.font);
-    const tiles = FONT_FAMILIES.map((f) => [f === curFam ? o.font : familyFont(f, o.font), L(f[1]), f]);
-    if (!curFam && !isUserFont(o.font)) { const n = STYLE_FONTS.find((f) => f[0] === o.font); if (n) tiles.push([o.font, L(n[1]), null]); }
-    userFonts().forEach(([v, t]) => tiles.push([v, t, null]));
-    tiles.forEach(([v, t, fam]) => {
-      const on = fam ? fam === curFam : v === o.font;
-      v = on ? o.font : v;
-      const b = el('button', 'cc-font' + (on ? ' active' : ''));
-      b.type = 'button';
-      b.dataset.value = v;
-      b.title = t;
-      b.setAttribute('role', 'option');
-      b.setAttribute('aria-selected', on ? 'true' : 'false');
-      const sample = el('span', 'cc-fsample', 'ሰላም');
-      if (FONT_LOADED[v] !== undefined) fontSample(sample, v);
-      else if (on) later.unshift([sample, v]);
-      else later.push([sample, v]);
-      b.appendChild(sample);
-      b.appendChild(el('span', 'cc-fname', t));
-      b.addEventListener('click', () => { if (!on) setStyleOpt('font', v); });
-      grid.appendChild(b);
-      if (on) active = b;
-    });
-    fr.appendChild(grid);
-    addFontButton(fr);
-    // 1.94.85: 30 font files are ~19 MB - read one at a time between frames
-    // (the chosen one first), never all at once while Premiere waits
-    const step = () => {
-      const it = later.shift();
-      if (!it) return;
-      fontSample(it[0], it[1]);
-      setTimeout(step, 16);
-    };
-    if (later.length) setTimeout(step, 0);
-  }
-  if (section('emph')) {
-    seg(line('Highlight'), [['auto', L('On')], ['off', L('Off')]], o.emph, (v) => setStyleOpt('emph', v));
-    const cr = line('Colour');
-    dots(cr, STYLE_COLORS, o.color, 'color');
-    anyColour(cr, o.color, 'color');
-  }
-  // 1.94.40 Outline & shadow, Box
-  const pctOf = (x) => Math.round(x * 100);
-  if (section('outline')) {
-    // 1.95.81: up to 8 % - more is the thick black stroke the owner found cheap
-    slider(line('Outline'), 0, 8, 1, o.outline === null ? 0 : pctOf(o.outline), (x) => x + '%', (x) => setStyleOpt('outline', x / 100), o.outline === null, 'outline');
-    const oc = line('Colour');
-    dots(oc, OUTLINE_COLORS, o.outline_col, 'outline_col');
-    anyColour(oc, o.outline_col || '#000000', 'outline_col');
-    slider(line('Shadow'), 0, 15, 1, o.shadow === null ? 0 : pctOf(o.shadow), (x) => x + '%', (x) => setStyleOpt('shadow', x / 100), o.shadow === null, 'shadow');
-  }
-  if (section('box')) {
-    seg(line('Box'), [[true, L('On')], [false, L('Off')]], o.box, (v) => setStyleOpt('box', v === true || v === 'true'));
-    const bc = line('Colour');
-    dots(bc, BOX_COLORS, o.box_col, 'box_col');
-    anyColour(bc, o.box_col || '#000000', 'box_col');
-    slider(line('Opacity'), 10, 100, 5, o.box_a === null ? 75 : pctOf(o.box_a), (x) => x + '%', (x) => setStyleOpt('box_a', x / 100), o.box_a === null, 'box_a');
-    if (isTemplate(STYLE)) {                     // the older styles draw a square box
-      slider(line('Roundness'), 0, 60, 5, o.box_r === null ? 0 : pctOf(o.box_r), (x) => x + '%', (x) => setStyleOpt('box_r', x / 100), o.box_r === null, 'box_r');
-    }
-  }
-  if (section('place')) {
-    seg(line('Position'), [['bottom', L('Bottom')], ['middle', L('Middle')], ['top', L('Top')], ['safe', 'TikTok']], o.y === null ? o.pos : '',
-      (v) => setStyleOpt('pos', v));
-    const yNow = o.y !== null ? o.y : ({ bottom: 0.9, middle: 0.55, top: 0.2, safe: 0.7 })[o.pos] || 0.9;
-    slider(line('Height'), 10, 97, 1, Math.round(yNow * 100), (x) => x + '%', (x) => setStyleOpt('y', x / 100), false, 'y');
-    seg(line('Words per caption'), [[0, L('Auto')], [1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5']], o.words, (v) => setStyleOpt('words', Number(v)));
-    seg(line('Lines'), [[1, '1'], [2, '2']], o.lines, (v) => setStyleOpt('lines', Number(v)));
-  }
-  if (section('motion')) {
-    // 1.94.85: every animation is a chip; 1.95.81: only the clean ones (one row)
-    [['Animation', STYLE_ANIMS.filter(([id]) => CLEAN_ANIMS.indexOf(id) >= 0 || id === o.anim)]].forEach(([label, list]) => {
-      const r = line(label);
-      r.classList.add('cc-stack');
-      const box = el('div', 'cc-chips');
-      box.dataset.group = 'common';
-      list.forEach(([v, t]) => {
-        // 1.95.88 (live in Premiere): words only - "☁ Fade up" / "↑ Slide" had odd symbols the others did not
-        const b = el('button', 'cc-opt' + (v === o.anim ? ' active' : ''), String(L(t)).replace(/^[^\p{L}\p{N}]+/u, '').trim() || L(t));
-        b.type = 'button';
-        b.dataset.value = v;
-        b.addEventListener('click', () => setStyleOpt('anim', v));
-        box.appendChild(b);
-      });
-      r.appendChild(box);
-    });
-  }
-  // 1.95.84 (owner: "comfortable to edit, at every panel size, when it
-  // scrolls"): one bar is pinned at the bottom (Discard / Place). Saving a
-  // look is rare, so it closes the settings instead of taking a second
-  // pinned bar; Reset is in the page's top bar.
-  const foot = el('div', 'cc-foot');
-  // 1.94.35: keep a look for the next video (it becomes a ★ tile at the start of the strip)
-  const name = el('input', 'cc-name');
-  name.type = 'text';
-  name.id = 'myStyleName';
-  name.maxLength = 24;
-  name.placeholder = L('Name, e.g. My channel');
-  const save = el('button', 'cc-save', '★ ' + L('Save as My style'));
-  save.type = 'button';
-  save.id = 'myStyleSave';
-  const doSave = () => { if (saveMyStyle(name.value)) name.value = ''; else if (name.focus) name.focus(); };
-  save.addEventListener('click', doSave);
-  name.addEventListener('keydown', (e) => { if (e && e.key === 'Enter') { if (e.preventDefault) e.preventDefault(); doSave(); } });
-  foot.appendChild(name);
-  foot.appendChild(save);
-  opts.appendChild(foot);
+  if (stage) edDrag(stage);
+  edControls(opts, edPlace());
+  edSync();
 }
 function renderStyleCustom() {
   const wrap = $('styleCustom');
@@ -12353,6 +12689,7 @@ function fileBase64(p) {
   return fs.readFileSync(p).toString('base64');
 }
 function previewFrame() {
+  if (edCard()) { const f = INSP.rec.placed && INSP.rec.placed.frame; if (f && f.width && f.height) return f; }
   if (STYLE_FRAME && STYLE_FRAME.width && STYLE_FRAME.height) return STYLE_FRAME;
   return FORMAT === 'v' ? { width: 1080, height: 1920 } : { width: 1920, height: 1080 };
 }
