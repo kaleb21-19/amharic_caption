@@ -253,6 +253,9 @@
     let w = '';
     try { w = loadSettings().finishWay || ''; } catch (e) {}
     if (!w) { const ed = editorNow(); if (ed === 'capcut' || ed === 'davinci') w = ed; }
+    // most people finish in CapCut: with it on this computer it comes first,
+    // until another way was used
+    if (!w) { try { if (window.__amhAppExport.editors().capcut) w = 'capcut'; } catch (e) {} }
     return w || 'video';
   };
   let askedCheck = '';

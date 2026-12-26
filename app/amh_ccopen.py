@@ -26,7 +26,9 @@ if os.name == "nt":   # the VC++ runtime files in runtime/vcrt, for numpy (see e
 N = 16                   # fields in the strip
 INSET = 0.10             # the strip: from 10 % to 90 % of the picture's width ...
 STRIP_MID = 0.085        # ... its middle at 8.5 % of the height
-state = {"dir": "", "state": "", "n": 0}
+# state: wait | open | no | busy (CapCut has ANOTHER project open: `other`)
+#        | dialog (the same, with a window of CapCut's on top: an export)
+state = {"dir": "", "state": "", "n": 0, "other": "", "switch": False}
 
 
 def find_strip(img, bits):
@@ -106,13 +108,14 @@ class _Win:
         finally:
             self.k.CloseHandle(h)
 
-    def windows(self):
+    def windows(self, small=False):
+        """CapCut's windows on the screen; small=True: also the ones put down to the taskbar."""
         out = []
 
         def each(hwnd, _):
-            if self.u.IsWindowVisible(hwnd) and not self.u.IsIconic(hwnd):
+            if self.u.IsWindowVisible(hwnd) and (small or not self.u.IsIconic(hwnd)):
                 w, h = self.size(hwnd)
-                if w >= 600 and h >= 400 and self._exe(hwnd) == "capcut.exe":
+                if (small or (w >= 600 and h >= 400)) and self._exe(hwnd) == "capcut.exe":
                     out.append(hwnd)
             return True
         self.u.EnumWindows(self.C.WINFUNCTYPE(self.C.c_int, self.C.c_void_p, self.C.c_void_p)(each), 0)
@@ -161,6 +164,14 @@ class _Win:
         time.sleep(0.06)
         self.u.PostMessageW(hwnd, 0x0202, 0, at)
 
+    def close(self, hwnd):
+        """The same as the window's own X: CapCut saves the project and goes to its first page."""
+        self.u.PostMessageW(hwnd, 0x0010, 0, 0)                       # WM_CLOSE
+
+    def free(self, hwnd):
+        """False while CapCut shows a window that must be answered first (Export)."""
+        return bool(self.u.IsWindowEnabled(hwnd))
+
     def scroll(self, hwnd, steps):
         w, h = self.size(hwnd)
         p = self.W.POINT(int(w * 0.55), int(h * 0.7))
@@ -172,16 +183,62 @@ def is_open(folder):
     return os.path.exists(os.path.join(folder, ".locked"))
 
 
-def run(folder, bits, win, tell, wait=90.0, sleep=time.sleep, clock=time.time, wanted=lambda: True):
-    """Until the project is open, the time is over, or another send took over."""
-    end = clock() + wait
-    clicks, seen, looks, last = 0, None, 0, 0.0
+def others(folder):
+    """The other projects CapCut has open: name -> since when. (A crash leaves
+    old marks behind, so the newest one is the one on the screen.)"""
+    root, me = os.path.split(folder)
+    out = {}
+    try:
+        for n in os.listdir(root):
+            if n != me:
+                try:
+                    out[n] = os.path.getmtime(os.path.join(root, n, ".locked"))
+                except OSError:
+                    pass
+    except OSError:
+        pass
+    return out
+
+
+def run(folder, bits, win, tell, wait=90.0, sleep=time.sleep, clock=time.time, wanted=lambda: True, switch=lambda: False, longest=1800.0):
+    """Until the project is open, the time is over, or another send took over.
+
+    CapCut has another project open: it stays as it is. We say so ("busy"), and
+    wait up to half an hour. It is closed only when the person asks for it here
+    (switch()), and once; or by themselves in CapCut. Then ours is opened."""
+    t0 = clock()
+    end = t0 + wait
+    # a mark left from a crash: CapCut is not even running, so nothing is open
+    old = others(folder) if not win.windows(True) else {}
+    clicks, seen, looks, last, inuse, shut = 0, None, 0, 0.0, 0, 0.0
     while clock() < end and wanted():
         if is_open(folder):
             tell("open")
             return True
+        now = {n: t for n, t in others(folder).items() if old.get(n) != t}
+        ws = win.windows()
+        if now and not clicks and not any(win.home(w) for w in ws):
+            inuse += 1
+            if inuse >= 4 and clock() - shut > 8:
+                name = max(now, key=now.get)
+                main = max(ws, key=lambda h: win.size(h)[0] * win.size(h)[1]) if ws else None
+                if main and not win.free(main):         # never close it under an export
+                    switch()
+                    tell("dialog", name)
+                else:
+                    tell("busy", name)
+                    if main and switch():
+                        shut = clock()
+                        tell("wait")
+                        win.close(main)
+            end = max(end, min(clock() + wait, t0 + longest))
+            sleep(0.5 if inuse < 4 or shut else 1.0)
+            continue
+        if inuse >= 4:
+            tell("wait")
+        inuse = 0
         spot = None
-        for hwnd in win.windows():
+        for hwnd in ws:
             img = win.image(hwnd)
             p = find_strip(img, bits) if img is not None else None
             if p:
@@ -196,7 +253,6 @@ def run(folder, bits, win, tell, wait=90.0, sleep=time.sleep, clock=time.time, w
         elif not spot and not clicks:
             # A small window: the projects are further down. Only on CapCut's
             # first page, never at once (it is still loading), and back up again
-            ws = win.windows()
             if len(ws) == 1 and win.home(ws[0]):
                 looks += 1
                 k = looks % 24
@@ -216,16 +272,30 @@ def start(folder, bits):
     folder = os.path.abspath(str(folder))
     if os.name != "nt" or not re.fullmatch(r"[01]{%d}" % N, str(bits)) or not os.path.isfile(os.path.join(folder, "draft_content.json")):
         return False
-    state.update(dir=folder, state="wait", n=state["n"] + 1)
+    state.update(dir=folder, state="wait", n=state["n"] + 1, other="", switch=False)
     me = state["n"]
 
     def work():
-        def tell(s):
+        def tell(s, other=""):
             if state["n"] == me:
-                state["state"] = s
+                state.update(state=s, other=other)
+
+        def switch():                                    # asked for once, done once
+            asked = state["n"] == me and state["switch"]
+            if asked:
+                state["switch"] = False
+            return asked
         try:
-            run(folder, str(bits), _Win(), tell, wanted=lambda: state["n"] == me)
+            run(folder, str(bits), _Win(), tell, wanted=lambda: state["n"] == me, switch=switch)
         except Exception:
             tell("no")
     threading.Thread(target=work, daemon=True).start()
+    return True
+
+
+def switch(folder):
+    """The person's click in the Studio: close the other project (CapCut saves it) and open ours."""
+    if state["state"] not in ("busy", "dialog") or state["dir"] != os.path.abspath(str(folder)):
+        return False
+    state["switch"] = True
     return True

@@ -1343,6 +1343,7 @@ html.amh-studio #review .st-expgo.st-qbusy > .st-btn.primary:hover { background:
 /* which project to click in CapCut: its picture and its name */
 .st-ccpick { display: flex; align-items: center; gap: 12px; margin: 10px 0; }
 .st-ccpick img { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; flex: none; }
+.st-ccswap { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 8px; }
 .st-other-ways { display: block; margin: 14px auto 2px; }
 /* 1.95.100: words to check, said once before Send to CapCut / DaVinci */
 .st-card-out > .st-warn + .st-btn { margin-top: 8px; }

@@ -32,11 +32,30 @@
     const env = (window.process && window.process.env) || {};
     if (process.platform === 'darwin') return path.join(os.homedir(), 'Movies', 'CapCut', 'User Data', 'Projects', 'com.lveditor.draft');
     const local = env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
-    return path.join(local, 'CapCut', 'User Data', 'Projects', 'com.lveditor.draft');
+    const user = path.join(local, 'CapCut', 'User Data');
+    // another folder chosen in CapCut's settings (a full C: drive): CapCut
+    // shows only what is there
+    try {
+      const own = C.customDrafts(fs.readFileSync(path.join(user, 'Config', 'globalSetting'), 'utf8'));
+      if (own && fs.existsSync(own)) return path.normalize(own);
+    } catch (e) {}
+    return path.join(user, 'Projects', 'com.lveditor.draft');
+  }
+  // the light inside the letters: only in a CapCut it was seen to work in
+  function lightOk() {
+    if (process.platform === 'darwin') return false;
+    const env = (window.process && window.process.env) || {};
+    const local = env.LOCALAPPDATA || path.join(os.homedir(), 'AppData', 'Local');
+    try { return C.canGradient(fs.readdirSync(path.join(local, 'CapCut', 'Apps'))); } catch (e) { return false; }
   }
   // CapCut's own animation on every caption (1.51): the choice is kept in
   // the settings ('none' = no animation); CapCut's effect cache next to its projects
-  const ccAnimNow = () => { try { const v = loadSettings().ccAnim; return v === 'none' || C.CC_ANIMS[v] ? v : 'cyan'; } catch (e) { return 'cyan'; } };
+  // (nothing chosen yet: a Pro look comes in softly; the cyan flash fought
+  // with its own colours, gold and red above all)
+  const ccAnimNow = () => {
+    const first = typeof STYLE !== 'undefined' && C.PRO[STYLE] ? 'fadein' : 'cyan';
+    try { const v = loadSettings().ccAnim; return v === 'none' || C.CC_ANIMS[v] ? v : first; } catch (e) { return first; }
+  };
   function withAnim(look) {
     const k = ccAnimNow();
     if (k !== 'none') { look.ccAnim = k; look.ccCache = path.join(path.dirname(path.dirname(draftsDir())), 'Cache'); }
@@ -281,7 +300,7 @@
     const o = typeof styleOpts === 'function' ? styleOpts(style) : {};
     const cv = d.canvas_config || {};
     const portrait = (cv.height || 1920) > (cv.width || 1080);
-    const look = withAnim(C.lookFor(style, o, await fontPath(o.font || 'sans'), portrait, window.__amhSubs && window.__amhSubs.state().capY, (cv.height || 1920) / (cv.width || 1080)));
+    const look = withAnim(C.lookFor(style, Object.assign({ light: lightOk() }, o), await fontPath(o.font || 'sans'), portrait, window.__amhSubs && window.__amhSubs.state().capY, (cv.height || 1920) / (cv.width || 1080)));
     void file;
     let r;
     try { r = writeProject(p, d, [{ video, cues: fileCues(video) }], look); } catch (e) {
@@ -342,7 +361,7 @@
     const o = typeof styleOpts === 'function' ? styleOpts(style) : {};
     const cv = fresh.canvas_config || {};
     const portrait = (cv.height || 1920) > (cv.width || 1080);
-    const look = withAnim(C.lookFor(style, o, await fontPath(o.font || 'sans'), portrait, undefined, (cv.height || 1920) / (cv.width || 1080)));
+    const look = withAnim(C.lookFor(style, Object.assign({ light: lightOk() }, o), await fontPath(o.font || 'sans'), portrait, undefined, (cv.height || 1920) / (cv.width || 1080)));
     let r;
     try { r = writeProject(p, fresh, live, look); } catch (e) { say(tx('አልተሳካም፦ ', 'Failed: ') + (e && e.message ? e.message : e), 'st-warn'); return; }
     const built = r.built;
@@ -545,7 +564,7 @@
       const style = typeof STYLE !== 'undefined' ? STYLE : 'plain';
       const o = typeof styleOpts === 'function' ? styleOpts(style) : {};
       const cv = nd.draft.canvas_config;
-      const look = withAnim(C.lookFor(style, o, await fontPath(o.font || 'sans'), cv.height > cv.width, window.__amhSubs && window.__amhSubs.state().capY, cv.height / cv.width));
+      const look = withAnim(C.lookFor(style, Object.assign({ light: lightOk() }, o), await fontPath(o.font || 'sans'), cv.height > cv.width, window.__amhSubs && window.__amhSubs.state().capY, cv.height / cv.width));
       // short one-line captions as the look shows them, each a text to edit
       const built = C.buildTrackAll(nd.draft, items.map((it) => ({ video: it.video, cues: C.phraseCues(it.cues, style, look) })), look);
       const draft = C.addTrack(nd.draft, built);
@@ -579,27 +598,53 @@
       if (fs.existsSync(cover)) { const im = el('img'); im.alt = ''; try { im.src = APP.call('media', [cover]); pick.appendChild(im); } catch (e) {} }
       const how = el('div');
       const byHand = tx('በCapCut ውስጥ ይህን ፕሮጀክት ይጫኑ', 'In CapCut, click this project');
-      const todo = el('b', '', auto ? tx('ፕሮጀክትዎ በራሱ ይከፈታል — ትንሽ ይጠብቁ', 'Your project opens by itself — one moment') : byHand);
+      const moment = tx('ፕሮጀክትዎ በራሱ ይከፈታል — ትንሽ ይጠብቁ', 'Your project opens by itself — one moment');
+      const todo = el('b', '', auto ? moment : byHand);
       how.appendChild(todo);
       how.appendChild(el('div', 'st-sub', name));
       pick.appendChild(how);
       out.appendChild(pick);
-      say(tx('ካፕሽን ይጫኑ፦ ቃሉን፣ ፎንቱን፣ ቀለሙንና እንቅስቃሴውን በCapCut ውስጥ ይቀይራሉ።', 'Click a caption there to change its words, font, colour or animation.'));
-      let other = null;
+      const tip = say(tx('ካፕሽን ይጫኑ፦ ቃሉን፣ ፎንቱን፣ ቀለሙንና እንቅስቃሴውን በCapCut ውስጥ ይቀይራሉ።', 'Click a caption there to change its words, font, colour or animation.'));
       if (wasOpen && uiFontNew) say(tx('CapCut ክፍት ነበር፦ አማርኛው በጽሑፍ ሳጥኑ ውስጥ እንዲታይ አንድ ጊዜ ዘግተው ይክፈቱት።', 'CapCut was already open: close it and open it once, so Amharic shows in its text box too.'), 'st-warn');
-      else if (wasOpen) other = say(tx('CapCut ሌላ ፕሮጀክት ላይ ከሆነ መጀመሪያ ያንን ይዝጉ።', 'If CapCut shows another project, close that one first.'));
-      openBtn(out, opened);
+      else if (wasOpen && !auto) say(tx('CapCut ሌላ ፕሮጀክት ላይ ከሆነ መጀመሪያ ያንን ይዝጉ።', 'If CapCut shows another project, close that one first.'));
+      const at = el('div');
+      out.appendChild(at);
+      if (!auto) openBtn(at, opened);
       if (auto) {
+        tip.style.display = 'none';           // one thing at a time: the tip when it is open
+        let swap = null, hold = 0, shown = '';
         const look = () => {
           let s = 'no';
           try { s = APP.call('openCapcutState', []); } catch (e) {}
-          if (s === 'wait') { setTimeout(look, 700); return; }
+          const kind = s === 'busy' || s === 'dialog' ? s : '';
+          if (swap && kind && kind !== shown) { swap.remove(); swap = null; }
+          if (kind && !swap && Date.now() > hold) {
+            shown = kind;
+            // CapCut has another project open: it stays, until the person says so
+            let was = '';
+            try { was = APP.call('openCapcutOther', []) || ''; } catch (e) {}
+            top.textContent = '✓ ' + tx('ዝግጁ ነው — ' + built.placed + ' ካፕሽኖች', 'Ready — ' + built.placed + ' captions');
+            todo.textContent = tx('CapCut ውስጥ ሌላ ፕሮጀክት ተከፍቷል', 'CapCut has another project open');
+            swap = el('div', 'st-ccswap');
+            if (kind === 'busy') swap.appendChild(btn('st-btn primary', tx('ይህን ፕሮጀክት ክፈት', 'Open this project now'), '', () => {
+              try { APP.call('openCapcutSwitch', [dir]); } catch (e) {}
+              swap.remove(); swap = null; hold = Date.now() + 9000;
+              todo.textContent = moment;
+            }));
+            swap.appendChild(el('div', 'st-sub', kind === 'dialog'
+              ? tx('በCapCut የተከፈተውን መስኮት (ለምሳሌ Export) መጀመሪያ ይጨርሱ።', 'Finish the window that is open in CapCut first (an export, for example).')
+              : tx('CapCut «' + was + '»ን ራሱ ያስቀምጣል።', 'CapCut saves «' + was + '» by itself.')));
+            how.appendChild(swap);
+          }
+          if (s === 'wait' && swap) { swap.remove(); swap = null; todo.textContent = moment; }
+          if (s === 'wait' || kind) { setTimeout(look, 700); return; }
+          if (swap) { swap.remove(); swap = null; }
           if (s === 'open') {
             top.textContent = '✓ ' + tx('በCapCut ተከፍቷል — ' + built.placed + ' ካፕሽኖች', 'Open in CapCut — ' + built.placed + ' captions');
             todo.textContent = tx('ፕሮጀክትዎ ተከፍቷል', 'Your project is open');
-            if (other) other.remove();
+            tip.style.display = '';
             try { APP.call('openEditor', ['capcut']); } catch (e) {}      // in front
-          } else todo.textContent = byHand;
+          } else { todo.textContent = byHand; tip.style.display = ''; openBtn(at, opened); }
         };
         setTimeout(look, 700);
       }

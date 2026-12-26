@@ -81,8 +81,37 @@
     });
     return { text, ranges, words: parts.map((w) => w.replace(/\*/g, '')).filter(Boolean) };
   }
-  function styleEntry(look, color, a, b, font) {
-    const st = { fill: { alpha: 1.0, content: { render_type: 'solid', solid: { alpha: 1.0, color: rgb(color) } } },
+  // The light inside the letters: colours from the top to the bottom of the
+  // letters, still CapCut's own text colour (compared inside CapCut 9.6; the
+  // colours come from the drawn looks). "RRGGBB" spread evenly, or "RRGGBB@40"
+  // = at 40 % of the letters' height. Looks that are plain white stay solid.
+  // NEVER more than three colours: a fourth one crashes CapCut 9.6 the moment
+  // the caption is drawn (seen every time; 16 looks with three: never).
+  const GRAD = {
+    klight: 'F1E8CB F0D9A3 DDB158', kcarve: 'EDEFF4 C3C6CF 9A9DAA', kpearl: 'EFE9FB FFF7EC E2EAFB', kember: 'FFFDF8@45 FDE3AE@75 F6A74F',
+    kcrystal: 'EEF2FD BAC4E8@50 DDE3F8', krose: 'E5AE9D F6D3C6@45 C58472', kdust: 'FAEBC4 EBCB7F D5A84C',
+    kmercury: 'F7FAFD A6B0BE@55 E6EBF1', kmirror: 'FFFFFF 9FABBD@52 F1F4F8', kfrost: 'EEF7FE BCD7EE 8FBBE0',
+    ksatin: 'EFDDBB A97F4D@52 DDBF91', klamp: 'FFFEF8 FFEFCB@70 FFDC9C', kaurora: '8FE6F2 F6F1FF@45 D59BFF',
+    ktitan: 'FAFAFC 7F8490@55 D6D8DE', ksunrise: 'C3C8E0 F7BFA0@45 FF8A4C', kmoon: 'F6F9FF CCD4E8@45 5166A0',
+    kamber: 'E9A541 FFDC98@48 DB8C22', kgarden: 'D9F2C2 86C684@45 24804C', klagoon: 'CFF6F9 6AD2E0@45 1997B1',
+    ksapphire: 'A9C4FC 2249DA@48 5E8CF4', kchampagne: 'FDF6E2 EED7A5@50 C99C50', kwindow: 'FFF8EE D2B8B0@50 FFF1E1',
+    kvelvet: 'EC6A82 C81F41@38 9E0E2D', kduo: '57B8F8 7158DC@50 F5568F' };
+  const GRAD_KEY = { ksilk: 'FFF3D6 FFDFA3 EDB95E', kgold: 'FFF3D6 FFDFA3 EDB95E' };      // the word that matters
+  // CapCut spreads the colours over its text box; the letters stand from 22 %
+  // to 77 % of it (measured on Noto Sans Ethiopic in 9.6)
+  // Only a CapCut this was seen to work in: 9.6 and newer on Windows
+  function canGradient(versions) {
+    const v = (versions || []).map((x) => /^(\d+)\.(\d+)\./.exec(x)).filter(Boolean).map((m) => m[1] * 1000 + Number(m[2]));
+    return !!v.length && Math.max.apply(null, v) >= 9006;
+  }
+  function gradient(spec) {
+    const c = spec.split(' ').slice(0, 3).map((x) => x.split('@'));
+    return { num: c.length, alpha: c.map(() => 1), angle: 90, mode: 0, style: 0, color: c.map((x) => rgb('#' + x[0])),
+      percent: c.map((x, i) => Math.round((0.22 + 0.55 * (x[1] ? x[1] / 100 : i / (c.length - 1))) * 1000) / 1000) };
+  }
+  function styleEntry(look, color, a, b, font, grad) {
+    const st = { fill: { alpha: 1.0, content: grad ? { render_type: 'gradient', solid: { alpha: 1.0, color: rgb(color) }, gradient: gradient(grad) }
+      : { render_type: 'solid', solid: { alpha: 1.0, color: rgb(color) } } },
       font: { id: '', path: font || look.fontPath || '' }, range: [a, b], size: look.fontSize };
     if (look.stroke) st.strokes = [{ alpha: 1.0, content: { render_type: 'solid', solid: { alpha: 1.0, color: rgb(look.stroke) } }, width: look.strokeWidth }];
     if (look.shadow) st.shadows = [{ alpha: look.shadow.alpha, angle: -90, diffuse: look.shadow.diffuse, distance: look.shadow.distance,
@@ -94,11 +123,11 @@
     const styles = [];
     let at = 0;
     t.ranges.forEach(([a, b]) => {
-      if (a > at) styles.push(styleEntry(look, look.color, at, a));
-      styles.push(styleEntry(look, look.highlight || look.color, a, b, look.hlFont));
+      if (a > at) styles.push(styleEntry(look, look.color, at, a, '', look.grad));
+      styles.push(styleEntry(look, look.highlight || look.color, a, b, look.hlFont, look.hlGrad));
       at = b;
     });
-    if (at < t.text.length || !styles.length) styles.push(styleEntry(look, look.color, at, t.text.length));
+    if (at < t.text.length || !styles.length) styles.push(styleEntry(look, look.color, at, t.text.length, '', look.grad));
     return JSON.stringify({ styles, text: t.text });
   }
   // CapCut's per-word timing (ms from the caption's start; spaces are words too)
@@ -177,12 +206,21 @@
       shadow: PRO[style] && !box && o.shadow !== 0 ? { alpha: 0.6, distance: 4, diffuse: 0.035 } : null,
       boxColor: o.box_col || pro.box || '#000000', boxA: o.box_a || pro.boxA || 0.6,
       bold: !PRO[style],        // a Pro look's weight is its own font file, never made bolder
+      // a colour of the person's own is that colour
+      grad: !o.light || o.text ? '' : GRAD[style] || '', hlGrad: !o.light || o.color ? '' : GRAD_KEY[style] || '',
       popNumbers: o.emph !== 'off', y: Math.round((1 - 2 * centre) * 1000) / 1000, lines: Number(o.lines) === 2 ? 2 : 1,
       room: lineRoom(ccSize(style, portrait, k, hw), hw > 0 ? hw : (portrait ? 16 / 9 : 9 / 16), fitOf(fontPath)),
       em: fontEm(fontPath),
       // Key word: the word that matters is gold AND in the serif, as in the MP4
       hlFont: style === 'kgold' && /NotoSansEthiopic-SemiBold\.ttf$/i.test(fontPath || '') ? String(fontPath).replace(/NotoSansEthiopic-SemiBold\.ttf$/i, 'NotoSerifEthiopic-Black.ttf') : '',
     };
+  }
+  // CapCut's own settings file (Config/globalSetting, Qt ini): the folder the
+  // person chose for the projects. Qt writes \\ for \ and \x1230 for a letter
+  function customDrafts(ini) {
+    const m = /^currentCustomDraftPath=(.*)$/m.exec(String(ini || ''));
+    if (!m) return '';
+    return m[1].trim().replace(/^"|"$/g, '').replace(/\\(\\|"|x([0-9a-fA-F]{1,4}))/g, (a, c, h) => (h ? String.fromCharCode(parseInt(h, 16)) : c));
   }
   // two balanced lines (1.50): the space nearest the middle becomes a line
   // break — one character for one, so every ★ range stays where it is
@@ -963,7 +1001,7 @@
     for (let i = 2; ; i++) { const n = clean + ' (' + i + ')'; if (low.indexOf(n.toLowerCase()) < 0) return n; }
   }
 
-  const api = { phraseCues, keyWord, PHRASE, editDraft, ccTitleSize, titleTrack, TITLES_NAME, clipPlace, ccSize, STYLE_SIZE, PRO, CC_ANIMS, ccAnimEntry, twoLines, fitLines, lineRoom, fontEm, textEm, FONT_EM, newDraft, freeName, TEMPLATE, NAME, uuid, rgb, placements, placeCue, styledText, contentOf, lookFor, buildTrack, buildTrackAll, videosOf, addTrack, chosenAnims, spreadAnims, fitAnims, sentMap, userEdits, keepEdits, wordPairs, textOf, expectedSent, removeOurs, ourTracks, summary, normPath };
+  const api = { phraseCues, keyWord, PHRASE, editDraft, ccTitleSize, titleTrack, TITLES_NAME, clipPlace, ccSize, STYLE_SIZE, PRO, CC_ANIMS, ccAnimEntry, twoLines, fitLines, lineRoom, fontEm, textEm, FONT_EM, newDraft, freeName, TEMPLATE, NAME, uuid, rgb, placements, placeCue, styledText, contentOf, lookFor, GRAD, canGradient, customDrafts, buildTrack, buildTrackAll, videosOf, addTrack, chosenAnims, spreadAnims, fitAnims, sentMap, userEdits, keepEdits, wordPairs, textOf, expectedSent, removeOurs, ourTracks, summary, normPath };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AmhCapCut = api;
 })(typeof window !== 'undefined' ? window : this);

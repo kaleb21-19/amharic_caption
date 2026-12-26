@@ -261,6 +261,36 @@ test('two lines: the caption text breaks at the middle space, ★ ranges unchang
   assert.strictEqual(one.lines, 1); assert.strictEqual(two.lines, 2);
 });
 
+// 1.95.129: the light inside the letters. FOUR colours crash CapCut 9.6 the
+// moment the caption is drawn: never more than three, whatever the table says
+test('light inside the letters: three colours at most, top to bottom, only where it was seen to work', () => {
+  Object.keys(C.GRAD).forEach((k) => {
+    assert.ok(C.PRO[k], k);
+    const look = C.lookFor(k, { light: true }, 'f.ttf', true, undefined, 16 / 9);
+    const g = JSON.parse(C.contentOf(C.styledText('ሰላም ለሁሉ', look), look)).styles[0].fill.content;
+    assert.strictEqual(g.render_type, 'gradient', k);
+    const n = g.gradient.num;
+    assert.ok(n >= 2 && n <= 3 && ['alpha', 'percent', 'color'].every((x) => g.gradient[x].length === n), k + ': ' + n + ' colours');
+    assert.ok(g.gradient.percent.every((x, i, a) => x >= 0 && x <= 1 && (!i || x > a[i - 1])), k);
+    assert.ok(g.gradient.color.every((c) => c.length === 3 && c.every((x) => x >= 0 && x <= 1)), k);
+  });
+  const four = Object.assign(C.lookFor('klight', { light: true }, '', true), { grad: 'FF0000 00FF00 0000FF FFFFFF' });
+  assert.strictEqual(JSON.parse(C.contentOf(C.styledText('ሰላም', four), four)).styles[0].fill.content.gradient.num, 3);
+  const of = (t, look) => C.contentOf(C.styledText(t, look), look);
+  const type = (k, o) => JSON.parse(of('ሰላም', C.lookFor(k, o, '', true))).styles[0].fill.content.render_type;
+  assert.strictEqual(type('kmoon', {}), 'solid', 'another CapCut: one colour, as before');
+  assert.strictEqual(type('kmoon', { light: true, text: '#FF0000' }), 'solid', "the person's own colour is that colour");
+  assert.strictEqual(type('probold', { light: true }), 'solid');
+  const key = JSON.parse(of('ሰላም *ኢትዮጵያ* ነው', C.lookFor('kgold', { light: true }, '', true))).styles.map((s) => s.fill.content.render_type);
+  assert.deepStrictEqual(key, ['solid', 'gradient', 'solid'], 'Key word: only that word');
+  assert.deepStrictEqual([['9.3.0.3970', '9.6.0.4097', 'CapCut.exe'], ['10.0.0.1'], ['9.5.0.4050'], ['CapCut.exe'], [], null].map(C.canGradient), [true, true, false, false, false, false]);
+});
+test("CapCut's projects in another folder, as its settings file says", () => {
+  assert.strictEqual(C.customDrafts('[General]\nx=1\ncurrentCustomDraftPath=D:\\\\My CapCut\\\\\\x12a0\\x121b\\x122d\r\ny=2'), 'D:\\My CapCut\\አማር');
+  assert.strictEqual(C.customDrafts('[General]\nx=1'), '');
+  assert.strictEqual(C.customDrafts(''), '');
+});
+
 // 1.44: a NEW CapCut project with the video + the captions (CapCut opened once)
 test('a new CapCut project: the video, the captions, every file CapCut reads', () => {
   const sk = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'app', 'capcut_new.json'), 'utf8'));
