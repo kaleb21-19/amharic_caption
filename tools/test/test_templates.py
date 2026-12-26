@@ -427,7 +427,7 @@ check([w[0] for w in _c[0]] != ["ዛሬ", "ስለ"], "a long caption is not cut 
 
 # ── the premium looks (every letter moves on its own curve; owner: "one line only") ──
 KIN = [t for t in A.template_ids() if A.template(t)["mode"] == "kin"]
-check(KIN == ["kvoice", "ksilk", "kgold", "kglide", "klight", "kpen"] and len(set(A.template(t)["kin"] for t in KIN)) == 6, "six premium looks, each its own movement: %s" % KIN)
+check(KIN == ["kvoice", "ksilk", "kgold", "kglide", "klight", "kpen", "kcarve", "kglass", "kpearl", "kember"] and len(set(A.template(t)["kin"] for t in KIN)) == 10, "ten premium looks, each its own movement: %s" % KIN)
 check(all("'%s'" % t in _js[_js.index("const PRO_LOOKS"):][:200] for t in KIN), "the panel offers them first")
 check(all(os.path.isfile(os.path.join(REPO, "panel", "img", "styles", t + x)) for t in KIN for x in (".jpg", ".webp")), "each has its picture and its moving picture")
 SAY = [("ዛሬ", .1, .42), ("ስለ", .42, .68), ("ህይወታችን", .68, 1.3), ("በጣም", 1.42, 1.75), ("አስፈላጊ", 1.75, 2.3), ("ነገር", 2.3, 2.62), ("እነግራችኋለሁ።", 2.62, 3.4),
@@ -482,7 +482,7 @@ for tid in KIN:
     check(not bad, "%s: one line, every letter, inside the frame, with every setting %s" % (tid, bad[:3]))
     # the same letter is never drawn twice at one time (gaps or doubles would flicker)
     p_ = _kpieces(A.build(SAY[:3], tid, 1080, 1920))
-    one = sorted((g[0], g[1]) for g in p_ if g[2] == ("ህይወታችን" if tid == "klight" else "ህ"))   # Gold light: a word moves as one piece
+    one = sorted((g[0], g[1]) for g in p_ if g[2] == ("ህይወታችን" if tid in ("klight", "kglass", "kpearl", "kember") else "ህ"))   # in these a word moves as one piece
     check(one and all(abs(a[1] - b[0]) < 0.001 for a, b in zip(one, one[1:])), "%s: a letter's pieces meet exactly" % tid)
     # smooth: between two frames nothing jumps
     jumps = [abs(b[3] - a[3]) for a, b in zip(sorted(p_), sorted(p_)[1:]) if a[2] == b[2] == "ህ"]
@@ -521,6 +521,24 @@ check("\\1a&HFF&" in "".join(l for l in events(A.build(SAY, "kpen", 1080, 1920, 
 _q = events(A.build([("ሰላም", 0.0, 0.3)], "kpen", 1080, 1920))
 check(max(A._secs(l.split(",")[2]) for l in _q if l.startswith("Dialogue: 6")) <= max(A._secs(l.split(",")[2]) for l in _q if l.startswith("Dialogue: 5")), "Pen: a very short caption still ends filled")
 
+# Carved and Glass: every letter has its lit sides, and together they cover the letter
+_ar = lambda c: sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(c, c[1:] + c[:1])) / 2.0
+_miss = []
+for _c in list(range(0x1200, 0x1248)) + [0x12AD, 0x1303, 0x1325] + list(range(0x30, 0x3A)) + list(range(0x41, 0x5B)):
+    _f, _o = A._facet("Noto Sans Ethiopic V700", chr(_c)), A._outline("Noto Sans Ethiopic V650", chr(_c))
+    _s = _f and abs(sum(_ar(c) for _w, rs in _f[0] for c in rs))
+    if not _f or not _f[1] or not 0.98 < _s / abs(sum(_ar(c) for c in _o)) < 1.2:      # V700 is a little heavier than V650
+        _miss.append(chr(_c))
+check(not _miss, "Carved, Glass: the lit sides cover every letter %s" % _miss[:5])
+_c1, _c2 = A.build(SAY[:3], "kcarve", 1080, 1920), A.build(SAY[:3], "kcarve", 1080, 1920, opts={"font": "menbere"})
+check("\\p4" in _c1 and "\\p4" not in _c2 and "\\clip(0," in _c2, "Carved in another font: polished metal bands instead")
+_g1, _g2 = A.build(SAY[:3], "kglass", 1080, 1920), A.build(SAY[:3], "kglass", 1080, 1920, opts={"font": "menbere"})
+check("\\p4" in _g1 and "\\p4" not in _g2 and "\\bord" in _g2, "Glass in another font: a bright line round the letters instead")
+check([l for l in events(_g1) if l.startswith("Dialogue: 7") and l.endswith("}አስፈላጊ")] == [] and len([l for l in events(_g1) if l.startswith("Dialogue: 5") and A._secs(l.split(",")[1]) < 0.3]) == 3, "Glass: the whole line waits from the start")
+check("\\clip(4,m" not in A.build(SAY, "kpearl", 1080, 1920), "Pearl: no slanted clips (they doubled the export time)")
+for _id, _was in (("kpearl", "#FFD9E6"), ("kember", "#FF7A36"), ("kglass", "#D3E1F5"), ("kcarve", "#FFFFFF")):
+    check(A.build(SAY[:3], _id, 1080, 1920) != A.build(SAY[:3], _id, 1080, 1920, opts={"color": "#33AAFF"}), "%s: the highlight colour is one choice" % _id)
+
 check([[w[0] for w in p] for p in A._kin_phrases([("መንገዱ", 0, .4), ("ግን", .42, .6), ("አልጋ", .62, .8), ("በአልጋ", .82, 1.0), ("አልነበረም።", 1.02, 1.6)], 3, {"lines": 1})][-1][:2] == ["አልጋ", "በአልጋ"], "a doubled word (አልጋ በአልጋ) stays on one caption")
 
 # the layer Premiere gets shows what the preview shows (alpha=1 alone: grey white, half the shadow, a dark rim)
@@ -528,7 +546,7 @@ _ff = os.environ.get("AMH_FFMPEG") or ""
 if os.path.isfile(_ff):
     import subprocess
     import tempfile
-    for _id in ("ksilk", "klight", "kpen"):
+    for _id in ("ksilk", "klight", "kpen", "kcarve", "kglass", "kpearl", "kember"):
         _keep, _last = A.build, []
         A.build = lambda *a, **k: (_last.append(_keep(*a, **k)), _last[-1])[1]
         with tempfile.TemporaryDirectory() as _t:
