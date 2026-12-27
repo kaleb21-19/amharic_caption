@@ -193,7 +193,7 @@ function tgRefusal(method, body) {
     if (html) { const e = htmlError(body.text); if (e) return e; }
   }
   if (method === 'editMessageText' && MEDIA.has(`${body.chat_id}:${body.message_id}`)) return 'Bad Request: there is no text in the message to edit';
-  if (method === 'sendPhoto' || method === 'sendDocument' || method === 'editMessageCaption') {
+  if (method === 'sendPhoto' || method === 'sendDocument' || method === 'sendAnimation' || method === 'editMessageCaption') {
     if (String(body.caption || '').length > 1024) return 'Bad Request: message caption is too long';
     if (html && body.caption) { const e = htmlError(body.caption); if (e) return e; }
   }
@@ -205,8 +205,10 @@ function tgRefusal(method, body) {
 // file sent as a photo → re-sent as a document; a text edit on a photo card →
 // redone as a caption edit.
 const RECOVERED = (r) => (r.method === 'sendPhoto' && String(r.body.photo).startsWith('BQAC'))
+  || (r.method === 'sendAnimation' && FILM_TEST)
   || (r.method === 'editMessageText' && /no text in the message/.test(r.description));
 const realFetch = globalThis.fetch;
+let FILM_REFUSED = false, FILM_TEST = false;
 const JOB_PAGES = {};
 const JOB_POSTS = {};
 const JOB_FETCHES = [];
@@ -263,6 +265,8 @@ globalThis.fetch = async (url, init = {}) => {
   }
   if (method === 'getFile') return { ok: true, json: async () => ({ ok: true, result: { file_id: body.file_id, file_path: 'videos/' + body.file_id + '.mp4' } }) };
   const entry = { method, body, id: null };
+  // the welcome is a short film with the text under it: for the checks it is a message like any other
+  if (method === 'sendAnimation') { entry.method = 'sendMessage'; entry.film = body.animation; body.text = body.caption; }
   OUTBOUND.push(entry);
   if (FAIL_NEXT > 0) { FAIL_NEXT--; return { ok: false, json: async () => ({ ok: false }) }; }
   // Strict like the real Bot API: these refusals used to pass unnoticed here
@@ -282,6 +286,10 @@ globalThis.fetch = async (url, init = {}) => {
   }
   if (method === 'answerCallbackQuery') {
     return { ok: true, json: async () => ({ ok: true, result: true }) };
+  }
+  if (method === 'sendAnimation') {
+    if (FILM_REFUSED) return refuse('Bad Request: failed to get HTTP URL content');
+    return { ok: true, json: async () => ({ ok: true, result: { message_id: MSG, chat: { id: body.chat_id }, animation: { file_id: 'CgAC-film' } } }) };
   }
   if (method === 'getChatMember' && GROUP_STATUS[body.user_id]) {
     return { ok: true, json: async () => ({ ok: true, result: { status: GROUP_STATUS[body.user_id] } }) };
@@ -5308,10 +5316,39 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
 }
 
 {
+  // 2026-12-27: the welcome shows the captions moving; the app's own pictures come from the bot's address.
+  const { env } = fresh();
+  const hi = async (u) => { OUTBOUND.length = 0; await post(env, msg(u, { id: u, first_name: 'N' }, { text: '/start' })); return OUTBOUND.filter((x) => x.method === 'sendMessage' && !x.refused && String(x.body.chat_id) === String(u)); };
+  let m = await hi(880000321);
+  assert.ok(m.length === 1 && /\/app\/s\/hero\.mp4$/.test(m[0].film) && /Welcome to Amharic Captions Pro/.test(m[0].body.caption) && m[0].body.reply_markup.inline_keyboard.length === 1, 'a newcomer: one film, the text under it, one button');
+  m = await hi(880000322);
+  assert.equal(m[0].film, 'CgAC-film', 'sent again by its file id, not uploaded again');
+  FILM_REFUSED = FILM_TEST = true;
+  m = await hi(880000323);
+  assert.ok(m.length === 1 && !m[0].film && /Welcome to Amharic Captions Pro/.test(m[0].body.text), 'the film refused: the text goes out by itself');
+  FILM_REFUSED = false;
+  assert.ok(/hero\.mp4$/.test((await hi(880000324))[0].film), 'a stale file id is forgotten');
+  const raw = 'https://raw.githubusercontent.com/kaleb21-19/amharic_caption/main/';
+  GH.raw = { [raw + 'tools/telegram-worker/assets/app-hero.mp4']: '0123456789', [raw + 'panel/img/styles/klight.webp']: 'WEBP' };
+  let r = await api(env, '/app/s/hero.mp4');
+  assert.ok(r.status === 200 && r.headers.get('Content-Type') === 'video/mp4' && r.headers.get('Accept-Ranges') === 'bytes' && (await r.text()) === '0123456789', 'the film');
+  r = await api(env, '/app/s/hero.mp4', { headers: { Range: 'bytes=2-4' } });
+  assert.ok(r.status === 206 && r.headers.get('Content-Range') === 'bytes 2-4/10' && (await r.text()) === '234', 'iPhone asks for a part');
+  r = await api(env, '/app/s/hero.mp4', { headers: { Range: 'bytes=-3' } });
+  assert.equal(await r.text(), '789', 'the last bytes');
+  assert.equal((await api(env, '/app/s/hero.mp4', { headers: { Range: 'bytes=50-' } })).status, 416, 'past the end');
+  assert.equal((await (await api(env, '/app/s/klight.webp')).text()), 'WEBP', 'a caption look');
+  assert.equal((await api(env, '/app/s/kgone.webp')).status, 404, 'a missing picture');
+  for (const p of ['/app/s/evil.js', '/app/s/..%2Fworker.js', '/app/s/hero.mp4.txt']) assert.notEqual((await api(env, p)).status, 200, p);
+  GH.raw = {};
+  ok('welcome film (once uploaded, then by id; refused → text) and the app pictures (/app/s/, byte ranges, listed names only)');
+}
+
+{
   // 🎵 TikTok @amhariccaptions: the app, group posts, the bot profile; ?start=tiktok is counted.
   const { env } = fresh();
   const html = await (await api(env, '/app')).text();
-  assert.ok(/id="bTik"/.test(html) && html.includes('tiktok.com/@amhariccaptions'), 'the app: Follow on TikTok');
+  assert.ok(/id = 'bTik'/.test(html) && html.includes('tiktok.com/@amhariccaptions'), 'the app: Follow on TikTok');
   assert.ok(/const GROUP_POST_KB = \(\) => \[[\s\S]*?TikTok · @amhariccaptions', url: TIKTOK_URL/.test(WORKER_SRC), 'group posts: a TikTok button');
   await worker.scheduled({ cron: '* * * * *' }, env);
   const d = OUTBOUND.find((x) => x.method === 'setMyDescription');
