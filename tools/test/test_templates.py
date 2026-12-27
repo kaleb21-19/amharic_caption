@@ -428,7 +428,7 @@ check([w[0] for w in _c[0]] != ["ዛሬ", "ስለ"], "a long caption is not cut 
 
 # ── the premium looks (every letter moves on its own curve; owner: "one line only") ──
 KIN = [t for t in A.template_ids() if A.template(t)["mode"] == "kin"]
-check(KIN == ["kvoice", "ksilk", "kgold", "kglide", "klight", "kpen", "kcarve", "kglass", "kpearl", "kember", "kcrystal", "krose", "kmended", "kdust", "kmercury", "kmirror", "kfrost", "ksmoke", "ksatin", "klamp", "kaurora", "ktitan", "ksunrise", "kmoon", "kamber", "kgarden", "kprism", "klagoon", "ksapphire", "kchampagne", "kwindow", "kvelvet", "kduo", "kheat", "kiris", "kink", "kpolar", "kgloss", "kbeam", "kjelly", "kstand", "kspin", "kflag", "kdrop", "krush", "ktwist", "kswirl", "kfan", "kripple", "kpour", "korbit", "kbrake", "kzip", "kfold", "kslice", "kreel", "kblock", "kswing"] and len(set(A.template(t)["kin"] for t in KIN)) == 58, "fifty-eight premium looks, each its own movement: %s" % KIN)
+check(KIN == ["kvoice", "ksilk", "kgold", "kglide", "klight", "kpen", "kcarve", "kglass", "kpearl", "kember", "kcrystal", "krose", "kmended", "kdust", "kmercury", "kmirror", "kfrost", "ksmoke", "ksatin", "klamp", "kaurora", "ktitan", "ksunrise", "kmoon", "kamber", "kgarden", "kprism", "klagoon", "ksapphire", "kchampagne", "kwindow", "kvelvet", "kduo", "kheat", "kiris", "kink", "kpolar", "kgloss", "kbeam", "kjelly", "kstand", "kspin", "kflag", "kdrop", "krush", "ktwist", "kswirl", "kfan", "kripple", "kpour", "korbit", "kbrake", "kzip", "kfold", "kslice", "kreel", "kblock", "kswing", "kboard", "kretro", "kpunch", "kdots", "klines"] and len(set(A.template(t)["kin"] for t in KIN)) == 63, "sixty-three premium looks, each its own movement: %s" % KIN)
 check([t for t in re.findall(r"'(\w+)'", _js[_js.index("const PRO_LOOKS"):].split("]")[0])][:len(KIN)] == KIN, "the panel offers them first")
 check(all(os.path.isfile(os.path.join(REPO, "panel", "img", "styles", t + x)) for t in KIN for x in (".jpg", ".webp")), "each has its picture and its moving picture")
 from kin_looks import LONG, MIXED, SAY  # noqa: E402,F401
@@ -565,6 +565,24 @@ for _id in ("ksatin", "klamp", "kaurora", "ktitan", "ksunrise", "kmoon", "kamber
     check(not any(x in _n for x in ("\\move", "\\frz", "\\fry", "\\frx", "\\fax", "\\fay", "\\org")), "%s: without movement it just stands" % _id)
     check(len(A.build(SAY, _id, 1080, 1920)) < (2500000 if _id in MOVING[5:] else 1500000), "%s: not a heavy script" % _id)      # (the last fifteen bend: drawn step by step while they form)
 
+# the five looks in flat colours (1.95.141): letters built of something else
+FLAT = ("kboard", "kretro", "kpunch", "kdots", "klines")
+for _id in FLAT:
+    _c1, _n = A.build(SAY[:3], _id, 1080, 1920), A.build(SAY[:3], _id, 1080, 1920, opts={"anim": "none"})
+    check(_c1 == A.build(SAY[:3], _id, 1080, 1920), "%s: the same every time (the preview is the export)" % _id)
+    check(_c1 != A.build(SAY[:3], _id, 1080, 1920, opts={"color": "#33AAFF"}), "%s: the highlight colour is one choice" % _id)
+    check(not any(x in _n for x in ("\\move", "\\frz", "\\fscy", "\\org")), "%s: without movement it just stands" % _id)
+    check(len(A.build(SAY, _id, 1080, 1920).encode("utf-8")) < 600000, "%s: not a heavy script" % _id)
+    check(all(_id in ("kpunch", "kdots") or "\\1a" not in l for l in events(_c1)), "%s: flat colour, nothing half there" % _id)
+_miss = [chr(_c) for _c in list(range(0x1200, 0x1248)) + [0x12AD, 0x1303, 0x1325] + list(range(0x30, 0x3A)) + list(range(0x41, 0x5B)) if len(A._dots("Noto Sans Ethiopic V800", chr(_c)) or ()) < 20]
+check(not _miss, "Dots: every letter has its dots %s" % _miss[:5])
+check(A._family("ስ", 3) == ["ሳ", "ሴ", "ስ"] or A._family("ስ", 3) == ["ሲ", "ሳ", "ሴ"], "Board: a letter flips through its own family: %s" % A._family("ስ", 3))
+check(A._family("ሰ", 2) == ["ስ", "ሶ"] and A._family("5", 2) == ["5", "5"], "Board: round the end of the family; a number has none")
+_b = [l for l in events(A.build(MIXED, "kboard", 1080, 1920)) if l.endswith("}5,000")]
+check(not _b, "Board: every figure of a number has its own flap")
+_p = [l for l in events(A.build(SAY[:3], "kpunch", 1080, 1920)) if l.startswith("Dialogue: 6") and "\\p4" in l]
+check(max(len(l) for l in _p) > 600 and max(len(l) for l in events(A.build(SAY[:3], "kpunch", 1080, 1920, opts={"font": "menbere"})) if l.startswith("Dialogue: 6")) < 300, "Punch: the letters are holes in the strip; in another font they are printed on it")
+
 check([[w[0] for w in p] for p in A._kin_phrases([("መንገዱ", 0, .4), ("ግን", .42, .6), ("አልጋ", .62, .8), ("በአልጋ", .82, 1.0), ("አልነበረም።", 1.02, 1.6)], 3, {"lines": 1})][-1][:2] == ["አልጋ", "በአልጋ"], "a doubled word (አልጋ በአልጋ) stays on one caption")
 
 # the layer Premiere gets shows what the preview shows (alpha=1 alone: grey white, half the shadow, a dark rim)
@@ -572,7 +590,7 @@ _ff = os.environ.get("AMH_FFMPEG") or ""
 if os.path.isfile(_ff):
     import subprocess
     import tempfile
-    for _id in ("ksilk", "klight", "kpen", "kcarve", "kglass", "kpearl", "kember", "kcrystal", "krose", "kmended", "kdust", "kmercury", "kmirror", "kfrost", "ksmoke", "ksatin", "klamp", "kaurora", "ktitan", "ksunrise", "kmoon", "kamber", "kgarden", "kprism", "klagoon", "ksapphire", "kchampagne", "kwindow", "kvelvet", "kduo", "kheat", "kiris", "kink", "kpolar", "kgloss", "kbeam", "kjelly", "kstand", "kspin", "kflag", "kdrop", "krush", "ktwist", "kswirl", "kfan", "kripple", "kpour", "korbit", "kbrake", "kzip", "kfold", "kslice", "kreel", "kblock", "kswing"):
+    for _id in ("ksilk", "klight", "kpen", "kcarve", "kglass", "kpearl", "kember", "kcrystal", "krose", "kmended", "kdust", "kmercury", "kmirror", "kfrost", "ksmoke", "ksatin", "klamp", "kaurora", "ktitan", "ksunrise", "kmoon", "kamber", "kgarden", "kprism", "klagoon", "ksapphire", "kchampagne", "kwindow", "kvelvet", "kduo", "kheat", "kiris", "kink", "kpolar", "kgloss", "kbeam", "kjelly", "kstand", "kspin", "kflag", "kdrop", "krush", "ktwist", "kswirl", "kfan", "kripple", "kpour", "korbit", "kbrake", "kzip", "kfold", "kslice", "kreel", "kblock", "kswing", "kboard", "kretro", "kpunch", "kdots", "klines"):
         _keep, _last = A.build, []
         A.build = lambda *a, **k: (_last.append(_keep(*a, **k)), _last[-1])[1]
         with tempfile.TemporaryDirectory() as _t:
