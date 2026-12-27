@@ -26,6 +26,8 @@ def check(cond, msg):
     print(("  ok    " if cond else "  FAIL  ") + msg)
     if not cond:
         fails += 1
+        if os.environ.get("GITHUB_ACTIONS"):    # readable on the run's page without signing in
+            print("::error title=test_styles::" + str(msg).replace("%", "%25").replace("\n", "%0A")[:900], flush=True)
 
 
 W = [("ሰላም", 0.0, 0.4), ("እንዴት", 0.5, 0.9), ("ነህ", 1.0, 1.3), ("ዛሬ", 1.5, 1.8), ("ደህና", 4.0, 4.4)]
@@ -790,7 +792,11 @@ if ff:
                               "out": os.path.join(tmp, "%s%d.mov" % (st, parts)), "ffmpeg": ff, "fonts": fonts})
                 m = subprocess.run([ff, "-v", "error", "-i", r["out"], "-f", "framemd5", "-"], capture_output=True, universal_newlines=True).stdout
                 seen.append(([(l.split(",")[1].strip(), l.split(",")[2].strip(), l.split(",")[-1].strip()) for l in m.splitlines() if l and l[0] != "#"], r["t0"], r["duration"], r["spans"]))
-            check(len(seen[0][0]) > 200 and seen[0] == seen[1], "%s (%s, %.2f fps): in three parts = in one, frame by frame (%d)" % (st, codec, rate, len(seen[0][0])))
+            one, three = seen
+            off = [i for i, (x, y) in enumerate(zip(one[0], three[0])) if x != y]
+            check(len(one[0]) > 200 and one == three, "%s (%s, %.2f fps): in three parts = in one, frame by frame (%d)%s" % (st, codec, rate, len(one[0]),
+                  "" if one == three else "; frames %d / %d, %d differ, first %s: %s / %s, rest %s / %s" % (
+                      len(one[0]), len(three[0]), len(off), off[:4], one[0][off[0]] if off else "", three[0][off[0]] if off else "", one[1:3], three[1:3])))
         check(not [x for x in os.listdir(tmp) if not x.endswith(".mov")], "nothing else left behind")
         if sys.platform == "win32":             # Cancel kills only our python: its ffmpeg must end too
             code = ("import sys,subprocess,time;sys.path.insert(0,sys.argv[1]);import amh_styles as A;"
