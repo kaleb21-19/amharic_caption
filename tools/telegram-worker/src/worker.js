@@ -2793,8 +2793,10 @@ async function handleMessage(msg, env) {
       await appAct({ id: uid, first_name: user.first_name || '', username: user.username || '' }, appStart[1], appStart[2] || MAIN);
       return;
     }
-    // ?start=tiktok (the link in the TikTok bio): count where people came from, then the usual home.
-    if (privateChat && startArg && startArg[1] === 'tiktok') { try { await addFunnel(uid, 'src_tiktok'); } catch (e) {} }
+    // ?start=tiktok (the link in a bio, a post or on a banner; ?start=tiktok_v1
+    // tells two videos apart): count where people came from, then the usual home.
+    const src = privateChat && startArg && SOURCE_RE.exec(startArg[1].toLowerCase());
+    if (src && !isAdmin(user.id)) { try { await addFunnel(uid, 'src_' + src[0]); } catch (e) {} }
     if (privateChat && startArg && startArg[1] === 'genna') {
       await openGennaGift(uid, chatId);
       return;
@@ -6989,10 +6991,13 @@ async function adminExport(chatId, messageId, cbId) {
 // Two audiences, minus the admins:
 //   'all'    — everyone who ever started an order or holds a key (promotions)
 //   'buyers' — only people holding an active (not revoked) key (update news)
+//   'users'  — everyone who ever used the bot (update news, with a download button)
 function broadcastAudienceSql(kind = 'all') {
   const admins = adminUids();
   const not = admins.length ? ` AND uid NOT IN (${admins.map(() => '?').join(',')})` : '';
-  const src = kind === 'buyers'
+  const src = kind === 'users'
+    ? "SELECT uid FROM (SELECT uid FROM funnel UNION SELECT uid FROM trial_grants UNION SELECT uid FROM orders UNION SELECT uid FROM customers) WHERE uid <> '' AND uid NOT LIKE 'pc:%'"
+    : kind === 'buyers'
     ? "SELECT uid FROM customers WHERE uid <> '' AND revoked = 0"
     : "SELECT uid FROM customers WHERE uid <> '' UNION SELECT uid FROM orders WHERE uid <> ''";
   return {
@@ -7026,10 +7031,26 @@ async function cancelBroadcastCompose(uid) {
   }
 }
 
+// The ready update message (📣 Broadcast → 🆕). Change the words here for the next one.
+const NEWS_VERSION = '1.95.136';
+const NEWS_TEXT =
+  '🎉 <b>አዲሱ አማርኛ ካፕሽን ፕሮ ደርሷል!</b>\n\n' +
+  '✨ ከ40 በላይ አዳዲስ የካፕሽን መልኮች\n' +
+  '🎬 CapCut፦ በአንድ ንክኪ ቪዲዮዎና ካፕሽኑ CapCut ውስጥ ይገባሉ\n' +
+  '🎞 DaVinci፦ ለከፈቱት ኤዲት ካፕሽን ይሠራል\n' +
+  '✂️ ዝም ያለባቸውን ቦታዎች በተሻለ ይቆርጣል\n' +
+  '✍️ የአማርኛ ጽሑፉ ይበልጥ ትክክል ሆኗል\n\n' +
+  '<b>ፕሮግራሙ ካለዎት፦</b> ይክፈቱትና Update ይጫኑ። ፈቃድዎ እንዳለ ይቀጥላል።\n' +
+  '<b>ገና ካልሞከሩት፦</b> 7 ቀን በነጻ፣ ሁሉም ክፍት። ከታች ያውርዱ። 👇\n\n' +
+  '<i>The new version is here: 40+ new caption looks, one click to CapCut, captions for your open DaVinci edit, better silence cutting and more accurate Amharic. ' +
+  'Have it? Open it and press Update; your license stays. New? 7 days free, everything open.</i>';
+const NEWS_KB = () => [[{ text: '📥 አውርድ · Download', callback_data: 'dl:new' }]];
+
 async function draftBroadcast(chatId, text) {
   const n = await audienceCount('all');
   const buyers = await audienceCount('buyers');
-  if (!n) {
+  const users = await audienceCount('users');
+  if (!n && !users) {
     await sendText(chatId, '📣 No customers to send to yet — nothing was sent.');
     return;
   }
@@ -7051,13 +7072,24 @@ async function draftBroadcast(chatId, text) {
     choices.push([{ text: `✅ Buyers only (${buyers})`, callback_data: `admin:bcast-send:${id}:buyers` }]);
     choices.push([{ text: `✅ Everyone (${n})`, callback_data: `admin:bcast-send:${id}:all` }]);
   } else {
-    choices.push([{ text: `✅ Send to ${n}`, callback_data: `admin:bcast-send:${id}:all` }]);
+    if (n) choices.push([{ text: `✅ Send to ${n}`, callback_data: `admin:bcast-send:${id}:all` }]);
+  }
+  if (users > n) choices.push([{ text: `✅ Everyone who used the bot (${users})`, callback_data: `admin:bcast-send:${id}:users` }]);
+  if (text === NEWS_TEXT) {
+    // the message sends people to the download: an old file would give them an old version
+    const files = await tgDlFiles();
+    const old = TG_DL_TARGETS.filter(([t]) => files[t] && !(files[t].version && verAtLeast(files[t].version, NEWS_VERSION)));
+    if (old.length) {
+      await sendText(chatId, '⚠️ <b>First send me the new program files.</b> The Telegram download is still old: ' +
+        old.map(([t, label]) => `${esc(label)} ${files[t].version ? 'v' + esc(files[t].version) : ''}`).join(', ') + '.');
+    }
   }
   choices.push([{ text: '✖ Cancel', callback_data: `admin:bcast-cancel:${id}` }]);
   await sendText(chatId,
     '📣 <b>Preview above.</b> Who should get it?\n\n' +
     `👤 <b>${buyers}</b> buyer(s) with an active key\n` +
-    `👥 <b>${others}</b> other(s) who started an order but have no key\n\n` +
+    `👥 <b>${others}</b> other(s) who started an order but have no key\n` +
+    (users > n ? `🌍 <b>${users}</b> people who ever used the bot (this one adds a 📥 Download button)\n` : '') + '\n' +
     '<i>Nothing has been sent yet.</i>',
     choices);
 }
@@ -7066,13 +7098,13 @@ async function startBroadcast(chatId, messageId, cbId, id, kind = 'all') {
   // Claim the draft: a double tap or a Telegram retry cannot send it twice,
   // and a draft older than 30 minutes is no longer trusted.
   const claim = await DB.prepare(
-    "UPDATE broadcasts SET status='sending' WHERE id=? AND status='draft' AND created_at >= datetime('now','-30 minutes')"
-  ).bind(id).run();
+    "UPDATE broadcasts SET status='sending', kind=CASE WHEN ?='users' THEN 'update' ELSE kind END WHERE id=? AND status='draft' AND created_at >= datetime('now','-30 minutes')"
+  ).bind(kind, id).run();
   if (!claim || !claim.meta || claim.meta.changes < 1) {
     await answerCb(cbId, 'Already sent, cancelled or expired');
     return;
   }
-  const aud = kind === 'genna' ? giftAudienceSql() : broadcastAudienceSql(kind === 'buyers' ? 'buyers' : 'all');
+  const aud = kind === 'genna' ? giftAudienceSql() : broadcastAudienceSql(kind === 'buyers' || kind === 'users' ? kind : 'all');
   const q = await DB.prepare(
     `INSERT OR IGNORE INTO broadcast_queue (broadcast_id, uid) SELECT ?, uid FROM (${aud.sql})`
   ).bind(id, ...aud.args).run();
@@ -7116,7 +7148,7 @@ async function processBroadcast(limit) {
   const bad = [];
   const old = Date.now() - Date.parse(String(b.created_at).replace(' ', 'T') + 'Z') > 86400000;
   for (const r of results || []) {
-    const res = b.kind === 'genna' ? await sendText(r.uid, b.text, GIFT_KB()) : await sendText(r.uid, b.text);
+    const res = b.kind === 'genna' ? await sendText(r.uid, b.text, GIFT_KB()) : await sendText(r.uid, b.text, b.kind === 'update' ? NEWS_KB() : undefined);
     // A short problem (network, Telegram busy or asking to slow down) is not
     // "blocked the bot": the row stays claimed and is tried again after 10
     // minutes, for a day. Before, that person never got the message at all.
@@ -7845,6 +7877,20 @@ async function adminHistory(chatId, messageId, cbId, offset = 0) {
 }
 
 
+// Where people come from: t.me/AmharicCaptionsBot?start=<place> or <place>_<name>.
+const SOURCE_RE = /^(tiktok|instagram|facebook|youtube|telegram|group|website|banner|friend)(_[a-z0-9]{1,16})?$/;
+async function sourceLines() {
+  try {
+    const { results } = await DB.prepare(
+      "SELECT s.event AS e, COUNT(*) AS n, SUM(EXISTS(SELECT 1 FROM funnel f WHERE f.uid = s.uid AND f.event IN ('tg_download', 'trial_grant') AND f.ts >= s.ts)) AS got, " +
+      "SUM(EXISTS(SELECT 1 FROM funnel f WHERE f.uid = s.uid AND f.event = 'approved' AND f.ts >= s.ts)) AS paid " +
+      "FROM (SELECT uid, event, MIN(ts) AS ts FROM funnel WHERE event LIKE 'src!_%' ESCAPE '!' AND ts >= datetime('now', '-30 days') GROUP BY uid, event) s " +
+      'GROUP BY s.event ORDER BY n DESC LIMIT 12').all();
+    if (!results || !results.length) return '';
+    return '<b>Where they came from — last 30 days:</b>\n' +
+      results.map((r) => `   ${esc(String(r.e).slice(4))}: ${r.n} came · ${r.got || 0} got the program · ${r.paid || 0} paid`).join('\n') + '\n\n';
+  } catch (e) { return ''; }
+}
 async function adminSales(chatId, messageId) {
   // Money comes from the permanent sales ledger, so it is really all-time.
   const all = await DB.prepare(
@@ -7882,7 +7928,7 @@ async function adminSales(chatId, messageId) {
     `🟩 Machine ID: ${counts.mid_sent} (${pct(started, counts.mid_sent)} of started)\n` +
     `🟨 Screenshot: ${counts.screenshot_sent} (${pct(counts.mid_sent, counts.screenshot_sent)} of mid)\n` +
     `🟧 Confirmed: ${counts.order_confirmed} (${pct(counts.screenshot_sent, counts.order_confirmed)} of screenshot)\n` +
-    `🟥 Approved: ${counts.approved} (${pct(counts.order_confirmed, counts.approved)} of confirmed)\n\n` +
+    `🟥 Approved: ${counts.approved} (${pct(counts.order_confirmed, counts.approved)} of confirmed)\n\n` + (await sourceLines()) +
     '<i>The biggest drop-off step = your sales opportunity.</i>';
   const kb = [
     [{ text: '📄 Sales list', callback_data: 'admin:sales-export' }],
@@ -9641,6 +9687,7 @@ async function handleCallback(cb) {
   if (data.startsWith('dl:')) {
     const t = data.slice(3);
     if (t === 'menu') { await answerCb(cbId, ''); await showTgDownload(chatId, messageId); return; }
+    if (t === 'new') { await answerCb(cbId, ''); await showTgDownload(chatId, null); return; } // from the news: the news stays
     if (!TG_DL_TARGETS.some(([x]) => x === t)) { await answerCb(cbId, ''); return; }
     await answerCb(cbId, '📥 …');
     await sendTgDownload(chatId, fromUid, t);
@@ -9874,7 +9921,13 @@ async function handleCallback(cb) {
       await sendText(chatId,
         '📣 <b>Broadcast</b>\n\nSend me the <b>exact message</b> for every customer (their DM with this bot).\n' +
         'You will see a <b>preview</b> with Send / Cancel before anything goes out.\n\n' +
-        '<i>Only buyers receive it — admins are skipped. Changed your mind? Send /start.</i>');
+        '<i>You choose who gets it after the preview. Admins are skipped. Changed your mind? Send /start.</i>',
+        [[{ text: '🆕 Use the ready update message', callback_data: 'admin:bcast-news' }]]);
+    }
+    else if (action === 'bcast-news') {
+      await kvDel('bcast:await:' + fromUid);
+      await answerCb(cbId, 'Preview');
+      await draftBroadcast(chatId, NEWS_TEXT);
     }
     else if (action === 'genna') {
       const a = parts[2];
@@ -10285,9 +10338,9 @@ function botProfile(settings) {
     '✅ ያለ ኢንተርኔት ይሠራል\n' + free +
     '🎵 TikTok: @amhariccaptions\n' +
     '\n👇 START ን ይጫኑ\n\n' +
-    'Amharic captions in minutes, offline.' + (t.on ? ` Try ${t.minutes} minutes free.` : '');
+    'Amharic captions in minutes, offline.' + (t.on ? (t.week ? ` ${WEEK_DAYS} days free, everything open.` : ` Try ${t.minutes} minutes free.`) : '');
   const short = 'የአማርኛ ካፕሽን በደቂቃዎች · Premiere · CapCut · DaVinci' +
-    (t.on ? ` · ${t.minutes} ደቂቃ በነጻ` : '') + ' · amhariccaption.com';
+    (t.on ? (t.week ? ` · ${WEEK_DAYS} ቀን በነጻ` : ` · ${t.minutes} ደቂቃ በነጻ`) : '') + ' · amhariccaption.com';
   return { description: description.slice(0, 512), short: short.slice(0, 120) };
 }
 async function syncBotCommands() {
