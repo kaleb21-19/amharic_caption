@@ -66,6 +66,26 @@ for bad in ([], [[0, 1, " "]]):
         pass
 print("  PASS  put: one track in the edit's own file, all else byte for byte")
 
+# -- the size in a tall picture ----------------------------------------------
+as_saved = ("000000010000000300000012004e0075006d004c006100790065007200730000000200000000000000003e004500780063006c0075006400650054007200610063006b00"
+            "460072006f006d00530065007100750065006e0063006500430061006300680069006e00670000000100010000001e00450066006600650063007400460069006c00"
+            "74006500720073004200410000000c0000000033000000020000002b800a2808880118004a004a004a0908131a050a0308dc014a004a004a004a004a004a004a004a004a004a00")
+assert L.track_blob(110) == as_saved, "size 110 exactly as DaVinci 21.1 saved it"
+assert L.track_blob(58) == L.TRACK_BLOB
+assert L.fit(12, 1920, 1080) == L.fit(25, 1920, 1080) == L.fit(12, 0, 0) == L.fit(0, 1080, 1920) == L.fit(2, 1080, 1920) == 58
+assert L.fit(12, 1080, 1920) == L.fit(12, 2160, 3840) == 45 and L.fit(21.44, 1080, 1080) == 45 and L.fit(60, 1080, 1920) == 20
+L.put(dict(job, em=12, w=1080, h=1920))
+assert L.track_blob(45) in part(P("c.drt")) and L.TRACK_BLOB + "<" not in part(P("c.drt"))
+tall = dict(src=drt("tall.drt", L.TRACKS.search(part(P("c.drt"))).group(0)), dst=P("t2.drt"), old=job["cues"], fps="25", start=90000, stop=90100, w=1080, h=1920, em0=12, em=15)
+for end in (1, 1.5):                                 # a longer word; captions cut anew
+    L.fix(dict(tall, cues=[[0, end, "ሀ & <ለ> ሁሁሁ"], [2, 3, "ሐ"]]))
+    assert L.track_blob(36) in part(P("t2.drt")) and L.track_blob(45) not in part(P("t2.drt")), "fitted to the longer line"
+mine = drt("mine.drt", L.TRACKS.search(part(P("c.drt"))).group(0).replace(L.track_blob(45), L.track_blob(50)))
+L.fix(dict(tall, src=mine, cues=[[0, 1, "ሀ & <ለ> ሁሁሁ"], [1, 2, "ሐ"]]))
+assert L.track_blob(50) in part(P("t2.drt")), "a size the editor chose in DaVinci stays"
+print("  PASS  size: a tall picture keeps the longest line inside, a wide one stays DaVinci's own")
+L.put(job)
+
 # -- fix ---------------------------------------------------------------------
 x = part(P("c.drt")).replace("<UserDefinedName/>", "<Style>gold</Style>")
 styled = drt("styled.drt", re.search(r"<SubtitleTrackVec>.*</SubtitleTrackVec>", x, re.S).group(0))
@@ -108,4 +128,4 @@ if ff:
     assert [(p["offset"], round(p["duration"], 2)) for p in r["parts"]] == [(0.0, 4.0), (4.0, 4.0)] and abs(r["secs"] - 8) < 0.01 and not r["silent"], r
     assert wave.open(r["parts"][1]["wav"]).getparams()[1:4] == (2, 16000, 64000)
 print("  PASS  recordings: read one at a time, only where every sound changes")
-print("ALL PASS (5 checks)")
+print("ALL PASS (6 checks)")
