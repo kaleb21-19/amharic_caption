@@ -83,11 +83,31 @@ test('two lines (1.50): the look carries it, the script breaks in two', () => {
   assert.ok(LUA.includes('L.lines == 2'), 'the script knows two lines');
 });
 
-test('the installed script knows where the captions file is', () => {
-  const s = V.withData(LUA, 'C:\\Users\\me\\Documents\\AmharicCaptions\\Studio\\davinci\\captions.lua');
-  assert.ok(s.includes('local DATA = "C:/Users/me/Documents/AmharicCaptions/Studio/davinci/captions.lua"'));
+test('the installed script holds the captions itself: no other file to read', () => {
+  const cues = [{ start: 0.5, end: 1, text: 'ዋጋው $& $1 ብር "ነው"' }];
+  const d = V.dataLua([{ path: 'C:\\v\\a.mp4', cues }], V.lookFor('plain', {}), 'am').text;
+  const s = V.withData(LUA, d);
+  assert.ok(s.includes('local DATA = function()\n' + d + '\nend'), 'word for word, a $ too');
   assert.strictEqual((s.match(/^local DATA = /gm) || []).length, 1);
   assert.throws(() => V.withData('print(1)', 'x'), /DATA/);
+});
+
+test('the script uses nothing the free DaVinci 21.1.x took away', () => {
+  const code = LUA.split(/\r?\n/).map((l) => l.replace(/--.*$/, '')).join('\n');
+  for (const gone of ['dofile', 'loadfile', 'require', 'os%.execute', 'os%.remove', 'os%.rename', 'io%.', 'bmd%.readfile', 'bmd%.readdir', 'SavePrefs', 'LoadPrefs', 'UIManager'])
+    assert.ok(!new RegExp('(^|[^\\w.])' + gone.replace(/%/g, '\\') + (/\.$/.test(gone) ? '' : '\\b')).test(code), gone);
+  const ui = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'studio_davinci.js'), 'utf8');
+  assert.ok(ui.includes('V.withData(src, data.text)') && !ui.includes('captions.lua'));
+});
+
+test('a camera at 23.976, 29.97 or 59.94 keeps its rate: a refused SetSetting is not passed over', () => {
+  assert.ok(LUA.includes('not nt:SetSetting("timelineFrameRate", tostring(fr))'), 'a video on no timeline');
+  assert.ok(LUA.includes('not nt:SetSetting(k, tostring(v)) and k == "timelineFrameRate"'), 'the Text+ way');
+  const r = V.rateFiles();
+  // DaVinci says 23.976, 29.97, 59.94; the script asks for floor(x * 1000 + .5)
+  assert.deepStrictEqual(r.map((x) => x[0]), ['rate-23976.fcpxml', 'rate-29970.fcpxml', 'rate-59940.fcpxml']);
+  assert.ok(r[1][1].includes('frameDuration="1001/30000s"'));
+  assert.ok(fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'studio_davinci.js'), 'utf8').includes('V.rateFiles()'));
 });
 
 test('where DaVinci looks for scripts (Windows, Mac)', () => {
@@ -377,7 +397,7 @@ test('1.95.102 plain text: the captions as a subtitle file, in order, never two 
 test('1.95.102 the script: subtitles first, the video under them, checked, else taken away', () => {
   const at = (x) => { const i = LUA.indexOf(x); assert.ok(i > 0, x); return i; };
   assert.ok(at('mp:AppendToTimeline({ sub })') < at('mediaPoolItem = under'), 'DaVinci puts subtitles after the last clip');
-  assert.ok(at('#subs == S.srtN') < at('mp:DeleteTimelines({ nt })') && at('mp:DeleteTimelines({ nt })') < at('local function style('), 'the Text+ way stays behind it');
+  assert.ok(at('#subs == S.srtN') < LUA.lastIndexOf('mp:DeleteTimelines({ nt })') && LUA.lastIndexOf('mp:DeleteTimelines({ nt })') < at('local function style('), 'the Text+ way stays behind it');
   const ui = fs.readFileSync(path.join(__dirname, '..', '..', 'app', 'studio_davinci.js'), 'utf8');
   assert.ok(ui.includes("'Amharic Captions ' + V.editMark(s.text) + '.srt'"), 'new words = a new file');
   assert.ok(ui.includes('if (fresh && !(edit && edit.srt)) say('), 'plain text needs no new fonts: no "restart DaVinci"');

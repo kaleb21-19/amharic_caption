@@ -11,6 +11,8 @@
  * every other track locked, and checks nothing of the editor's moved.
  * "Decompose in Place" then makes every caption its own Text+.
  * Nothing of DaVinci's own is changed: one file in its Scripts folder.
+ * The captions are written INTO that script: since 21.1.2 the free DaVinci lets
+ * a script read no other file with dofile (it then said «first press Export» for ever).
  * 1.95.48: with a Studio edit, the edit itself goes too (davinci/edit.fcpxml:
  * frame, cuts, speeds, face-follow, zooms) - the script imports it as its own
  * timeline and puts the captions at the edit's seconds.
@@ -27,7 +29,7 @@
 
   const resolveHome = () => V.resolveHome(process.platform, env(), os.homedir(), path.join);
   const scriptsDir = () => V.scriptsDir(process.platform, env(), os.homedir(), path.join);
-  const dataFile = () => path.join(window.__amhStudio.projDir(), 'davinci', 'captions.lua');
+  const filesDir = () => path.join(window.__amhStudio.projDir(), 'davinci');
 
   // every video of the edit with its captions, in that FILE's seconds (the
   // script finds each piece of each video on the DaVinci timeline itself)
@@ -81,7 +83,7 @@
       xml = x.xml;
       // the captions as the Studio holds them = the edit's own seconds
       const cues = ((typeof reviewCues !== 'undefined' && reviewCues) || []).filter((c) => c.end > c.start && c.start < x.len / 30);
-      edit = { file: path.join(path.dirname(dataFile()), 'edit.fcpxml'), name, fps: 30, len: x.len, sig: x.sig, cues };
+      edit = { file: path.join(filesDir(), 'edit.fcpxml'), name, fps: 30, len: x.len, sig: x.sig, cues };
       // ⚡ 1.95.70: the captions as one ready DaVinci timeline (a second, not minutes);
       // without it the script makes them one by one
       try {
@@ -89,7 +91,7 @@
         drt = D ? D.captionsDrt({ name: 'Amharic Captions - ' + name, fps: 30, W: plan.W, H: plan.H, len: x.len, look,
           cues: cues.map((c) => ({ start: c.start, end: c.end, text: V.plain(c.text) })) }) : null;
       } catch (e) { drt = null; }
-      if (drt) Object.assign(edit, { drt: path.join(path.dirname(dataFile()), 'Amharic Captions.drt'), drtN: drt.n, w: plan.W, h: plan.H });
+      if (drt) Object.assign(edit, { drt: path.join(filesDir(), 'Amharic Captions.drt'), drtN: drt.n, w: plan.W, h: plan.H });
     }
     // 📝 1.95.102: the words as a subtitle file. Named by its words: DaVinci
     // keeps what it read once from a file, so new words need a new file
@@ -97,7 +99,7 @@
     const srtOf = (cues) => {
       const s = V.srt(cues);
       if (!s.n) return null;
-      const f = { file: path.join(path.dirname(dataFile()), 'Amharic Captions ' + V.editMark(s.text) + '.srt'), n: s.n, first: s.first };
+      const f = { file: path.join(filesDir(), 'Amharic Captions ' + V.editMark(s.text) + '.srt'), n: s.n, first: s.first };
       srts.push([f.file, s.text]);
       return f;
     };
@@ -111,15 +113,14 @@
     try { const r = typeof installFonts === 'function' ? await installFonts() : null; fresh = ((r && r.installed) || []).length; } catch (e) {}
     try {
       const src = await (await fetch('/__app/amh_davinci.lua')).text();
-      const df = dataFile();
-      if (!fs.existsSync(path.dirname(df))) fs.mkdirSync(path.dirname(df), { recursive: true });
-      fs.writeFileSync(df, data.text, { encoding: 'utf8' });
+      if (!fs.existsSync(filesDir())) fs.mkdirSync(filesDir(), { recursive: true });
       if (edit) fs.writeFileSync(edit.file, xml, { encoding: 'utf8' });
       srts.forEach((s) => fs.writeFileSync(s[0], s[1], { encoding: 'utf8' }));
+      V.rateFiles().forEach((r) => fs.writeFileSync(path.join(filesDir(), r[0]), r[1], { encoding: 'utf8' }));
       if (drt) fs.writeFileSync(edit.drt, drt.data, { encoding: 'latin1' });
       const dir = scriptsDir();
       if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-      fs.writeFileSync(path.join(dir, V.SCRIPT_NAME), V.withData(src, df), { encoding: 'utf8' });
+      fs.writeFileSync(path.join(dir, V.SCRIPT_NAME), V.withData(src, data.text), { encoding: 'utf8' });
     } catch (e) {
       wait.remove();
       say(tx('አልተሳካም፦ ', 'Failed: ') + (e && e.message ? e.message : e), 'st-warn');
@@ -176,5 +177,5 @@
     k.run = () => send(c.path, k.out);
     return k;
   };
-  window.__amhDaVinci = { send, items, dataFile, scriptsDir };
+  window.__amhDaVinci = { send, items, filesDir, scriptsDir };
 })();
