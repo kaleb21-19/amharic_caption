@@ -1471,7 +1471,7 @@ html.amh-studio #review .st-finbox .st-expadv > summary::after { margin-left: 8p
 html.amh-studio #review .st-finbox .st-expgo { position: static; margin: 8px 0 0; padding: 0; background: none; border: 0; }
 html.amh-studio #review .st-finbox .st-expgo > .st-btn.primary { height: 44px; font-size: 15px; }
 
-/* 1.95.135: captions for the edit that is open in DaVinci (studio_dvlink.js) */
+/* 1.95.136: captions for the edit that is open in DaVinci (studio_dvlink.js) */
 .st-dvl { margin-top: 12px; padding: 0; }
 .st-dvl.open { padding: 14px 16px; }
 .st-dvl-head { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 0; border-radius: 12px; background: none; color: var(--text-primary); text-align: left; font: inherit; cursor: pointer; }
@@ -1487,4 +1487,5 @@ html.amh-studio #review .st-finbox .st-expgo > .st-btn.primary { height: 44px; f
 @keyframes st-dvl-dot { 50% { opacity: 0.25; } }
 @media (prefers-reduced-motion: reduce) { .st-dvl-dot { animation: none; } }
 .st-dvl .st-row, .st-dvl-wait + .st-row { align-items: center; gap: 12px; }
+.st-dvl-done ~ .st-btn, .st-dvl-done ~ .st-sub, .st-warn + .st-row { margin-top: 8px; }
 .st-dvl .st-row .st-link, .st-dvl-wait + .st-row .st-link { margin-top: 0; }

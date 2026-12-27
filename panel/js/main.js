@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.135';
+const APP_VERSION = '1.95.136';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -14816,7 +14816,7 @@ async function transcribeExtra(filePath, hooks) {
     };
   }
   try {
-    // 1.95.135: an edit from DaVinci made of several recordings is read one
+    // 1.95.136: an edit from DaVinci made of several recordings is read one
     // recording at a time (studio_dvlink.js gives the parts): next to a loud
     // voice the engine lost whole sentences of another recording
     const parts = (hooks && hooks.parts) || [];

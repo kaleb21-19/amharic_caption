@@ -404,7 +404,7 @@ test('1.95.102 the script: subtitles first, the video under them, checked, else 
   assert.ok(fs.readFileSync(path.join(__dirname, '..', '..', 'panel', 'js', 'main.js'), 'utf8').includes('DaVinci gets plain text.'));
 });
 
-test('1.95.135 the edit open in DaVinci: messages, cuts, names', () => {
+test('1.95.136 the edit open in DaVinci: messages, cuts, names', () => {
   assert.strictEqual(V.linkRead('err\ttimeline'), null, 'half written = not there');
   assert.deepStrictEqual(V.linkRead('name\tሰላም edit\r\nfps\t29.97\r\nend\t1\r\n'), { name: 'ሰላም edit', fps: '29.97' });
   assert.deepStrictEqual(V.linkRead(V.linkText({ act: 'put', name: 'a\tb\nc' })), { act: 'put', name: 'a b c' });
@@ -416,7 +416,7 @@ test('1.95.135 the edit open in DaVinci: messages, cuts, names', () => {
   assert.strictEqual(V.linkName('...'), 'DaVinci');
 });
 
-test('1.95.135 its script: nothing free DaVinci took away, the editor\'s timeline only read', () => {
+test('1.95.136 its script: nothing free DaVinci took away, the editor\'s timeline only read', () => {
   const rd = (f) => fs.readFileSync(path.join(__dirname, '..', '..', f), 'utf8');
   const S = rd('app/amh_dvlink.lua'), code = S.replace(/\r/g, '').replace(/--.*$/gm, '');
   assert.ok(!/\bio\.|os\.execute|os\.remove|dofile|loadfile|require|SavePrefs|UIManager/.test(code));

@@ -46,6 +46,7 @@ def suites(area):
                    ("spacing", engine_py + ["tools/test/test_spacing.py"], ROOT),
                    ("no speech", engine_py + ["tools/test/test_no_speech.py"], ROOT),
                    ("camera sync", engine_py + ["tools/test/test_sync.py"], ROOT),
+                   ("davinci own edit", engine_py + ["tools/test/test_dvlink.py"], ROOT),
                    ("voice cleaning", engine_py + ["tools/test/test_clean.py"], ROOT),
                    ("pauses", engine_py + ["tools/test/test_pauses.py"], ROOT),
                    ("cut eval", engine_py + ["tools/test/test_cut_eval.py"], ROOT)],

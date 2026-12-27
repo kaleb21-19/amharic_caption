@@ -92,11 +92,15 @@ local function sound(pj, t)
   if marks and next(marks) then try(function() t:ClearMarkInOut() end) end
   local function back()
     if kept then try(function() pj:LoadRenderPreset(PRESET) end); try(function() pj:DeleteRenderPreset(PRESET) end) end
-    for _, k in ipairs({ "video", "audio" }) do
-      local m = marks and marks[k]
-      if m and m["in"] and m.out then try(function() t:SetMarkInOut(m["in"], m.out, k) end) end
+    -- the editor's page first: the Deliver page puts its own range over the marks
+    if page then try(function() R:OpenPage(page) end); bmd.wait(0.5) end
+    -- (one mark for picture and sound goes back as one: set one after the other,
+    -- DaVinci 21.1 stretched the first to the end)
+    local v, a = marks and marks.video, marks and marks.audio
+    if v and a and v["in"] == a["in"] and v.out == a.out then marks = { all = v } end
+    for k, m in pairs(marks or {}) do
+      if type(m) == "table" and m["in"] and m.out then try(function() t:SetMarkInOut(m["in"], m.out, k) end) end
     end
-    if page then try(function() R:OpenPage(page) end) end
     if tc then try(function() t:SetCurrentTimecode(tc) end) end
   end
   if not try(function() return pj:LoadRenderPreset("Audio Only") end) then

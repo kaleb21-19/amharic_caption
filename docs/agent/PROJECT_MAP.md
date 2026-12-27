@@ -57,6 +57,9 @@ the same PR that moves or renames the code. Keep this file under ~120 lines.
 - `app/davinci_drt.js` :: `function captionsDrt` — all captions as one ready DaVinci timeline file (.drt), same look numbers as `style` in amh_davinci.lua (tests: test_davinci.js)
 - `app/amh_davinci.lua` :: `function style` — the script run inside DaVinci: styled Text+ titles on one new track
 - `app/studio_davinci.js` :: `async function sendNow` — Export → DaVinci card: writes captions.lua, installs the script, shows the steps
+- `app/studio_dvlink.js` :: `async function put` — captions for the edit already open in DaVinci: home card, waiting, put back, .srt way
+- `app/amh_dvlink.lua` :: `local function back` — the menu script for that: sends sound + .drt, waits for the Studio, imports the captioned copy, gives marks/page/render settings back
+- `app/amh_dvlink.py` :: `def put` — adds the subtitle track to the edit's .drt; `fix` changes words only (tests: test_dvlink.py)
 - `app/amh_app.py` :: `readBase64` — local bridge op (127.0.0.1 + token only)
 - `app/node_shim.js` :: `readBase64` — the fake CEP Node API the panel code uses in the app
 - `app/studio.js` :: `function openExport` — Amharic Captions Studio shell: top bar, tabs, Export sheet, drop-and-go, timeline, keys, projects (design: docs/agent/STUDIO_DESIGN.md)

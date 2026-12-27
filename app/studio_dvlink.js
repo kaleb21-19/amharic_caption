@@ -1,5 +1,5 @@
 /*
- * studio_dvlink.js — captions for the edit that is OPEN IN DAVINCI (1.95.135).
+ * studio_dvlink.js — captions for the edit that is OPEN IN DAVINCI (1.95.136).
  *
  * The owner chose it from the DaVinci review ("Build D"). An editor has a cut
  * in DaVinci already; sending from the Studio knew one raw file, not the cut.
@@ -308,6 +308,8 @@
     out.appendChild(el('div', 'st-ok', '✓ ' + path.basename(f)));
     out.appendChild(steps([tx('ፋይሉን ወደ DaVinci Media Pool ይጎትቱ', 'Drag the file into DaVinci\u2019s Media Pool'),
       tx('በፋይሉ ላይ ቀኝ ክሊክ → Insert Selected Subtitles to → Timeline Using Timecode', 'Right-click it → Insert Selected Subtitles to → Timeline Using Timecode')]));
+    // (seen in DaVinci 21.1: with an In/Out range set the insert does nothing, and says nothing)
+    out.appendChild(el('div', 'st-sub', tx('ምንም ካልታየ በTimeline ላይ Alt+X ይጫኑ (In/Out ያጠፋል)፣ ከዚያ እንደገና ያስገቡ።', 'Nothing appears? Press Alt+X on the timeline (clears In/Out), then insert again.')));
     if (!L) out.appendChild(el('div', 'st-sub', tx('Timelineዎ በ01:00:00:00 ሲጀምር (የDaVinci የተለመደው)።', 'For a timeline that starts at 01:00:00:00 (DaVinci\u2019s usual).')));
     out.appendChild(btn('st-btn', '📂 ' + tx('ፋይሉን አሳይ', 'Show the file'), () => { try { APP.call('reveal', [f]); } catch (e) {} }));
     if (window.__amhMarkDone) window.__amhMarkDone('davinci');
