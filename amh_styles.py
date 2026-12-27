@@ -2328,6 +2328,11 @@ TEMPLATES = {
     "korbit": {"name": "Orbit", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "orbit", "font": "sanssemi", "text": "#FFB92E", "accent": "#FFF3C6", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
     "kbrake": {"name": "Brake", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "brake", "font": "sanssemi", "text": "#E8102E", "accent": "#FF8D86", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
     "kzip": {"name": "Zip", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "zip", "font": "sanssemi", "text": "#5468FF", "accent": "#C4D2FF", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
+    "kfold": {"name": "Fold", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "fold", "font": "sanssemi", "text": "#FFB400", "accent": "#FFE21F", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
+    "kslice": {"name": "Slice", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "slice", "font": "sanssemi", "text": "#12CBEF", "accent": "#D6FBFF", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
+    "kreel": {"name": "Reel", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "reel", "font": "sanssemi", "text": "#F08A4B", "accent": "#FFE3C8", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
+    "kblock": {"name": "Block", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "block", "font": "sanssemi", "text": "#FF2FC6", "accent": "#FFB0EE", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
+    "kswing": {"name": "Swing", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "swing", "font": "sanssemi", "text": "#A8E62B", "accent": "#F6FFB8", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
 
     # clean
     "modern": {"name": "Modern", "look": {
@@ -3231,6 +3236,11 @@ def _kinetic(words, look, width, height, o):
       orbit   the word rides in on the front of a turning globe
       brake   the letters race in leaning, brake, tip over and stand
       zip     a line of light runs through and the word opens out of it
+      fold    the word opens up from the ground like a folded sheet
+      slice   two halves slide together along a cut
+      reel    every letter is a wheel that rolls and clicks to rest
+      block   solid letters push out of the wall
+      swing   a sign swings in from its upper edge
     Two lines only when the editor picks them."""
     portrait = height > width
     kind = look["kin"]
@@ -3465,15 +3475,19 @@ def _kinetic(words, look, width, height, o):
         TONES = [(0.24, [min(255.0, c * k) for c, k in zip(text_, {"ripple": (1.18, 0.427, 0.604), "pour": (1.0, 0.604, 0.068), "orbit": (0.217, 0.53, 0.831), "zip": (0.769, 0.173, 0.5)}[kind])]), (0.6, text_), (1.0, extra)]
     elif kind == "brake":
         TONES = [(0.24, shade_((0.74, 0.0, 0.612))), (0.6, text_), (1.0, extra)]
+    elif kind in ("fold", "slice", "reel", "block", "swing"):
+        UNDER = shade_((0.68, 0.68, 0.68) if o["text"] else (0.937, 0.704, 0.556))      # the lower half (blue goes deeper; another colour only darker)
+        TONES = [(0.24, shade_({"fold": (0.0, 0.767, 1.0), "slice": (0.36, 0.36, 0.36) if o["text"] else (0.753, 0.345, 0.333), "reel": (0.267, 0.34, 0.59), "block": (1.01, 0.34, 0.753), "swing": (0.465, 0.643, 0.375)}[kind])), (0.6, text_), (1.0, extra)]
     elif kind == "lamp":
         OFF = [156, 136, 124]                              # glass with no light in it
     FLOW = kind in ("dust", "mercury", "mirror", "frost", "smoke")     # looks that form in front of the viewer
-    LIT = kind in ("satin", "lamp", "aurora", "titan", "sunrise", "moon", "amber", "garden", "prism", "lagoon", "sapphire", "champagne", "window", "velvet", "duo", "heat", "iris", "ink", "polar", "gloss", "beam", "jelly", "stand", "spin", "flag", "drop", "rush", "twist", "swirl", "fan", "ripple", "pour", "orbit", "brake", "zip")      # soft light inside the letters
+    LIT = kind in ("satin", "lamp", "aurora", "titan", "sunrise", "moon", "amber", "garden", "prism", "lagoon", "sapphire", "champagne", "window", "velvet", "duo", "heat", "iris", "ink", "polar", "gloss", "beam", "jelly", "stand", "spin", "flag", "drop", "rush", "twist", "swirl", "fan", "ripple", "pour", "orbit", "brake", "zip", "fold", "slice", "reel", "block", "swing")      # soft light inside the letters
     MOVES = {"beam": (0.06, 0.45), "jelly": (0.08, 0.80), "stand": (0.06, 0.62), "spin": (0.04, 0.95), "flag": (0.04, 0.40),
              "drop": (0.10, 0.64), "rush": (0.14, 0.60), "twist": (0.08, 0.82), "swirl": (0.10, 0.62), "fan": (0.08, 0.72),
-             "ripple": (0.10, 0.80), "pour": (0.14, 0.80), "orbit": (0.10, 0.82), "brake": (0.12, 0.60), "zip": (0.14, 0.86)}      # the letters themselves move: how much sooner, how long
-    BENDS = ("drop", "rush", "twist", "swirl", "fan", "ripple", "pour", "orbit", "brake", "zip")      # ... and bend while they form
-    ONE = ("fan", "ripple", "pour", "orbit", "zip")        # ... as one word, no letter waits for another
+             "ripple": (0.10, 0.80), "pour": (0.14, 0.80), "orbit": (0.10, 0.82), "brake": (0.12, 0.60), "zip": (0.14, 0.86),
+             "fold": (0.12, 0.92), "slice": (0.12, 0.70), "reel": (0.16, 0.80), "block": (0.14, 0.72), "swing": (0.12, 0.95)}      # the letters themselves move: how much sooner, how long
+    BENDS = ("drop", "rush", "twist", "swirl", "fan", "ripple", "pour", "orbit", "brake", "zip", "fold", "slice", "reel", "block", "swing")      # ... and bend while they form
+    ONE = ("fan", "ripple", "pour", "orbit", "zip", "fold", "slice", "swing")        # ... as one word, no letter waits for another
     sides_, beads = {}, {}
 
     def facet_(ch):                                        # (each letter is read from the list once)
@@ -3832,7 +3846,8 @@ def _kinetic(words, look, width, height, o):
                         elif kind in MOVES and solid_(u):  # (its shadow: there once the letter is)
                             a_, b_ = {"beam": (0.24, 0.20), "jelly": (0.14, 0.12), "stand": (0.16, 0.24), "spin": (0.0, 0.4), "flag": (0.0, 0.25),
                                       "drop": (0.36, 0.24), "rush": (0.24, 0.20), "twist": (0.45, 0.30), "swirl": (0.30, 0.28), "fan": (0.30, 0.30),
-                                      "ripple": (0.08, 0.25), "pour": (0.34, 0.26), "orbit": (0.34, 0.28), "brake": (0.26, 0.18), "zip": (0.30, 0.30)}[kind]
+                                      "ripple": (0.08, 0.25), "pour": (0.34, 0.26), "orbit": (0.34, 0.28), "brake": (0.26, 0.18), "zip": (0.30, 0.30),
+                                      "fold": (0.28, 0.24), "slice": (0.24, 0.18), "reel": (0.30, 0.25), "block": (0.30, 0.20), "swing": (0.10, 0.40)}[kind]
                             g_ = _ez(_EZ_SOFT, (t - max(begin[i] - MOVES[kind][0], -0.03) - (lag * m if kind not in ONE[1:] else 0.0) * k_ - a_ * k_) / (b_ * k_))
                         elif LIT:
                             g_ = _ez(_EZ_CLEAR, (t - begin[i] - 0.8 * lag * m * k_) / (0.36 * k_))
@@ -3842,7 +3857,7 @@ def _kinetic(words, look, width, height, o):
                         else:
                             g_ = _ez(_EZ_SOFT, (t - begin[i] - (lag * m + 0.30) * k_) / (0.30 * k_))
                         still[i] = still[i] and g_ >= 0.999
-                        seen[q].append((place[q], by, g_ * left, (E * {"light": 0.12, "pearl": 0.11, "ember": 0.11, "carve": 0.09, "glass": 0.07, "crystal": 0.10, "smoke": 0.15, "satin": 0.06, "aurora": 0.06, "sunrise": 0.06, "moon": 0.05, "amber": 0.05, "garden": 0.06, "prism": 0.05, "lagoon": 0.05, "sapphire": 0.05, "champagne": 0.05, "window": 0.05, "velvet": 0.05, "duo": 0.05, "heat": 0.05, "iris": 0.05, "ink": 0.05, "polar": 0.05, "gloss": 0.05, "beam": 0.0, "jelly": 0.0, "stand": 0.0, "spin": 0.0, "flag": 0.0, "drop": 0.0, "rush": 0.0, "twist": 0.0, "swirl": 0.0, "fan": 0.0, "ripple": 0.0, "pour": 0.0, "orbit": 0.0, "brake": 0.0, "zip": 0.0, "lamp": 0.05}.get(kind, 0.0) * (1 - g_) if move else 0.0) + haze, (base_f, 1.0), None, None))
+                        seen[q].append((place[q], by, g_ * left, (E * {"light": 0.12, "pearl": 0.11, "ember": 0.11, "carve": 0.09, "glass": 0.07, "crystal": 0.10, "smoke": 0.15, "satin": 0.06, "aurora": 0.06, "sunrise": 0.06, "moon": 0.05, "amber": 0.05, "garden": 0.06, "prism": 0.05, "lagoon": 0.05, "sapphire": 0.05, "champagne": 0.05, "window": 0.05, "velvet": 0.05, "duo": 0.05, "heat": 0.05, "iris": 0.05, "ink": 0.05, "polar": 0.05, "gloss": 0.05, "beam": 0.0, "jelly": 0.0, "stand": 0.0, "spin": 0.0, "flag": 0.0, "drop": 0.0, "rush": 0.0, "twist": 0.0, "swirl": 0.0, "fan": 0.0, "ripple": 0.0, "pour": 0.0, "orbit": 0.0, "brake": 0.0, "zip": 0.0, "fold": 0.0, "slice": 0.0, "reel": 0.0, "block": 0.0, "swing": 0.0, "lamp": 0.05}.get(kind, 0.0) * (1 - g_) if move else 0.0) + haze, (base_f, 1.0), None, None))
                         wid[q].append(unit_w(u, base_f, z))
                     for i in r:
                         if ready[i] is None and (still[i] or kind in ("light", "pearl", "ember", "glass", "lamp")):
@@ -4291,17 +4306,23 @@ def _kinetic(words, look, width, height, o):
                         piece(8, [a * 0.45 for a in out_], shade_((0.65, 0.10, 0.37)), em8(lo), E * 0.006)
                         return
                     if kind in BENDS:
-                        ENDS = {"drop": (-0.62, -0.14), "twist": (-0.60, -0.12), "fan": (-0.54, -0.12), "ripple": (-0.58, -0.14), "pour": (-0.58, -0.14), "orbit": (-0.58, -0.14), "zip": (-0.58, -0.14)}
+                        ENDS = {"drop": (-0.62, -0.14), "twist": (-0.60, -0.12), "fan": (-0.54, -0.12), "ripple": (-0.58, -0.14), "pour": (-0.58, -0.14), "orbit": (-0.58, -0.14), "zip": (-0.58, -0.14),
+                                "slice": (-0.60, 9.0), "reel": (-0.60, -0.16), "block": (-0.58, -0.12), "swing": (-0.58, -0.16)}
+                        CREASE = -0.364
 
                         def face(y_):
                             if kind == "rush":
                                 return blend(blend([255] * 3, extra, 0.92 * math.exp(-((y_ + 0.29) / 0.105) ** 2)), blend(extra, [255] * 3, 0.42), 0.9 * _ez(_EZ_SOFT, (y_ + 0.12) / 0.16))
                             if kind == "brake":            # car paint: the sky, the dark ground, a warm lower edge
                                 return blend(blend(text_, extra, _ez(_EZ_SOFT, (-0.46 - y_) / 0.28)), TONES[0][1], 0.95 * _ez(_EZ_SOFT, (y_ + 0.46) / 0.08) * (1 - _ez(_EZ_SOFT, (y_ + 0.25) / 0.12)))
+                            if kind == "fold":             # two halves of a sheet, darker at the crease
+                                if y_ < CREASE - 0.005:
+                                    return blend(extra, [255] * 3, 0.70 * _ez(_EZ_SOFT, (-0.44 - y_) / 0.36))
+                                return blend(blend(text_, shade_((0.0, 0.68, 0.88)), _ez(_EZ_SOFT, (CREASE + 0.16 - y_) / 0.16)), TONES[0][1], _ez(_EZ_SOFT, (y_ + 0.22) / 0.40))
                             top_, bot_ = ENDS.get(kind, (-9.0, 9.0))
                             return blend(blend(text_, TONES[2][1], _ez(_EZ_SOFT, (top_ + 0.18 - y_) / 0.36)), TONES[0][1], _ez(_EZ_SOFT, (y_ - bot_ + 0.17) / 0.34))
 
-                        def levels(near):
+                        def levels(near, face=face):
                             """The face from top to bottom: [(from, to, colour), ...]."""
                             got = []
                             for k in range(38):
@@ -4317,10 +4338,10 @@ def _kinetic(words, look, width, height, o):
                         land_ = MOVES[kind][1]
                         first_ = min(next((k for k, a in enumerate(s_) if a >= land_), len(T)), max(0, len(T) - 2)) if move and kind not in ("rush", "brake") else 0
 
-                        def shot(k, ds, col, a, soft=0.0, dy=0.0, only="", layer=4):
+                        def shot(k, ds, col, a, soft=0.0, dy=0.0, only="", layer=4, fine_=3):
                             """One step of the letter while it forms (quarters of a pixel)."""
                             if ds and a >= 0.01:
-                                lines.append("Dialogue: %d,%s,%s,S,,0,0,0,,{\\an7\\pos(%s,%s)\\1c%s&%s%s%s\\p3}%s" % (layer, clock(times[k]), clock(times[k + 1]), num(xc), num(yc + dy), hexa(col), "\\1a" + al(a) if al(a) != "&H00&" else "", "\\blur%.1f" % soft if soft > 0.2 else "", only, ds))
+                                lines.append("Dialogue: %d,%s,%s,S,,0,0,0,,{\\an7\\pos(%s,%s)\\1c%s&%s%s%s\\p%d}%s" % (layer, clock(times[k]), clock(times[k + 1]), num(xc), num(yc + dy), hexa(col), "\\1a" + al(a) if al(a) != "&H00&" else "", "\\blur%.1f" % soft if soft > 0.2 else "", only, fine_, ds))
 
                         def window(rings_, dy=0.0):
                             """These rings as a clip: what is drawn shows only inside them."""
@@ -4474,6 +4495,114 @@ def _kinetic(words, look, width, height, o):
                                 washed(k, now, o_)
                                 if over:
                                     shot(k, em4(now), over[0], o_ * over[1])
+                        off_x = (x0 + w_ / 2.0 - xc) / E if kind in ONE else 0.0          # the middle of the word, seen from this letter
+                        bar4 = lambda y0_, y1_: pts4([(-2.6, y0_), (2.6, y0_), (2.6, y1_), (-2.6, y1_)])
+                        if kind == "fold" and steps:
+                            low, high = cut8(fine, 0.0, 1.0, CREASE), cut8(fine, 0.0, -1.0, -CREASE)
+                            for k, a, o_ in steps:
+                                l_ = max(0.0, a - 0.46)
+                                th = math.pi * (1 - _ez((0.45, 0.0, 0.25, 1.0), (a - 0.05) / 0.43)) - 0.42 * math.exp(-l_ * 7) * math.sin(l_ * 17) * max(0.0, 1 - l_ / 0.46)
+                                co, si, k1 = math.cos(th), math.sin(th), _ez((0.3, 0.0, 0.2, 1.0), a / 0.24)
+
+                                def up(px, py):
+                                    z_ = -(py - CREASE) * si
+                                    return off_x + (px - off_x) * (1 + 0.20 * z_), CREASE * k1 + (py - CREASE) * co * (1 + 0.10 * z_)
+                                now = [[(px, py * k1 if py < 0 else py) for px, py in c] for c in low]
+                                if now:
+                                    only = window(now)
+                                    shot(k, em4(now), text_, o_)
+                                    shot(k, bar4(CREASE * k1 - 0.05, CREASE * k1 + 0.10), shade_((0.0, 0.68, 0.88)), o_, E * 0.06, 0.0, only)
+                                    shot(k, bar4(-0.02, 0.9), TONES[0][1], o_, E * 0.10, 0.0, only)
+                                    shot(k, em4(now), shade_((0.0, 0.244, 0.42)), 0.6 * o_ * (1 - _ez(_EZ_CLEAR, (a - 0.10) / 0.26)))
+                                now = [[up(px, py) for px, py in c] for c in high]
+                                if now:
+                                    shot(k, em4(now), blend(extra, shade_((0.0, 0.5, 0.706)), min(1.0, 0.75 * max(0.0, si))) if co > 0 else blend(shade_((0.0, 0.767, 0.85)), blend(extra, [255] * 3, 0.7), 0.35 * max(0.0, si)), o_)
+                                    if co > 0.2:
+                                        shot(k, bar4(-1.8, CREASE * k1 - 0.256 * co), blend(extra, [255] * 3, 0.70), o_ * co, E * 0.09, 0.0, window(now))
+                        elif kind == "slice":
+                            tilt = -0.16 * min(1.0, 2.2 * E / w_)
+                            d_ = -0.36 - tilt * off_x      # the cut: y = d_ + tilt * x
+                            half = lambda c: (cut8(c, tilt, -1.0, -d_), cut8(c, -tilt, 1.0, d_))
+                            under, glow_ = UNDER, blend(text_, [255] * 3, 0.55)
+                            for k, a, o_ in steps:
+                                l_ = max(0.0, a - 0.34)
+                                go = 0.85 * (1 - _ez((0.12, 0.7, 0.15, 1.0), a / 0.40))
+                                gap = 0.035 * math.exp(-l_ * 11) * math.cos(l_ * 26) * max(0.0, 1 - l_ / 0.35)
+                                hot_ = max(0.0, 1 - abs(a - 0.36) / 0.16)
+                                for sg, part in zip((1, -1), half(fine)):
+                                    if not part:
+                                        continue
+                                    dx, dy = sg * go, sg * go * tilt - sg * gap
+                                    now = [[(px + dx, py + dy) for px, py in c] for c in part]
+                                    only = window(now)
+                                    shot(k, em4(now), text_ if sg > 0 else under, o_)
+                                    shot(k, bar4(-1.8, -0.60 + dy) if sg > 0 else bar4(-0.12 + dy, 0.9), extra if sg > 0 else TONES[0][1], o_, E * 0.10, 0.0, only)
+                                    e_ = 0.05 + 0.16 * hot_
+                                    at = lambda px: d_ + tilt * (px - dx) + dy
+                                    y0_, y1_ = (-e_, 0.0) if sg > 0 else (0.0, e_)
+                                    shot(k, pts4([(-2.6, at(-2.6) + y0_), (2.6, at(2.6) + y0_), (2.6, at(2.6) + y1_), (-2.6, at(-2.6) + y1_)]), [255] * 3 if sg > 0 else glow_, o_ * (0.35 + 0.65 * max(hot_, min(1.0, go / 0.05))), E * (0.012 + 0.05 * hot_), 0.0, only)
+                                z_ = max(0.0, 1 - abs(a - 0.34) / 0.20)
+                                if m == 0 and z_ > 0.01:   # the light of the cut itself
+                                    L_, y_ = w_ / E / 2.0 + 0.16, lambda px: d_ + tilt * px
+                                    shot(k, pts4([(off_x + v * L_, y_(off_x + v * L_) + side * 0.020 * z_ * (1 - v * v)) for side, vs in ((-1, (-1.0, -0.5, 0.0, 0.5, 1.0)), (1, (0.5, 0.0, -0.5))) for v in vs]), [255] * 3, z_ * o_, E * 0.008, 0.0, "", 9)
+                        elif kind == "reel" and steps:
+                            soft_c, rim_ = [split(c, 0.08) for c in fine], shade_((0.08, 0.10, 0.24))
+                            goes = lambda a: 2.6 * _ez((0.18, 0.45, 0.45, 1.0), a / 0.46)
+                            for k, a, o_ in steps:
+                                l_ = max(0.0, a - 0.46)
+                                left_ = 2.6 - goes(a) - 0.085 * math.exp(-l_ * 11) * math.sin(l_ * 28) * max(0.0, 1 - l_ / 0.34)
+                                fast = (goes(a + 0.01) - goes(a - 0.01)) / 0.02
+                                flat = _ez((0.4, 0.0, 0.2, 1.0), (a - 0.41) / 0.25)
+                                R_ = 0.50 + 7 * flat
+                                for n_ in range(3):        # the wheel: the same letter again and again
+                                    o = (n_ - left_) * 1.45
+                                    ang = lambda py: (py + 0.36 + o) / R_
+                                    if ang(0.20) < -1.45 or ang(-0.85) > 1.45 or n_ and (a > 0.44 or abs(ang(-0.36)) > 1.25):
+                                        continue
+
+                                    def put(px, py):
+                                        w = max(-1.5, min(1.5, ang(py)))
+                                        return px * (1 - 0.16 * (1 - math.cos(w))), -0.36 + R_ * math.sin(w)
+                                    now = [fewer([put(px, py) for px, py in c], 0.003) for c in soft_c]
+                                    now = [c for c in now if len(c) > 2]
+                                    if not now:
+                                        continue
+                                    only = window(now)
+                                    shot(k, em4(now), text_, o_, E * min(0.05, fast * 0.0035))
+                                    shot(k, bar4(-1.6, -0.60), extra, o_, E * 0.10, 0.0, only)
+                                    shot(k, bar4(-0.16, 0.9), TONES[0][1], o_, E * 0.10, 0.0, only)
+                                    if flat < 1:           # it turns away into the dark above and below
+                                        shot(k, bar4(-1.6, -0.74) + " " + bar4(0.02, 0.9), rim_, 0.75 * o_ * (1 - flat), E * 0.10, 0.0, only)
+                        elif kind == "block":
+                            wall, deep2 = shade_((0.798, 0.383, 0.478)), shade_((0.515, 0.128, 0.235))
+                            rough = [fewer(c) for c in rs]
+                            rough4 = [fewer(c, 0.012) for c in rs]      # (while it grows: its sides need less)
+                            to3 = lambda d3: (lambda px, py: ((px + 0.62 * d3) * E, (py + 0.78 * d3) * E))
+                            for k, a, o_ in steps:
+                                l_ = max(0.0, a - 0.16)
+                                d3 = 0.62 * _ez((0.2, 0.6, 0.2, 1.0), a / 0.16) if a < 0.16 else 0.62 - 0.50 * _ez((0.35, 0.0, 0.15, 1.0), l_ / 0.30) + 0.05 * math.exp(-l_ * 6) * math.sin(l_ * 19) * _ez(_EZ_SOFT, (a - 0.42) / 0.08) * max(0.0, 1 - l_ / 0.56)
+                                back = lambda f_: em4([[(px + 0.62 * d3 * f_, py + 0.78 * d3 * f_) for px, py in c] for c in rough4])
+                                shot(k, back(1.0), [0, 0, 0], 0.42 * o_, E * 0.10, 0.0, "", 2)
+                                shot(k, swept(rough4, to3(0.0), to3(0.6 * d3)), wall, o_, 0.0, 0.0, "", 4, 4)
+                                shot(k, swept(rough4, to3(0.55 * d3), to3(d3)), deep2, 0.9 * o_, 0.0, 0.0, "", 4, 4)
+                                shot(k, back(1.0), deep2, 0.9 * o_)
+                        elif kind == "swing" and steps:
+                            shade2, near2 = shade_((0.14, 0.252, 0.083)), blend(extra, [255] * 3, 0.5)
+                            for k, a, o_ in steps:
+                                th = 1.62 * math.exp(-a * 4.2) * math.cos(a * 11.5) * max(0.0, 1 - a / 0.98) ** 0.3
+                                co, si, wide2 = math.cos(th), math.sin(th), 0.22 * min(1.0, 2.4 * E / w_ + 0.35)
+
+                                def put(px, py):
+                                    h_ = py + 0.80
+                                    k1 = 1 / (1 - wide2 * h_ * si)
+                                    return off_x + (px - off_x) * k1, -0.80 + h_ * co * k1
+                                now = [[put(px, py) for px, py in c] for c in fine]
+                                only, z_ = window(now), max(0.12, co)
+                                shot(k, em4(now), text_, o_)
+                                shot(k, bar4(-1.8, put(0.0, -0.58)[1]), extra, o_, E * 0.10 * z_, 0.0, only)
+                                shot(k, bar4(put(0.0, -0.16)[1], 1.2), TONES[0][1], o_, E * 0.10 * z_, 0.0, only)
+                                shot(k, em4(now), shade2 if si < 0 else near2, o_ * min(0.82, 1.1 * abs(si)))      # leaning away it is in shade, toward us it catches the light
+                        all_out = out_
                         clocks, tk, out_ = times[first_:], T[first_:], out_[first_:]
                         came = [_ez(_EZ_SOFT, (a - land_) / 0.18) if move else 1.0 for a in s_[first_:]]
                         if kind == "rush":
@@ -4519,9 +4648,26 @@ def _kinetic(words, look, width, height, o):
                             for c_, w, col, b_ in WEDGES:
                                 run = [(c, a * 0.95, E * b_, col) for c, a in zip(clocks, out_)]
                                 live(6, 0, run, "\\pos(%s,%s)%s%s" % (num(xc), num(yc), act(run, ("\\frz%.1f", lambda t: -math.degrees(c_ + goes(t)), 0.6)) if move else "", only), "{\\p4}" + tie(0.0 if move else c_ + goes(0.0), w, pts8, 1.5 * E))
+                        elif kind == "slice":
+                            top2, low2 = half(rs)
+                            for y0_, y1_, col in levels(5):
+                                piece(5, out_, col, em8(slab(top2, y0_, y1_)))
+                            for y0_, y1_, col in levels(5, lambda y_: blend(under, TONES[0][1], _ez(_EZ_SOFT, (y_ + 0.29) / 0.34))):
+                                piece(5, out_, col, em8(slab(low2, y0_, y1_)))
+                            piece(6, [0.35 * a for a in out_], [255] * 3, em8(cut8(top2, -tilt, 1.0, d_ - 0.05)), E * 0.012)
+                            piece(6, [0.35 * a for a in out_], glow_, em8(cut8(low2, tilt, -1.0, -d_ - 0.05)), E * 0.012)
                         else:
+                            if kind == "block":
+                                piece(4, out_, wall, swept(rough, to3(0.0), to3(0.12)))
+                                piece(4, [0.8 * a for a in out_], deep2, swept(rough, to3(0.07), to3(0.12)))
+                                clocks, tk, out_ = times, T, all_out      # (its face never moves: one drawing from the first moment)
+                                came = [_ez(_EZ_SOFT, (a - 0.10) / 0.30) if move else 1.0 for a in s_]
+                                if move:
+                                    piece(6, [0.85 * a * (1 - _ez(_EZ_CLEAR, (b_ - 0.05) / 0.30)) for a, b_ in zip(out_, s_)], blend(extra, [255] * 3, 0.8), em8(rs))
                             for y0_, y1_, col in levels(5):
                                 piece(5, out_, col, em8(slab(rs, y0_, y1_)))
+                            if kind == "fold":             # the crease stays in the sheet
+                                piece(9, [0.75 * a * g_ for a, g_ in zip(out_, came)], [255] * 3, em8(slab(rs, CREASE - 0.012, CREASE + 0.010)), E * 0.006)
                             if kind == "fan":              # the folds stay in the paper, light runs over them
                                 piece(6, [0.20 * a for a in out_], dark, " ".join(em8(c) for v, c in pleat if v % 2))
                                 for v, c in pleat:
@@ -4530,7 +4676,9 @@ def _kinetic(words, look, width, height, o):
                         bright, deep_, d1 = {"drop": (blend(extra, [255] * 3, 0.82), shade_((0.51, 0.17, 0.32)), 0.7), "rush": ([255] * 3, [c * 0.5 for c in extra], 0.6), "twist": ([255] * 3, shade_((0.48, 0.37, 0.11)), 0.6),
                                              "swirl": (blend(extra, [255] * 3, 0.75), [c * k for c, k in zip(TONES[0][1], (0.48, 0.22, 0.54))], 0.6), "fan": (blend(extra, [255] * 3, 0.75), shade_((0.41, 0.1, 0.23)), 0.6),
                                              "ripple": (blend(extra, [255] * 3, 0.6), shade_((0.718, 0.161, 0.353)), 0.6), "pour": (blend(extra, [255] * 3, 0.8), shade_((0.566, 0.349, 0.05)), 0.6), "orbit": (blend(extra, [255] * 3, 0.7), shade_((0.0, 0.238, 0.478)), 0.6),
-                                             "brake": (blend(extra, [255] * 3, 0.75), shade_((0.435, 0.0, 0.319)), 0.6), "zip": (blend(extra, [255] * 3, 0.75), shade_((0.416, 0.058, 0.214)), 0.6)}[kind]
+                                             "brake": (blend(extra, [255] * 3, 0.75), shade_((0.435, 0.0, 0.319)), 0.6), "zip": (blend(extra, [255] * 3, 0.75), shade_((0.416, 0.058, 0.214)), 0.6),
+                                             "fold": (blend(extra, [255] * 3, 0.85), shade_((0.0, 0.344, 0.54)), 0.6), "slice": (blend(extra, [255] * 3, 0.6), shade_((0.50, 0.207, 0.167)), 0.6), "reel": (blend(extra, [255] * 3, 0.6), shade_((0.08, 0.13, 0.31)), 0.6),
+                                             "block": (blend(extra, [255] * 3, 0.85), shade_((0.677, 0.213, 0.415)), 0.4), "swing": (blend(extra, [255] * 3, 0.75), shade_((0.23, 0.304, 0.12)), 0.6)}[kind]
                         piece(8, [a * g_ for a, g_ in zip(out_, came)], bright, em8(hi), E * 0.005)
                         piece(8, [a * g_ * d1 for a, g_ in zip(out_, came)], deep_, em8(lo), E * 0.007)
                         return
@@ -5018,6 +5166,33 @@ def _kinetic(words, look, width, height, o):
                                     run = [(c, v * (min(1.0, (t - go) * 8) * max(0.0, 1 - (t - go) / 1.1) if move else 0.6), col) for (c, v, col), t in zip(keys_(1.0, [255] * 3), T) if a <= c <= b]
                                     for side in (-1, 1):
                                         lit(7, run, [(a, x0, by - 0.35 * E), (b, x0, by - 0.35 * E + side * 0.62 * E)] if move else [(a, x0, by - 0.35 * E + side * 0.02 * E)], E * 0.022, cl, ds)
+                        elif kind == "fold":               # light runs over the sheet and bends at the crease
+                            belt(7, 8.4, 2.7, 1.3, lambda k: (by - 0.364 * E, pts8([(0.0, 0.0), (0.50 * E, -0.84 * E), (0.85 * E, -0.84 * E), (0.45 * E, 0.0), (0.20 * E, 0.86 * E), (-0.10 * E, 0.86 * E)]), 0.03, 0.85, [255] * 3))
+                        elif kind == "slice":              # a spark keeps running along the cut
+                            tilt = -0.16 * min(1.0, 2.2 * E / w_)
+                            vs = [v / 6.0 for v in range(-6, 7)]
+                            ds = pts8([(1.1 * v * E, (1.1 * tilt * v - 0.075 * (1 - v * v) ** 0.7) * E) for v in vs] + [(1.1 * v * E, (1.1 * tilt * v + 0.075 * (1 - v * v) ** 0.7) * E) for v in vs[::-1][1:-1]])
+                            cut_y = lambda x_: by - 0.36 * E + tilt * (x_ - x0 - w_ / 2.0)
+                            for lap in range(int(END / 3.4) + 2 if move else 1):
+                                at_ = lambda t: x0 - 1.2 * E + 5.6 * E * (t - land - 0.25 - 3.4 * lap) if move else x0 + 0.7 * w_
+                                on_ = [c for c, t in zip(times, T) if x0 - 1.2 * E < at_(t) < x0 + w_ + 1.2 * E]
+                                if len(on_) > 1:
+                                    a, b = on_[0], on_[-1]
+                                    xa, xb = at_((a - c0) / 100.0), at_((b - c0) / 100.0)
+                                    lit(7, [v for v in keys_(1.0, [255] * 3) if a <= v[0] <= b], [(a, xa, cut_y(xa)), (b, xb, cut_y(xb))] if move else [(a, xa, cut_y(xa))], E * 0.020, cl, ds)
+                        elif kind in ("reel", "swing"):    # the light keeps rolling over the wheel; it slides up and down the sign
+                            every = 3.1 if kind == "reel" else 2.6
+                            ds = pts8([(-0.2 * E, -0.06 * E), (w_ + 0.2 * E, -0.06 * E), (w_ + 0.2 * E, 0.06 * E), (-0.2 * E, 0.06 * E)])
+                            for lap in range(int(END / every) + 2 if move else 1):
+                                def up_(t):
+                                    f_ = (t - (x0 - left0) / E * 0.10 + 1.2) / every - lap
+                                    return by + E * (-1.15 + 1.6 * (f_ if kind == "reel" or lap % 2 == 0 else 1 - f_))
+                                on_ = [c for c, t in zip(times, T) if by - 1.15 * E < up_(t) < by + 0.45 * E] if move else times
+                                if len(on_) > 1:
+                                    a, b = on_[0], on_[-1]
+                                    lit(7, [v for v in keys_(0.9, [255] * 3) if a <= v[0] <= b], [(a, x0, up_((a - c0) / 100.0)), (b, x0, up_((b - c0) / 100.0))] if move else [(a, x0, by - 0.42 * E)], E * 0.030, cl, ds)
+                        elif kind == "block":
+                            belt(7, 8.4, 3.0, 0.9, lambda k: (by, pts8([(0.16 * E, -1.1 * E), (0.36 * E, -1.1 * E), (0.04 * E, 0.4 * E), (-0.16 * E, 0.4 * E)]) + " " + pts8([(-0.16 * E, -1.1 * E), (-0.11 * E, -1.1 * E), (-0.43 * E, 0.4 * E), (-0.48 * E, 0.4 * E)]), 0.025, 0.85, [255] * 3))
                         elif kind == "jelly":
                             belt(7, 4.2, 0.9, 1.1, lambda k: (by, ell8(0.62 * E, 0.045 * E, -0.10) if k % 2 else pts8([(0.10 * E, -1.0 * E), (0.20 * E, -1.0 * E), (0.02 * E, 0.3 * E), (-0.08 * E, 0.3 * E)]), 0.03, 0.55, [255] * 3))
                     else:                                  # lamp

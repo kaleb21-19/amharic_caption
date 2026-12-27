@@ -99,7 +99,8 @@
     kheat: 'E0327C FFB347@52 F0583A', kiris: 'A6E4F5 FFEFF4@45 7A4DFF', kink: 'FBF7FF 9A6CF5@45 5A2BD6', kpolar: '8F86E8 3CDDB0@52 1F7FC0', kgloss: 'FFF2F8 F7719F@42 D8175B',
     kbeam: '7A3BFF 2E6BFF@50 16C7FF', kjelly: '0FA85C 2FD65B@50 D9FF5A', kstand: 'FFE96B FFB21E@50 FF7A1C', kspin: 'F4F7FF 8F9BB8@62 F4F7FF', kflag: 'FFD9A8 FF3A4A@50 C20D4C',
     kdrop: '1445E8 1FA2FF@50 7CE3FF', krush: 'FFFFFF 3E8FE8@60 E4F0FF', ktwist: 'D6FFF5 23DCC0@50 078C92', kswirl: 'FFD24A FF6A3D@50 FF2D7E', kfan: 'E7A6FF A43BFF@50 5A1FE0',
-    kripple: 'FFE6C9 FF7C9C@50 9A35B8', kpour: 'F1FF73 3BD46A@50 04806A', korbit: 'FFF3C6 FFB92E@50 D4620A', kbrake: 'FF8D86 8E0022@66 E8102E', kzip: 'C4D2FF 5468FF@50 2A12C4' };
+    kripple: 'FFE6C9 FF7C9C@50 9A35B8', kpour: 'F1FF73 3BD46A@50 04806A', korbit: 'FFF3C6 FFB92E@50 D4620A', kbrake: 'FF8D86 8E0022@66 E8102E', kzip: 'C4D2FF 5468FF@50 2A12C4',
+    kfold: 'FFF6B1 FFE21F@48 FF8A00', kslice: 'D6FBFF 12CBEF@50 0646B4', kreel: 'FFE3C8 F08A4B@50 8E2F14', kblock: 'FFB0EE FF2FC6@50 C010C8', kswing: 'F6FFB8 A8E62B@50 3F9414' };
   const GRAD_KEY = { ksilk: 'FFF3D6 FFDFA3 EDB95E', kgold: 'FFF3D6 FFDFA3 EDB95E' };      // the word that matters
   // How that light MOVES (CapCut's own keyframes on the text's colour spread
   // and its angle; seen moving in CapCut 9.6): [how far it slides, how far it
@@ -108,8 +109,8 @@
   // hold for one moment only.
   const FLOW = [0.20, 45, 3.0], METAL = [0.26, 28, 2.6], WARM = [0.13, 14, 3.4];   // colours that run / metal under a light / a lamp that breathes
   const MOVE = {};
-  'kpearl ksatin kaurora kmoon kgarden klagoon kduo kheat kiris kink kpolar kbeam kjelly kflag kdrop ktwist kswirl kfan kripple kpour kzip'.split(' ').forEach((k) => { MOVE[k] = FLOW; });
-  'klight kcarve kcrystal krose kdust kmercury kmirror kfrost ktitan ksapphire kchampagne kwindow kvelvet kgloss kstand kspin krush korbit kbrake ksilk kgold'.split(' ').forEach((k) => { MOVE[k] = METAL; });
+  'kpearl ksatin kaurora kmoon kgarden klagoon kduo kheat kiris kink kpolar kbeam kjelly kflag kdrop ktwist kswirl kfan kripple kpour kzip kreel kswing'.split(' ').forEach((k) => { MOVE[k] = FLOW; });
+  'klight kcarve kcrystal krose kdust kmercury kmirror kfrost ktitan ksapphire kchampagne kwindow kvelvet kgloss kstand kspin krush korbit kbrake kfold kslice kblock ksilk kgold'.split(' ').forEach((k) => { MOVE[k] = METAL; });
   'kember klamp ksunrise kamber'.split(' ').forEach((k) => { MOVE[k] = WARM; });
   function lightKeys(grad, move, dur, rand) {
     if (!grad || !move || !(dur > 0)) return [];
@@ -194,13 +195,14 @@
     kheat: { text: '#FFA51E', hl: '#3B2FD0' }, kiris: { text: '#EEF0FF', hl: '#7A4DFF' }, kink: { text: '#7C3DFF', hl: '#FF63D8' }, kpolar: { text: '#1FD6A8', hl: '#A06BFF' }, kgloss: { text: '#FF2F80', hl: '#FFFFFF' },
     kbeam: { text: '#2E6BFF', hl: '#7A3BFF' }, kjelly: { text: '#2FD65B', hl: '#D9FF5A' }, kstand: { text: '#FFB21E', hl: '#D8400C' }, kspin: { text: '#F4F7FF', hl: '#7F8CAA' }, kflag: { text: '#FF3A4A', hl: '#FFD9A8' },
     kdrop: { text: '#1FA2FF', hl: '#7CE3FF' }, krush: { text: '#F4F9FF', hl: '#3E8FE8' }, ktwist: { text: '#23DCC0', hl: '#FF5A4E' }, kswirl: { text: '#FF6A3D', hl: '#FFD24A' }, kfan: { text: '#A43BFF', hl: '#E7A6FF' },
-    kripple: { text: '#FF7C9C', hl: '#FFE6C9' }, kpour: { text: '#3BD46A', hl: '#F1FF73' }, korbit: { text: '#FFB92E', hl: '#FFF3C6' }, kbrake: { text: '#E8102E', hl: '#FF8D86' }, kzip: { text: '#5468FF', hl: '#C4D2FF' } };
+    kripple: { text: '#FF7C9C', hl: '#FFE6C9' }, kpour: { text: '#3BD46A', hl: '#F1FF73' }, korbit: { text: '#FFB92E', hl: '#FFF3C6' }, kbrake: { text: '#E8102E', hl: '#FF8D86' }, kzip: { text: '#5468FF', hl: '#C4D2FF' },
+    kfold: { text: '#FFB400', hl: '#FFE21F' }, kslice: { text: '#12CBEF', hl: '#D6FBFF' }, kreel: { text: '#F08A4B', hl: '#FFE3C8' }, kblock: { text: '#FF2FC6', hl: '#FFB0EE' }, kswing: { text: '#A8E62B', hl: '#F6FFB8' } };
   const STYLE_SIZE = {
     proclean: [0.0599, 0.063], probold: [0.0703, 0.087], prohighlight: [0.0677, 0.0843], prokaraoke: [0.0677, 0.0843],
     prooneword: [0.0975, 0.114], protv: [0.0583, 0.063], procinema: [0.0557, 0.0593], progold: [0.0667, 0.0806],
     kvoice: [0.0922, 0.1111], ksilk: [0.0922, 0.1111], kgold: [0.0896, 0.1083], kglide: [0.0844, 0.1019], klight: [0.0884, 0.1062], kpen: [0.0884, 0.1062],
     kcarve: [0.0884, 0.1062], kglass: [0.0884, 0.1062], kpearl: [0.0884, 0.1062], kember: [0.0884, 0.1062],
-    kcrystal: [0.0884, 0.1062], krose: [0.0884, 0.1062], kmended: [0.0884, 0.1062], kdust: [0.0884, 0.1062], kmercury: [0.0884, 0.1062], kmirror: [0.0884, 0.1062], kfrost: [0.0884, 0.1062], ksmoke: [0.0884, 0.1062], ksatin: [0.0884, 0.1062], klamp: [0.0884, 0.1062], kaurora: [0.0884, 0.1062], ktitan: [0.0884, 0.1062], ksunrise: [0.0884, 0.1062], kmoon: [0.0884, 0.1062], kamber: [0.0884, 0.1062], kgarden: [0.0884, 0.1062], kprism: [0.0884, 0.1062], klagoon: [0.0884, 0.1062], ksapphire: [0.0884, 0.1062], kchampagne: [0.0884, 0.1062], kwindow: [0.0884, 0.1062], kvelvet: [0.0884, 0.1062], kduo: [0.0884, 0.1062], kheat: [0.0884, 0.1062], kiris: [0.0884, 0.1062], kink: [0.0884, 0.1062], kpolar: [0.0884, 0.1062], kgloss: [0.0884, 0.1062], kbeam: [0.0884, 0.1062], kjelly: [0.0884, 0.1062], kstand: [0.0884, 0.1062], kspin: [0.0884, 0.1062], kflag: [0.0884, 0.1062], kdrop: [0.0884, 0.1062], krush: [0.0884, 0.1062], ktwist: [0.0884, 0.1062], kswirl: [0.0884, 0.1062], kfan: [0.0884, 0.1062], kripple: [0.0884, 0.1062], kpour: [0.0884, 0.1062], korbit: [0.0884, 0.1062], kbrake: [0.0884, 0.1062], kzip: [0.0884, 0.1062],
+    kcrystal: [0.0884, 0.1062], krose: [0.0884, 0.1062], kmended: [0.0884, 0.1062], kdust: [0.0884, 0.1062], kmercury: [0.0884, 0.1062], kmirror: [0.0884, 0.1062], kfrost: [0.0884, 0.1062], ksmoke: [0.0884, 0.1062], ksatin: [0.0884, 0.1062], klamp: [0.0884, 0.1062], kaurora: [0.0884, 0.1062], ktitan: [0.0884, 0.1062], ksunrise: [0.0884, 0.1062], kmoon: [0.0884, 0.1062], kamber: [0.0884, 0.1062], kgarden: [0.0884, 0.1062], kprism: [0.0884, 0.1062], klagoon: [0.0884, 0.1062], ksapphire: [0.0884, 0.1062], kchampagne: [0.0884, 0.1062], kwindow: [0.0884, 0.1062], kvelvet: [0.0884, 0.1062], kduo: [0.0884, 0.1062], kheat: [0.0884, 0.1062], kiris: [0.0884, 0.1062], kink: [0.0884, 0.1062], kpolar: [0.0884, 0.1062], kgloss: [0.0884, 0.1062], kbeam: [0.0884, 0.1062], kjelly: [0.0884, 0.1062], kstand: [0.0884, 0.1062], kspin: [0.0884, 0.1062], kflag: [0.0884, 0.1062], kdrop: [0.0884, 0.1062], krush: [0.0884, 0.1062], ktwist: [0.0884, 0.1062], kswirl: [0.0884, 0.1062], kfan: [0.0884, 0.1062], kripple: [0.0884, 0.1062], kpour: [0.0884, 0.1062], korbit: [0.0884, 0.1062], kbrake: [0.0884, 0.1062], kzip: [0.0884, 0.1062], kfold: [0.0884, 0.1062], kslice: [0.0884, 0.1062], kreel: [0.0884, 0.1062], kblock: [0.0884, 0.1062], kswing: [0.0884, 0.1062],
     glide: [0.0729, 0.0657], spotlight: [0.0703, 0.062], bounce: [0.0729, 0.0657], karaoke: [0.0651, 0.0602],
     fill: [0.0651, 0.0602], highlight: [0.0729, 0.0657], bold: [0.0755, 0.0676], podcast: [0.0521, 0.05], reveal: [0.0651, 0.0602],
     typewriter: [0.0599, 0.0556], pop: [0.0938, 0.0852], word: [0.1104, 0.0954], impact: [0.0911, 0.0824], neon: [0.0703, 0.0639],
@@ -382,7 +384,7 @@
   // words, font and colours are changed there like any caption. (One text per
   // spoken word looks closer to the MP4 but a word fix then means many clips.)
   // words: amh_styles.TEMPLATES (a test compares them).
-  const PHRASE = { kvoice: 3, ksilk: 3, kgold: 3, kglide: 3, klight: 3, kpen: 3, kcarve: 3, kglass: 3, kpearl: 3, kember: 3, kcrystal: 3, krose: 3, kmended: 3, kdust: 3, kmercury: 3, kmirror: 3, kfrost: 3, ksmoke: 3, ksatin: 3, klamp: 3, kaurora: 3, ktitan: 3, ksunrise: 3, kmoon: 3, kamber: 3, kgarden: 3, kprism: 3, klagoon: 3, ksapphire: 3, kchampagne: 3, kwindow: 3, kvelvet: 3, kduo: 3, kheat: 3, kiris: 3, kink: 3, kpolar: 3, kgloss: 3, kbeam: 3, kjelly: 3, kstand: 3, kspin: 3, kflag: 3, kdrop: 3, krush: 3, ktwist: 3, kswirl: 3, kfan: 3, kripple: 3, kpour: 3, korbit: 3, kbrake: 3, kzip: 3, proclean: 4, probold: 3, prohighlight: 3, prokaraoke: 3,
+  const PHRASE = { kvoice: 3, ksilk: 3, kgold: 3, kglide: 3, klight: 3, kpen: 3, kcarve: 3, kglass: 3, kpearl: 3, kember: 3, kcrystal: 3, krose: 3, kmended: 3, kdust: 3, kmercury: 3, kmirror: 3, kfrost: 3, ksmoke: 3, ksatin: 3, klamp: 3, kaurora: 3, ktitan: 3, ksunrise: 3, kmoon: 3, kamber: 3, kgarden: 3, kprism: 3, klagoon: 3, ksapphire: 3, kchampagne: 3, kwindow: 3, kvelvet: 3, kduo: 3, kheat: 3, kiris: 3, kink: 3, kpolar: 3, kgloss: 3, kbeam: 3, kjelly: 3, kstand: 3, kspin: 3, kflag: 3, kdrop: 3, krush: 3, ktwist: 3, kswirl: 3, kfan: 3, kripple: 3, kpour: 3, korbit: 3, kbrake: 3, kzip: 3, kfold: 3, kslice: 3, kreel: 3, kblock: 3, kswing: 3, proclean: 4, probold: 3, prohighlight: 3, prokaraoke: 3,
     prooneword: 1, protv: 4, procinema: 5, progold: 3 };
   // the looks whose colour is part of the look: it goes on the phrase's key word
   const KEYED = { kgold: 1, probold: 1, prohighlight: 1, prokaraoke: 1, protv: 1, progold: 1 };
