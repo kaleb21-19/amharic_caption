@@ -1470,3 +1470,21 @@ html.amh-studio #review .st-finbox .st-exp-dir { margin: 0; }
 html.amh-studio #review .st-finbox .st-expadv > summary::after { margin-left: 8px; }
 html.amh-studio #review .st-finbox .st-expgo { position: static; margin: 8px 0 0; padding: 0; background: none; border: 0; }
 html.amh-studio #review .st-finbox .st-expgo > .st-btn.primary { height: 44px; font-size: 15px; }
+
+/* 1.95.135: captions for the edit that is open in DaVinci (studio_dvlink.js) */
+.st-dvl { margin-top: 12px; padding: 0; }
+.st-dvl.open { padding: 14px 16px; }
+.st-dvl-head { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 14px; border: 0; border-radius: 12px; background: none; color: var(--text-primary); text-align: left; font: inherit; cursor: pointer; }
+.st-dvl-head:hover, .st-dvl-head:focus-visible { background: var(--accent-soft); outline: none; }
+.st-dvl-head:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+.st-dvl-ico { font-size: 22px; }
+.st-dvl-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.st-dvl-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.st-dvl-wait { display: flex; align-items: center; gap: 8px; margin: 10px 0; color: var(--text-primary); line-height: 1.45; }
+.st-dvl-wait.bad { color: var(--warn); }
+.st-dvl-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); animation: st-dvl-dot 1.2s ease-in-out infinite; }
+.st-dvl-wait.bad .st-dvl-dot { background: var(--warn); animation: none; }
+@keyframes st-dvl-dot { 50% { opacity: 0.25; } }
+@media (prefers-reduced-motion: reduce) { .st-dvl-dot { animation: none; } }
+.st-dvl .st-row, .st-dvl-wait + .st-row { align-items: center; gap: 12px; }
+.st-dvl .st-row .st-link, .st-dvl-wait + .st-row .st-link { margin-top: 0; }

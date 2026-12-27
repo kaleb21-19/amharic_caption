@@ -353,6 +353,27 @@
     });
   }
 
+  // ── the edit that is open in DaVinci (studio_dvlink.js, amh_dvlink.lua) ──
+  // a message: lines of key<TAB>value, whole only when it has its "end"
+  function linkRead(text) {
+    const o = {};
+    String(text || '').split(/\r?\n/).forEach((l) => { const i = l.indexOf('\t'); if (i > 0) o[l.slice(0, i)] = l.slice(i + 1); });
+    if (!o.end) return null;
+    delete o.end;
+    return o;
+  }
+  const linkText = (o) => Object.keys(o).map((k) => k + '\t' + String(o[k]).replace(/[\r\n\t]/g, ' ')).join('\n') + '\nend\t1\n';
+  // the sound pieces of the edit: [first frame, last frame, which file]
+  function linkCuts(m) {
+    const out = [];
+    for (let i = 1; m['cuts' + i]; i++) m['cuts' + i].split(' ').forEach((p) => { const q = p.split('-').map(Number); if (q.length === 3 && q[1] > q[0]) out.push(q); });
+    return out;
+  }
+  // DaVinci says 29.97 and means 30000 / 1001
+  function linkFps(v) { const f = parseFloat(v) || 24, n = Math.round(f); return Math.abs(f - n) > 0.005 ? n * 1000 / 1001 : n; }
+  const linkCues = (cues) => (cues || []).filter((c) => c.end > c.start && plain(c.text)).map((c) => [c.start, c.end, plain(c.text)]);
+  const linkName = (s) => String(s || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60).replace(/[. ]+$/, '') || 'DaVinci';
+
   // the installed script = ours with the captions written into it (no dofile in the free 21.1.2)
   function withData(src, data) {
     const line = 'local DATA = function()\n' + data + '\nend';
@@ -379,7 +400,7 @@
   }
 
   const SCRIPT_NAME = 'Amharic Captions.lua';
-  const api = { PRO, FONTS, STYLE_SIZE, DV_PER, luaStr, rgb, plain, srt, lookFor, dataLua, editXml, rateFiles, dvFont, editMark, dvPlace, dvBox, fileUrl, withData, scriptsDir, resolveHome, SCRIPT_NAME };
+  const api = { PRO, FONTS, STYLE_SIZE, DV_PER, luaStr, rgb, plain, srt, lookFor, dataLua, editXml, rateFiles, linkRead, linkText, linkCuts, linkFps, linkCues, linkName, dvFont, editMark, dvPlace, dvBox, fileUrl, withData, scriptsDir, resolveHome, SCRIPT_NAME };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AmhDaVinci = api;
 })(typeof window !== 'undefined' ? window : this);
