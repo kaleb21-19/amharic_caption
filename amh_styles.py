@@ -4506,9 +4506,9 @@ def _kinetic(words, look, width, height, o):
                             slide = lambda late: [("\\frz%.4f", lambda t: -math.degrees(rolls(t - late)[0] / 400.0), 0.0008), ("\\fax%.3f", lambda t: -rolls(t - late)[1], 0.006)]
                             parts, came = slide(0.0), [1.0] * len(clocks)
                             if move:
-                                for g_ in range(1, 7):     # the red light it leaves behind
+                                for g_ in range(1, 7):     # the red light it leaves behind: deep and faint, because Premiere mixes in linear light (a bright red came out four times as strong)
                                     late = 0.014 * g_ * k_
-                                    run = [(c, 0.17 * (1 - g_ / 7.5) * _ez(_EZ_SOFT, (a - 0.014 * g_) / 0.05) * (1 - _ez(_EZ_SOFT, (a - 0.014 * g_ - 0.24) / 0.10)), E * (0.07 + 0.022 * g_), text_) for c, a in zip(times, s_)]
+                                    run = [(c, 0.15 * (1 - g_ / 7.5) * _ez(_EZ_SOFT, (a - 0.014 * g_) / 0.05) * (1 - _ez(_EZ_SOFT, (a - 0.014 * g_ - 0.24) / 0.10)), E * (0.07 + 0.022 * g_), blend(text_, [0, 0, 0], 0.5)) for c, a in zip(times, s_)]
                                     live(3, 0, run, "\\pos(%s,%s)\\org(%s,%s)%s" % (num(xc), num(yc), num(xc), num(yc + 400 * E), act(run, *slide(late))), "{\\p4}" + em8(fine))
                             for y0_, y1_, col in levels(5):
                                 piece(5, out_, col, em8(slab(rs, y0_, y1_)))
@@ -5340,12 +5340,34 @@ def plan(cues, fps=None):
     return t0, dur, moved
 
 
+def _drawn_reach(line):
+    """How far above and below its \\pos a drawn piece of a caption can reach, in
+    pixels (for a line of letters: how far it swings). 1.95.139: Rush, Beam, Drop and
+    Jelly come in from far outside the caption line; the strip was made for
+    letters that stay on it, so in Premiere their arrival was cut off."""
+    most = max([0.0] + [abs(math.sin(math.radians(float(v)))) for v in re.findall(r"\\frz(-?[\d.]+)", line)])
+    at, org = (re.search(r"\\%s\((-?[\d.]+),(-?[\d.]+)" % t, line) for t in ("(?:pos|move)", "org"))
+    arc = abs(float(at.group(1)) - float(org.group(1))) * most if at and org else 0.0      # Jelly: a hop is a small turn round a far point
+    m = re.search(r"\\p(\d)\b[^}]*\}(.*)$", line)
+    if not m or m.group(1) == "0":
+        return -arc, arc
+    xy = [float(v) for v in re.findall(r"-?\d+(?:\.\d+)?", m.group(2))]
+    unit = 1.0 / 2 ** (int(m.group(1)) - 1)
+    size = lambda tag: max([100.0] + [float(v) for v in re.findall(r"\\%s([\d.]+)" % tag, line)]) / 100.0
+    ys, xs = [v * unit * size("fscy") for v in xy[1::2]] or [0.0], [abs(v) * unit * size("fscx") for v in xy[0::2]] or [0.0]
+    soft = 2.5 * max([0.0] + [float(v) for v in re.findall(r"\\blur([\d.]+)", line)]) + (arc if org else most * max(xs))
+    return min(ys) - soft, max(ys) + soft
+
+
 def _exact_layer(size, w, h, script, shift=("", ""), ass="c.ass"):
     """The transparent layer exactly as the preview shows it. ffmpeg's own
     alpha=1 squares every half-transparent value (a 50 % shadow comes out at
     25 %) and leaves a dark rim on soft edges; so the caption is drawn on black
     and on white, and what differs between the two is the transparency (the
-    colour is then divided by it; ffmpeg 8's unpremultiply does nothing here). Only
+    colour is then divided by it; ffmpeg 8's unpremultiply does nothing here).
+    The faintest steps (under 4 %) are eased to nothing: their colour is only
+    rounding, and Premiere, which mixes in linear light, showed it as a thin
+    outline round soft light (1.95.139). Only
     the strip the captions stand on is worked on."""
     top, bottom = h, 0
     for l in script.split("\n"):
@@ -5357,6 +5379,8 @@ def _exact_layer(size, w, h, script, shift=("", ""), ass="c.ass"):
             top, bottom = 0, h
             break
         top, bottom = min(top, min(ys) - 0.25 * z), max(bottom, max(ys) + 1.9 * z)
+        up, down = _drawn_reach(l)
+        top, bottom = min(top, min(ys) + up), max(bottom, max(ys) + down)
     y0 = max(0, int(top) // 2 * 2)
     bh = max(2, (min(h, int(bottom) + 2) - y0) // 2 * 2)
     strip = "" if bh >= h - 2 else ",crop=%d:%d:0:%d" % (w, bh, y0)
@@ -5364,7 +5388,7 @@ def _exact_layer(size, w, h, script, shift=("", ""), ass="c.ass"):
     back = ",pad=%d:%d:0:%d:color=black@0" % (w, h, y0) if strip else ""
     # two inputs: ffmpeg draws them at the same time
     return ["-f", "lavfi", "-i", "color=c=black:%s,%s" % (size, draw), "-f", "lavfi", "-i", "color=c=white:%s,%s" % (size, draw),
-            "-filter_complex", "[0:v]split[b][k];[1:v][k]blend=all_mode=difference,negate,split[m][n];[n]extractplanes=g[a];"
+            "-filter_complex", "[0:v]split[b][k];[1:v][k]blend=all_mode=difference,negate,split[m][n];[n]extractplanes=g,lutyuv=y=val*clip((val-2)/8\\,0\\,1)[a];"
             "[b][m]blend=all_mode=divide[c];[c][a]alphamerge%s[o]" % back, "-map", "[o]"]
 
 
