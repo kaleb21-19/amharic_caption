@@ -1,5 +1,7 @@
 -- Amharic Captions for DaVinci Resolve (Workspace > Scripts > Amharic Captions), 1.95.70.
--- Installed by Amharic Captions Studio, which writes the captions to DATA.
+-- Installed by Amharic Captions Studio, which writes the captions into DATA below.
+-- The free DaVinci 21.1 took file and program calls away from scripts, 21.1.2
+-- dofile / loadfile too: this file must hold all it needs and use none of them.
 --
 -- 1.95.102: the captions come in as PLAIN TEXT (DaVinci's own subtitles) with
 -- a Studio edit, and with a video that is on no timeline yet. What follows is
@@ -20,7 +22,7 @@
 -- (60 in 0.6 s instead of 66 s: every playhead move costs DaVinci ~0.34 s).
 -- Making them one by one stays for DaVinci before 21.1.1, for a timeline re-cut
 -- in DaVinci, and for when the file is refused.
-local DATA = nil   -- set by the Studio on install: the captions file
+local DATA = nil   -- set by the Studio on every send: a function that gives the captions
 
 local OLDFONT = "Noto Sans Ethiopic"      -- before 1.95.70: no digits, no Latin letters
 local R = resolve or (Resolve and Resolve()) or (bmd and bmd.scriptapp and bmd.scriptapp("Resolve"))
@@ -72,16 +74,41 @@ end
 local function norm(p) return string.lower((p or ""):gsub("\\", "/")) end
 local function base(p) return norm(p):match("([^/]+)$") or "" end
 
--- ── the captions file
-local ok, err = pcall(function() D = dofile(DATA) end)
+-- ── the captions
+local ok, err = pcall(function() D = DATA() end)
 if not ok or type(D) ~= "table" then
-  say({ "Amharic Captions Studio: ⬆ Export → DaVinci — " .. tostring(err or "") ,
-        "በStudio ውስጥ መጀመሪያ «⬆ Export → DaVinci» ይጫኑ።", "First press «⬆ Export → DaVinci» in the Studio." })
+  say({ "ካፕሽኖቹ አልተገኙም። በAmharic Captions Studio ውስጥ «Export» → «DaVinci» ይጫኑ፣ ከዚያ ይህን እንደገና ይምረጡ።",
+        "No captions here yet. In Amharic Captions Studio press «Export» → «DaVinci», then choose this again.", "(" .. tostring(err or "") .. ")" })
   return
 end
 local proj = R:GetProjectManager():GetCurrentProject()
 if not proj then say({ tx("መጀመሪያ በDaVinci ውስጥ አንድ Project ይክፈቱ (ወይም New Project)።", "First open a project in DaVinci (or New Project).") }); return end
 local mp = proj:GetMediaPool()
+
+-- An empty timeline at a camera's own frame rate. DaVinci refuses 23.976, 29.97
+-- and 59.94 from SetSetting (measured in the free 21.1.1: false, and the timeline
+-- stays at the project's rate, so a phone video lost frames), but a timeline file
+-- may carry them: the Studio writes one for each rate beside the subtitles.
+local function exactTimeline(name, w, h, fps, srt)
+  local dir = srt and srt:match("^(.*/)")
+  if not dir or not fps then return nil end
+  local f = dir .. "rate-" .. math.floor(fps * 1000 + 0.5) .. ".fcpxml"
+  local ok, t = pcall(function() return mp:ImportTimelineFromFile(f, { timelineName = name, importSourceClips = false }) end)
+  if not ok or not t then return nil end
+  pcall(function()
+    if t:GetName() ~= name then t:SetName(name) end
+    t:SetStartTimecode("01:00:00:00")
+    t:SetSetting("useCustomSettings", "1")
+    for k, v in pairs({ timelineResolutionWidth = w, timelineResolutionHeight = h, timelineOutputResolutionWidth = w, timelineOutputResolutionHeight = h }) do
+      if tostring(t:GetSetting(k)) ~= tostring(v) then t:SetSetting(k, tostring(v)) end
+    end
+    proj:SetCurrentTimeline(t)
+  end)
+  if math.abs((tonumber(t:GetSetting("timelineFrameRate")) or 0) - fps) < 0.01 and tonumber(t:GetSetting("timelineResolutionWidth")) == tonumber(w)
+    and tonumber(t:GetSetting("timelineResolutionHeight")) == tonumber(h) and #(t:GetItemListInTrack("video", 1) or {}) == 0 then return t end
+  pcall(function() mp:DeleteTimelines({ t }) end)
+  return nil
+end
 
 -- 1.95.70: a font put on this computer while DaVinci is open is not in its list
 -- until it looks again (measured: then it draws at once, no restart). Still not
@@ -241,7 +268,14 @@ if #pieces == 0 then
       nt:SetSetting("timelineResolutionWidth", rw); nt:SetSetting("timelineResolutionHeight", rh)
       nt:SetSetting("timelineOutputResolutionWidth", rw); nt:SetSetting("timelineOutputResolutionHeight", rh)
     end
-    if fr and fr ~= "" then nt:SetSetting("timelineFrameRate", tostring(fr)) end
+    if fr and fr ~= "" and not nt:SetSetting("timelineFrameRate", tostring(fr)) then
+      local t2 = rw and exactTimeline(nm .. " .", rw, rh, tonumber(fr), wanted[1].srt)
+      if t2 then
+        local want = nt:GetName()
+        mp:DeleteTimelines({ nt }); nt = t2
+        nt:SetName(want)
+      end
+    end
   end)
   mp:AppendToTimeline(items)
   tl = nt
@@ -342,7 +376,11 @@ if S and S.srt and under then
     nt:SetSetting("useCustomSettings", "1")
     for _, k in ipairs({ "timelineResolutionWidth", "timelineResolutionHeight", "timelineOutputResolutionWidth", "timelineOutputResolutionHeight", "timelineFrameRate" }) do
       local v = tl:GetSetting(k)
-      if v and tostring(v) ~= "" then nt:SetSetting(k, tostring(v)) end
+      if v and tostring(v) ~= "" and not nt:SetSetting(k, tostring(v)) and k == "timelineFrameRate" then
+        local want = nt:GetName()
+        local t2 = exactTimeline(want .. " .", W, H, fps, S.srt)
+        if t2 then mp:DeleteTimelines({ nt }); nt = t2; nt:SetName(want) end
+      end
     end
     proj:SetCurrentTimeline(nt)
     local sub = (mp:ImportMedia({ S.srt }) or {})[1] or (mp:ImportMedia({ (S.srt:gsub("/", "\\")) }) or {})[1]

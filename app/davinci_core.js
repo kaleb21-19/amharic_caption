@@ -342,12 +342,23 @@
     return ((h >>> 0) % 1679616).toString(36).padStart(4, '0');
   }
 
-  // the installed script = ours with the captions file's place written in
-  function withData(src, dataPath) {
-    const line = 'local DATA = ' + luaStr(String(dataPath).replace(/\\/g, '/'));
+  // an empty timeline file for each camera rate DaVinci refuses from a script
+  // (amh_davinci.lua exactTimeline): [file name, text]
+  function rateFiles() {
+    return [24, 30, 60].map((n) => {
+      const one = '1001/' + n * 1000 + 's';
+      return ['rate-' + Math.round(n * 1e6 / 1001) + '.fcpxml', '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE fcpxml>\n<fcpxml version="1.9"><resources><format id="r0" frameDuration="' + one +
+        '" width="1920" height="1080"/></resources><library><event name="Amharic Captions"><project name="rate"><sequence format="r0" duration="' + one +
+        '" tcStart="0s" tcFormat="NDF"><spine><gap name="Gap" offset="0s" start="0s" duration="' + one + '"/></spine></sequence></project></event></library></fcpxml>\n'];
+    });
+  }
+
+  // the installed script = ours with the captions written into it (no dofile in the free 21.1.2)
+  function withData(src, data) {
+    const line = 'local DATA = function()\n' + data + '\nend';
     const re = /^local DATA = nil\b.*$/m;
     if (!re.test(src)) throw new Error('amh_davinci.lua: no DATA line');
-    return src.replace(re, line);
+    return src.replace(re, () => line);   // a function: a $ in a caption stays a $
   }
 
   // where DaVinci Resolve looks for Workspace → Scripts → (Utility) scripts
@@ -368,7 +379,7 @@
   }
 
   const SCRIPT_NAME = 'Amharic Captions.lua';
-  const api = { PRO, FONTS, STYLE_SIZE, DV_PER, luaStr, rgb, plain, srt, lookFor, dataLua, editXml, dvFont, editMark, dvPlace, dvBox, fileUrl, withData, scriptsDir, resolveHome, SCRIPT_NAME };
+  const api = { PRO, FONTS, STYLE_SIZE, DV_PER, luaStr, rgb, plain, srt, lookFor, dataLua, editXml, rateFiles, dvFont, editMark, dvPlace, dvBox, fileUrl, withData, scriptsDir, resolveHome, SCRIPT_NAME };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AmhDaVinci = api;
 })(typeof window !== 'undefined' ? window : this);
