@@ -2313,6 +2313,11 @@ TEMPLATES = {
     "kink": {"name": "Ink", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "ink", "font": "sanssemi", "text": "#7C3DFF", "accent": "#FF63D8", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
     "kpolar": {"name": "Polar", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "polar", "font": "sanssemi", "text": "#1FD6A8", "accent": "#A06BFF", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
     "kgloss": {"name": "Gloss", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "gloss", "font": "sanssemi", "text": "#FF2F80", "accent": "#FFFFFF", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
+    "kbeam": {"name": "Beam", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "beam", "font": "sanssemi", "text": "#2E6BFF", "accent": "#7A3BFF", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
+    "kjelly": {"name": "Jelly", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "jelly", "font": "sanssemi", "text": "#2FD65B", "accent": "#D9FF5A", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
+    "kstand": {"name": "Stand", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "stand", "font": "sanssemi", "text": "#FFB21E", "accent": "#D8400C", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
+    "kspin": {"name": "Spin", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "spin", "font": "sanssemi", "text": "#F4F7FF", "accent": "#7F8CAA", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
+    "kflag": {"name": "Flag", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "flag", "font": "sanssemi", "text": "#FF3A4A", "accent": "#FFD9A8", "words": 3, "wrap": 0.88, "size": 1.36, "size_wide": 1.77}},
 
     # clean
     "modern": {"name": "Modern", "look": {
@@ -3201,6 +3206,11 @@ def _kinetic(words, look, width, height, o):
       ink     drops of ink open in white
       polar   curtains of northern light
       gloss   wet lacquer, a studio window slides over it
+      beam    tall columns of light shrink into the letters
+      jelly   letters drop, squash and wobble
+      stand   letters lie flat and stand up, solid, with a flash
+      spin    solid metal letters turn like coins and settle
+      flag    the word waves like silk in the wind
     Two lines only when the editor picks them."""
     portrait = height > width
     kind = look["kin"]
@@ -3411,10 +3421,28 @@ def _kinetic(words, look, width, height, o):
         TONES = [(0.24, SEA_), (0.6, text_), (1.0, blend(text_, [255] * 3, 0.8))]
     elif kind == "gloss":
         TONES = [(0.24, shade_((0.734, 0.34, 0.83))), (0.6, text_), (1.0, blend(text_, extra, 0.64))]
+    elif kind == "beam":
+        TONES = [(0.24, [min(255.0, c * k) for c, k in zip(text_, (1.0, 1.86, 0.48))]), (0.6, text_), (1.0, extra)]
+    elif kind == "jelly":
+        TONES = [(0.24, extra), (0.6, text_), (1.0, shade_((1.01, 0.785, 0.32)))]
+    elif kind == "stand":
+        TONES = [(0.24, blend(text_, extra, 0.5)), (0.6, text_), (1.0, [min(255.0, c * k) for c, k in zip(text_, (3.5, 1.31, 1.0))])]
+    elif kind == "spin":
+        TONES = [(0.24, extra), (0.6, text_), (1.0, [255] * 3)]
+    elif kind == "flag":
+        TONES = [(0.24, shade_((1.03, 0.22, 0.76))), (0.6, text_), (1.0, extra)]
     elif kind == "lamp":
         OFF = [156, 136, 124]                              # glass with no light in it
     FLOW = kind in ("dust", "mercury", "mirror", "frost", "smoke")     # looks that form in front of the viewer
-    LIT = kind in ("satin", "lamp", "aurora", "titan", "sunrise", "moon", "amber", "garden", "prism", "lagoon", "sapphire", "champagne", "window", "velvet", "duo", "heat", "iris", "ink", "polar", "gloss")      # soft light inside the letters
+    LIT = kind in ("satin", "lamp", "aurora", "titan", "sunrise", "moon", "amber", "garden", "prism", "lagoon", "sapphire", "champagne", "window", "velvet", "duo", "heat", "iris", "ink", "polar", "gloss", "beam", "jelly", "stand", "spin", "flag")      # soft light inside the letters
+    MOVES = {"beam": (0.06, 0.45), "jelly": (0.08, 0.80), "stand": (0.06, 0.62), "spin": (0.04, 0.95), "flag": (0.04, 0.40)}      # the letters themselves move: how much sooner, how long
+    sides_ = {}
+
+    def facet_(ch):                                        # (each letter is read from the list once)
+        if ch not in sides_:
+            sides_[ch] = _facet(base_f, ch) if _outline(base_f, ch) else None
+        return sides_[ch]
+    solid_ = lambda u: not heavy and all(facet_(ch) for ch in u)
     FIXED = FLOW or LIT or kind in ("light", "pen", "carve", "glass", "pearl", "ember", "crystal", "rose", "mend")
 
     def live(layer, c0, keys, head, body):
@@ -3665,7 +3693,7 @@ def _kinetic(words, look, width, height, o):
                     pace[i] = (min(0.045, 0.34 / (m + 1)), 1.0)     # the wait from letter to letter
                 for i in r:                                # a short caption: the pen writes faster, the word still stands before it goes
                     lag = pace[i][0]
-                    most_ = max(m for j_, m, _u, _q in U if j_ == i) * lag + (0.72 if FLOW else 0.62)
+                    most_ = max(m for j_, m, _u, _q in U if j_ == i) * lag + (0.72 if FLOW else max(0.62, MOVES.get(kind, (0, 0))[1]))
                     pace[i] = (lag, max(0.25, min(1.0, (END - gone - 0.12 - begin[i]) / most_)))
             if kind == "glide":
                 stop, x = {}, (width - (line_w([txts[i] for i in r], z) - 0.44 * em * z)) / 2.0
@@ -3763,6 +3791,9 @@ def _kinetic(words, look, width, height, o):
                             g_ = _ez(_EZ_OUT, (t + 0.05) / 0.35)
                         elif kind == "titan":
                             g_ = _ez(_EZ_SOFT, (t - begin[i] - 0.9 * lag * m * k_) / 0.08)
+                        elif kind in MOVES and solid_(u):  # (its shadow: there once the letter is)
+                            a_, b_ = {"beam": (0.24, 0.20), "jelly": (0.14, 0.12), "stand": (0.16, 0.24), "spin": (0.0, 0.4), "flag": (0.0, 0.25)}[kind]
+                            g_ = _ez(_EZ_SOFT, (t - max(begin[i] - MOVES[kind][0], -0.03) - lag * m * k_ - a_ * k_) / (b_ * k_))
                         elif LIT:
                             g_ = _ez(_EZ_CLEAR, (t - begin[i] - 0.8 * lag * m * k_) / (0.36 * k_))
                         elif FLOW:                         # the solid letter under what forms
@@ -3771,7 +3802,7 @@ def _kinetic(words, look, width, height, o):
                         else:
                             g_ = _ez(_EZ_SOFT, (t - begin[i] - (lag * m + 0.30) * k_) / (0.30 * k_))
                         still[i] = still[i] and g_ >= 0.999
-                        seen[q].append((place[q], by, g_ * left, (E * {"light": 0.12, "pearl": 0.11, "ember": 0.11, "carve": 0.09, "glass": 0.07, "crystal": 0.10, "smoke": 0.15, "satin": 0.06, "aurora": 0.06, "sunrise": 0.06, "moon": 0.05, "amber": 0.05, "garden": 0.06, "prism": 0.05, "lagoon": 0.05, "sapphire": 0.05, "champagne": 0.05, "window": 0.05, "velvet": 0.05, "duo": 0.05, "heat": 0.05, "iris": 0.05, "ink": 0.05, "polar": 0.05, "gloss": 0.05, "lamp": 0.05}.get(kind, 0.0) * (1 - g_) if move else 0.0) + haze, (base_f, 1.0), None, None))
+                        seen[q].append((place[q], by, g_ * left, (E * {"light": 0.12, "pearl": 0.11, "ember": 0.11, "carve": 0.09, "glass": 0.07, "crystal": 0.10, "smoke": 0.15, "satin": 0.06, "aurora": 0.06, "sunrise": 0.06, "moon": 0.05, "amber": 0.05, "garden": 0.06, "prism": 0.05, "lagoon": 0.05, "sapphire": 0.05, "champagne": 0.05, "window": 0.05, "velvet": 0.05, "duo": 0.05, "heat": 0.05, "iris": 0.05, "ink": 0.05, "polar": 0.05, "gloss": 0.05, "beam": 0.0, "jelly": 0.0, "stand": 0.0, "spin": 0.0, "flag": 0.0, "lamp": 0.05}.get(kind, 0.0) * (1 - g_) if move else 0.0) + haze, (base_f, 1.0), None, None))
                         wid[q].append(unit_w(u, base_f, z))
                     for i in r:
                         if ready[i] is None and (still[i] or kind in ("light", "pearl", "ember", "glass", "lamp")):
@@ -3940,7 +3971,7 @@ def _kinetic(words, look, width, height, o):
                         j_ = i_ + 1
                         while j_ < len(pts) - 1:
                             a, b = pts[i_], pts[j_ + 1]
-                            if any(abs(a[d] + (b[d] - a[d]) * (v[0] - a[0]) / float(b[0] - a[0]) - v[d]) > eps for v in pts[i_ + 1:j_ + 1] for d in (1, 2)):
+                            if any(abs(a[d] + (b[d] - a[d]) * (v[0] - a[0]) / float(b[0] - a[0]) - v[d]) > eps for v in pts[i_ + 1:j_ + 1:1 + (j_ - i_) // 12 if kind in MOVES else 1] for d in (1, 2)):
                                 break
                             j_ += 1
                         keep.append(pts[j_])
@@ -4019,6 +4050,214 @@ def _kinetic(words, look, width, height, o):
                 def bar8(x_, y0_, y1_):
                     return pts8([(-0.3 * E, y0_ * E), (x_, y0_ * E), (x_, y1_ * E), (-0.3 * E, y1_ * E)])
 
+                def cut8(rs, a, b, d):
+                    """The part of the rings where a * x + b * y >= d."""
+                    out = []
+                    for c in rs:
+                        got = []
+                        for (px, py), (qx, qy) in zip(c, c[1:] + c[:1]):
+                            f, g = a * px + b * py - d, a * qx + b * qy - d
+                            if f >= 0:
+                                got.append((px, py))
+                            if (f >= 0) != (g >= 0):
+                                got.append((px + (qx - px) * f / (f - g), py + (qy - py) * f / (f - g)))
+                        if len(got) > 2:
+                            out.append(got)
+                    return out
+
+                em8 = lambda rs: " ".join(pts8([(a * E, b * E) for a, b in c]) for c in rs)
+
+                def fewer(c, eps=0.0035):
+                    """A ring with only the points its shape needs."""
+                    c, keep, i_ = c + c[:1], [c[0]], 0
+                    while i_ < len(c) - 1:
+                        j_ = i_ + 1
+                        while j_ < len(c) - 1:
+                            (ax, ay), (bx, by_) = c[i_], c[j_ + 1]
+                            d_ = math.hypot(bx - ax, by_ - ay)
+                            if d_ < 1e-9 or any(abs((bx - ax) * (py - ay) - (by_ - ay) * (px - ax)) > eps * d_ for px, py in c[i_ + 1:j_ + 1]):
+                                break
+                            j_ += 1
+                        keep.append(c[j_])
+                        i_ = j_
+                    return keep[:-1]
+
+                def swept(rs, f, g):
+                    """The sides of a solid letter: its outline swept from f(x, y) to g(x, y) (pixels)."""
+                    out = []
+
+                    def strip(near, far, turn):            # neighbours that face the same way are one piece
+                        if len(near) > 1:
+                            P = near + far[::-1]
+                            out.append(pts8(P if turn > 0 else P[::-1]))
+                    for c in rs:
+                        near, far = [f(*v) for v in c], [g(*v) for v in c]
+                        a_, b_, was = [near[-1]], [far[-1]], 0
+                        for k in range(len(c)):
+                            four = [near[k - 1], near[k], far[k], far[k - 1]]
+                            turn = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(four, four[1:] + four[:1]))
+                            turn = 0 if abs(turn) <= 0.5 else 1 if turn > 0 else -1
+                            if turn != was:
+                                if was:
+                                    strip(a_, b_, was)
+                                a_, b_, was = [near[k - 1]], [far[k - 1]], turn
+                            a_.append(near[k])
+                            b_.append(far[k])
+                        if was:
+                            strip(a_, b_, was)
+                    return " ".join(out)
+
+                def knots(*sigs):
+                    """The moments that matter: between them every signal is a straight line (to 0.008)."""
+                    keep, i_, n_ = [0], 0, len(T)
+                    while i_ < n_ - 1:
+                        j_ = i_ + 1
+                        while j_ < n_ - 1 and all(abs(f[i_] + (f[j_ + 1] - f[i_]) * (k - i_) / float(j_ + 1 - i_) - f[k]) < 0.008
+                                                  for f in sigs for k in {i_ + 1, (i_ + j_ + 1) // 2, i_ + (j_ + 1 - i_) // 4, j_}):
+                            j_ += 1
+                        keep.append(j_)
+                        i_ = j_
+                    return keep
+
+                def moving(u, x_, wide_, i, m, v):
+                    """One letter of Beam, Jelly, Stand, Spin or Flag, from its first frame to its last."""
+                    lag, k_ = pace[i]
+                    begun = max(begin[i] - MOVES[kind][0], -0.03) + lag * m * k_
+                    s_ = [(t - begun) / k_ if move else 9.0 for t in T]
+                    hw, mid = wide_ / E / 2.0, -0.35 if kind == "beam" else 0.0
+                    xc, yc = x_ + wide_ / 2.0, by + mid * E
+                    rs, hi, lo, at_ = [], [], [], 0.0
+                    for ch in u:
+                        put_ = lambda c: [(a + at_ / E - hw, b - mid) for a, b in c]
+                        rs += [put_(c[:-1] if c[0] == c[-1] else c) for c in _outline(base_f, ch)]
+                        for way_, sides in facet_(ch)[1]:
+                            to = math.cos(way_ * 2 * math.pi - math.radians(55))
+                            if abs(to) > 0.25:
+                                (lo if to > 0 else hi).extend(put_(c) for c in sides)
+                        at_ += unit_w(ch, base_f, z)
+                    out_ = [p_[2] for p_ in v] if not move else [_ez(_EZ_CLEAR, a / 0.12) * (1 - o_) for a, o_ in zip(s_, off)]
+                    parts = []
+                    if kind == "beam":
+                        grow = lambda t: _ez((0.55, 0.0, 0.1, 1.0), (t - begun) / k_ / 0.42)
+                        parts = [("\\fscx%.1f", lambda t: 5 + 95 * grow(t), 0.8), ("\\fscy%.1f", lambda t: 100 + 700 * max(0.0, 1 - grow(t)) ** 1.6, 1.5)]
+                    elif kind == "jelly":
+                        def wob(t):
+                            a = (t - begun) / k_
+                            if a < 0.2:
+                                a = max(0.0, a)
+                                return 0.75 * (1 - (a / 0.2) ** 2), 1 + 0.22 * a / 0.2, 0.0
+                            a -= 0.2
+                            o = math.exp(-a * 4.6) * max(0.0, 1 - a / 1.2)
+                            return 0.0, 1 - 0.42 * o * math.cos(a * 17) * (1 - 0.15 * math.exp(-a * 30)) * min(1.0, 0.2 + a / 0.03), 0.20 * o * math.sin(a * 14 + m) * min(1.0, a / 0.05)
+                        parts = [("\\frz%.3f", lambda t: math.degrees(wob(t)[0] / 40.0), 0.012), ("\\fscx%.1f", lambda t: 100 / wob(t)[1] ** 0.75, 0.9), ("\\fscy%.1f", lambda t: 100 * wob(t)[1], 0.9), ("\\fax%.3f", lambda t: -wob(t)[2], 0.008)]
+                    elif kind == "stand":
+                        def lean(t):
+                            a = (t - begun) / k_
+                            return (1 - _ez((0.35, 0.0, 0.55, 1.0), a / 0.36)) * 1.30 if a < 0.36 else -0.30 * math.exp(-(a - 0.36) * 6) * math.sin((a - 0.36) * 13) * max(0.0, 1 - (a - 0.36) / 0.9)
+                        parts = [("\\frx%.2f", lambda t: math.degrees(lean(t)), 0.8)]
+                    elif kind == "spin":
+                        def turned(t):
+                            a = max(0.0, (t - begun) / k_)
+                            return -(1 - _ez((0.15, 0.7, 0.2, 1.0), a / 0.72)) * math.pi * 1.08 + 0.26 * math.exp(-a * 2.4) * math.sin(a * 8) * min(1.0, a / 0.4) * max(0.0, 1 - a / 1.35)
+                        parts = [("\\fry%.2f", lambda t: math.degrees(turned(t)), 0.8)]
+                    elif kind == "flag":
+                        blow = lambda t: 0.030 + 0.22 * math.exp(-max(0.0, (t - begun) / k_) * 2.9)
+                        at_x = (xc - left0) / E * 2.5
+                        parts = [("\\frz%.3f", lambda t: -math.degrees(blow(t) * math.sin(at_x - t * 5.2) / 40.0), 0.004), ("\\fay%.3f", lambda t: blow(t) * 2.5 * math.cos(at_x - t * 5.2), 0.008)]
+                    made, clocks = {}, times
+
+                    def piece(layer, a_, cols, ds, soft=0.0):
+                        """alphas and colours on the clock (one colour: it stays)"""
+                        if not ds:
+                            return
+                        run = [(c, a, soft, k) for c, a, k in zip(clocks, a_, cols if isinstance(cols[0], (list, tuple)) else [cols] * len(clocks))]
+                        first = max(0, next((k for k, a in enumerate(run) if a[1] >= 0.01), 0) - 1)
+                        if first not in made:
+                            made[first] = ("\\org(%s,%s)" % (num(xc - 40 * E), num(yc)) if kind in ("jelly", "flag") else "") + act(run, *parts) if move else ""
+                        live(layer, 0, run, "\\pos(%s,%s)%s" % (num(xc), num(yc), made[first]), "{\\p4}" + ds)
+
+                    if kind == "flag":                     # folds of silk: slanted strips, each one takes the colour of the fold that passes
+                        fold = lambda f, c_, w: math.exp(-((((f - c_ + math.pi) % (2 * math.pi)) - math.pi) / w) ** 2)
+                        far = [a + 0.18 * b for c in rs for a, b in c]
+                        n_ = max(1, int(math.ceil((max(far) - min(far)) / 0.075)))
+                        ks = sorted(set(knots(out_)) | set(range(0, len(T), 2)))      # (the folds pass slowly: every second step is enough)
+                        clocks, out_, tk = [times[k] for k in ks], [out_[k] for k in ks], [T[k] for k in ks]
+                        for k in range(n_):
+                            d_ = min(far) + (max(far) - min(far)) * k / n_
+                            strip = cut8(rs, 1.0, 0.18, d_) if k else rs
+                            if k < n_ - 1:
+                                strip = cut8(strip, -1.0, -0.18, -(d_ + (max(far) - min(far)) / n_ + 0.75 / E))
+                            f_ = [((d_ + 0.037) * 2.5 + (xc - left0) / E * 2.5 - (t if move else 0.4) * 5.2) for t in tk]
+                            piece(5, out_, [blend(blend(blend(text_, TONES[0][1], fold(f, 1.55, 0.85)), [c * k for c, k in zip(extra, (0.47, 0.64, 1.0))], 0.95 * fold(f, 4.45, 1.35)), blend(extra, [255] * 3, fold(f, 4.6, 0.4)), 0.95 * fold(f, 4.55, 0.75)) for f in f_], em8(strip))
+                        piece(8, [a * 0.9 for a in out_], blend(extra, [255] * 3, 0.6), em8(hi), E * 0.004)
+                        piece(8, [a * 0.45 for a in out_], shade_((0.65, 0.10, 0.37)), em8(lo), E * 0.006)
+                        return
+                    glare = [1.0] * len(T)                 # how much light falls on the letter's face
+                    hot = [math.exp(-max(0.0, a - 0.30) * 4.5) if move else 0.0 for a in s_]
+                    dark_ = extra
+                    def settle():
+                        """From here only the moments that matter."""
+                        nonlocal clocks, out_, glare, hot, burst
+                        ks = knots(out_, glare, hot, burst)
+                        clocks, out_, glare, hot, burst = ([f[k] for k in ks] for f in (times, out_, glare, hot, burst))
+                    burst = [math.exp(-((a - 0.36) / 0.12) ** 2) if kind == "stand" and move else 0.0 for a in s_]
+                    if kind == "stand":
+                        glare = [max(0.0, math.cos(lean(t))) ** 2 if move else 1.0 for t in T]
+                        settle()
+                        dark_ = [c * k for c, k in zip(extra, (0.7, 0.66, 0.64))]
+                        rough = [fewer(c) for c in rs]
+                        for f_, k in ((1.0, (0.0, 0.34, 0.56)), (0.6, (0.6, 0.7, 0.8))):
+                            piece(4, out_, [c * a for c, a in zip(extra, k)], swept(rough, lambda a, b: (a * E, b * E), lambda a, b: ((a + 0.050 * f_) * E, (b + 0.062 * f_) * E)))
+                    elif kind == "spin":
+                        glare = [max(0.0, math.cos(turned(t))) ** 0.7 if move and math.cos(turned(t)) > 0 else 1.0 if not move else 0.35 for t in T]
+                        dark_ = [c * 0.86 for c in extra]
+                        rough = [fewer(c) for c in rs]
+                        for k in range(len(T) - 1 if move else 0):
+                            ang = turned((T[k] + T[k + 1]) / 2.0)
+                            if out_[k + 1] < 0.02 or s_[k] > 1.35 or abs(ang) < 0.012:
+                                continue
+                            co, si = math.cos(ang), math.sin(ang)
+                            def at3(d_):
+                                def f(a, b):
+                                    zz = (a * si + d_ * co) * E
+                                    p_ = 312.5 / max(40.0, 312.5 + zz)
+                                    return (a * co - d_ * si) * E * p_, b * E * p_
+                                return f
+                            col = blend([c * 0.5 for c in extra], blend(extra, text_, 0.36), min(1.0, 1.2 * abs(si)))
+                            lines.append("Dialogue: 4,%s,%s,S,,0,0,0,,{\\an7\\pos(%s,%s)\\1c%s&\\1a%s\\p4}%s" % (clock(times[k]), clock(times[k + 1]), num(xc), num(yc), hexa(col), al((out_[k] + out_[k + 1]) / 2.0), swept(rough, at3(0.0), at3(0.13 if co > 0 else -0.13))))
+                        settle()
+                    elif kind == "jelly":
+                        settle()
+                    elif kind == "beam":
+                        settle()
+                        piece(3, [a * h * 0.75 if move else 0.0 for a, h in zip(out_, hot)], [min(255.0, c * k) for c, k in zip(text_, (1.0, 1.87, 1.93))], em8(rs), E * 0.10)
+                    was, slices = None, []
+                    for k in range(34):                    # the face, from top to bottom, in thin slices
+                        y_ = -0.80 + 0.031 * k
+                        if kind == "spin":
+                            face = blend(text_, extra, 0.9 * math.exp(-((y_ + 0.25) / 0.14) ** 2))
+                        else:
+                            top_, bot_ = {"beam": (-0.62, -0.10), "jelly": (-0.60, -0.20), "stand": (-0.50, -0.12)}[kind]
+                            up_, dn_ = _ez(_EZ_SOFT, (top_ + 0.18 - y_) / 0.36), _ez(_EZ_SOFT, (y_ - bot_ + 0.17) / 0.34)
+                            face = blend(blend(text_, TONES[2][1], up_ * (0.8 if kind == "jelly" else 1.0)), TONES[0][1], dn_)
+                            if kind == "jelly":
+                                face = blend(face, blend(extra, [255] * 3, 0.3), 0.22 * (1 - up_) * (1 - dn_))
+                        if was and max(abs(a - c) for a, c in zip(was, face)) < 5:
+                            continue
+                        was = face
+                        slices.append((y_, face))
+                    for (y_, face), (y2_, _f) in zip(slices, slices[1:] + [(9.0, None)]):      # (side by side: piled up they would harden the letter's edge)
+                        ds = cut8(rs, 0.0, 1.0, y_ - mid) if y_ > slices[0][0] else rs
+                        piece(5, out_, [blend(blend(dark_, face, g), [255] * 3, h if kind == "beam" else 0.0) for g, h in zip(glare, hot)], em8(cut8(ds, 0.0, -1.0, mid - y2_ - 0.75 / E) if y2_ < 9 else ds))
+                    if kind == "stand" and move:
+                        piece(7, [a * 0.9 * b for a, b in zip(out_, burst)], [255] * 3, em8(rs))
+                    if kind == "jelly":                    # the wet light on top goes with the letter
+                        piece(7, [a * 0.92 for a in out_], [255] * 3, em8(cut8(cut8(rs, 0.05, 1.0, -0.605), -0.05, -1.0, 0.515)), E * 0.012)
+                    edge_ = [a * g * (1 - h if kind == "beam" else 1.0) for a, g, h in zip(out_, glare, hot)]
+                    bright, deep_, d1 = {"beam": ([255] * 3, shade_((0.54, 0.28, 0.24)), 0.6), "jelly": (blend(extra, [255] * 3, 0.8), shade_((0.64, 0.49, 0.085)), 0.7), "stand": ([222, 253, 255] if text_[0] < 90 else [255] * 3, blend(text_, extra, 0.8), 0.4), "spin": ([255] * 3, [c * 0.42 for c in extra], 0.6)}[kind]
+                    piece(8, edge_, bright, em8(hi), E * 0.005)
+                    piece(8, [a * d1 for a in edge_], deep_, em8(lo), E * 0.007)
+
                 noise = lambda a, b, c: (lambda v: v - math.floor(v))(math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.547)
                 for i in r:
                     word = [(m, u, q) for j_, m, u, q in U if j_ == i]
@@ -4044,8 +4283,17 @@ def _kinetic(words, look, width, height, o):
                     if kind == "lamp":                     # the word is switched on from inside
                         on = [_ez(_EZ_SOFT, (t - said[i] + 0.13) / 0.42) if move else _ez(_EZ_SOFT, (t - (said[i] if i else 0.0)) / quick) for t in T]
                     shown = [min(seen[q][k][2] for _m, _u, q in word) for k in range(len(T))]
+                    if kind in MOVES and rings:            # the letters themselves move: every piece of a letter is one line that bends with it
+                        for m, u, q in word:
+                            moving(u, place[q], wid[q][-1], i, m, seen[q])
+                        if move:
+                            lag, k_ = pace[i]
+                            land = max(begin[i] - MOVES[kind][0], -0.03) + (lag * word[-1][0] + MOVES[kind][1]) * k_
+                            shown = [(1 - o_) * _ez(_EZ_SOFT, (t - land) / 0.25) for t, o_ in zip(T, off)]
                     for m, u, q in word:
                         v, here_ = seen[q], written(place[q], by, z)
+                        if kind in MOVES and rings:
+                            continue
                         if kind == "lamp":
                             live(5, c0, [(c, p[2] * (0.74 + 0.26 * k_), p[3], blend(OFF, extra if rings else text_, k_)) for c, p, k_ in zip(times, v, on)], here_, u)
                             continue
@@ -4380,6 +4628,13 @@ def _kinetic(words, look, width, height, o):
                         pane = lambda o_, wide: pts8([((o_ + a) * E, b * E) for a, b in ((0.18, -1.1), (0.18 + wide, -1.1), (wide - 0.18, 0.3), (-0.18, 0.3))])
                         belt(7, 8.4, 2.7, 1.3, lambda k: (by, pane(0.0, 0.20) + " " + pane(0.29, 0.06), 0.010, 0.95, extra))
                         rim([255] * 3, shade_((0.42, 0.0, 0.49)), 1.0, 0.65, 0.024, 0.005)
+                    elif kind in MOVES:                    # once the word stands: light goes over it
+                        if kind == "beam":
+                            belt(7, 1.45, 0.55, 0.4, lambda k: (by, pts8([(-0.10 * E, -1.2 * E), (0.10 * E, -1.2 * E), (0.10 * E, 0.5 * E), (-0.10 * E, 0.5 * E)]), 0.055, 0.95, [255] * 3))
+                        elif kind in ("stand", "spin"):
+                            belt(7, 8.4, 3.0, 0.8, lambda k: (by, pts8([(0.16 * E, -1.1 * E), (0.36 * E, -1.1 * E), (0.04 * E, 0.4 * E), (-0.16 * E, 0.4 * E)]), 0.025, 0.9, [255] * 3))
+                        elif kind == "jelly":
+                            belt(7, 4.2, 0.9, 1.1, lambda k: (by, ell8(0.62 * E, 0.045 * E, -0.10) if k % 2 else pts8([(0.10 * E, -1.0 * E), (0.20 * E, -1.0 * E), (0.02 * E, 0.3 * E), (-0.08 * E, 0.3 * E)]), 0.03, 0.55, [255] * 3))
                     else:                                  # lamp
                         rim([255] * 3, [c * 0.42 for c in OFF], 0.75, 0.55, 0.022, 0.008, 55, [1 - 0.55 * k_ for k_ in on])
                         flash = [math.exp(-max(0.0, t - said[i] - 0.05) * 3) if move else 0.0 for t in T]

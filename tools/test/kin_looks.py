@@ -13,6 +13,8 @@ import amh_styles as A  # noqa: E402
 
 BAND = ",,0,0,0,,{\\bord0\\shad0"     # 1.94.83: a gradient band (the fill drawn again in a strip)
 fails = 0
+_f = A._face("Noto Sans Ethiopic V700", False)
+EM_ = 1000.0 * _f["upm"] / float(_f["em"])               # an em of the font at size 1000
 
 
 def check(cond, msg):
@@ -33,7 +35,7 @@ LONG = [("ስለሚያስፈልጋቸውና", 0, .8), ("እንደሚያስተዋ
 MIXED = [("በ2026", 0, .5), ("TikTok", .5, 1), ("ላይ", 1, 1.3), ("5,000", 1.4, 1.9), ("ብር", 1.9, 2.2)]
 
 
-def _kpieces(script, layer=5):
+def _ktext(script, layer=5):
     """The letters: (start, end, text, x0, x1 at the start and the end, the baseline then, alpha then)"""
     base = [l for l in script.split("\n") if l.startswith("Style: ")][0][7:].split(",")
     heavy = base[7] == "1"
@@ -54,17 +56,67 @@ def _kpieces(script, layer=5):
     return out
 
 
+DRAWN = ("kbeam", "kjelly", "kstand", "kspin", "kflag")      # here the letters are drawn, so that they can bend and turn
+_seen = {}
+
+
+def _kdrawn(script, ws):
+    """The same list for letters that are drawn: every group of pieces (one place)
+    is put together and recognised by its shape - it must be a real letter of the font."""
+    font, groups = "Noto Sans Ethiopic V700", {}
+    for l in events(script):
+        f = l.split(",", 9)
+        if f[0] != "Dialogue: 5" or "\\p4" not in l:
+            continue
+        tag, _p, ds = re.match(r"\{([^}]*)\}(\{\\p4\})?(.*)$", f[9]).groups()
+        at = re.search(r"\\pos\(([^)]*)\)", tag).group(1)
+        al = re.findall(r"\\1a&H([0-9A-F]{2})&", tag)
+        g = groups.setdefault((at, f[1], f[2]), [[], 255 - int(al[0], 16) if al else 255])
+        g[0].append(ds)
+    out = []
+    for (at, a, b), (parts, alpha) in groups.items():
+        key = "|".join(parts)
+        if key not in _seen:
+            n = [int(v) / 8.0 for v in re.findall(r"-?\d+", key)]
+            P = set(zip(n[::2], n[1::2]))
+            x0, y0, x1, y1 = min(p[0] for p in P), min(p[1] for p in P), max(p[0] for p in P), max(p[1] for p in P)
+            near = set((round(x) + i, round(y) + j) for x, y in P for i in (-1, 0, 1) for j in (-1, 0, 1))
+            hit = None
+            for u in sorted(set(u for w in ws for t in (w[0], re.sub("[\u1361-\u1368!?.]+$", "", w[0])) for u in A._units(t))):
+                rs = [A._outline(font, ch) for ch in u]
+                if not all(rs):
+                    continue
+                O, x = [], 0.0
+                for ch, r in zip(u, rs):
+                    O += [(px + x, py) for c in r for px, py in c]
+                    x += A._text_w(ch, font, 1000.0, False) / EM_
+                ox0, oy0, ox1, oy1 = min(p[0] for p in O), min(p[1] for p in O), max(p[0] for p in O), max(p[1] for p in O)
+                E = (y1 - y0) / (oy1 - oy0)
+                if abs(E * (ox1 - ox0) - (x1 - x0)) < 1.5 and all((round(x0 + (px - ox0) * E), round(y0 + (py - oy0) * E)) in near for px, py in O):
+                    hit = (u, x0 - ox0 * E, x0 - ox0 * E + x * E, y0 - oy0 * E, E)
+                    break
+            _seen[key] = hit
+        hit = _seen[key]
+        px, py = [float(v) for v in at.split(",")]
+        if hit:
+            out.append((A._secs(a), A._secs(b), hit[0], px + hit[1], px + hit[2], py + hit[3], alpha, hit[4]))
+        else:
+            out.append((A._secs(a), A._secs(b), "?", px, px, py, alpha, 0))
+    return out
+
+
 _strip = lambda t: re.sub("[\u1361-\u1364.,\\s]", "", t)
 
 
 def look(tid):
     bad = []
+    _kpieces = (lambda sc, ws=SAY: _ktext(sc) + _kdrawn(sc, ws)) if tid in DRAWN else (lambda sc, ws=SAY: _ktext(sc))
     for W, H in ((1080, 1920), (1920, 1080), (1080, 1080)):
         for ws in (SAY, LONG, MIXED, [("ሰላም", 0.0, 0.2)]):
             for op in ({}, {"words": 1}, {"words": 5}, {"lines": 2}, {"pos": "top"}, {"pos": "middle"}, {"y": 0.5}, {"size": 1.8}, {"anim": "fade"},
                        {"anim": "none"}, {"font": "menbere"}, {"outline": 0.1, "shadow": 0}):
                 sc = A.build(ws, tid, W, H, opts=op)
-                got = _kpieces(sc)
+                got = _kpieces(sc, ws)
                 if set(_strip("".join(w[0] for w in ws))) != set(_strip("".join(g[2] for g in got))):
                     bad.append(("letters", W, op))
                 seen = [g for g in got if g[6] > 25]
