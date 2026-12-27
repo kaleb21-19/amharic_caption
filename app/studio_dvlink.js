@@ -154,7 +154,7 @@
         ['progress.txt', 'sent.txt'].forEach((f) => { try { fs.unlinkSync(path.join(dir, f)); } catch (e) {} });
         continue;
       }
-      if (m) { st.classList.remove('bad'); say(tx('ኤዲቱ መጥቷል…', 'Your edit is here…')); await receive(dir, m, me); return; }
+      if (m) { st.classList.remove('bad'); say(tx('ኤዲቱ መጥቷል…', 'Your edit is here…')); await receive(dir, m, me, say); return; }
       const p = msg(dir, 'progress.txt');
       if (p) { st.classList.remove('bad'); say(tx('ድምፁ ከDaVinci እየመጣ ነው… ', 'The sound is coming from DaVinci… ') + (p.pct || 0) + '%'); }
       else if (!tip && Date.now() - t0 > 60000) {
@@ -163,7 +163,7 @@
       }
     }
   }
-  async function receive(dir, m, me) {
+  async function receive(dir, m, me, say2) {
     const wav = path.join(dir, V.linkName(m.name) + '.wav');
     const r = await helper(['sound', FFMPEG], { src: m.sound, dst: wav, parts: path.join(dir, 'part'), fps: m.fps, cuts: V.linkCuts(m) }, dir);
     if (me !== run) return;
@@ -172,8 +172,10 @@
       parts: (r.parts || []).map((p) => ({ wav: path.basename(p.wav), offset: p.offset, duration: p.duration })) };
     keep(dir, L);
     try { if (path.dirname(m.sound).replace(/\\/g, '/') === dir.replace(/\\/g, '/')) fs.unlinkSync(m.sound); } catch (e) {}
+    say2(tx('✓ «' + m.name + '» መጥቷል', '✓ «' + m.name + '» is here'));
+    // another video was opened meanwhile: this one opens when the editor is back home
+    while (review && review.classList.contains('show')) { await wait(500); if (me !== run) return; }
     shut();
-    if (typeof track === 'function') track('dvlink');
     window.__amhAppChoose(wav);                     // the captions start by themselves (studio.js)
   }
 
@@ -260,14 +262,14 @@
     const src = path.join(dir, 'now' + (n - 1) + '.drt'), name = 'back' + n + '.drt', dst = path.join(dir, name);
     const list = V.linkCues(cues);
     const base = { src, dst, cues: list, fps: e.fps, start: Number(e.start), stop: Number(e.stop) };
-    let r = from ? await helper(['fix'], Object.assign({ old: sent.cues }, base), dir) : null;
+    const r = await (from ? helper(['fix'], Object.assign({ old: sent.cues }, base), dir) : helper(['put'], base, dir));
     if (from && r.ok && !r.changed && !r.again && !r.missed) {
       out.textContent = '';
       out.appendChild(el('div', 'st-ok', '✓ ' + tx('DaVinci ውስጥ ያሉት ቃላት አንድ ናቸው። የሚቀየር የለም።', 'DaVinci has the same words already. Nothing to change.')));
       return;
     }
-    const fixed = !!(from && r.ok);
-    if (!r || !r.ok) {
+    const fixed = !!from;
+    if (!r.ok) {
       // the captions were deleted in DaVinci: put them in as new
       if (from) { L.sent = null; keep(dir, L); busy = false; await put(q, cues, out, o); busy = true; return; }
       out.textContent = ''; out.appendChild(el('div', 'st-warn', why(null))); ways(q, cues, out); return;

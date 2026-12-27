@@ -108,7 +108,7 @@ local function sound(pj, t)
   if not id or id == "" then back(); return nil, "render" end
   local file = ""
   for _, j in pairs(try(function() return pj:GetRenderJobList() end) or {}) do
-    if type(j) == "table" and j.JobId == id then file = tostring(j.TargetDir or DIR):gsub("\\", "/"):gsub("/?$", "/") .. tostring(j.OutputFilename or "") end
+    if type(j) == "table" and j.JobId == id then file = tostring(j.TargetDir or DIR):gsub("\\", "/"):gsub("/+$", "") .. "/" .. tostring(j.OutputFilename or "") end
   end
   local st = {}
   if try(function() return pj:StartRendering(id) end) then
