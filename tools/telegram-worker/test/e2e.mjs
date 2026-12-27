@@ -5290,6 +5290,18 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
   await post(env, msg(880000301, { id: 880000301, first_name: 'T' }, { text: '/start tiktok' }));
   assert.ok(row(env, "SELECT 1 AS x FROM funnel WHERE uid=? AND event='src_tiktok'", '880000301'), '?start=tiktok is counted');
   assert.ok(/Welcome to Amharic Captions Pro/.test(OUTBOUND.filter((x) => x.method === 'sendMessage').at(-1).body.text), 'and shows the usual home');
+  // 2026-12-27: other places and single videos, and the owner sees them; the public profile speaks of days in the free week
+  for (const [u, a] of [[880000311, 'instagram'], [880000312, 'tiktok_v2'], [880000313, 'banner_abc'], [880000314, 'unknown'], [Number(ADMIN_ID), 'tiktok']]) await post(env, msg(u, { id: u }, { text: '/start ' + a }));
+  await env.DB.prepare("INSERT INTO funnel (uid, event) VALUES ('880000312', 'tg_download')").run();
+  let sm = OUTBOUND.length; await cb(env, { id: Number(ADMIN_ID) }, 'admin:sales');
+  const st0 = OUTBOUND.slice(sm).map((x) => x.body.text || '').join('\n');
+  assert.ok(/tiktok: 1 came/.test(st0) && /tiktok_v2: 1 came · 1 got the program · 0 paid/.test(st0) && /instagram: 1 came/.test(st0) && /banner_abc: 1 came/.test(st0) && !/unknown/.test(st0), st0);
+  for (const [wk, yes, no] of [['1', /7 ቀን በነጻ/, /ደቂቃ በነጻ|600/], ['0', /\d+ ደቂቃ በነጻ/, /7 ቀን/]]) {
+    await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('trial_week', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(wk).run();
+    sm = OUTBOUND.length; await worker.scheduled({ cron: '* * * * *' }, env);
+    const pr = OUTBOUND.slice(sm).filter((x) => /setMy(Short)?Description/.test(x.method)).map((x) => x.body.description || x.body.short_description);
+    assert.ok(pr.length === 2 && pr.every((x) => yes.test(x) && !no.test(x)), 'profile, week ' + wk + ': ' + JSON.stringify(pr));
+  }
   ok('tiktok: @amhariccaptions in the app, group posts and bot profile; ?start=tiktok counted, then the usual home');
 }
 

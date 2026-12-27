@@ -2793,8 +2793,10 @@ async function handleMessage(msg, env) {
       await appAct({ id: uid, first_name: user.first_name || '', username: user.username || '' }, appStart[1], appStart[2] || MAIN);
       return;
     }
-    // ?start=tiktok (the link in the TikTok bio): count where people came from, then the usual home.
-    if (privateChat && startArg && startArg[1] === 'tiktok') { try { await addFunnel(uid, 'src_tiktok'); } catch (e) {} }
+    // ?start=tiktok (the link in a bio, a post or on a banner; ?start=tiktok_v1
+    // tells two videos apart): count where people came from, then the usual home.
+    const src = privateChat && startArg && SOURCE_RE.exec(startArg[1].toLowerCase());
+    if (src && !isAdmin(user.id)) { try { await addFunnel(uid, 'src_' + src[0]); } catch (e) {} }
     if (privateChat && startArg && startArg[1] === 'genna') {
       await openGennaGift(uid, chatId);
       return;
@@ -7845,6 +7847,20 @@ async function adminHistory(chatId, messageId, cbId, offset = 0) {
 }
 
 
+// Where people come from: t.me/AmharicCaptionsBot?start=<place> or <place>_<name>.
+const SOURCE_RE = /^(tiktok|instagram|facebook|youtube|telegram|group|website|banner|friend)(_[a-z0-9]{1,16})?$/;
+async function sourceLines() {
+  try {
+    const { results } = await DB.prepare(
+      "SELECT s.event AS e, COUNT(*) AS n, SUM(EXISTS(SELECT 1 FROM funnel f WHERE f.uid = s.uid AND f.event IN ('tg_download', 'trial_grant') AND f.ts >= s.ts)) AS got, " +
+      "SUM(EXISTS(SELECT 1 FROM funnel f WHERE f.uid = s.uid AND f.event = 'approved' AND f.ts >= s.ts)) AS paid " +
+      "FROM (SELECT uid, event, MIN(ts) AS ts FROM funnel WHERE event LIKE 'src!_%' ESCAPE '!' AND ts >= datetime('now', '-30 days') GROUP BY uid, event) s " +
+      'GROUP BY s.event ORDER BY n DESC LIMIT 12').all();
+    if (!results || !results.length) return '';
+    return '<b>Where they came from — last 30 days:</b>\n' +
+      results.map((r) => `   ${esc(String(r.e).slice(4))}: ${r.n} came · ${r.got || 0} got the program · ${r.paid || 0} paid`).join('\n') + '\n\n';
+  } catch (e) { return ''; }
+}
 async function adminSales(chatId, messageId) {
   // Money comes from the permanent sales ledger, so it is really all-time.
   const all = await DB.prepare(
@@ -7882,7 +7898,7 @@ async function adminSales(chatId, messageId) {
     `🟩 Machine ID: ${counts.mid_sent} (${pct(started, counts.mid_sent)} of started)\n` +
     `🟨 Screenshot: ${counts.screenshot_sent} (${pct(counts.mid_sent, counts.screenshot_sent)} of mid)\n` +
     `🟧 Confirmed: ${counts.order_confirmed} (${pct(counts.screenshot_sent, counts.order_confirmed)} of screenshot)\n` +
-    `🟥 Approved: ${counts.approved} (${pct(counts.order_confirmed, counts.approved)} of confirmed)\n\n` +
+    `🟥 Approved: ${counts.approved} (${pct(counts.order_confirmed, counts.approved)} of confirmed)\n\n` + (await sourceLines()) +
     '<i>The biggest drop-off step = your sales opportunity.</i>';
   const kb = [
     [{ text: '📄 Sales list', callback_data: 'admin:sales-export' }],
@@ -10285,9 +10301,9 @@ function botProfile(settings) {
     '✅ ያለ ኢንተርኔት ይሠራል\n' + free +
     '🎵 TikTok: @amhariccaptions\n' +
     '\n👇 START ን ይጫኑ\n\n' +
-    'Amharic captions in minutes, offline.' + (t.on ? ` Try ${t.minutes} minutes free.` : '');
+    'Amharic captions in minutes, offline.' + (t.on ? (t.week ? ` ${WEEK_DAYS} days free, everything open.` : ` Try ${t.minutes} minutes free.`) : '');
   const short = 'የአማርኛ ካፕሽን በደቂቃዎች · Premiere · CapCut · DaVinci' +
-    (t.on ? ` · ${t.minutes} ደቂቃ በነጻ` : '') + ' · amhariccaption.com';
+    (t.on ? (t.week ? ` · ${WEEK_DAYS} ቀን በነጻ` : ` · ${t.minutes} ደቂቃ በነጻ`) : '') + ' · amhariccaption.com';
   return { description: description.slice(0, 512), short: short.slice(0, 120) };
 }
 async function syncBotCommands() {

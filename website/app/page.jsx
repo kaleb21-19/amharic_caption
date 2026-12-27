@@ -44,7 +44,7 @@ const steps = [
   { t: { am: "ቪዲዮ ይምረጡ", en: "Pick your video" },
     c: { am: "ክሊፕ ይምረጡ ወይም ቪዲዮውን ወደ Studio ይጎትቱ። ካፕሽኖቹ በደቂቃዎች ይጻፋሉ።", en: "Select a clip or drag the video into the Studio. The captions are written in minutes." } },
   { t: { am: "ያርሙ፣ መልክ ይምረጡ፣ ይላኩ", en: "Fix, pick a look, send" },
-    c: { am: "ከ8ቱ መልኮች አንዱን ይምረጡ፣ ወደ ኤዲተርዎ ይላኩ ወይም MP4 ያውጡ።", en: "Choose one of the 8 looks, send it to your editor, or export an MP4." } },
+    c: { am: "ከመልኮቹ አንዱን ይምረጡ፣ ወደ ኤዲተርዎ ይላኩ ወይም MP4 ያውጡ።", en: "Choose a look, send it to your editor, or export an MP4." } },
 ];
 
 const faqs = [
