@@ -58,6 +58,7 @@ def _ktext(script, layer=5):
 
 DRAWN = ("kbeam", "kjelly", "kstand", "kspin", "kflag", "kdrop", "krush", "ktwist", "kswirl", "kfan", "kripple", "kpour", "korbit", "kbrake", "kzip", "kfold", "kslice", "kreel", "kblock", "kswing")      # here the letters are drawn, so that they can bend and turn
 BENDS = ("kdrop", "ktwist", "kswirl", "kfan", "kripple", "kpour", "korbit", "kzip", "kfold", "kslice", "kreel", "kblock", "kswing")                  # ... and these bend while they form, a drawing for every step (few are on at one time: quicker to draw than Prism)
+FLAT = {"kboard": 4, "kretro": 8, "kpunch": 3, "kdots": 3, "klines": 3}      # flat colours: the layer each look's letters stand on
 _seen = {}
 
 
@@ -106,12 +107,35 @@ def _kdrawn(script, ws):
     return out
 
 
+
+def _kflat(script, tid):
+    """The same list for a look in flat colours. Board: the lower half of each
+    letter once it has stopped (before, the flaps show its family)."""
+    base = [l for l in script.split("\n") if l.startswith("Style: ")][0][7:].split(",")
+    heavy, out = base[7] == "1", []
+    evs = [l.split(",", 9) for l in events(script)]
+    ends = set(f[2] for f in evs if f[0] == "Dialogue: 3")
+    for f in evs:
+        layer = int(f[0].split(":")[1])
+        if layer != FLAT[tid] and not (tid == "kpunch" and layer == 7) or "\\p4" in f[9]:
+            continue
+        tag, txt = re.match(r"\{([^}]*)\}(.*)$", f[9]).groups()
+        num = lambda t, d: float((re.search(r"\\%s([\d.]+)" % t, tag) or [0, d])[1])
+        fam = (re.search(r"\\fn([^\\]+)", tag) or [0, base[1]])[1]
+        z, sx, sy = num("fs", 0), num("fscx", 100) / 100, float((re.findall(r"\\fscy([\d.]+)", tag) or [100])[-1]) / 100      # (where it comes to stand)
+        m = [float(v) for v in re.search(r"\\(?:pos|move)\(([^)]*)\)", tag).group(1).split(",")]
+        fm, w = A._face(fam, heavy), A._text_w(txt, fam, z, heavy) + num("fsp", 0) * (len(txt) - 1)
+        if tid == "kboard" and (f[2] not in ends or m[1] + z * fm["ascent"] / float(fm["em"]) - int(re.search(r"\\clip\(0,(\d+)", tag).group(1)) > z):
+            continue
+        out.append((A._secs(f[1]), A._secs(f[2]), txt, m[0], m[-2] + w * sx, m[-1] + z * sy * fm["ascent"] / float(fm["em"]), 255, z))
+    return sorted(set(out))
+
 _strip = lambda t: re.sub("[\u1361-\u1364.,\\s]", "", t)
 
 
 def look(tid):
     bad = []
-    _kpieces = (lambda sc, ws=SAY: _ktext(sc) + _kdrawn(sc, ws)) if tid in DRAWN else (lambda sc, ws=SAY: _ktext(sc))
+    _kpieces = (lambda sc, ws=SAY: _ktext(sc) + _kdrawn(sc, ws)) if tid in DRAWN else (lambda sc, ws=SAY: _kflat(sc, tid)) if tid in FLAT else (lambda sc, ws=SAY: _ktext(sc))
     for W, H in ((1080, 1920), (1920, 1080), (1080, 1080)):
         for ws in (SAY, LONG, MIXED, [("ሰላም", 0.0, 0.2)]):
             for op in ({}, {"words": 1}, {"words": 5}, {"lines": 2}, {"pos": "top"}, {"pos": "middle"}, {"y": 0.5}, {"size": 1.8}, {"anim": "fade"},
@@ -134,7 +158,7 @@ def look(tid):
     check(not bad, "%s: one line, every letter, inside the frame, with every setting %s" % (tid, bad[:3]))
     # the same letter is never drawn twice at one time (gaps or doubles would flicker)
     p_ = _kpieces(A.build(SAY[:3], tid, 1080, 1920))
-    one = sorted((g[0], g[1]) for g in p_ if g[2] == ("ህይወታችን" if tid in ("klight", "kglass", "kpearl", "kember") else "ህ"))   # in these a word moves as one piece
+    one = sorted((g[0], g[1]) for g in p_ if g[2] == ("ህይወታችን" if tid in ("klight", "kglass", "kpearl", "kember", "kpunch", "kdots", "klines") else "ህ"))   # in these a word moves as one piece
     check(one and all(abs(a[1] - b[0]) < 0.001 for a, b in zip(one, one[1:])), "%s: a letter's pieces meet exactly" % tid)
     # smooth: between two frames nothing jumps
     jumps = [abs(b[3] - a[3]) for a, b in zip(sorted(p_), sorted(p_)[1:]) if a[2] == b[2] == "ህ"]
@@ -152,7 +176,7 @@ def look(tid):
         mid = lambda sc: sorted(set((g[2], round(g[3]), round(g[5])) for g in _kpieces(sc) if g[0] < 1.2))
     check(mid(solo) and mid(solo) == mid(A.build([(w, a - .1, b - .1) for w, a, b in SAY], tid, 1080, 1920)), "%s: a caption alone (its own clip in Premiere) sits as it does in the whole video" % tid)
     # calm: no thick edge, a soft shadow that never re-blurs while it moves (it stands on whole steps)
-    check(("\\bord" not in solo or tid == "kpen") and all("\\move" not in l for l in events(solo) if l[10] in "01"), "%s: shadow only, and quick to draw" % tid)
+    check(("\\bord" not in solo or tid == "kpen" or tid in FLAT) and all("\\move" not in l for l in events(solo) if l[10] in "01"), "%s: shadow only, and quick to draw" % tid)
     check(len(events(A.build(SAY, tid, 1080, 1920))) < (2600 if tid in ("klight", "kmirror", "kmercury", "ktitan") else 9000 if tid in BENDS else 2000), "%s: a light script (%d lines for 6 s)" % (tid, len(events(A.build(SAY, tid, 1080, 1920)))))
 
 
