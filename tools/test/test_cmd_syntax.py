@@ -89,7 +89,7 @@ for f in sorted(os.listdir(os.path.join(REPO, "app"))):
 for name, script, line in (("build.sh", bs, '"$ROOT"/tools/fonts/*.json'), ("build_win.ps1", bw, '"$ROOT\\tools\\fonts\\*.json"')):
     need(line in script, "%s must ship every tools/fonts/*.json (letter widths, outlines, surfaces, pieces)" % name)
 need('runtime\\vcrt' in bw and '"msvcp140.dll", "msvcp140_1.dll"' in bw, "build_win.ps1 must ship msvcp140.dll + msvcp140_1.dll in runtime\\vcrt")
-for rel in ("ethio_srt.py", "amh_vad.py", "app/amh_faces.py", "app/amh_sync.py", "app/amh_clean.py", "app/amh_ccopen.py"):
+for rel in ("ethio_srt.py", "amh_vad.py", "app/amh_faces.py", "app/amh_sync.py", "app/amh_clean.py", "app/amh_ccopen.py", "app/amh_dvlink.py"):
     src = read(rel)
     need("add_dll_directory" in src and "vcrt" in src, rel + " must add runtime/vcrt to the DLL search before loading the engine")
 need("os.add_dll_directory" in read("ethio_srt.py").split("import numpy")[0], "ethio_srt.py: the vcrt folder must be added before the engine imports")

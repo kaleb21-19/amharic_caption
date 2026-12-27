@@ -249,7 +249,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.135');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.136');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -1602,6 +1602,11 @@ await t('4n3k. 1.94.8 the Studio job reports how far it is (and cleans up after 
     await p.evalVm(`transcribeExtra('C:/v/a.mp4', { onProgress: (f, left) => __pg.push([f, left >= 0]) })`);
     assert.strictEqual(p.evalVm('JSON.stringify(__pg)'), '[[0.25,true],[0.5,true],[1,true]]', 'the fraction of each step');
     assert.strictEqual(p.evalVm('String(windowProgress) + String(EXTRA_HOOKS)'), 'nullnull', 'nothing left behind for the next job');
+    // 1.95.136: an edit from DaVinci, read one recording at a time, one bar over all of them
+    p.evalVm(`__pg.length = 0; globalThis.__b = null; transcribeBatch = async (items, out, prog) => { __b = items.length;
+      prog({ at: 1, of: 2 }); windowProgress(1, 2); prog({ at: 2, of: 2 }); windowProgress(1, 1); return { cues: [{ text: 'ሀ', start: 11, end: 12 }] }; };`);
+    const pc = await p.evalVm(`transcribeExtra('C:/v/a.wav', { onProgress: (f) => __pg.push(f), parts: [{ wav: 'p1', offset: 0, duration: 30 }, { wav: 'p2', offset: 30, duration: 10 }] })`);
+    assert.deepStrictEqual([pc.length, p.evalVm('__b'), p.evalVm('JSON.stringify(__pg)')], [1, 2, '[0,0.375,0.75,1]']);
     // a job without hooks (older callers) still works
     p.evalVm(`transcribe = async () => ({ cues: [] });`);
     assert.strictEqual((await p.evalVm(`transcribeExtra('C:/v/a.mp4')`)).length, 0);

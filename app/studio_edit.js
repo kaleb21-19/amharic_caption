@@ -3716,6 +3716,7 @@
           capSoon();
         },
         onPartial: (part) => livePartial(id, part),
+        parts: window.__amhDvLink ? window.__amhDvLink.parts(m.path) : null,
       });
       endLive(id);
       if (!media[id]) return;                     // the project was closed meanwhile

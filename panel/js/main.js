@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.135';
+const APP_VERSION = '1.95.136';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -14816,7 +14816,21 @@ async function transcribeExtra(filePath, hooks) {
     };
   }
   try {
-    const r = await transcribe(filePath, outSrt);
+    // 1.95.136: an edit from DaVinci made of several recordings is read one
+    // recording at a time (studio_dvlink.js gives the parts): next to a loud
+    // voice the engine lost whole sentences of another recording
+    const parts = (hooks && hooks.parts) || [];
+    let r;
+    if (parts.length > 1) {
+      const all = parts.reduce((s, q) => s + q.duration, 0), show = windowProgress;
+      let at = 0;
+      const upTo = (n) => parts.slice(0, n).reduce((s, q) => s + q.duration, 0);
+      if (show) windowProgress = (done, total) => show(upTo(at) + parts[at].duration * done / (total || 1), all);
+      r = await transcribeBatch(parts, outSrt, (m) => {
+        at = Math.max(0, Math.min(parts.length, Number(m && m.at) || Number(m) || 1) - 1);
+        if (show) show(upTo(at), all);
+      });
+    } else r = await transcribe(filePath, outSrt);
     // 1.94.4: the Studio's captions were never counted (nor its errors) —
     // the 30-day report showed 16 for 434 Studio computers
     track('cap_new');

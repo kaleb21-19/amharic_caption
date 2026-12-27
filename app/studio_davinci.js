@@ -171,10 +171,20 @@
   window.__amhDaVinciCard = function (card) {
     const c = window.__amhAppChosen && window.__amhAppChosen();
     if (!c) return;
+    // 1.95.136: the sound of an edit that is open in DaVinci goes back into it
+    const DL = window.__amhDvLink, q = DL && DL.linkOf(c.path);
+    if (q) {
+      const own = () => { const l = items(c.path).find((i) => i.path === c.path); return l ? l.cues : []; };
+      const b = card('🎞️', 'DaVinci Resolve', tx('ወደ «' + q.L.name + '» ቅጂ ይገባሉ። የእርስዎ ኤዲት አይነካም።', 'Into a copy of «' + q.L.name + '». Your own edit is not touched.'));
+      b.h.appendChild(btn('st-btn primary st-dv-send', tx('ወደ DaVinci አስገባ', 'Put in DaVinci'), '', () => b.run()));
+      b.run = () => DL.put(q, own(), b.out);
+      return b;
+    }
     const k = card('🎞️', 'DaVinci Resolve', tx('ኤዲትዎና ተራ ጽሑፉ — ስታይሉን እዚያ ያድርጉ። ነፃው DaVinciም ይሰራል።',
       'Your edit and the plain text — style it there. The free DaVinci works too.'));
     k.h.appendChild(btn('st-btn primary st-dv-send', tx('ወደ DaVinci ላክ', 'Send to DaVinci'), '', () => k.run()));
     k.run = () => send(c.path, k.out);
+    if (DL) k.c.appendChild(btn('st-link', tx('ፋይል ለDaVinci (.srt)', 'File for DaVinci (.srt)'), '', () => DL.file((typeof reviewCues !== 'undefined' && reviewCues) || [], k.out, null)));
     return k;
   };
   window.__amhDaVinci = { send, items, filesDir, scriptsDir };
