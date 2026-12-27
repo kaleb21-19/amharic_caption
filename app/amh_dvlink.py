@@ -35,6 +35,8 @@ TRACK_BLOB = ("000000010000000200000012004e0075006d004c0061007900650072007300000
               "0063006c0075006400650054007200610063006b00460072006f006d00530065007100750065006e00630065004300"
               "61006300680069006e0067000000010001")
 
+SIZE = 58                                            # DaVinci's own caption size
+
 
 class Bad(Exception):
     pass
@@ -74,6 +76,31 @@ def _varint(n):
         if not n:
             return o + bytes([b])
         o += bytes([b | 128])
+
+
+def fit(em, w, h):
+    """The size at which the widest caption (em: its width in letter heights,
+    measured in the Studio) stays on one line inside a tall or square picture;
+    DaVinci's own where that fits. DaVinci does not wrap a long line, it runs off
+    both sides. Measured in 21.1: a line is em x size x picture height / 1080."""
+    w, h, em = float(w or 0), float(h or 0), float(em or 0)
+    if not (w > 0 and h > 0 and em > 0) or w > h * 1.2:
+        return SIZE
+    return max(20, min(SIZE, int(0.9 * w / (em * h / 1080))))
+
+
+def track_blob(size):
+    """A caption track's own settings; the size as DaVinci writes it."""
+    if size == SIZE:
+        return TRACK_BLOB
+    f = lambda k, b: bytes([k, len(b)]) + b          # noqa: E731
+    v = f(0x1A, f(0x0A, b"\x08" + _varint(size * 2)))
+    p = b"\x08\x88\x01\x18\x00" + b"\x4a\x00" * 2 + f(0x4A, b"\x08\x13" + v) + b"\x4a\x00" * 10
+    p = b"\x80" + f(0x0A, p)
+    p = struct.pack(">II", 2, len(p)) + p
+    k = "EffectFiltersBA".encode("utf-16-be")
+    p = struct.pack(">I", len(k)) + k + struct.pack(">IBI", 12, 0, len(p)) + p
+    return "0000000100000003" + TRACK_BLOB[16:] + p.hex()
 
 
 def item(s, n, text):
@@ -130,11 +157,12 @@ def put(job):
     fr = frames(job["cues"], job["fps"], int(job["start"]), int(job["stop"]) if job.get("stop") else None)
     if not fr:
         raise Bad("no captions")
+    size = fit(job.get("em"), job.get("w"), job.get("h"))
 
     def change(x, seq):
         tr = ('<Element><Sm2TiTrack DbId="%s"><FieldsBlob>%s</FieldsBlob><Type>2</Type><SubType>0</SubType><Flags>0</Flags>'
               "<Sequence>%s</Sequence><Items>\n%s</Items><FusionCompHolderItems/><UserDefinedName/><LayersVec/></Sm2TiTrack></Element>"
-              ) % (uuid.uuid4(), TRACK_BLOB, seq, "".join(item(*f) for f in fr))
+              ) % (uuid.uuid4(), track_blob(size), seq, "".join(item(*f) for f in fr))
         if "<SubtitleTrackVec/>" in x:
             return x.replace("<SubtitleTrackVec/>", "<SubtitleTrackVec>" + tr + "</SubtitleTrackVec>", 1), 1
         old = TRACKS.search(x)
@@ -196,6 +224,9 @@ def fix(job):
             for p, q, g in sorted(edits, reverse=True):
                 t = t[:p] + g + t[q:]
             left = [(i[3],) for i in its]
+        # a style nobody touched in DaVinci: the size is fitted to the new lines
+        was, now = (track_blob(fit(job.get(k), job.get("w"), job.get("h"))) for k in ("em0", "em"))
+        t = t.replace("<FieldsBlob>" + was + "</FieldsBlob>", "<FieldsBlob>" + now + "</FieldsBlob>", 1)
         res.update(_span(left))
         at = vec.start()
         return x[:at + s] + t + x[at + e:], best + 1

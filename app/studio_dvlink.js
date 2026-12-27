@@ -176,7 +176,22 @@
     // another video was opened meanwhile: this one opens when the editor is back home
     while (review && review.classList.contains('show')) { await wait(500); if (me !== run) return; }
     shut();
+    shape(m);
     window.__amhAppChoose(wav);                     // the captions start by themselves (studio.js)
+  }
+
+  // only the sound comes here: the length of a caption follows the edit's own
+  // shape (as in Premiere), and goes back to the editor's choice afterwards
+  let before = null;
+  function shape(m) {
+    const w = Number(m.w), h = Number(m.h);
+    if (typeof setFormat !== 'function' || !(w > 0 && h > 0)) return;
+    const want = w > h * 1.2 ? 'h' : 'v';
+    if (want !== FORMAT) { before = { was: FORMAT, set: want }; setFormat(want, false); }
+  }
+  function unshape() {
+    if (before && FORMAT === before.set) setFormat(before.was, false);
+    before = null;
   }
 
   // ── the project that belongs to a DaVinci edit ───────────────────────────
@@ -192,6 +207,15 @@
     const q = linkOf(video);
     const l = ((q && q.L.parts) || []).map((p) => Object.assign({}, p, { wav: path.join(q.dir, p.wav), name: p.wav }));
     return l.length > 1 && l.every((p) => fs.existsSync(p.wav)) ? l : null;
+  }
+
+  // the widest line, in letter heights: DaVinci draws Amharic in the computer's
+  // own font (Windows: Ebrima, measured; the Mac's is Kefa, not tried)
+  function widest(list) {
+    const c = document.createElement('canvas').getContext('2d');
+    if (!c) return 0;
+    c.font = '100px Ebrima, Kefa, "Noto Sans Ethiopic", sans-serif';
+    return Math.max(0, ...list.map((q) => Math.max(...String(q[2]).split('\n').map((t) => c.measureText(t).width / 100))));
   }
 
   // ── 4. back into DaVinci ─────────────────────────────────────────────────
@@ -261,7 +285,7 @@
     say(tx('ካፕሽኖቹ እየገቡ ነው…', 'Putting the captions in…'));
     const src = path.join(dir, 'now' + (n - 1) + '.drt'), name = 'back' + n + '.drt', dst = path.join(dir, name);
     const list = V.linkCues(cues);
-    const base = { src, dst, cues: list, fps: e.fps, start: Number(e.start), stop: Number(e.stop) };
+    const base = { src, dst, cues: list, fps: e.fps, start: Number(e.start), stop: Number(e.stop), w: Number(e.w), h: Number(e.h), em: widest(list), em0: from ? widest(sent.cues) : 0 };
     const r = await (from ? helper(['fix'], Object.assign({ old: sent.cues }, base), dir) : helper(['put'], base, dir));
     if (from && r.ok && !r.changed && !r.again && !r.missed) {
       out.textContent = '';
@@ -316,7 +340,7 @@
   }
 
   window.__amhDvLink = { linkOf, parts, put, file, start, home };
-  if (review) new MutationObserver(() => { if (!review.classList.contains('show')) setTimeout(home, 50); }).observe(review, { attributes: true, attributeFilter: ['class'] });
+  if (review) new MutationObserver(() => { if (!review.classList.contains('show')) setTimeout(() => { unshape(); home(); }, 50); }).observe(review, { attributes: true, attributeFilter: ['class'] });
   window.addEventListener('focus', () => { if (!review || !review.classList.contains('show')) home(); });
   if (typeof i18nOnChange === 'function') i18nOnChange(() => setTimeout(() => { if (!card.classList.contains('open')) { card.textContent = ''; home(); } }, 0));
   setTimeout(home, 500);
