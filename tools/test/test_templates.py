@@ -592,6 +592,28 @@ if os.path.isfile(_ff):
             _n = 540 * 960
             _bad = max((abs(_l[4 * i + c] * _l[4 * i + 3] / 255.0 + _v[c] * (1 - _l[4 * i + 3] / 255.0) - _v[3 * i + c]) for i in range(_n) if _l[4 * i + 3] for c in (0, 1, 2)), default=255)
             check(len(_v) == 3 * _n and _bad < 6, "%s: Premiere's layer over a picture = the preview, to the pixel (worst difference %.1f of 255)" % (_id, _bad))
+    # 1.95.139: and nothing of a letter's way in is cut off: the layer keeps only a strip of the picture (Rush, Beam, Drop, Jelly lost their tops in Premiere)
+    from concurrent.futures import ThreadPoolExecutor
+
+    def _outside(job):
+        _id, _w, _h, _s = job
+        _m = re.search(r"crop=\d+:(\d+):0:(\d+)", " ".join(A._exact_layer("x", _w, _h, _s)))
+        _y0, _y1 = (int(_m.group(2)), int(_m.group(2)) + int(_m.group(1))) if _m else (0, _h)
+        with tempfile.TemporaryDirectory() as _t:
+            with open(os.path.join(_t, "c.ass"), "w", encoding="utf-8") as fh:
+                fh.write(_s)
+            os.makedirs(os.path.join(_t, "fonts"))
+            for _n in A.fonts_used(_s) or []:
+                shutil.copy(os.path.join(REPO, "tools", "fonts", _n), os.path.join(_t, "fonts"))
+            _sw, _sh = _w // 3, _h // 3
+            _p = subprocess.run([_ff, "-v", "error", "-f", "lavfi", "-i", "color=c=black:s=%dx%d:r=30:d=2.4" % (_sw, _sh), "-vf",
+                                 "format=gbrp,subtitles=c.ass:fontsdir=fonts,format=gray", "-f", "rawvideo", "-"], cwd=_t, capture_output=True).stdout
+        _rows = [y for y in range(_sh) if any(max(_p[f + y * _sw:f + (y + 1) * _sw]) > 10 for f in range(0, len(_p), _sw * _sh))]
+        return _id, _w, (max(0, _y0 - 3 * _rows[0], 3 * _rows[-1] + 3 - _y1) if _rows else 999)
+    _kin = [i for i, t in A.TEMPLATES.items() if t.get("look", {}).get("mode") == "kin"]
+    with ThreadPoolExecutor(4) as _pool:
+        _far = [r for r in _pool.map(_outside, [(i, w, h, A.build(SAY, i, w, h)) for i in _kin for w, h in ((1080, 1920), (1920, 1080))]) if r[2] > 4]
+    check(len(_kin) >= 53 and not _far, "Premiere's layer holds the whole way in of every look (cut: %s)" % _far)
 else:
     print("  (skipped: no ffmpeg - the Premiere layer against the preview)")
 
