@@ -10,6 +10,7 @@ subtitle track and nothing else, DaVinci reads it back (measured in the free
 21.1.1: same clips, same media, same pictures). The answer is one JSON line.
 """
 import json
+import os
 import re
 import struct
 import subprocess
@@ -17,6 +18,14 @@ import sys
 import uuid
 import zipfile
 from xml.sax.saxutils import escape, unescape
+
+if os.name == "nt":   # the VC++ runtime files in runtime/vcrt (see ethio_srt.py)
+    _vc = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "runtime", "vcrt")
+    if os.path.isdir(_vc):
+        try:
+            _vcrt = os.add_dll_directory(_vc)
+        except (OSError, AttributeError):
+            pass
 
 RATE = 24000
 ITEM = re.compile(r"<Element>\s*<Sm2TiGenerator .*?</Sm2TiGenerator>\s*</Element>\s*", re.S)
@@ -231,27 +240,67 @@ def gains(np, x, cuts, cap=15.0, quiet=-55.0, near=1.5):
     return out
 
 
-def sound(ffmpeg, job):
-    import wave
+def recordings(cuts, end, near=1.5):
+    """cuts [(first, last second, file)] -> [first, last second] of each stretch
+    with its own recording(s). The engine read an edit made of several
+    recordings as one and lost whole sentences of some; one at a time they came
+    out right. Only where EVERY sound changes: music or a microphone that runs on
+    over a cut keeps both sides together, no sentence is cut in two."""
+    cuts = sorted(c for c in cuts if c[1] > c[0])
+    marks = [0.0]
+    for t in sorted({c[0] for c in cuts}):
+        if t < marks[-1] + near or end - t < near:
+            continue
+        before = [c for c in cuts if c[0] < t - 0.05]
+        if not before or any(c[1] > t + 0.05 for c in before):
+            continue
+        last = max(c[1] for c in before)
+        if {c[2] for c in before if c[1] > last - 0.05} != {c[2] for c in cuts if abs(c[0] - t) < 0.05}:
+            marks.append(t)
+    return [[a, b] for a, b in zip(marks, marks[1:] + [end])]
 
-    import numpy as np
-    r = subprocess.run([ffmpeg, "-v", "error", "-nostdin", "-i", job["src"], "-vn", "-ac", "1", "-ar", str(RATE), "-f", "s16le", "-"],
+
+def _decode(np, ffmpeg, src, rate):
+    r = subprocess.run([ffmpeg, "-v", "error", "-nostdin", "-i", src, "-vn", "-ac", "1", "-ar", str(rate), "-f", "s16le", "-"],
                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=0x08000000 if sys.platform == "win32" else 0)
     x = np.frombuffer(r.stdout[:len(r.stdout) // 2 * 2], "<i2")
-    if r.returncode or len(x) < RATE // 5:
+    if r.returncode or len(x) < rate // 5:
         raise Bad("the sound could not be read")
-    f = fps_exact(job["fps"])
-    cuts = [(int(a / f * RATE), int(b / f * RATE), m) for a, b, m in job.get("cuts") or []]
-    g = gains(np, x, cuts) if cuts else []
-    with wave.open(job["dst"], "wb") as w:
+    return x
+
+
+def _write(np, dst, rate, x, gs, a0=0.0, b0=None):
+    """[a0, b0) seconds of x, each stretch with its own gain (gs in seconds)"""
+    import wave
+    lo, hi = int(a0 * rate), len(x) if b0 is None else min(len(x), int(b0 * rate))
+    with wave.open(dst, "wb") as w:
         w.setnchannels(1)
         w.setsampwidth(2)
-        w.setframerate(RATE)
-        for a, b, db in g or [(0, len(x), 0.0)]:
-            for k in range(a, b, RATE * 60):
-                p = x[k:min(b, k + RATE * 60)]
+        w.setframerate(rate)
+        for a, b, db in gs:
+            a, b = max(lo, int(a * rate)), min(hi, int(b * rate))
+            for k in range(a, b, rate * 60):
+                p = x[k:min(b, k + rate * 60)]
                 w.writeframes((np.clip(p * 10 ** (db / 20), -32768, 32767).astype("<i2") if db else p).tobytes())
-    return {"secs": len(x) / RATE, "silent": bool(np.abs(x[::7].astype(np.int32)).max() < 60), "raised": sum(1 for q in g if q[2])}
+    return (hi - lo) / rate
+
+
+def sound(ffmpeg, job):
+    import numpy as np
+    x = _decode(np, ffmpeg, job["src"], RATE)
+    secs = len(x) / RATE
+    f = fps_exact(job["fps"])
+    cuts = [(a / f, b / f, m) for a, b, m in job.get("cuts") or []]
+    g = [(a / RATE, b / RATE, db) for a, b, db in gains(np, x, [(int(a * RATE), int(b * RATE), m) for a, b, m in cuts])] if cuts else []
+    g = (g[:-1] + [(g[-1][0], secs + 1, g[-1][2])]) if g else [(0, secs + 1, 0.0)]
+    _write(np, job["dst"], RATE, x, g)
+    parts, runs = [], recordings(cuts, secs)
+    if len(runs) > 1 and job.get("parts"):
+        y = _decode(np, ffmpeg, job["src"], 16000)
+        for k, (a, b) in enumerate(runs):
+            dst = "%s%d.wav" % (job["parts"], k + 1)
+            parts.append({"wav": dst, "offset": a, "duration": _write(np, dst, 16000, y, g, a, b)})
+    return {"secs": secs, "silent": bool(np.abs(x[::7].astype(np.int32)).max() < 60), "raised": sum(1 for q in g if q[2]), "parts": parts}
 
 
 def main(argv):

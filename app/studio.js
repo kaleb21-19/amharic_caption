@@ -252,7 +252,7 @@
   const finishWay = () => {
     let w = '';
     // the sound of a DaVinci edit goes back to DaVinci (studio_dvlink.js)
-    if (window.__amhDvLink && window.__amhDvLink.linkOf((chosenVideo() || {}).path)) return 'davinci';
+    if (typeof window !== 'undefined' && window.__amhDvLink && window.__amhDvLink.linkOf((chosenVideo() || {}).path)) return 'davinci';
     try { w = loadSettings().finishWay || ''; } catch (e) {}
     if (!w) { const ed = editorNow(); if (ed === 'capcut' || ed === 'davinci') w = ed; }
     // most people finish in CapCut: with it on this computer it comes first,

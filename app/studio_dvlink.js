@@ -165,10 +165,11 @@
   }
   async function receive(dir, m, me) {
     const wav = path.join(dir, V.linkName(m.name) + '.wav');
-    const r = await helper(['sound', FFMPEG], { src: m.sound, dst: wav, fps: m.fps, cuts: V.linkCuts(m) }, dir);
+    const r = await helper(['sound', FFMPEG], { src: m.sound, dst: wav, parts: path.join(dir, 'part'), fps: m.fps, cuts: V.linkCuts(m) }, dir);
     if (me !== run) return;
     if (!r.ok || r.silent) { failed(r.silent ? why({ err: 'nosound' }) : why(null), start); return; }
-    const L = { v: 1, wav: path.basename(wav), id: m.id, name: m.name, project: m.project, fps: m.fps, start: Number(m.start), stop: Number(m.stop), tc: m.tc, sig: m.sig, sent: null };
+    const L = { v: 1, wav: path.basename(wav), id: m.id, name: m.name, project: m.project, fps: m.fps, start: Number(m.start), stop: Number(m.stop), tc: m.tc, sig: m.sig, sent: null,
+      parts: (r.parts || []).map((p) => ({ wav: path.basename(p.wav), offset: p.offset, duration: p.duration })) };
     keep(dir, L);
     try { if (path.dirname(m.sound).replace(/\\/g, '/') === dir.replace(/\\/g, '/')) fs.unlinkSync(m.sound); } catch (e) {}
     shut();
@@ -182,6 +183,13 @@
     if (!video || !/\.wav$/i.test(video)) return null;
     const dir = path.dirname(video);
     try { const L = JSON.parse(read(path.join(dir, 'link.json'))); return L && L.v === 1 && L.wav === path.basename(video) ? { dir, L } : null; } catch (e) { return null; }
+  }
+
+  // its recordings, read one at a time (main.js, transcribeExtra)
+  function parts(video) {
+    const q = linkOf(video);
+    const l = ((q && q.L.parts) || []).map((p) => Object.assign({}, p, { wav: path.join(q.dir, p.wav), name: p.wav }));
+    return l.length > 1 && l.every((p) => fs.existsSync(p.wav)) ? l : null;
   }
 
   // ── 4. back into DaVinci ─────────────────────────────────────────────────
@@ -303,7 +311,7 @@
     if (window.__amhMarkDone) window.__amhMarkDone('davinci');
   }
 
-  window.__amhDvLink = { linkOf, put, file, start, home };
+  window.__amhDvLink = { linkOf, parts, put, file, start, home };
   if (review) new MutationObserver(() => { if (!review.classList.contains('show')) setTimeout(home, 50); }).observe(review, { attributes: true, attributeFilter: ['class'] });
   window.addEventListener('focus', () => { if (!review || !review.classList.contains('show')) home(); });
   if (typeof i18nOnChange === 'function') i18nOnChange(() => setTimeout(() => { if (!card.classList.contains('open')) { card.textContent = ''; home(); } }, 0));

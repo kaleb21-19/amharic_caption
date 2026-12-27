@@ -404,4 +404,30 @@ test('1.95.102 the script: subtitles first, the video under them, checked, else 
   assert.ok(fs.readFileSync(path.join(__dirname, '..', '..', 'panel', 'js', 'main.js'), 'utf8').includes('DaVinci gets plain text.'));
 });
 
+test('1.95.135 the edit open in DaVinci: messages, cuts, names', () => {
+  assert.strictEqual(V.linkRead('err\ttimeline'), null, 'half written = not there');
+  assert.deepStrictEqual(V.linkRead('name\tሰላም edit\r\nfps\t29.97\r\nend\t1\r\n'), { name: 'ሰላም edit', fps: '29.97' });
+  assert.deepStrictEqual(V.linkRead(V.linkText({ act: 'put', name: 'a\tb\nc' })), { act: 'put', name: 'a b c' });
+  assert.deepStrictEqual(V.linkCuts({ cuts1: '0-10-1 10-20-2', cuts2: '20-30-1 5-5-3' }), [[0, 10, 1], [10, 20, 2], [20, 30, 1]]);
+  assert.strictEqual(V.linkFps('29.97'), 30000 / 1001);
+  assert.strictEqual(V.linkFps('25'), 25);
+  assert.deepStrictEqual(V.linkCues([{ start: 0, end: 1, text: '*ሰላም*' }, { start: 2, end: 2, text: 'ሀ' }, { start: 3, end: 4, text: ' ' }]), [[0, 1, 'ሰላም']]);
+  assert.strictEqual(V.linkName('My: edit / 2?'), 'My edit 2');
+  assert.strictEqual(V.linkName('...'), 'DaVinci');
+});
+
+test('1.95.135 its script: nothing free DaVinci took away, the editor\'s timeline only read', () => {
+  const rd = (f) => fs.readFileSync(path.join(__dirname, '..', '..', f), 'utf8');
+  const S = rd('app/amh_dvlink.lua'), code = S.replace(/\r/g, '').replace(/--.*$/gm, '');
+  assert.ok(!/\bio\.|os\.execute|os\.remove|dofile|loadfile|require|SavePrefs|UIManager/.test(code));
+  assert.strictEqual(code.split('DeleteTimelines').length, 2, 'only a copy that came in wrong');
+  assert.ok(code.indexOf('mp:DeleteTimelines({ t })') > code.indexOf('mp:ImportTimelineFromFile'));
+  assert.ok(!/DeleteClips|AppendToTimeline|SetSetting\(|DeleteAllRenderJobs|DeleteTrack/.test(code));
+  assert.ok(/local DATA = nil/.test(S) && V.withData(S, 'return { dir = "C:/x/", wait = 1 }').includes('C:/x/'));
+  const ui = rd('app/studio_dvlink.js'), b = [rd('tools/build.sh'), rd('tools/build_win.ps1'), rd('app/amh_app.py')];
+  for (const f of ['studio_dvlink.js', 'amh_dvlink.lua']) b.forEach((x) => assert.ok(x.includes(f), f));
+  b.slice(0, 2).forEach((x) => assert.ok(x.includes('amh_dvlink.py')));
+  ['project', 'timeline', 'nosound', 'render', 'gone', 'check'].forEach((k) => { assert.ok(new RegExp('^    ' + k + ': \\[', 'm').test(ui), k); assert.ok(S.includes('"' + k + '"'), k); });
+});
+
 console.log('\n' + passed + ' passed');
