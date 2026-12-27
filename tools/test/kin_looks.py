@@ -56,8 +56,8 @@ def _ktext(script, layer=5):
     return out
 
 
-DRAWN = ("kbeam", "kjelly", "kstand", "kspin", "kflag", "kdrop", "krush", "ktwist", "kswirl", "kfan")      # here the letters are drawn, so that they can bend and turn
-BENDS = ("kdrop", "ktwist", "kswirl", "kfan")                  # ... and these bend while they form, a drawing for every step (few are on at one time: quicker to draw than Prism)
+DRAWN = ("kbeam", "kjelly", "kstand", "kspin", "kflag", "kdrop", "krush", "ktwist", "kswirl", "kfan", "kripple", "kpour", "korbit", "kbrake", "kzip")      # here the letters are drawn, so that they can bend and turn
+BENDS = ("kdrop", "ktwist", "kswirl", "kfan", "kripple", "kpour", "korbit", "kzip")                  # ... and these bend while they form, a drawing for every step (few are on at one time: quicker to draw than Prism)
 _seen = {}
 
 
