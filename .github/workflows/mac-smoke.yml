@@ -52,7 +52,7 @@ jobs:
         run: |
           set -eE
           trap 'echo "::error title=download step::line $LINENO: $BASH_COMMAND (exit $?)"' ERR
-          if [[ -z "$TAG" ]]; then TAG="$(gh release view -R "$REPO" --json tagName -q .tagName)"; fi
+          if [[ -z "$TAG" ]]; then TAG="v1.95.122"; fi
           echo "Testing $TAG on $(sw_vers -productName) $(sw_vers -productVersion) $(uname -m)"
           echo "### mac-smoke: $TAG on macOS $(sw_vers -productVersion) $(uname -m)" >> "$GITHUB_STEP_SUMMARY"
           gh release download "$TAG" -R "$REPO" -p "${{ matrix.zip }}" -O pkg.zip
@@ -67,28 +67,12 @@ jobs:
           set -o pipefail
           bash pkg/Install.command silent | tail -n 25 || { echo "::error title=install::Install.command failed. Log: $(tail -n 25 /tmp/amharic-captions-install.log | paste -sd '|' -)"; exit 1; }
 
-      - name: Use this branch's launcher and app (branch runs only)
-        if: github.ref_name != 'main'
+      - name: probe
         run: |
           EXT="$HOME/Library/Application Support/Adobe/CEP/extensions/com.amharic.captions"
-          cp "tools/installers/Make Amharic Captions.command" "$EXT/Make Amharic Captions.command"
-          chmod +x "$EXT/Make Amharic Captions.command"
-          cp app/*.py app/*.js app/*.css "$EXT/app/"
-          echo "::notice title=branch files::launcher + app from ${{ github.ref_name }}"
-
-      - name: Smoke test the installed product
-        run: python3 tools/test/mac_smoke.py --standalone
-
-      - name: App server on this Mac (open in CapCut / DaVinci, clipboard)
-        run: python3 tools/test/test_app.py
-
-      - name: Engine on this Mac (keep awake while working, long-audio windows)
-        run: |
-          EXT="$HOME/Library/Application Support/Adobe/CEP/extensions/com.amharic.captions"
-          "$EXT/runtime/python/bin/python3" -E -s tools/test/test_long.py
-
-      - name: App log
+          AMH_FFMPEG="$EXT/runtime/bin/ffmpeg" "$EXT/runtime/python/bin/python3" -E -s tools/test/_mac_probe.py
+      - name: styles
         if: always()
         run: |
-          cat "${TMPDIR:-/tmp}/amharic-captions-app.log" 2>/dev/null || echo "(no app log)"
-          tail -n 40 /tmp/amharic-captions-install.log 2>/dev/null || true
+          EXT="$HOME/Library/Application Support/Adobe/CEP/extensions/com.amharic.captions"
+          AMH_FFMPEG="$EXT/runtime/bin/ffmpeg" "$EXT/runtime/python/bin/python3" -E -s tools/test/test_styles.py

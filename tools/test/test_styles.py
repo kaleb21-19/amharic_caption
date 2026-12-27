@@ -26,6 +26,8 @@ def check(cond, msg):
     print(("  ok    " if cond else "  FAIL  ") + msg)
     if not cond:
         fails += 1
+        if os.environ.get("GITHUB_ACTIONS"):               # readable without the log
+            print("::error title=caption styles::" + msg.replace("%", "%25").replace("\n", "%0A")[:900])
 
 
 W = [("ሰላም", 0.0, 0.4), ("እንዴት", 0.5, 0.9), ("ነህ", 1.0, 1.3), ("ዛሬ", 1.5, 1.8), ("ደህና", 4.0, 4.4)]
