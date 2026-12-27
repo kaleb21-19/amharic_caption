@@ -12,14 +12,19 @@ This decides, from the run's own job list, whether to try again:
     their files (2026-12-24: "newest commit only" meant every merge sent the
     Mac work back to the start; the bot serves Macs the newest release that
     has Mac files, so finishing an older one still moves Macs forward),
-  - at most 3 extra attempts,
+  - at most 3 extra attempts right after each other, then (2026-12-27: 1.95.137
+    and 1.95.140 used those up within 90 minutes and never got Mac files) one
+    every hour, from the clock (--latest), until the run is 22 hours old: its
+    model and packages are kept for one day, after that a re-run cannot work,
   - only when EVERY failed job is a Mac job that never got a machine (no
     runner name). A Mac job that ran and failed is a real fault: never retried.
 Then it asks GitHub to re-run the failed jobs (their dependents follow).
 
   python3 tools/mac_retry.py RUN_ID [--dry-run] [--wait SECONDS]
+  python3 tools/mac_retry.py --latest [--dry-run]      (the hourly one)
 Needs GITHUB_REPOSITORY; GITHUB_TOKEN with actions: write to re-run.
 """
+import datetime
 import json
 import os
 import sys
@@ -27,7 +32,9 @@ import time
 import urllib.request
 
 MAC_JOBS = ("build-ar", "build-x64", "mac-smoke")
-MAX_ATTEMPT = 4          # the first run + 3 retries
+MAX_ATTEMPT = 4          # the first run + 3 quick retries; from here the hourly check goes on
+LAST_ATTEMPT = 40        # (GitHub itself allows 50 re-runs of one run)
+MAX_AGE_HOURS = 22       # the run's artifacts have retention-days: 1
 API = "https://api.github.com"
 
 
@@ -46,15 +53,31 @@ def is_mac(name):
     return any(name == j or name.startswith(j + " ") or name.startswith(j + "(") for j in MAC_JOBS)
 
 
-def decide(run, jobs, newer_done):
+def age_hours(run, now=None):
+    """Hours since the run was first started (its artifacts are that old)."""
+    made = datetime.datetime.strptime(run["created_at"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=datetime.timezone.utc)
+    return ((now or datetime.datetime.now(datetime.timezone.utc)) - made).total_seconds() / 3600.0
+
+
+def decide(run, jobs, newer_done, hourly=False, now=None):
     """(retry?, reason) for one run attempt and its jobs.
-    newer_done: a later build-zips run on main already succeeded (Macs have newer files)."""
+    newer_done: a later build-zips run on main already succeeded (Macs have newer files).
+    hourly: asked by the clock; it takes over where the quick retries stop, so
+    the two never re-run the same attempt."""
     if run.get("head_branch") != "main" or run.get("event") != "push":
         return False, "not a push to main"
     if run.get("conclusion") not in ("failure", "cancelled"):
         return False, "run did not fail (%s)" % run.get("conclusion")
-    if int(run.get("run_attempt") or 1) >= MAX_ATTEMPT:
-        return False, "already tried %s times" % run.get("run_attempt")
+    tried = int(run.get("run_attempt") or 1)
+    if hourly:
+        if tried < MAX_ATTEMPT:
+            return False, "the quick retries are not done yet (try %d)" % tried
+        if tried >= LAST_ATTEMPT:
+            return False, "already tried %d times" % tried
+        if age_hours(run, now) > MAX_AGE_HOURS:
+            return False, "too old: its packages are deleted after a day"
+    elif tried >= MAX_ATTEMPT:
+        return False, "already tried %d times, the hourly check goes on" % tried
     if newer_done:
         return False, "a newer release already brought the Mac files"
     bad = [j for j in jobs if j.get("conclusion") in ("failure", "cancelled", "timed_out")]
@@ -67,6 +90,16 @@ def decide(run, jobs, newer_done):
     return True, "no machine for: " + ", ".join(j["name"] for j in starved)
 
 
+def look(repo, run, later, token, hourly=False):
+    """decide() for a run, with its jobs from GitHub."""
+    attempt = run.get("run_attempt") or 1
+    jobs = api("/repos/%s/actions/runs/%s/attempts/%s/jobs?per_page=100" % (repo, run["id"], attempt), token=token).get("jobs", [])
+    newer_done = any(r.get("created_at", "") > run.get("created_at", "") for r in later)
+    ok, why = decide(run, jobs, newer_done, hourly)
+    print("run %s attempt %s: %s - %s" % (run["id"], attempt, "RETRY" if ok else "leave", why))
+    return ok
+
+
 def main(argv):
     args = [a for a in argv if not a.startswith("--")]
     dry = "--dry-run" in argv
@@ -74,19 +107,24 @@ def main(argv):
     if "--wait" in argv:
         wait = int(argv[argv.index("--wait") + 1])
         args = [a for a in args if a != str(wait)]
-    if not args:
+    if not args and "--latest" not in argv:
         print(__doc__)
         return 2
-    run_id = args[0]
     repo = os.environ.get("GITHUB_REPOSITORY", "kaleb21-19/amharic_caption")
     token = os.environ.get("GITHUB_TOKEN") or None
-    run = api("/repos/%s/actions/runs/%s" % (repo, run_id), token=token)
-    attempt = run.get("run_attempt") or 1
-    jobs = api("/repos/%s/actions/runs/%s/attempts/%s/jobs?per_page=100" % (repo, run_id, attempt), token=token).get("jobs", [])
-    later = api("/repos/%s/actions/workflows/build.yml/runs?branch=main&event=push&status=success&per_page=20" % repo, token=token).get("workflow_runs", [])
-    newer_done = any(r.get("created_at", "") > run.get("created_at", "") for r in later)
-    ok, why = decide(run, jobs, newer_done)
-    print("run %s attempt %s: %s - %s" % (run_id, attempt, "RETRY" if ok else "leave", why))
+    runs = "/repos/%s/actions/workflows/build.yml/runs?branch=main&event=push&per_page=20" % repo
+    later = api(runs + "&status=success", token=token).get("workflow_runs", [])
+    if "--latest" in argv:                 # the newest release that still waits for its Mac files
+        young = [r for r in api(runs, token=token).get("workflow_runs", []) if age_hours(r) <= MAX_AGE_HOURS]
+        if any(r.get("status") != "completed" for r in young):
+            print("a release run is still going: wait for it")
+            return 0
+        run_id = next((r["id"] for r in young if look(repo, r, later, token, hourly=True)), None)
+        ok = run_id is not None
+        print("" if ok else "no release waits for a Mac machine")
+    else:
+        run_id = args[0]
+        ok = look(repo, api("/repos/%s/actions/runs/%s" % (repo, run_id), token=token), later, token)
     if not ok or dry:
         return 0
     if wait:

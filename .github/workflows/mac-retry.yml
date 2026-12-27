@@ -7,22 +7,27 @@ name: mac-retry
 # those jobs (their dependents, mac-smoke and publish-mac, follow) - at most 3
 # times, only for the newest commit on main. A job that ran and failed is a
 # real fault and is never retried (tools/mac_retry.py decides).
+# 2026-12-27: those 3 tries are over in 90 minutes, a shortage lasts for hours
+# (1.95.137 and 1.95.140 never got Mac files). So every hour the clock looks if
+# a release of the last 22 hours still waits for a Mac, and tries it again.
 
 on:
   workflow_run:
     workflows: [build-zips]
     types: [completed]
+  schedule:
+    - cron: '23 * * * *'      # (not on the full hour: GitHub is busy then)
 
 permissions:
   contents: read
 
 concurrency:
-  group: mac-retry-${{ github.event.workflow_run.id }}
+  group: mac-retry-${{ github.event.workflow_run.id || 'hourly' }}
   cancel-in-progress: false
 
 jobs:
   retry:
-    if: ${{ github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event == 'push' }}
+    if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event == 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -39,3 +44,20 @@ jobs:
           RUN_ID: ${{ github.event.workflow_run.id }}
         # wait 10 minutes first: give GitHub's Mac machines a moment
         run: python3 tools/mac_retry.py "$RUN_ID" --wait 600
+
+  hourly:
+    if: ${{ github.event_name == 'schedule' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          sparse-checkout: tools/mac_retry.py
+          sparse-checkout-cone-mode: false
+      - name: Try again for a release that still waits for a Mac machine
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 tools/mac_retry.py --latest
