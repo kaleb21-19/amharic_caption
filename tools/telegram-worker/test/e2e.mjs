@@ -1683,6 +1683,35 @@ console.log('\n:: scenario 12 — broadcast, /setexpiry, reply-keyboard hint');
   }
   ok('broadcast: "Buyers only" skips leads and revoked keys');
 
+  // 🆕 the ready update message reaches everyone who ever used the bot, once, with a Download button that leaves the news in place
+  {
+    const nw = fresh();
+    const A = { id: Number(ADMIN_ID) };
+    nw.env.DB.prepare("INSERT INTO customers (machine_id, name, expiry, key, status, uid) VALUES ('d1d0d0d0', '@buyer', '00000000', 'k', 'sold', '700000011')").run();
+    for (const u of ['700000011', '700000012', '700000013', 'pc:abc', String(ADMIN_ID)]) nw.env.DB.prepare("INSERT INTO funnel (uid, event) VALUES (?, 'tg_download')").bind(u).run();
+    await cb(nw.env, A, 'admin:broadcast');
+    OUTBOUND.length = 0;
+    await cb(nw.env, A, 'admin:bcast-news');
+    const a5 = OUTBOUND.filter((x) => x.method === 'sendMessage').at(-1);
+    assert.ok(OUTBOUND.every((x) => !x.body.chat_id || String(x.body.chat_id) === String(ADMIN_ID)), 'a preview only');
+    const go = a5.body.reply_markup.inline_keyboard.flat().find((b) => b.callback_data.endsWith(':users'));
+    assert.ok(go && /\(3\)/.test(go.text), 'three people: ' + JSON.stringify(a5.body.reply_markup));
+    OUTBOUND.length = 0;
+    await cb(nw.env, A, go.callback_data); await cb(nw.env, A, go.callback_data);
+    await worker.scheduled({ cron: '* * * * *' }, nw.env);
+    const nws = OUTBOUND.filter((x) => x.method === 'sendMessage' && /ደርሷል/.test(x.body.text || ''));
+    assert.deepEqual(nws.map((x) => String(x.body.chat_id)).sort(), ['700000011', '700000012', '700000013'], 'each person once, no admin, no computer');
+    assert.ok(nws.every((x) => /"dl:new"/.test(JSON.stringify(x.body.reply_markup))), 'with the Download button');
+    OUTBOUND.length = 0;
+    await cb(nw.env, { id: 700000012 }, 'dl:new');
+    assert.ok(OUTBOUND.some((x) => x.method === 'sendMessage') && !OUTBOUND.some((x) => x.method === 'editMessageText'), 'the download comes as a new message');
+    // nobody typed it: a later word is not a broadcast
+    OUTBOUND.length = 0;
+    await post(nw.env, msg(Number(ADMIN_ID), A, { text: 'ok' }));
+    assert.ok(!JSON.stringify(OUTBOUND).includes('bcast-send'), 'composing ended');
+  }
+  ok('broadcast: the ready update message reaches everyone who used the bot, once, with Download');
+
   // /start for the admin opens the full dashboard (Broadcast, Export, /find tip).
   OUTBOUND.length = 0;
   await post(env, msg(Number(ADMIN_ID), { id: Number(ADMIN_ID) }, { text: '/start' }));
