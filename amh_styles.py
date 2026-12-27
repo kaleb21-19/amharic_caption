@@ -5003,7 +5003,10 @@ def _on_cut(rate, first=0):
     captions of the time just before its middle. The timeline cuts a phrase at
     the NEAREST frame, but the filter waits for the first frame after its
     start: in every second clip the first frame still held the phrase before
-    (1.95.123). 0.495: exactly between two frames is the later one, as in the host."""
+    (1.95.123). 0.495: exactly between two frames is the later one, as in the host.
+    The Mac's ffmpeg 7.1 forgets the frame rate at setpts: the last frame of a
+    file then has no length, and joined parts lost a frame there (1.95.133). So
+    every layer is also written with -r."""
     return ("settb=AVTB,setpts=(N+%d.495)/(%s)/TB," % (first, rate), ",settb=%s,setpts=N" % "/".join((rate + "/1").split("/")[1::-1]))
 
 
@@ -5144,7 +5147,7 @@ def _render_parts(job, tmp, script, w, h, fps, dur, exact, parts, out, progress)
             else:
                 cmd = ["-f", "lavfi", "-i", "color=c=black@0.0:%s,format=rgba" % size,
                        "-vf", "%ssubtitles=%s:fontsdir=fonts:alpha=1%s" % (go, name, back)]
-            cmd = [job["ffmpeg"], "-y", "-v", "error"] + cmd + _overlay_codec(job) + ["-progress", "pipe:1", "-nostats", "p%d.mov" % k]
+            cmd = [job["ffmpeg"], "-y", "-v", "error"] + cmd + _overlay_codec(job) + ["-r", rate, "-progress", "pipe:1", "-nostats", "p%d.mov" % k]
             p = subprocess.Popen(cmd, cwd=tmp, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                  universal_newlines=True, encoding="utf-8", errors="replace")
             procs.append(p)
@@ -5336,10 +5339,10 @@ def render(job, progress=None):
                 return {"t0": round(t0, 6), "duration": round(dur, 3), "out": out, "spans": [list(x) for x in spans]}
             size = "s=%dx%d:r=%s:d=%.3f" % (w, h, _rate(fps), dur)
             if exact:
-                cmd = [job["ffmpeg"], "-y", "-v", "error"] + _exact_layer(size, w, h, script, _on_cut(_rate(fps))) + _overlay_codec(job)
+                cmd = [job["ffmpeg"], "-y", "-v", "error"] + _exact_layer(size, w, h, script, _on_cut(_rate(fps))) + _overlay_codec(job) + ["-r", _rate(fps)]
             else:
                 cmd = [job["ffmpeg"], "-y", "-v", "error", "-f", "lavfi", "-i", "color=c=black@0.0:%s,format=rgba" % size,
-                       "-vf", "subtitles=c.ass:fontsdir=fonts:alpha=1".join(_on_cut(_rate(fps)))] + _overlay_codec(job)
+                       "-vf", "subtitles=c.ass:fontsdir=fonts:alpha=1".join(_on_cut(_rate(fps)))] + _overlay_codec(job) + ["-r", _rate(fps)]
         cmd += ["-progress", "pipe:1", "-nostats", out]
         proc = subprocess.Popen(cmd, cwd=tmp, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                 universal_newlines=True, encoding="utf-8", errors="replace")
