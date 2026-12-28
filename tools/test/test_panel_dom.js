@@ -2483,6 +2483,81 @@ await t('4v5. 1.95.67 a caption clip trimmed or lengthened in Premiere is drawn 
     assert.ok(keys.includes('f404.mov') && !keys.includes('f0.mov'));
   } finally { p.close(); }
 });
+await t('4v7. 1.95.142 few words per caption (two or three captions on one clip, a short word held on screen): All captions loses none, one caption is drawn with the others on its clip, only what the editor deleted stays deleted', async () => {
+  const dir = process.env.AMH_CAPTIONS_DIR, recFile = path.join(dir, 'few_talk.srt.amh.json');
+  const cue = (start, end, text) => ({ start, end, text, wt: [[start, end]] });
+  const cues = [cue(1, 1.3, 'ነገር'), cue(1.32, 1.6, 'ግን'), cue(1.62, 2, 'ዛሬ'),      // one clip: 1 - 2.5
+    cue(2.5, 2.7, 'እኔ'),                                                              // held: 2.5 - 3.25 (its middle is after the word)
+    cue(3.25, 3.6, 'ቤት'), cue(3.62, 4, 'ነው'),                                        // one clip: 3.25 - 4
+    cue(6, 6.4, 'ስልክ'), cue(6.42, 7, 'ብቻ')];                                        // one clip: 6 - 7
+  fs.writeFileSync(recFile, JSON.stringify({ v: 1, at: Date.now() + 5000, srt: path.join(dir, 'few_talk.srt'), label: 'few', startSeconds: 10, cues,
+    placed: { mode: 'cut', prefix: 'amhstyle_few__', track: 2, style: 'probold', opts: { size: 1 }, frame: { width: 1080, height: 1920 } } }));
+  const F = 'amhstyle_few__probold_1700000000000.mov', SP = [[1, 2.5], [2.5, 3.25], [3.25, 4], [6, 7]];
+  const clip = (s) => ({ name: F, track: 2, start: 10 + s[0], end: 10 + s[1], inPoint: s[0] });
+  const H = { clips: SP.map(clip), sel: { ok: true, name: F, start: 11, end: 12.5, inPoint: 1 }, bad: [], spans: [], stop: false };
+  const p = loadPanel({ realPanel: true, csiRaw: (jsx) => {
+    const arg = () => JSON.parse(JSON.parse(jsx.slice(jsx.indexOf('(') + 1, jsx.lastIndexOf(')'))));
+    if (/^amh_selectedStyled/.test(jsx)) return JSON.stringify(H.sel);
+    if (/^amharic_getFrame/.test(jsx)) return JSON.stringify({ ok: true, width: 1080, height: 1920, fps: 30 });
+    if (/^amh_overlayPrepare/.test(jsx)) return JSON.stringify({ ok: true, itemName: 'x.mov', track: 2, addedTrack: false, replaced: 1 });
+    if (/^amh_overlayCheck/.test(jsx)) return JSON.stringify({ ok: true, bad: H.bad.length ? H.bad.shift() : [] });
+    if (/^amh_overlaySpans/.test(jsx)) { H.spans.push(arg()); return JSON.stringify(H.stop ? { ok: false, error: 'stopped' } : { ok: true, placed: arg().spans.length }); }
+    if (/^amh_styledClips/.test(jsx)) return JSON.stringify({ ok: true, clips: H.clips });
+    if (/^amh_unusedStyledItems/.test(jsx)) return JSON.stringify({ ok: true, complete: true, items: [], projectPath: '' });
+    return JSON.stringify({ ok: true });
+  } });
+  const get = (js) => JSON.parse(p.evalVm('JSON.stringify(' + js + ')'));
+  const rec = () => JSON.parse(fs.readFileSync(recFile, 'utf8'));
+  const settle = async () => { await new Promise((r) => setTimeout(r, 1000)); for (let k = 0; k < 60 && p.evalVm('INSP.busy || !!INSP.timer'); k++) await flush(5); await flush(5); };
+  const words = (job) => job.cues.map((c) => c[0]);
+  const all = async (size) => { p.evalVm("INSP.scope = 'all'; INSP.pend = { size: " + size + ' }; inspApplyAll();'); await settle(); return get('__all[__all.length - 1]'); };
+  try {
+    await flush(5);
+    p.evalVm(`LICENSED = true; reviewOpen = false; globalThis.__jobs = []; globalThis.__all = []; lcDraw = async () => true;
+      renderStyledFast = async (job) => { __jobs.push(job); return { out: job.out, t0: 0, duration: 9, spans: [[job.cues[0][1], job.cues[job.cues.length - 1][2]]] }; };
+      renderStyled = async (job) => { __all.push(job); return { out: job.out, t0: 0, duration: 9, spans: ${JSON.stringify(SP)} }; };
+      noteFileBase('C:/c/${F}', 10); noteFileSpans('C:/c/${F}', ${JSON.stringify(SP)});`);
+    await p.evalVm('checkSelectedCaption()');
+    // every caption of the video, though 8 captions stand on 4 clips
+    assert.deepStrictEqual(words(await all(1.2)), cues.map((c) => c.text), 'none is taken for deleted');
+    assert.ok(rec().cues.every((c) => !c.off && !c.part) && !rec().placed.part);
+    assert.ok(H.spans[0].spans.length === 4 && H.spans.length === 1);
+    // one caption: the others on its clip are drawn with it, held as long as the clip was, and have its look
+    p.evalVm("INSP.scope = 'one'; INSP.i = 1; inspSet('size', 1.5);");
+    await settle();
+    const j = get('__jobs[__jobs.length - 1]');
+    assert.deepStrictEqual([words(j), j.hold], [['ነገር', 'ግን', 'ዛሬ'], 2.5]);
+    assert.deepStrictEqual(rec().cues.map((c) => (c.look || {}).size || 0), [1.5, 1.5, 1.5, 0, 0, 0, 0, 0]);
+    // the editor deletes one clip: exactly its captions stay deleted; Ctrl+Z brings the clip and the captions back
+    H.clips = [SP[0], SP[1], SP[3]].map(clip);
+    assert.deepStrictEqual(words(await all(1.1)), ['ነገር', 'ግን', 'ዛሬ', 'እኔ', 'ስልክ', 'ብቻ']);
+    assert.deepStrictEqual(rec().cues.map((c) => !!c.off), [false, false, false, false, true, true, false, false]);
+    H.clips = SP.map(clip);
+    assert.strictEqual((await all(1.3)).cues.length, 8, 'its clip is back: so are its captions');
+    // Ctrl+Z pressed a few times: the last clips are gone, the one before has the rest of the file behind it
+    H.clips = [clip(SP[0]), clip(SP[1]), clip([3.25, 7.6])];
+    assert.deepStrictEqual(words(await all(1.35)), cues.map((c) => c.text), 'half undone is not deleted');
+    assert.ok(rec().cues[5].end <= 4.01, 'and no caption gets longer: ' + rec().cues[5].end);
+    H.clips = SP.map(clip);
+    // a clip that does not stand as planned is placed again; when that fails too it is said, and nothing counts as deleted
+    H.spans = []; H.bad = [[2]];
+    await all(1.4);
+    assert.deepStrictEqual(H.spans.map((s) => s.spans.length), [4, 1]);
+    assert.deepStrictEqual(H.spans[1].spans, [SP[2]]);
+    H.stop = true;
+    await all(1.5);
+    has(p.evalVm('INSP.els.note.textContent'), 'Could not change it');
+    assert.strictEqual(rec().placed.part, true);
+    H.stop = false; H.clips = [clip(SP[0])];                      // Premiere stopped after the first clip
+    assert.strictEqual((await all(1.5)).cues.length, 8, 'missing after a stop is not deleted');
+    assert.ok(!rec().placed.part);
+    // another sequence is open: nothing is drawn into it
+    const n = get('__all.length'); H.clips = [];
+    await all(1.6);
+    assert.strictEqual(get('__all.length'), n);
+    has(p.evalVm('INSP.els.note.textContent'), 'not in the open sequence');
+  } finally { p.close(); try { fs.unlinkSync(recFile); } catch (e) {} }
+});
 await t('4v6. a caption changed alone stays on screen as long as before (held over a short pause), and old files are cleared only once the editor pauses', async () => {
   const H = { clips: [] };
   const p = loadPanel({ csiRaw: (jsx) => {
@@ -2682,7 +2757,7 @@ await t('4v2. 1.95.64 captions moved in Premiere (ripple, nudge, delete): the ca
     if (/^amh_overlayPrepare/.test(jsx)) { H.prep.push(arg()); return JSON.stringify({ ok: true, itemName: 'x.mov', track: 2, addedTrack: false, replaced: 1 }); }
     if (/^amh_overlaySpans/.test(jsx)) return JSON.stringify({ ok: true, placed: 1 });
     if (/^amh_selectStyledAt/.test(jsx)) { H.selAt.push(arg()); return JSON.stringify({ ok: true, selected: true }); }
-    if (/^amh_styledClips/.test(jsx)) return JSON.stringify({ ok: true, clips: H.clips });
+    if (/^amh_styledClips/.test(jsx)) return JSON.stringify({ ok: true, clips: H.clips.length ? H.clips : [Object.assign({ track: 2 }, H.sel)] });
     if (/^amh_unusedStyledItems/.test(jsx)) return JSON.stringify({ ok: true, complete: true, items: [], projectPath: '' });
     return JSON.stringify({ ok: true });
   } });

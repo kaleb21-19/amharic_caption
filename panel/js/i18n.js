@@ -352,6 +352,8 @@ const AM_TEXT = {
   'Apply it to all captions when it looks right.': 'ሲያምር በሁሉም ካፕሽኖች ላይ ይተግብሩ።',
   'On the timeline': 'በታይምላይኑ ላይ ተቀይሯል',
   'Could not change it on the timeline': 'በታይምላይኑ ላይ መቀየር አልተቻለም',
+  'These captions are not in the open sequence. Open their sequence, then try again.': 'እነዚህ ካፕሽኖች በተከፈተው ሲኩዌንስ ውስጥ የሉም። የእነሱን ሲኩዌንስ ከፍተው እንደገና ይሞክሩ።',
+  'Premiere did not keep every caption. Press Ctrl+Z, then try again.': 'Premiere ሁሉንም ካፕሽኖች አላስቀመጠም። Ctrl+Z ተጭነው እንደገና ይሞክሩ።',
   'Could not fix it on the timeline': 'በታይምላይኑ ላይ ማስተካከል አልተቻለም',
   'A caption cannot be empty — delete it in the review instead.': 'ካፕሽን ባዶ ሊሆን አይችልም — በግምገማው ውስጥ ይሰርዙት።',
   'Your free trial has ended': 'የነጻ ሙከራ ጊዜዎ አብቅቷል',

@@ -9893,13 +9893,24 @@ function renderStyled(job, onProgress) {
 let STYLED_PREV = null;          // the placement a reopened review came from
 let STYLED_LAST = null;          // the placement just made (saved in Recent)
 const hostCall = (fn, obj, ms) => evalScript(fn + '(' + escJson(escJson(obj)) + ')', ms || 60000);
+// 1.95.142 every clip on the timeline is compared with the plan; one that is
+// missing, too short or too long is placed again, and never called done
+async function checkSpans(spans, base, prep) {
+  const look = () => hostCall('amh_overlayCheck', { itemName: prep.itemName, track: prep.track, base, spans, live: !!prep.live }, 180000);
+  let r = await look();
+  if (!r || !r.ok || !Array.isArray(r.bad) || !r.bad.length) return;
+  log('Placed again: ' + r.bad.length + ' caption clip(s) did not stand as planned.');
+  await hostCall('amh_overlaySpans', { itemName: prep.itemName, track: prep.track, base, spans: r.bad.map((k) => spans[k]), live: !!prep.live }, 180000);
+  r = await look();
+  if (r && r.ok && Array.isArray(r.bad) && r.bad.length) throw new Error(L('Premiere did not keep every caption. Press Ctrl+Z, then try again.') + ' (' + r.bad.length + ')');
+}
 async function placeSpans(file, spans, base, prep, show, done, total) {
   noteFileBase(file, base);
   noteFileSpans(file, spans);
-  const CH = 40;
+  const CH = 40;             // 1.95.142 three minutes each: 40 clips could take over a minute on a slow computer
   let kept = 0, keyed = 0;   // 1.95.66 Effect Controls changes carried to the new clips
   for (let i = 0; i < spans.length; i += CH) {
-    const res = await hostCall('amh_overlaySpans', { itemName: prep.itemName, track: prep.track, base, spans: spans.slice(i, i + CH), check: i === 0, live: !!prep.live, tail: prep.tail || 0 });
+    const res = await hostCall('amh_overlaySpans', { itemName: prep.itemName, track: prep.track, base, spans: spans.slice(i, i + CH), check: i === 0, live: !!prep.live, tail: prep.tail || 0 }, 180000);
     if (!res || !res.ok) {
       const e = new Error((res && res.error) || HOST_NAME + ' did not place the captions');
       e.range = !!(res && res.range);
@@ -9910,6 +9921,7 @@ async function placeSpans(file, spans, base, prep, show, done, total) {
     keyed += Number(res.keyedLook) || 0;
     if (show) show(0.5 + 0.5 * Math.min(1, done / Math.max(1, total)), L('Placing captions') + ' ' + done + '/' + total);
   }
+  await checkSpans(spans, base, prep);
   if (kept) log('🎛 Your Effect Controls changes (position, size, rotation, opacity) were kept on ' + kept + ' caption(s).');
   if (keyed) notify('Keyframes you set in Effect Controls are not copied when a caption is drawn again \u2014 set them again on the new clip.', 'warn');
   return done;
@@ -10039,8 +10051,11 @@ function clipEdges(c, spansMap) {
   let best = null, bo = -Infinity;
   sp.forEach((x) => { const ov = Math.min(z, x[1]) - Math.max(a, x[0]); if (ov > bo) { bo = ov; best = x; } });
   if (!best || bo <= 0) return null;
+  // 1.95.142 made longer over its neighbours: still the caption it starts (or ends) with, not the longest one under it
+  const from = sp.find((x) => Math.abs(x[0] - a) < EDGE_EPS), to = sp.find((x) => Math.abs(x[1] - z) < EDGE_EPS);
+  if (!from !== !to) best = from || to;
   const r = (v) => (Math.abs(v) < EDGE_EPS ? 0 : Math.round(v * 1000) / 1000);
-  return { a, z, head: r(a - best[0]), tail: r(z - best[1]) };
+  return { a, z, head: r(a - best[0]), tail: r(z - best[1]), span: best };
 }
 // a cue starting / ending where its clip's dragged edge is now (record time,
 // before any move); too short = unchanged
@@ -10054,7 +10069,33 @@ function cueTrimmed(cue, e) {
   if (c2.wt) c2.wt = c2.wt.map((w) => (Array.isArray(w) ? [Math.min(Math.max(Number(w[0]), s0), e0), Math.min(Math.max(Number(w[1]), s0), e0)].concat(w.slice(2)) : w));
   return c2;
 }
-// every caption's clips on the timeline now -> Map(cue index -> { d, head, tail })
+// 1.95.142 the middle of every word of a caption (record time)
+function wordMids(cue) {
+  const ws = String((cue && cue.text) || '').replace(/[~*]/g, ' ').split(/\s+/).filter(Boolean);
+  const s = Number(cue && cue.start), e = Number(cue && cue.end);
+  if (!ws.length || !(e >= s)) return [];
+  if (Array.isArray(cue.wt) && cue.wt.length === ws.length && cue.wt.every((w) => Array.isArray(w) && isFinite(Number(w[0])) && isFinite(Number(w[1])))) return cue.wt.map((w) => (Number(w[0]) + Number(w[1])) / 2);
+  const total = ws.reduce((n, w) => n + w.length, 0);
+  let t = s;
+  return ws.map((w) => { const d = (e - s) * w.length / total; t += d; return t - d / 2; });
+}
+const fileStamp = (name) => { const m = /_(\d{10,})\.mov$/.exec(String(name || '')); return m ? Number(m[1]) : NaN; };
+// The captions whose words were drawn in one clip [s, e] of a file. With few
+// words per caption a look puts two or three captions on ONE clip, and a short
+// word stays on screen long after it was said. The clip was given to the one
+// caption nearest to its middle; the others looked "deleted in Premiere" and
+// All captions left them out for good (a customer: half of the captions gone
+// after a new size; live: 68 of 105).
+function cuesInSpan(rec, name, s, e) {
+  const own = rec.cues.some((c) => c && c.f === name), at = fileStamp(name), out = [];
+  rec.cues.forEach((c, i) => {
+    if (!c || (own ? c.f !== name : c.f)) return;
+    if (c.off && !(typeof c.off === 'number' && at < c.off)) return;      // drawn without it (an older file still has it: Ctrl+Z)
+    if (wordMids(c).some((m) => m > s - 0.005 && m < e + 0.005)) out.push(i);
+  });
+  return out;
+}
+// every caption's clips on the timeline now -> Map(cue index -> { d, head, tail, mates })
 function timelineEdits(rec, clips) {
   const base0 = Number(rec.startSeconds) || 0, bases = fileBases(), sps = fileSpans();
   const per = new Map();
@@ -10062,24 +10103,69 @@ function timelineEdits(rec, clips) {
   for (const c of clips) {
     if (bases[c.name] === undefined || c.inPoint === null || c.inPoint === undefined) { unknown++; continue; }
     const d = clipShift(c, bases);
-    const i = cueForClip(rec, c.name, (Number(c.start) + Number(c.end)) / 2 - d - base0, true);
-    if (i < 0) continue;
     const e = clipEdges(c, sps);
+    // Ctrl+Z goes back one step of the placing at a time: a clip that still has the
+    // rest of the file behind it is not a clip the editor made longer, and the
+    // captions after it were not deleted
+    const sp = e && sps[c.name], lastEnd = sp ? Math.max(...sp.map((x) => x[1])) : 0;
+    if (e && e.span[1] < lastEnd - 0.01 && e.z > lastEnd + 0.2) { e.z = e.span[1]; e.tail = 0; unknown++; }
     const off = Number(bases[c.name]) - base0;      // file second -> record second
-    const cur = per.get(i) || { d, head: 0, tail: 0, a: Infinity, z: -Infinity };
-    if (e && e.a < cur.a) { cur.a = e.a; cur.head = e.head; cur.aT = e.a + off; }
-    if (e && e.z > cur.z) { cur.z = e.z; cur.tail = e.tail; cur.zT = e.z + off; }
-    per.set(i, cur);
+    const mid = (Number(c.start) + Number(c.end)) / 2 - d - base0;
+    let hit = e ? cuesInSpan(rec, c.name, e.span[0] + off, e.span[1] + off) : [];
+    if (!hit.length) {
+      const i = cueForClip(rec, c.name, mid, true);
+      if (i >= 0) hit = [i];
+      else if (rec.cues.length && mid > Number(rec.cues[0].start) - 0.1 && mid < Number(rec.cues[rec.cues.length - 1].end) + 0.7) unknown++;   // whose is it? then nothing is called deleted
+    }
+    hit.forEach((i, n) => {
+      const cur = per.get(i) || { d, head: 0, tail: 0, a: Infinity, z: -Infinity, mates: [] };
+      // a clip of several captions: its start is the first one's, its end the last one's
+      if (e && e.a < cur.a) { cur.a = e.a; cur.head = n ? 0 : e.head; cur.aT = e.a + off; }
+      if (e && e.z > cur.z) { const last = n === hit.length - 1; cur.z = e.z; cur.tail = last ? e.tail : 0; cur.zT = last ? e.z + off : undefined; }
+      hit.forEach((k) => { if (k !== i && cur.mates.indexOf(k) < 0) cur.mates.push(k); });
+      per.set(i, cur);
+    });
   }
   return { per, unknown };
 }
-// one caption's place and edges on the timeline now (null = could not read)
+// one caption's place and edges on the timeline now (null = could not read);
+// group = the captions that share a clip with it, each with its own place
+let TL_EMPTY = false;      // the open sequence holds no caption of this video at all
 async function cueOnTimeline(rec, i) {
+  TL_EMPTY = false;
   try {
     const r = await hostCall('amh_styledClips', { prefix: rec.placed.prefix });
     if (!r || !r.ok || !Array.isArray(r.clips)) return null;
-    return timelineEdits(rec, r.clips).per.get(i) || null;
+    TL_EMPTY = !r.clips.length;
+    const { per } = timelineEdits(rec, r.clips), e = per.get(i) || null;
+    if (e) {
+      const seen = [i];
+      for (let n = 0; n < seen.length; n++) per.get(seen[n]).mates.forEach((k) => { if (seen.indexOf(k) < 0) seen.push(k); });
+      e.group = seen.slice(1).map((k) => ({ k, e: per.get(k) }));
+    }
+    return e;
   } catch (e) { return null; }
+}
+// Draw one caption again WITH the captions that share its clip (their words
+// went away with the old clip). c2 = the caption as it is to be drawn; look =
+// its own look, which the others on the clip now have too (undefined = only tried).
+async function redrawWithMates(rec, i, c2, e, d, opts, noSelect, style, look) {
+  const all = [{ k: i, c2, e }].concat(((e && e.group) || []).map((g) => ({ k: g.k, c2: cueNow(rec.cues[g.k], g.e, 0), e: g.e })))
+    .filter((g) => g.k === i || String(g.c2.text || '').trim()).sort((a, b) => a.c2.start - b.c2.start);
+  const last = all[all.length - 1];
+  all.forEach((g) => { rec.cues[g.k].part = true; });          // until it is on the timeline: never taken for deleted
+  const r = await redrawOneCaption(rec, all.map((g) => g.c2), opts, noSelect, heldTo(last.c2, last.e), style);
+  const filed = !!d || all.some((g) => rec.cues[g.k].f || (g.e && g.e.d));
+  all.forEach((g) => {
+    const cue = rec.cues[g.k];
+    delete cue.part;
+    if (filed) cue.f = path.basename(String(r.out || ''));
+    if (g.k === i) return;
+    if (g.c2.start !== Number(cue.start) || g.c2.end !== Number(cue.end)) setCueTimes(cue, g.c2);
+    if (look !== undefined) { if (look && Object.keys(look).length) cue.look = JSON.parse(JSON.stringify(look)); else delete cue.look; }
+  });
+  r.drawn = all.map((g) => g.k);
+  return r;
 }
 // the cue as it is on the timeline now: trimmed, then moved
 function cueNow(cue, e, d) {
@@ -10133,12 +10219,15 @@ function cueForClip(rec, name, t, exact) {
 async function syncFromTimeline(rec) {
   const none = { moved: 0, trimmed: 0, gone: new Set() };
   let r = null;
+  TL_EMPTY = false;
   try { r = await hostCall('amh_styledClips', { prefix: rec.placed.prefix }); } catch (e) { r = null; }
   if (!r || !r.ok || !Array.isArray(r.clips)) return none;
+  TL_EMPTY = !r.clips.length;
   const { per, unknown } = timelineEdits(rec, r.clips);
   let moved = 0, trimmed = 0;
   per.forEach((e, i) => {
     const cue = rec.cues[i];
+    delete cue.off;                                    // its clip is back (Ctrl+Z)
     const c2 = cueNow(cue, e);
     if (c2.start !== Number(cue.start) || c2.end !== Number(cue.end)) {
       if (e.d) moved++;
@@ -10147,7 +10236,12 @@ async function syncFromTimeline(rec) {
     }
   });
   // only when every clip could be read: a caption with no clip left was deleted
-  const gone = (unknown || !per.size) ? new Set() : new Set(rec.cues.map((_, i) => i).filter((i) => !per.has(i) && String(rec.cues[i].text || '').trim()));
+  // 1.95.142 and only a caption known to have had a clip of its own; never after a
+  // placing that stopped halfway (part): those captions are missing, not deleted
+  const bases = fileBases(), base0 = Number(rec.startSeconds) || 0, files = Object.entries(fileSpans()).filter(([n]) => n.indexOf(rec.placed.prefix) === 0 && bases[n] !== undefined);
+  const had = new Set();
+  files.forEach(([n, sp]) => sp.forEach((x) => cuesInSpan(rec, n, x[0] + Number(bases[n]) - base0, x[1] + Number(bases[n]) - base0).forEach((i) => had.add(i))));
+  const gone = (unknown || !per.size || rec.placed.part) ? new Set() : new Set(rec.cues.map((_, i) => i).filter((i) => !per.has(i) && !rec.cues[i].part && (!files.length || had.has(i)) && String(rec.cues[i].text || '').trim()));
   rec.cues.forEach((c, i) => { if (c && c.off) gone.add(i); });
   return { moved, trimmed, gone };
 }
@@ -10289,8 +10383,7 @@ async function quickFixApply(rec, i, value) {
     const dd = e ? e.d : d;
     // the engine's word times stay when the words are the same in number
     if (!(Array.isArray(cue.wt) && cue.wt.length === text.split(' ').length)) delete c2.wt;
-    const r1 = await redrawOneCaption(rec, c2, cueLookOpts(rec, cue), false, heldTo(c2, e), lookStyle(rec, cue.look));
-    if (dd || cue.f) cue.f = path.basename(String(r1.out || ''));
+    await redrawWithMates(rec, i, c2, e, dd, cueLookOpts(rec, cue), false, lookStyle(rec, cue.look), cue.look || null);
     if (moved) { cue.start = c2.start; cue.end = c2.end; if (c2.wt) cue.wt = c2.wt; }
     if (dd || moved) INSP.shift = 0;
     // learned like a fix in the review: one word changed for one word
@@ -10352,15 +10445,15 @@ function ownOpts(rec, look) {
   delete own.style;
   return styleOpts(st, Object.assign({}, st === recStyle(rec) ? b : { pos: b.pos, y: b.y, words: b.words, lines: b.lines }, own));
 }
-// Draw ONE caption (c2 = {start, end, text, wt?}) in `opts` and swap its clip.
+// Draw ONE caption (c2 = {start, end, text, wt?}, or a list: the captions of one clip) in `opts` and swap its clip.
 async function redrawOneCaption(rec, c2, opts, noSelect, hold, ownStyle) {
-  const pl = rec.placed;
+  const pl = rec.placed, list = [].concat(c2);
   const fr = await evalScript('amharic_getFrame()');
   if (!fr || !fr.ok) throw new Error((fr && fr.error) || 'could not read the sequence frame size');
   const base = Number(rec.startSeconds) || 0;
   const style = ownStyle || recStyle(rec);
   const out = path.join(ensureCaptionsDir(), pl.prefix + style + '_' + Date.now() + '.mov');
-  const job = { cues: styleCues([c2]), style, opts, width: fr.width, height: fr.height, fps: fr.fps, out, mode: 'overlay', tag: needsTag() };
+  const job = { cues: styleCues(list), style, opts, width: fr.width, height: fr.height, fps: fr.fps, out, mode: 'overlay', tag: needsTag() };
   if (hold) job.hold = hold;
   const r = await renderStyledFast(job);
   if (!Array.isArray(r.spans) || !r.spans.length) throw new Error('nothing to place');
@@ -10369,7 +10462,7 @@ async function redrawOneCaption(rec, c2, opts, noSelect, hold, ownStyle) {
   // looked busy and Premiere got a new track for one caption.
   const at = base + (r.t0 || 0);
   const lo = Math.min(...r.spans.map((x) => Number(x[0]))), hi = Math.max(...r.spans.map((x) => Number(x[1])));
-  const from = Math.min(base + Number(c2.start), at + lo), to = Math.max(base + Number(c2.end), at + hi);
+  const from = Math.min(base + Math.min(...list.map((c) => Number(c.start))), at + lo), to = Math.max(base + Math.max(...list.map((c) => Number(c.end))), at + hi);
   const prep = await hostCall('amh_overlayPrepare', { path: r.out, rangeStart: from, rangeEnd: to, replacePrefix: pl.prefix, preferTrack: pl.track });
   if (!prep || !prep.ok) throw new Error((prep && prep.error) || HOST_NAME + ' did not take the caption');
   await placeSpans(r.out, r.spans, base + (r.t0 || 0), prep, null, 0, 0);
@@ -10392,23 +10485,28 @@ async function redrawAllCaptions(rec, opts, show, skip, newStyle) {
   if (!Array.isArray(r.spans) || !r.spans.length) throw new Error('nothing to place');
   const base = base0 + (r.t0 || 0);
   const first = base0 + Math.min(...list.map((c) => Number(c.start))) - 0.05, last = base0 + Math.max(...list.map((c) => Number(c.end))) + 0.6;
+  pl.part = true;            // until every clip stands: a caption missing now was not deleted by the editor
+  saveRecord(rec);
   const prep = await hostCall('amh_overlayPrepare', { path: r.out, rangeStart: Math.min(first, base), rangeEnd: Math.max(last, base + (r.duration || 0)),
-    replacePrefix: pl.prefix, preferTrack: pl.track, wipeFrom: base + r.spans[0][0], wipeTo: base + (r.duration || 0) - 0.1 });
+    replacePrefix: pl.prefix, preferTrack: pl.track, wipeFrom: base + r.spans[0][0], wipeTo: base + (r.duration || 0) - 0.1 }, 180000);
   if (!prep || !prep.ok) throw new Error((prep && prep.error) || HOST_NAME + ' did not take the captions');
   prep.tail = r.duration || 0;
   await placeSpans(r.out, r.spans, base, prep, show ? (x) => show(x) : null, 0, r.spans.length);
+  delete pl.part;
   pl.track = prep.track;
   return r;
 }
 // captions with their own look, drawn again after the whole job was placed
 async function redrawOwnLooks(rec, skip) {
   let n = 0;
+  const done = new Set();                  // drawn with a caption on the same clip
   for (const [k, c] of rec.cues.entries()) {
-    if (skip && skip.has(k)) continue;
+    if ((skip && skip.has(k)) || done.has(k)) continue;
     if (!c || !c.look || !Object.keys(c.look).length || !String(c.text || '').trim()) continue;
     const c2 = { start: Number(c.start), end: Number(c.end), text: String(c.text) };
     if (Array.isArray(c.wt) && c.wt.length) c2.wt = c.wt;
-    await redrawOneCaption(rec, c2, cueLookOpts(rec, c), true, heldTo(c2, await cueOnTimeline(rec, k)), lookStyle(rec, c.look));   // other captions: the selection stays where it is
+    const r = await redrawWithMates(rec, k, c2, await cueOnTimeline(rec, k), 0, cueLookOpts(rec, c), true, lookStyle(rec, c.look), c.look);   // other captions: the selection stays where it is
+    r.drawn.forEach((x) => done.add(x));
     n++;
   }
   return n;
@@ -10778,7 +10876,8 @@ async function inspApply() {
         const wins = pend.style ? ['style'].concat(Object.keys(styleOpts(style, {})).filter((k) => ['y', 'pos', 'size'].indexOf(k) < 0), Object.keys(pend)) : Object.keys(pend);
         rec.cues.forEach((c) => { if (c.look) { wins.forEach((k) => { delete c.look[k]; }); if (!Object.keys(c.look).length) delete c.look; } });
         // 1.95.64 every caption where it is on the timeline now; deleted ones stay deleted
-        const sync = await syncFromTimeline(rec);
+        const sync = await syncFromTimeline(rec), offAt = Date.now();
+        if (TL_EMPTY) throw new Error('These captions are not in the open sequence. Open their sequence, then try again.');
         INSP.shift = 0;
         const n = rec.cues.length - sync.gone.size;
         await redrawAllCaptions(rec, opts, (x) => inspNote('⏳ ' + L('Updating all captions…') + ' ' + Math.round(Math.max(0, Math.min(1, x)) * 100) + '%'), sync.gone, style);
@@ -10786,7 +10885,7 @@ async function inspApply() {
         rec.style = style;
         rec.placed.opts = opts;
         rec.opts = opts;
-        rec.cues.forEach((c, i) => { delete c.f; if (sync.gone.has(i)) c.off = true; });   // one file (one time) for all again
+        rec.cues.forEach((c, i) => { delete c.f; delete c.part; if (sync.gone.has(i)) c.off = c.off || offAt; });   // one file (one time) for all again
         await redrawOwnLooks(rec, sync.gone);
         if (sync.moved) log('↔ ' + sync.moved + ' caption(s) were moved in ' + HOST_NAME + ' — drawn where they are now.');
         if (sync.trimmed) log('✂ ' + sync.trimmed + ' caption(s) were trimmed or lengthened in ' + HOST_NAME + ' — drawn with their new start and end.');
@@ -10806,8 +10905,8 @@ async function inspApply() {
         const c2 = cueNow(cue, e, INSP.shift || 0);
         // 1.95.87 All captions: shown on this caption first (its own changes of other things stay)
         const now = inspShown();
-        const r1 = await redrawOneCaption(rec, c2, now.o, false, heldTo(c2, e), now.style);
-        if (d || cue.f) cue.f = path.basename(String(r1.out || ''));
+        if (TL_EMPTY) throw new Error('These captions are not in the open sequence. Open their sequence, then try again.');
+        await redrawWithMates(rec, INSP.i, c2, e, d, now.o, false, now.style, INSP.pend ? undefined : cue.look || null);
         if (c2.start !== Number(cue.start) || c2.end !== Number(cue.end)) setCueTimes(cue, c2);
         INSP.shift = 0;
       }
@@ -12888,7 +12987,8 @@ async function reopenHistory(rec) {
   lastCues = rec.cues.map((c) => Object.assign({ start: Number(c.start) || 0, end: Number(c.end) || 0, text: String(c.text || '') },
     c.look && typeof c.look === 'object' && Object.keys(c.look).length ? { look: c.look } : {}));
   setPreviewMedia(rec.media || []);
-  STYLED_PREV = rec.placed || null;
+  // 1.95.142 captions missing on the timeline: Place puts every one of them back
+  STYLED_PREV = rec.placed && !rec.placed.part && !rec.cues.some((c) => c && (c.off || c.part)) ? rec.placed : null;
   if (rec.style) rec.style = lookId(rec.style);
   if (rec.style && LOOK_LIST.indexOf(rec.style) >= 0) {
     STYLE = rec.style;
