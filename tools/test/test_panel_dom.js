@@ -161,6 +161,7 @@ function loadPanel(opts) {
     localStorage: storage,
     document,
     CSInterface: class { evalScript(jsx,cb) {
+      if (/^try\{\(typeof AMH_HOST_V/.test(jsx)) { if (opts.hostLoad) opts.hostLoad.push(jsx); cb('amh-host-ok'); return; }   // 1.95.144 the panel's own host.jsx
       if (opts.evalLog) opts.evalLog.push(jsx);
       if (opts.csiRaw) { cb(opts.csiRaw(jsx)); return; }
       cb(JSON.stringify(opts.csiReply || defaultCsiReply));
@@ -249,7 +250,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.142');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.144');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -1320,8 +1321,17 @@ await t('4j. 1.80 one-tap update: only a package signed by our server is install
     p.evalVm('UPDATE_RUN = null; __calls.length = 0;');
     assert.strictEqual(calls[1][calls[1].length - 1], '1.99.5');
     assert.strictEqual(p.evalVm('__mid'), 'Downloading the update… 1.0 / 2.0 MB', 'progress');
-    assert.strictEqual(p.els('updateText').textContent, '✓ Updated to 1.99.5. Close Premiere Pro and open it again.');
-    assert.strictEqual(p.els('updateNow').style.display, 'none');
+    // 1.95.144 Premiere stays open: one press opens the new version, never over unfinished work
+    assert.strictEqual(p.els('updateText').textContent, '✓ Updated to 1.99.5.');
+    assert.strictEqual(p.els('updateNow').style.display, '');
+    assert.strictEqual(p.els('updateNow').textContent, 'Open the new version');
+    p.evalVm('globalThis.__re = 0; globalThis.location = { reload() { __re++; } }; reviewOpen = true;');
+    p.els('updateNow').fire('click'); await flush(2);
+    assert.strictEqual(p.evalVm('__re'), 0, 'captions are open: not now');
+    p.evalVm('reviewOpen = false; INSP.typed = "x";'); p.els('updateNow').fire('click'); await flush(2);
+    assert.strictEqual(p.evalVm('__re'), 0, 'a word not kept yet: not now');
+    p.evalVm('INSP.typed = null; __calls.length = 0;'); p.els('updateNow').fire('click'); await flush(2);
+    assert.strictEqual(p.evalVm('__re + "," + __calls.length'), '1,0', 'opened, not downloaded again');
 
     // a signature for another file (a swapped or tampered package): never installed
     p.evalVm('UPDATE_RUN = null; __calls.length = 0;');
@@ -5801,6 +5811,31 @@ await t('14e. 1.94.33 After Effects: the AE code is defined for every call; miss
   const pl = [];
   const pp = loadPanel({ evalLog: pl });
   try { await flush(5); await pp.evalVm("evalScript('amharic_ping()')"); assert.ok(!pl.some((j) => /^try\{eval\(/.test(j))); } finally { pp.close(); }
+});
+
+await t('14e2. 1.95.144 Premiere: the panel puts its own host.jsx in place, first of all calls; an old one is replaced, the same one is left alone', async () => {
+  const hostLoad = [], evalLog = [];
+  const p = loadPanel({ hostLoad, evalLog });
+  let v;
+  try { await flush(5); v = p.evalVm('APP_VERSION'); } finally { p.close(); }
+  assert.strictEqual(hostLoad.length, 1, 'once at each start of the panel');
+  const vm = require('vm');
+  // what an older version left in Premiere: an old function, and one that is missing
+  const ctx = vm.createContext({ app: {}, $: {} });
+  vm.runInContext('function amh_overlaySpans() { return "old"; }', ctx);
+  assert.strictEqual(vm.runInContext(hostLoad[0], ctx), 'amh-host-ok');
+  assert.strictEqual(vm.runInContext('typeof amh_overlayCheck', ctx), 'function', 'the new function is there');
+  assert.ok(vm.runInContext('String(amh_overlaySpans)', ctx).indexOf('"old"') < 0, 'the old one is replaced');
+  assert.strictEqual(vm.runInContext('AMH_HOST_V', ctx), v);
+  vm.runInContext('AMH_RANGE_WAY = 7', ctx);
+  assert.strictEqual(vm.runInContext(hostLoad[0], ctx), 'amh-host-same');
+  assert.strictEqual(vm.runInContext('AMH_RANGE_WAY', ctx), 7, 'nothing is loaded twice');
+  assert.match(vm.runInContext(hostLoad[0].replace('eval("', 'eval("}'), vm.createContext({})), /^amh-host-error: /, 'a fault is said, not thrown');
+  // After Effects has its own way
+  const ae = [];
+  const q = loadPanel({ hostApp: 'AEFT', hostLoad: ae, csiRaw: () => 'amh-ae-ok' });
+  try { await flush(5); } finally { q.close(); }
+  assert.strictEqual(ae.length, 0);
 });
 
 await t('14f. 1.94.34 the extension folder is found whether CEP says js/ or the extension root (one-tap update, After Effects code)', async () => {
