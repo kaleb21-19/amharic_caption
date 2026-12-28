@@ -336,6 +336,8 @@ const AM_TEXT = {
   'Bigger': 'አተልቅ',
   'Move up': 'ወደ ላይ',
   'Move down': 'ወደ ታች',
+  'Open the new version': 'አዲሱን ስሪት ክፈት',
+  'Finish what is open first, then press «Open the new version».': 'መጀመሪያ የጀመሩትን ይጨርሱ፣ ከዚያ «አዲሱን ስሪት ክፈት»ን ይጫኑ።',
   'This caption': 'ይህ ካፕሽን',
   'All captions': 'ሁሉም ካፕሽኖች',
   'Changes only this caption': 'ይህን ካፕሽን ብቻ ይቀይራል',
@@ -890,6 +892,7 @@ const AM_PATTERNS = [
   [/^Get (\d+) more free minutes$/, '$1 ተጨማሪ ነጻ ደቂቃ ያግኙ'],
   // 1.80 one-tap update
   [/^Downloading the update… ([\d.]+) \/ ([\d.]+) MB$/, 'ማሻሻያው በመውረድ ላይ… $1 / $2 MB'],
+  [/^✓ Updated to ([\d.]+)\.$/, '✓ ወደ $1 ተሻሽሏል።'],
   [/^✓ Updated to ([\d.]+)\. Close the Studio and open it again\.$/, '✓ ወደ $1 ተሻሽሏል። ስቱዲዮውን ዘግተው እንደገና ይክፈቱት።'],
   [/^✓ Updated to ([\d.]+)\. Close (Premiere Pro|After Effects) and open it again\.$/, '✓ ወደ $1 ተሻሽሏል። $2ን ዘግተው እንደገና ይክፈቱት።'],
   [/^Version ([\d.]+) needs the full download\.$/, 'ስሪት $1 ሙሉውን ማውረድ ይፈልጋል።'],

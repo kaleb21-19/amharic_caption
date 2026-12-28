@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.143';
+const APP_VERSION = '1.95.144';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -2365,7 +2365,9 @@ function renderUpdateBanner() {
   if (UPDATE_RUN) {                      // updating, updated, or failed: say so
     banner.style.display = 'flex';
     if (txt) txt.textContent = UPDATE_RUN.text;
-    if (now) now.style.display = UPDATE_RUN.state === 'failed' ? '' : 'none';
+    const open = UPDATE_RUN.state === 'done' && canOpenNewVersion();
+    if (now) now.style.display = UPDATE_RUN.state === 'failed' || open ? '' : 'none';
+    if (now && open) now.textContent = L('Open the new version');
     if (now && UPDATE_RUN.state === 'failed') now.textContent = L('↻ Try again');
     if (go) go.style.display = UPDATE_RUN.state === 'failed' || UPDATE_RUN.state === 'full' ? '' : 'none';
     return;
@@ -2448,8 +2450,21 @@ function setUpdateRun(state, text) {
   UPDATE_RUN = state ? { state, text } : null;
   renderUpdateBanner();
 }
+// 1.95.144 Premiere: the new version opens in the panel itself (loadHostLayer
+// puts the new timeline part in place), Premiere stays open. Only on the
+// editor's press, and never over work that is not finished.
+function canOpenNewVersion() { return !IS_AE && !IS_APP_MODE(); }
+function openNewVersion() {
+  if (busyForUpdate() || reviewOpen || INSP.busy || INSP.timer || INSP.typed != null) {
+    toast(L('Finish what is open first, then press «Open the new version».'), 'warn');
+    return false;
+  }
+  location.reload();
+  return true;
+}
 async function updateNow() {
   if (UPDATE_RUN && UPDATE_RUN.state === 'running') return;
+  if (UPDATE_RUN && UPDATE_RUN.state === 'done') { if (canOpenNewVersion()) openNewVersion(); return; }
   const latest = readJson(UPDATE_LATEST_KEY);
   if (!updateOffered(latest)) { openDownloadPage(); return; }
   setUpdateRun('running', L('Getting the update ready…'));
@@ -2482,7 +2497,8 @@ async function updateNow() {
     log('✓ Updated to ' + u.version + ' (' + r.changed + ' files).');
     setUpdateRun('done', IS_APP_MODE()
       ? L('✓ Updated to ' + u.version + '. Close the Studio and open it again.')
-      : L('✓ Updated to ' + u.version + '. Close ' + (IS_AE ? 'After Effects' : 'Premiere Pro') + ' and open it again.'));
+      : canOpenNewVersion() ? L('✓ Updated to ' + u.version + '.')
+      : L('✓ Updated to ' + u.version + '. Close After Effects and open it again.'));
     return;
   }
   track('update_fail');
@@ -2528,7 +2544,7 @@ async function checkForUpdate(force) {
 // weeks old - few press a button. Now a version the one-tap update can install
 // (signed, same runtime) installs by itself once the panel is idle (no
 // captions running, nothing placed or cut), the same updateNow() as the
-// button; the banner then says to restart. ⋯ -> Automatic updates switches it off.
+// button; the banner then offers to open it. ⋯ -> Automatic updates switches it off.
 // 1.95.108 (14 days: 87 updates started, 71 finished, 5 said why): a version was
 // marked "tried" BEFORE its download, so one lost connection or Premiere closed
 // halfway ended it for good. Now it is tried again (the download continues where
@@ -4845,9 +4861,28 @@ function aeReady(force) {
   }).then((ok) => { AE_LOAD.p = null; return ok; });
   return AE_LOAD.p;
 }
+// 1.95.144 Premiere reads jsx/host.jsx (the manifest's ScriptPath) once, when it
+// starts. After an update the panel was new and the timeline part stayed the
+// old one until Premiere itself was closed. Now each start of the panel puts
+// its own host.jsx in place; one that is already this version is left alone.
+// It is the page's first host call, and Premiere answers calls in order, so
+// everything later runs on it.
+function hostLoadScript() {
+  const read = (f) => fs.readFileSync(path.join(EXT_DIR, 'jsx', f), 'utf8');
+  const src = read('json2.jsx') + '\n' + read('host.jsx').replace(/^#include .*$/m, '');
+  const v = escJson(APP_VERSION);
+  return 'try{(typeof AMH_HOST_V!=="undefined"&&AMH_HOST_V===' + v + ')?"amh-host-same":(eval(' + escJson(src) + '),AMH_HOST_V=' + v + ',"amh-host-ok")}' +
+    'catch(e){"amh-host-error: "+e+(e.line?" (line "+e.line+")":"")}';
+}
 function loadHostLayer() {
-  if (!IS_AE) return;
-  aeReady();
+  if (IS_AE) { aeReady(); return; }
+  if (IS_APP_MODE()) return;
+  try {
+    csi.evalScript(hostLoadScript(), (res) => {
+      const s = String(res == null ? '' : res);
+      if (s.indexOf('amh-host-error: ') === 0) log('The timeline part of the program could not be loaded: ' + s.slice(16) + '. Close Premiere Pro and open it again.');
+    });
+  } catch (e) {}
 }
 loadHostLayer();
 
