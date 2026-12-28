@@ -494,5 +494,20 @@ test('1.95.123 a Premiere that does not take a new end: one clip at a time, the 
   assert.ok(r.ok && r.placed === 4, JSON.stringify(r));
   assert.deepStrictEqual(shape(pp, 1), WANT);
 });
+test('1.95.142 the clips are compared with the plan: right ones stay, a short, long or stray one goes and is asked for again', () => {
+  const pp = makePremiere([[[0, 60]], [[10.24, 11.4, OLD]]], { range: 'floor' });
+  const { prep, r } = all(pp);
+  assert.ok(r.ok);
+  const chk = () => pp.call('amh_overlayCheck(' + J({ itemName: prep.itemName, track: prep.track, base: 10, spans: SPR }) + ')');
+  assert.deepStrictEqual(chk(), { ok: true, bad: [], removed: 0 });
+  const L = pp.vt[1].list;
+  L[1]._e = 11.6; L[2]._e = 17;                       // a sliver, and one that stands too long
+  assert.deepStrictEqual(chk().bad, [1, 2]);
+  assert.strictEqual(L.length, 2, 'the wrong ones are off');
+  const again = pp.call('amh_overlaySpans(' + J({ itemName: prep.itemName, track: prep.track, base: 10, spans: [SPR[1], SPR[2]] }) + ')');
+  assert.ok(again.ok && again.placed === 2);
+  assert.deepStrictEqual(shape(pp, 1), WANT);
+  assert.deepStrictEqual(chk().bad, []);
+});
 
 console.log('\nALL PASS  (' + passed + ' tests)');

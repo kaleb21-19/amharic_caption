@@ -1207,6 +1207,43 @@ function amh_overlaySpans(argsJSON) {
     });
 }
 
+// 1.95.142 args: { itemName, track, base, spans } as amh_overlaySpans had them ->
+// { bad: [indexes of spans with no clip that starts and ends as planned] }.
+// A clip of this file that fits no span is taken off (its caption is placed again).
+function amh_overlayCheck(argsJSON) {
+    return amhGuard(function () {
+        var args = JSON.parse(argsJSON), seq = app.project.activeSequence;
+        var track = seq ? seq.videoTracks[Number(args.track) - 1] : null;
+        if (!track) { return amhErr("The caption track is gone."); }
+        var frame = 0, base = Number(args.base || 0), spans = args.spans || [], plan = [], i, c;
+        try { frame = Number(seq.timebase) / 254016000000; } catch (e) { frame = 0; }
+        if (!(frame > 0 && frame < 1)) { frame = 0; }
+        for (i = 0; i < spans.length; i++) {
+            var a = Number(spans[i][0]), b = Number(spans[i][1]);
+            if (frame > 0) { a = Math.round(a / frame + 0.005) * frame; b = Math.round(b / frame + 0.005) * frame; }
+            if (!(b > a)) { continue; }
+            var at = frame > 0 ? Math.round((base + a) / frame) * frame : base + a;
+            if (plan.length && plan[plan.length - 1].e > at) { plan[plan.length - 1].e = at; }   // the next one cuts it
+            plan.push({ i: i, s: at, e: at + (b - a), ok: false });
+        }
+        var tolS = Math.max(0.02, frame * 0.6), tolE = Math.max(0.03, frame * 1.2), wrong = [], p = 0;
+        for (c = 0; c < track.clips.numItems; c++) {
+            var cl = track.clips[c], nm = "";
+            try { nm = String(cl.projectItem.name || ""); } catch (e1) {}
+            if (nm !== String(args.itemName)) { continue; }
+            var s = Number(cl.start.seconds), e2 = Number(cl.end.seconds), fit = false;
+            for (p = 0; p < plan.length; p++) {
+                if (!plan[p].ok && Math.abs(plan[p].s - s) < tolS && Math.abs(plan[p].e - e2) < tolE) { plan[p].ok = fit = true; break; }
+            }
+            if (!fit) { wrong.push(cl); }
+        }
+        for (c = wrong.length - 1; c >= 0; c--) { try { wrong[c].remove(false, false); } catch (e3) {} }
+        var bad = [];
+        for (p = 0; p < plan.length; p++) { if (!plan[p].ok) { bad.push(plan[p].i); } }
+        return amhOk({ bad: bad, removed: wrong.length });
+    });
+}
+
 // 1.94.39: the live caption ends (Place, Discard, the panel closing): its clip
 // comes off every sequence and its own bin goes - only when every item in
 // that bin is a live file of ours and none is still on a timeline (an editor
