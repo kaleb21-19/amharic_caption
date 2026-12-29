@@ -4269,8 +4269,8 @@ def _kinetic(words, look, width, height, o):
                         d_, warm = (cb - ca) * 10, heat(vb) if heat(va) != heat(vb) else ""
                         (ka, pa, ta), (kb, pb, tb) = [((yb - ya + v * E) / (yb - ya), yb - (yb - (by - up)) * (yb - ya + v * E) / (yb - ya), ya - v * E) for v in (va, vb)]
                         ev(5, ca, cb, ux, by - up, tag + heat(va) + yc(yb, height), u, 1.0, first_, anim="\\t(0,%d,%s)" % (d_, warm) if warm else "")
-                        ev(7, ca, cb, ux, pa, tag + heat(va) + "\\fscy%s" % num(100 * ka) + yc(int(round(ta)), yb), u, 1.0, first_, to=(ux, pb), anim="\\t(0,%d,\\fscy%s%s%s)" % (d_, num(100 * kb), yc(int(round(tb)), yb), warm))
-                        ev(6, ca, cb, ux, by - up - va * E, tag + heat(va) + yc(0, int(round(ta))), u, 1.0, first_, to=(ux, by - up - vb * E), anim="\\t(0,%d,%s%s)" % (d_, yc(0, int(round(tb))), warm))
+                        ev(7, ca, cb, ux, pa, tag + heat(va) + "\\fscy%s" % num(100 * ka) + yc(int(round(ta)), yb), u, 1.0, first_, to=(ux, pb), anim="\\t(0,%d,%s\\fscy%s%s)" % (d_, warm, num(100 * kb), yc(int(round(tb)), yb)))
+                        ev(6, ca, cb, ux, by - up - va * E, tag + heat(va) + yc(0, int(round(ta))), u, 1.0, first_, to=(ux, by - up - vb * E), anim="\\t(0,%d,%s%s)" % (d_, warm, yc(0, int(round(tb)))))      # (the colour first: libass ends a \t at the clip's bracket)
                 soft(C(0.16) if move else C(0), x, word, fin or 18)
                 for j, (u, ux, uw) in enumerate(us):
                     if not move:

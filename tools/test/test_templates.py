@@ -565,6 +565,10 @@ for _id in ("ksatin", "klamp", "kaurora", "ktitan", "ksunrise", "kmoon", "kamber
     check(not any(x in _n for x in ("\\move", "\\frz", "\\fry", "\\frx", "\\fax", "\\fay", "\\org")), "%s: without movement it just stands" % _id)
     check(len(A.build(SAY, _id, 1080, 1920)) < (2500000 if _id in MOVING[5:] else 1500000), "%s: not a heavy script" % _id)      # (the last fifteen bend: drawn step by step while they form)
 
+# a change over time ends at the first closing bracket: what stands behind a clip in it would jump, not move (Stretch: a letter in two colours; one step of 255 in Key word does not show)
+for _id in A.TEMPLATES:
+    check(not re.search(r"\\t\([^()]*\([^()]*\)(?!\\1a&H0[01]&\))[^()]+\)", A.build(SAY[:3], _id, 1080, 1920)), "%s: nothing stands behind a clip in a change" % _id)
+
 # the looks in flat colours (1.95.141, 1.95.143, 1.95.147): letters built of something else
 FLAT = ("kboard", "kretro", "kpunch", "kdots", "klines", "kkeys", "kglitch", "ksketch", "kstitch", "kpixel", "keclipse", "kstretch", "kfilament", "kdunes", "kcollage")
 for _id in FLAT:
