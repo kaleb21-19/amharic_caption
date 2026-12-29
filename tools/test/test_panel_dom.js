@@ -250,7 +250,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.144');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.145');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -6318,6 +6318,71 @@ await t('16c. footer "Check for updates": forces a lookup and answers where the 
     r.evalVm('__timers.filter((t) => t[1] === 8000)[0][0]()');
     assert.strictEqual(r.els('updateCheck').textContent, '↻ Check for updates');
   } finally { r.close(); }
+});
+
+await t('8u. 1.95.145 the Update button in the header: always there, answers in place, filled when a version waits, not hidden by the banner ✕, never under a running job', async () => {
+  const html = fs.readFileSync(path.join(__dirname, '..', '..', 'panel', 'index.html'), 'utf8');
+  const head = html.slice(html.indexOf('<div class="panel-header">'), html.indexOf('id="trialCard"'));
+  assert.ok(head.indexOf('id="updBtn"') > 0, 'in the header, not in a menu');
+  let online = true, answer = null, calls = 0;
+  const net = async (url) => {
+    if (String(url).indexOf('/api/latest') < 0) return { ok: false, json: async () => null };
+    calls++;
+    if (!online) throw new Error('offline');
+    return { ok: true, json: async () => answer };
+  };
+  const st = makeLocalStorage();
+  st.setItem('amh.update.checked', String(Date.now()));
+  const p = loadPanel({ storage: st, fetch: net });
+  try {
+    await flush(10);
+    const b = p.els('updBtn');
+    assert.strictEqual(b.textContent, '↻ Update');
+    assert.ok(!b.classList.contains('new'));
+    // the newest version: said in the button, then quiet again
+    p.evalVm('globalThis.__timers = []; setTimeout = (fn, ms) => { __timers.push([fn, ms]); return __timers.length; }; globalThis.__upd = 0; updateNow = async () => { __upd++; };');
+    answer = { version: p.evalVm('APP_VERSION'), url: 'https://amharic-caption-pro.vercel.app/install/' };
+    b.click(); await flush(20);
+    assert.strictEqual(calls, 1, 'asks at once, whatever the daily memory says');
+    assert.strictEqual(b.textContent, '✓ Newest version');
+    p.evalVm('__timers.filter((t) => t[1] === 6000)[0][0]()');
+    assert.strictEqual(b.textContent, '↻ Update');
+    // no internet
+    online = false; b.click(); await flush(20);
+    assert.strictEqual(b.textContent, 'No internet');
+    p.evalVm('__timers.filter((t) => t[1] === 6000)[1][0]()');
+    // a new version: filled; the check itself installs nothing
+    online = true; answer = { version: '9.9.9', url: 'https://amharic-caption-pro.vercel.app/install/' };
+    b.click(); await flush(20);
+    assert.strictEqual(b.textContent, '⬆ Update now');
+    assert.ok(b.classList.contains('new'));
+    has(b.title, '9.9.9');
+    assert.strictEqual(p.evalVm('__upd'), 0);
+    // ✕ on the banner hides the banner only
+    p.els('updateLater').fire('click');
+    assert.strictEqual(p.els('updateBanner').style.display, 'none');
+    assert.strictEqual(b.textContent, '⬆ Update now');
+    // captions being made: the engine is not stopped
+    p.evalVm('runInProgress = true;'); b.click(); await flush(2);
+    assert.strictEqual(p.evalVm('__upd'), 0);
+    p.evalVm('runInProgress = false;'); b.click(); await flush(2);
+    assert.strictEqual(p.evalVm('__upd'), 1, 'one press installs');
+    // while it runs, failed, done
+    p.evalVm("setUpdateRun('running', 'x', 42)");
+    assert.strictEqual(b.textContent, '⏳ 42%');
+    b.click(); await flush(2);
+    assert.strictEqual(p.evalVm('__upd'), 1, 'not twice');
+    p.evalVm("setUpdateRun('failed', 'x')");
+    assert.strictEqual(b.textContent, '↻ Try again');
+    b.click(); await flush(2);
+    assert.strictEqual(p.evalVm('__upd'), 2);
+    p.evalVm("setUpdateRun('done', 'x')");
+    assert.strictEqual(b.textContent, 'Open the new version');
+    p.evalVm('IS_APP_MODE = () => true; renderUpdateBanner()');
+    assert.strictEqual(b.textContent, '✓ Updated', 'the Studio is closed and opened by hand');
+    p.evalVm('AMH_LANG = "am"; UPDATE_RUN = null; renderUpdateBanner();');
+    assert.strictEqual(b.textContent, '⬆ አሁን አሻሽል');
+  } finally { p.close(); }
 });
 
 await t('16d. what\'s new: once per version, never on a first install, ✕/Try it hide it', async () => {

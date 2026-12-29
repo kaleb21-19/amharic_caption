@@ -317,6 +317,12 @@
     border-radius: var(--radius-pill); padding: var(--space-2) var(--space-4); line-height: 1.2; white-space: nowrap; min-height: var(--target-min);
   }
   .lang-toggle:hover { color: var(--text-primary); border-color: var(--text-secondary); }
+  /* 1.95.145 Update, always in sight beside the language: quiet when there is
+     nothing new, filled when a new version waits (owner: "it is hidden") */
+  .panel-header .upd-btn { display: inline-flex; align-items: center; justify-content: center; }
+  .panel-header .upd-btn.new { color: var(--color-text-on-accent); background: var(--accent); border-color: var(--accent); font-weight: var(--font-weight-bold); }
+  .panel-header .upd-btn.new:hover { color: var(--color-text-on-accent); border-color: var(--accent); filter: brightness(1.08); }
+  .panel-header .upd-btn.ok { color: var(--ok); }
 
   /* ---------- Onboarding overlay ---------- */
   #onboard {
@@ -1904,6 +1910,7 @@
     <div style="display:flex;align-items:center;gap:var(--space-3);">
       <span id="fontPill"><span class="dot"></span><span id="fontText" data-i18n="font.checking">checking font…</span></span>
       <span id="statusPill"><span class="dot"></span><span id="statusText" data-i18n="status.idle">idle</span></span>
+      <button type="button" id="updBtn" class="lang-toggle upd-btn" title="Check for updates" aria-live="polite">↻ Update</button>
       <button type="button" id="langToggle" class="lang-toggle" data-lang-toggle title="Switch to English">EN</button>
     </div>
   </div>
@@ -2255,7 +2262,7 @@
   </div>
   <div class="sel-cap-bar" id="selCapBar" style="display:none;"></div>
   <div class="panel-footer">
-    <span>v<span id="panelVersion">1.95.144</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
+    <span>v<span id="panelVersion">1.95.145</span><span id="footPrice"> · <span data-i18n="foot.license">License from ETB 500</span></span><span id="footLicensed" class="foot-licensed" style="display:none;"> · <span data-i18n="foot.licensed">✓ Licensed</span></span></span>
     <span class="foot-links">
       <a href="#" id="recentLink" title="Reopen captions you placed" data-i18n="recent.link" data-i18n-title="recent.linkTitle">🕘 Recent</a>
       <a href="#" id="feedbackLink" title="Send us an idea, a problem or a question" data-i18n="fb.link" data-i18n-title="fb.linkTitle">💡 Ideas</a>

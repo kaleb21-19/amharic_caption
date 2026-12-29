@@ -199,7 +199,7 @@ const KNOWN = [
   // lite: one-time model download card
   'modelCard', 'modelBtn', 'modelBar', 'modelLabel',
   // update-available banner + what's-new card + footer check link
-  'updateBanner', 'updateText', 'updateGo', 'updateLater', 'updateCheck', 'autoUpdateToggle',
+  'updateBanner', 'updateText', 'updateGo', 'updateLater', 'updateCheck', 'updBtn', 'autoUpdateToggle',
   'whatsNew', 'wnTitle', 'wnList', 'wnTry', 'wnClose', 'wnHint',
   // license
   'machineIdSection', 'machineIdDisplay', 'machineIdCopy', 'machineMismatch', 'machineUnsaved',
@@ -253,7 +253,7 @@ function makeDocument(tagFor) {
     runBtn: ['button', null], cancelBtn: ['button', null], choose: ['button', null],
     modelBtn: ['button', null],
     updateGo: ['button', null], updateLater: ['button', null],
-    updateCheck: ['a', null], wnTry: ['button', null], wnClose: ['button', null],
+    updBtn: ['button', null], updateCheck: ['a', null], wnTry: ['button', null], wnClose: ['button', null],
     wnHint: ['p', null],
     diag: ['a', null], credits: ['a', null], onboardStart: ['button', null],
     licenseActivate: ['button', null], machineIdCopy: ['button', null],
