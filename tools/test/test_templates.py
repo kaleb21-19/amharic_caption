@@ -428,7 +428,7 @@ check([w[0] for w in _c[0]] != ["ዛሬ", "ስለ"], "a long caption is not cut 
 
 # ── the premium looks (every letter moves on its own curve; owner: "one line only") ──
 KIN = [t for t in A.template_ids() if A.template(t)["mode"] == "kin"]
-check(KIN == ["kvoice", "ksilk", "kgold", "kglide", "klight", "kpen", "kcarve", "kglass", "kpearl", "kember", "kcrystal", "krose", "kmended", "kdust", "kmercury", "kmirror", "kfrost", "ksmoke", "ksatin", "klamp", "kaurora", "ktitan", "ksunrise", "kmoon", "kamber", "kgarden", "kprism", "klagoon", "ksapphire", "kchampagne", "kwindow", "kvelvet", "kduo", "kheat", "kiris", "kink", "kpolar", "kgloss", "kbeam", "kjelly", "kstand", "kspin", "kflag", "kdrop", "krush", "ktwist", "kswirl", "kfan", "kripple", "kpour", "korbit", "kbrake", "kzip", "kfold", "kslice", "kreel", "kblock", "kswing", "kboard", "kretro", "kpunch", "kdots", "klines", "kkeys", "kglitch", "ksketch", "kstitch", "kpixel"] and len(set(A.template(t)["kin"] for t in KIN)) == 68, "sixty-eight premium looks, each its own movement: %s" % KIN)
+check(KIN == ["kvoice", "ksilk", "kgold", "kglide", "klight", "kpen", "kcarve", "kglass", "kpearl", "kember", "kcrystal", "krose", "kmended", "kdust", "kmercury", "kmirror", "kfrost", "ksmoke", "ksatin", "klamp", "kaurora", "ktitan", "ksunrise", "kmoon", "kamber", "kgarden", "kprism", "klagoon", "ksapphire", "kchampagne", "kwindow", "kvelvet", "kduo", "kheat", "kiris", "kink", "kpolar", "kgloss", "kbeam", "kjelly", "kstand", "kspin", "kflag", "kdrop", "krush", "ktwist", "kswirl", "kfan", "kripple", "kpour", "korbit", "kbrake", "kzip", "kfold", "kslice", "kreel", "kblock", "kswing", "kboard", "kretro", "kpunch", "kdots", "klines", "kkeys", "kglitch", "ksketch", "kstitch", "kpixel", "keclipse", "kstretch", "kfilament", "kdunes", "kcollage"] and len(set(A.template(t)["kin"] for t in KIN)) == 73, "seventy-three premium looks, each its own movement: %s" % KIN)
 check([t for t in re.findall(r"'(\w+)'", _js[_js.index("const PRO_LOOKS"):].split("]")[0])][:len(KIN)] == KIN, "the panel offers them first")
 check(all(os.path.isfile(os.path.join(REPO, "panel", "img", "styles", t + x)) for t in KIN for x in (".jpg", ".webp")), "each has its picture and its moving picture")
 from kin_looks import LONG, MIXED, SAY  # noqa: E402,F401
@@ -565,8 +565,12 @@ for _id in ("ksatin", "klamp", "kaurora", "ktitan", "ksunrise", "kmoon", "kamber
     check(not any(x in _n for x in ("\\move", "\\frz", "\\fry", "\\frx", "\\fax", "\\fay", "\\org")), "%s: without movement it just stands" % _id)
     check(len(A.build(SAY, _id, 1080, 1920)) < (2500000 if _id in MOVING[5:] else 1500000), "%s: not a heavy script" % _id)      # (the last fifteen bend: drawn step by step while they form)
 
-# the looks in flat colours (1.95.141, 1.95.143): letters built of something else
-FLAT = ("kboard", "kretro", "kpunch", "kdots", "klines", "kkeys", "kglitch", "ksketch", "kstitch", "kpixel")
+# a change over time ends at the first closing bracket: what stands behind a clip in it would jump, not move (Stretch: a letter in two colours; one step of 255 in Key word does not show)
+for _id in A.TEMPLATES:
+    check(not re.search(r"\\t\([^()]*\([^()]*\)(?!\\1a&H0[01]&\))[^()]+\)", A.build(SAY[:3], _id, 1080, 1920)), "%s: nothing stands behind a clip in a change" % _id)
+
+# the looks in flat colours (1.95.141, 1.95.143, 1.95.147): letters built of something else
+FLAT = ("kboard", "kretro", "kpunch", "kdots", "klines", "kkeys", "kglitch", "ksketch", "kstitch", "kpixel", "keclipse", "kstretch", "kfilament", "kdunes", "kcollage")
 for _id in FLAT:
     _c1, _n = A.build(SAY[:3], _id, 1080, 1920), A.build(SAY[:3], _id, 1080, 1920, opts={"anim": "none"})
     check(_c1 == A.build(SAY[:3], _id, 1080, 1920), "%s: the same every time (the preview is the export)" % _id)
@@ -585,6 +589,15 @@ _miss = [chr(_c) for _c in list(range(0x1200, 0x1248)) + [0x12AD, 0x1303, 0x1325
 check(not _miss, "Dots: every letter has its dots %s" % _miss[:5])
 check(A._family("ስ", 3) == ["ሳ", "ሴ", "ስ"] or A._family("ስ", 3) == ["ሲ", "ሳ", "ሴ"], "Board: a letter flips through its own family: %s" % A._family("ስ", 3))
 check(A._family("ሰ", 2) == ["ስ", "ሶ"] and A._family("5", 2) == ["5", "5"], "Board: round the end of the family; a number has none")
+_bad = [chr(_c) for _c in _abc if not A._wire(A._VOICE_FAM[800], chr(_c)) or not A._outline(A._VOICE_FAM[800], chr(_c))]
+check(not _bad, "Filament and Dunes: every letter has its wire and its outline %s" % _bad[:5])
+_e = events(A.build(SAY[:3], "keclipse", 1080, 1920, opts={"lines": 2}))
+_d = [(A._secs(l.split(",")[1]), A._secs(l.split(",")[2])) for l in _e if l.startswith("Dialogue: 4")]
+check(_d and all(abs(a[1] - b[0]) < 0.001 or b[0] <= a[1] for a, b in zip(_d, _d[1:])), "Eclipse: the disc is never away between two words")
+check(all("\\clip(4," in l for l in _e if l.startswith("Dialogue: 5")), "Eclipse: the turned colours show inside the disc only")
+_s = A._exact_layer("x", 1080, 1920, A.build(SAY[:3], "kstretch", 1080, 1920))
+_m = re.search(r"crop=\d+:(\d+):0:(\d+)", " ".join(_s))
+check(_m and int(_m.group(1)) < 1000, "Stretch: only the strip it reaches is drawn (%s)" % (_m and _m.group(1)))
 _b = [l for l in events(A.build(MIXED, "kboard", 1080, 1920)) if l.endswith("}5,000")]
 check(not _b, "Board: every figure of a number has its own flap")
 _p = [l for l in events(A.build(SAY[:3], "kpunch", 1080, 1920)) if l.startswith("Dialogue: 6") and "\\p4" in l]
@@ -629,7 +642,7 @@ _ff = os.environ.get("AMH_FFMPEG") or ""
 if os.path.isfile(_ff):
     import subprocess
     import tempfile
-    for _id in ("ksilk", "klight", "kpen", "kcarve", "kglass", "kpearl", "kember", "kcrystal", "krose", "kmended", "kdust", "kmercury", "kmirror", "kfrost", "ksmoke", "ksatin", "klamp", "kaurora", "ktitan", "ksunrise", "kmoon", "kamber", "kgarden", "kprism", "klagoon", "ksapphire", "kchampagne", "kwindow", "kvelvet", "kduo", "kheat", "kiris", "kink", "kpolar", "kgloss", "kbeam", "kjelly", "kstand", "kspin", "kflag", "kdrop", "krush", "ktwist", "kswirl", "kfan", "kripple", "kpour", "korbit", "kbrake", "kzip", "kfold", "kslice", "kreel", "kblock", "kswing", "kboard", "kretro", "kpunch", "kdots", "klines", "kkeys", "kglitch", "ksketch", "kstitch", "kpixel"):
+    for _id in ("ksilk", "klight", "kpen", "kcarve", "kglass", "kpearl", "kember", "kcrystal", "krose", "kmended", "kdust", "kmercury", "kmirror", "kfrost", "ksmoke", "ksatin", "klamp", "kaurora", "ktitan", "ksunrise", "kmoon", "kamber", "kgarden", "kprism", "klagoon", "ksapphire", "kchampagne", "kwindow", "kvelvet", "kduo", "kheat", "kiris", "kink", "kpolar", "kgloss", "kbeam", "kjelly", "kstand", "kspin", "kflag", "kdrop", "krush", "ktwist", "kswirl", "kfan", "kripple", "kpour", "korbit", "kbrake", "kzip", "kfold", "kslice", "kreel", "kblock", "kswing", "kboard", "kretro", "kpunch", "kdots", "klines", "kkeys", "kglitch", "ksketch", "kstitch", "kpixel", "keclipse", "kstretch", "kfilament", "kdunes", "kcollage"):
         _keep, _last = A.build, []
         A.build = lambda *a, **k: (_last.append(_keep(*a, **k)), _last[-1])[1]
         with tempfile.TemporaryDirectory() as _t:
