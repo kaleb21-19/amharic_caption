@@ -1953,6 +1953,24 @@ def _dots(font, ch):
     return d and [(d[k] / 1000.0, d[k + 1] / 1000.0, d[k + 2] / 100.0) for k in range(0, len(d), 3)]
 
 
+def _wire(font, ch):
+    """The wire inside a letter for the Filament look, rings as in _outline
+    (fonts/wires.json, make_wires.py), or None."""
+    if "wires" not in _METRICS:
+        here = os.path.dirname(os.path.abspath(__file__))
+        got = {}
+        for d in (os.path.join(here, "fonts"), os.path.join(here, "tools", "fonts")):
+            f = os.path.join(d, "wires.json")
+            if os.path.isfile(f):
+                with open(f, encoding="utf-8") as fh:
+                    got = json.load(fh)
+                break
+        _METRICS["wires"] = got
+    fam = _METRICS["wires"]
+    d = fam["g"].get(str(ord(ch))) if fam.get("font") == font else None
+    return d and [[(c[k] / 1000.0, c[k + 1] / 1000.0) for k in range(0, len(c), 2)] for c in d]
+
+
 def _family(ch, k):
     """The k letters of the Ethiopic alphabet that stand before this one in its
     own row (ሰ ሱ ሲ for ሳ, round the end of the row); any other character: itself."""
@@ -1964,7 +1982,8 @@ def _family(ch, k):
     return [x if str(ord(x)) in known else ch for x in row]
 
 
-_FLAT = ("board", "retro", "punch", "dots", "lines", "keys", "glitch", "sketch", "stitch", "pixel")        # looks in flat colours, drawn by flat_row
+_FLAT = ("board", "retro", "punch", "dots", "lines", "keys", "glitch", "sketch", "stitch", "pixel",
+         "eclipse", "stretch", "filament", "dunes", "collage")        # looks in flat colours, drawn by flat_row
 
 
 def _spans_at(rings, y):
@@ -2517,6 +2536,11 @@ TEMPLATES = {
     "ksketch": {"name": "Sketch", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "sketch", "font": "sanssemi", "text": "#FFF9EC", "accent": "#16C47F", "words": 3, "wrap": 0.88, "size": 1.54, "size_wide": 2.00, "spacing": 0.035}},
     "kstitch": {"name": "Stitch", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "stitch", "font": "sanssemi", "text": "#FF4F7E", "accent": "#3B1A4D", "words": 3, "wrap": 0.88, "size": 1.50, "size_wide": 1.95, "spacing": 0.06}},
     "kpixel": {"name": "Pixel", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "pixel", "font": "sanssemi", "text": "#FFFFFF", "accent": "#5BA8FF", "words": 3, "wrap": 0.88, "size": 1.58, "size_wide": 2.05, "spacing": 0.03}},
+    "keclipse": {"name": "Eclipse", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "eclipse", "font": "sanssemi", "text": "#FFFFFF", "accent": "#FF9FD6", "words": 3, "wrap": 0.88, "size": 1.52, "size_wide": 1.98, "spacing": 0.02}},
+    "kstretch": {"name": "Stretch", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "stretch", "font": "sanssemi", "text": "#FF7A2F", "accent": "#FFC21F", "words": 3, "wrap": 0.88, "size": 1.56, "size_wide": 2.03, "spacing": 0.02}},
+    "kfilament": {"name": "Filament", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "filament", "font": "sanssemi", "text": "#FFF3C4", "accent": "#FF9A24", "words": 3, "wrap": 0.88, "size": 1.58, "size_wide": 2.05, "spacing": 0.035}},
+    "kdunes": {"name": "Dunes", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "dunes", "font": "sanssemi", "text": "#FFF0CF", "accent": "#E8603F", "words": 3, "wrap": 0.88, "size": 1.6, "size_wide": 2.08, "spacing": 0.02}},
+    "kcollage": {"name": "Collage", "look": {"bold": False, "mode": "kin", "anim": "auto", "kin": "collage", "font": "sanssemi", "text": "#FFF4DC", "accent": "#F2452F", "words": 3, "wrap": 0.88, "size": 1.3, "size_wide": 1.69, "spacing": 0.135}},
 
     # clean
     "modern": {"name": "Modern", "look": {
@@ -3439,6 +3463,11 @@ def _kinetic(words, look, width, height, o):
       sketch  a hand draws the edge (it never stands quite still), a flat colour lands beside it
       stitch  the word is sewn on a piece of cloth, thread by thread
       pixel   big squares become small ones until the word can be read
+      eclipse   a disc rolls to the word that is said and turns its colours round
+      stretch   the letters shoot up like rubber and snap back
+      filament  every letter is a bulb: the wire inside flickers and glows
+      dunes     hills of a desert drift behind each other inside the word
+      collage   every letter is cut out of another page
     Two lines only when the editor picks them."""
     portrait = height > width
     kind = look["kin"]
@@ -3449,7 +3478,7 @@ def _kinetic(words, look, width, height, o):
     own_face = font == FONTS["sanssemi"]
     swell = kind == "voice" and own_face                   # another font has one weight: the word only lights up
     base_f = _VOICE_FAM[{"gold": 500, "pen": 650}.get(kind, 700)] if kind not in ("voice", "silk", "glide") and own_face else font
-    if kind in ("dots", "lines", "glitch") and own_face:
+    if kind in ("dots", "lines", "glitch", "eclipse", "stretch", "filament", "dunes") and own_face:
         base_f = _VOICE_FAM[800]
     key_f = _GOLD_FAM if own_face else font
     KEYK = 1.04 if own_face else 1.0
@@ -3462,7 +3491,7 @@ def _kinetic(words, look, width, height, o):
     move = o["anim"] == "auto"
     quick = {"none": 0.02}.get(o["anim"], 0.2)             # the editor's plain entrances: a fade, or nothing
     track = float(look["spacing"])
-    gapk = {"glide": 0.52, "board": 0.40, "retro": 0.52, "punch": 0.47, "keys": 0.36, "stitch": 0.40, "sketch": 0.32, "pixel": 0.34}.get(kind, 0.30) * em
+    gapk = {"glide": 0.52, "board": 0.40, "retro": 0.52, "punch": 0.47, "keys": 0.36, "stitch": 0.40, "sketch": 0.32, "pixel": 0.34, "eclipse": 0.34, "collage": 0.34}.get(kind, 0.30) * em
     max_w = width * float(look["wrap"])
     wide_f = _VOICE_FAM[650] if swell else base_f
     unit_w = lambda u, f, z: _text_w(u, f, z, heavy) + track * z * len(u)
@@ -3878,10 +3907,10 @@ def _kinetic(words, look, width, height, o):
                         x - 4, y0, x - 4, y1, max(1, fill0 - a) * 10, x - 4, y0, x + w_ + 4, y1, max(0, fill0 - a) * 10, (fill1 - a) * 10, ch))
             x += w_
 
-    def flat_row(ws, by, z, c0, c1, gone):
+    def flat_row(ws, by, z, c0, c1, gone, after=None):
         """One line of a flat look (Board ... Pixel): text and
         plain shapes, so all but the dots work in any font. ws = [(word, when
-        it is said), ...]."""
+        it is said), ...]. after: when the next line of the caption begins."""
         E = z * em
         up = z * (_face(base_f, heavy) or f1)["ascent"] / float((_face(base_f, heavy) or f1)["em"])
         tag = ("\\fn" + base_f if base_f != font else "") + "\\fs" + _fs_num(z) + ("\\fsp%.2f" % (track * z) if track else "")
@@ -3929,16 +3958,19 @@ def _kinetic(words, look, width, height, o):
                 ev(layer, p[0], q[0], spot[0][0], spot[0][1], tags + "\\fscx%s\\fscy%s" % (num(100 * p[1]), num(100 * p[2])) + ("\\frz%s" % num(p[5]) if p[5] or q[5] else ""), u, alpha * p[6],
                    to=spot[1], end=alpha * q[6] if q[6] != p[6] else None, anim="\\t(0,%d,%s)" % ((q[0] - p[0]) * 10, to) if to else "")
 
-        back = {"board": 0.34, "retro": 0.20, "punch": 0.32, "dots": 0.20, "lines": 0.22, "keys": 0.24, "glitch": 0.16, "sketch": 0.30, "stitch": 0.32, "pixel": 0.24}[kind]
-        length = {"board": 0.50, "retro": 0.55, "punch": 0.75, "dots": 0.62, "lines": 0.56, "keys": 0.34, "glitch": 0.42, "sketch": 0.46, "stitch": 0.50, "pixel": 0.30}[kind]
+        back = {"board": 0.34, "retro": 0.20, "punch": 0.32, "dots": 0.20, "lines": 0.22, "keys": 0.24, "glitch": 0.16, "sketch": 0.30, "stitch": 0.32, "pixel": 0.24,
+                "eclipse": 0.22, "stretch": 0.24, "filament": 0.20, "dunes": 0.26, "collage": 0.22}[kind]
+        length = {"board": 0.50, "retro": 0.55, "punch": 0.75, "dots": 0.62, "lines": 0.56, "keys": 0.34, "glitch": 0.42, "sketch": 0.46, "stitch": 0.50, "pixel": 0.30,
+                  "eclipse": 0.30, "stretch": 0.46, "filament": 0.42, "dunes": 0.50, "collage": 0.46}[kind]
         space, x = gapk * z, (width - line_w([w for w, _s in ws], z)) / 2.0
+        disc = []                                          # Eclipse: the words the disc visits
         for wi, (word, s_) in enumerate(ws):
             t0 = max(0.0, s_ - back) if move else max(0.0, s_)
             if wi:
                 t0 = max(t0, 0.05 * wi)
             wd = unit_w(word, base_f, z)
             us, at = [], x
-            for u in (v for t_ in _units(word) for v in (t_ if kind in ("board", "keys") and t_.isascii() else [t_])):      # (on the board every figure has its own flap)
+            for u in (v for t_ in _units(word) for v in (t_ if kind in ("board", "keys", "collage") and t_.isascii() else [t_])):      # (on the board every figure has its own flap)
                 w_ = unit_w(u, base_f, z)
                 us.append((u, at, w_ - track * z))
                 at += w_
@@ -4223,6 +4255,184 @@ def _kinetic(words, look, width, height, o):
                             c += 24
                         ev(6 if low else 7, t_, c1, x, by, col(tone(t_)), "{\\p4}" + " ".join(thread(*(v + (0.0235,))) for v in ts), 1.0, fin, anim=shine)
 
+            elif kind == "stretch":
+                M_, h_ = -0.34, 0.07                       # the middle of a letter is the rubber: what is above it goes up, what is below stands
+                ya, yb = int(round(by + (M_ - h_) * E)), int(round(by + (M_ + h_) * E))
+                heat = lambda v: col(blend(text_, extra, min(1.0, abs(v) * 1.6)))
+
+                def pulled(u, ux, keys):
+                    """The letter through [(hundredths, how far the top is up, in em), ...]."""
+                    for (ca, va), (cb, vb) in zip(keys, keys[1:]):
+                        if min(c1, int(round(cb))) <= max(c0, int(round(ca))):
+                            continue
+                        first_ = 3 if ca == keys[0][0] and keys[0][1] < 0 else 0
+                        d_, warm = (cb - ca) * 10, heat(vb) if heat(va) != heat(vb) else ""
+                        (ka, pa, ta), (kb, pb, tb) = [((yb - ya + v * E) / (yb - ya), yb - (yb - (by - up)) * (yb - ya + v * E) / (yb - ya), ya - v * E) for v in (va, vb)]
+                        ev(5, ca, cb, ux, by - up, tag + heat(va) + yc(yb, height), u, 1.0, first_, anim="\\t(0,%d,%s)" % (d_, warm) if warm else "")
+                        ev(7, ca, cb, ux, pa, tag + heat(va) + "\\fscy%s" % num(100 * ka) + yc(int(round(ta)), yb), u, 1.0, first_, to=(ux, pb), anim="\\t(0,%d,\\fscy%s%s%s)" % (d_, num(100 * kb), yc(int(round(tb)), yb), warm))
+                        ev(6, ca, cb, ux, by - up - va * E, tag + heat(va) + yc(0, int(round(ta))), u, 1.0, first_, to=(ux, by - up - vb * E), anim="\\t(0,%d,%s%s)" % (d_, yc(0, int(round(tb))), warm))
+                soft(C(0.16) if move else C(0), x, word, fin or 18)
+                for j, (u, ux, uw) in enumerate(us):
+                    if not move:
+                        ev(5, C(0), c1, ux, by - up, tag + col(text_), u, 1.0, fin)
+                        continue
+                    q0 = min(0.04, 0.24 / many) * j
+                    keys = [(int(round(C(q0 + q))), v) for q, v in ((0, -0.10), (0.04, 0.95), (0.08, 0.78), (0.14, 0.18), (0.20, -0.10), (0.29, -0.05), (0.42, 0.0))]
+                    pulled(u, ux, keys)
+                    calm, n_ = keys[-1][0], 0
+                    while True:                            # now and then the pull runs through the line
+                        mid_ = c0 + int(round(100 * (0.35 + 1.9 * n_ + ux / E * 0.075) / 1.05))
+                        n_ += 1
+                        if mid_ + 24 > fade0 - 4:
+                            break
+                        if mid_ - 24 < calm:
+                            continue
+                        ev(5, calm, mid_ - 24, ux, by - up, tag + col(text_), u)
+                        pulled(u, ux, [(mid_ + d_, v) for d_, v in ((-24, 0.0), (-14, 0.07), (-6, 0.21), (0, 0.26), (6, 0.21), (14, 0.07), (24, 0.0))])
+                        calm = mid_ + 24
+                    ev(5, calm, c1, ux, by - up, tag + col(text_), u)
+
+            elif kind == "filament":
+                cold, warm_ = (dark(extra, 0.18), dark(extra, 0.66)) if o["color"] else (rgb("#2A1206"), rgb("#C25A0C"))
+                rim_, off_ = blend(extra, [255] * 3, 0.60), dark(blend(text_, extra, 0.5), 0.45)
+                steps = [(0.10, 1.0), (0.15, 0.15), (0.19, 0.9), (0.23, 0.35), (0.27, 0.6), (0.38, 1.0)]      # it catches, stutters, and burns
+                soft(C(0.04) if move else C(0), x, word, fin or 16)         # (one shadow for the word: twice as quick as one for each letter)
+                for j, (u, ux, uw) in enumerate(us):
+                    q0 = min(0.03, 0.20 / many) * j if move else 0.0
+                    a = int(round(C(q0)))
+                    at_ = [(max(1, int(round(C(q0 + q) - a)) * 10), v) for q, v in steps] if move else []
+                    lit = lambda one, zero: "".join("\\t(%d,%d,%s)" % (t_ if v < 1 or k == 0 else at_[k - 1][0] + 10, t_ + 1 if v < 1 or k == 0 else t_, col(blend(zero, one, v), True)) for k, (t_, v) in enumerate(at_))
+                    show = lambda c, one, zero: tag + col(zero if move else one, True) if c else col(zero if move else one, True)
+                    glow = ""
+                    if move:                               # the light is off, stutters with the wire, then breathes a little
+                        glow = "\\alpha&HFF&" + "".join("\\t(%d,%d,\\alpha%s)" % (t_ if v < 1 or k == 0 else at_[k - 1][0] + 10, t_ + 1 if v < 1 or k == 0 else t_, al(0.95 * v)) for k, (t_, v) in enumerate(at_))
+                        q, n_ = at_[-1][0], 0
+                        while a + (q + 700) / 10 < fade0:
+                            glow += "\\t(%d,%d,\\alpha%s)" % (q, q + 700, al(0.95 if n_ % 2 else 0.70 + 0.05 * (j % 3)))
+                            q, n_ = q + 700, n_ + 1
+                    wires = [_wire(base_f, ch) if not heavy else None for ch in u]
+                    if all(wires):
+                        ev(2, a, c1, ux, by - up, show(1, rim_, dark(rim_, 0.55)) + "\\bord%.2f" % (0.020 * E), u, 1.0, fin or 6, anim=lit(rim_, dark(rim_, 0.55)))
+                        ev(3, a, c1, ux, by - up, show(1, warm_, cold) + "\\bord%.2f" % (0.008 * E), u, 1.0, fin or 6, anim=lit(warm_, cold))
+                        ds, dx = [], 0.0
+                        for ch, w_ in zip(u, wires):
+                            ds += ["m " + " l ".join("%s %s" % (e8((px + dx) * E), e8(py * E)) for px, py in c_) for c_ in w_]
+                            dx += unit_w(ch, base_f, z) / E
+                        ds = "{\\p4}" + " ".join(ds)
+                        ev(4, a, c1, ux, by, col(extra, True) + "\\bord%.2f\\blur%.1f" % (0.040 * E, 0.020 * E), ds, 0.95, 0 if move else fin, mid=glow)
+                        ev(6, a, c1, ux, by, show(0, text_, off_) + "\\blur0.6", ds, 1.0, fin or 6, anim=lit(text_, off_))
+                    else:                                  # another font: the letter itself is the wire, the glass goes round it
+                        ev(2, a, c1, ux, by - up, show(1, rim_, dark(rim_, 0.55)) + "\\bord%.2f" % (0.056 * E), u, 1.0, fin or 6, anim=lit(rim_, dark(rim_, 0.55)))
+                        ev(3, a, c1, ux, by - up, show(1, warm_, cold) + "\\bord%.2f" % (0.042 * E), u, 1.0, fin or 6, anim=lit(warm_, cold))
+                        ev(4, a, c1, ux, by - up, tag + col(extra, True) + "\\bord%.2f\\blur%.1f" % (0.014 * E, 0.018 * E), u, 0.95, 0 if move else fin, mid=glow)
+                        ev(6, a, c1, ux, by - up, show(1, text_, off_), u, 1.0, fin or 6, anim=lit(text_, off_))
+
+            elif kind == "dunes":
+                hills = [blend(extra, text_, 0.62), blend(extra, text_, 0.32), extra, dark(extra, 0.62)] if o["color"] else [rgb(h) for h in ("#FFC98A", "#FF9A5C", "#E8603F", "#B03352")]
+                shape = ((0.30, 0.90, 0.05, 1.3), (0.44, 1.25, 0.10, 2.9), (0.58, 1.60, 0.17, 0.4), (0.74, 1.10, 0.27, 4.4))
+                a, wide = C(0), wd / E
+                soft(a, x, word, fin or 10)
+                ev(3, a, c1, x, by - up, tag + col(text_) + "\\3c%s&\\bord%.2f" % (hexa(blend(text_, [255] * 3, 0.5)), 0.015 * E), word, 1.0, fin or 10)
+                own = not heavy and all(_outline(base_f, ch) for ch in word)
+
+                def ridge(f_, o_, h0, xa, xb, step=0.10):
+                    n_ = max(4, int((xb - xa) / step))
+                    return [(px, -0.80 + 0.92 * h0 - 0.10 * (abs(math.sin((px * f_ * 1.9 + o_) * 0.5)) * 2 - 1) + 0.03 * math.sin((px * f_ * 1.9 + o_) * 1.7)) for px in (xa + (xb - xa) * k / n_ for k in range(n_ + 1))]
+                if own:
+                    cut, at = [], x                        # the word as a window
+                    for ch in word:
+                        for c_ in _outline(base_f, ch):
+                            cut.append("m " + " l ".join("%d %d" % (round((at + px * E) * 2), round((by + py * E) * 2)) for px, py in c_[:-1]))
+                        at += unit_w(ch, base_f, z)
+                    cut = "\\clip(2,%s)" % " ".join(cut)
+                    rise = [(0.0, 1.0), (0.11, 0.26), (0.28, 0.0)] if move else [(0.0, 0.0)]
+                    k4 = 0.5523 * 0.17
+                    ball = "{\\p4}m %s %s b " % (e8(0.17 * E), 0) + " ".join(e8(v * E) for v in (0.17, k4, k4, 0.17, 0, 0.17, -k4, 0.17, -0.17, k4, -0.17, 0, -0.17, -k4, -k4, -0.17, 0, -0.17, k4, -0.17, 0.17, -k4, 0.17, 0))
+                    runs = [(4, blend(extra, text_, 0.18) if o["color"] else rgb("#FF6B4A"), None, 0.02)] + [(5 + k, hills[k], shape[k], 0.04 + 0.05 * k) for k in range(4)]
+                    for lay, c_, sh_, wait in runs:
+                        speed = sh_[2] * 2.2 / (sh_[1] * 1.9) if sh_ and move else 0.0        # the hills go to the left, the near ones faster
+                        b0 = C(wait) if move else a
+                        if sh_:
+                            far_ = wide + 0.25 + speed * (c1 - b0) / 100.0
+                            body = "{\\p4}m %s %s l " % (e8(-0.2 * E), e8(1.5 * E)) + " ".join("%s %s" % (e8(px * E), e8(py * E)) for px, py in ridge(sh_[1], sh_[3], sh_[0], -0.2, far_)) + " %s %s" % (e8(far_ * E), e8(1.5 * E))
+                        for k, (q, v) in enumerate(rise):
+                            ta = b0 + q * k_ * 100
+                            tb = b0 + rise[k + 1][0] * k_ * 100 if k + 1 < len(rise) else c1
+                            va, vb = v * 0.95 * E, (rise[k + 1][1] if k + 1 < len(rise) else 0.0) * 0.95 * E
+                            if sh_:
+                                spot = [(x - speed * E * (t_ - b0) / 100.0, by + v_) for t_, v_ in ((ta, va), (tb, vb))]
+                            else:
+                                spot = [(x + min(0.34 * wd, 2.2 * E), by - 0.46 * E + v_) for v_ in (va, vb)]
+                            ev(lay, ta, tb, spot[0][0], spot[0][1], col(c_) + cut, body if sh_ else ball, 1.0, fin, to=spot[1] if move else None)
+                else:                                      # another font: the word in the hills' colours, one through the window of the other
+                    c = C(0.06) if move else a
+                    while c < c1:
+                        d_ = min(c1, c + 10) if move else c1
+                        for k in range(4):
+                            f_, sp_ = shape[k][1], shape[k][2]
+                            up_ = 1 - _ez((0.15, 1.15, 0.3, 1.0), (c - C(0.06)) / 32.0) if move else 0.0
+                            pts = ridge(f_, shape[k][3] + (c - a) / 100.0 * sp_ * 2.2 if move else shape[k][3], shape[k][0], -0.1, wide + 0.1, 0.14)
+                            win = "m %d %d l " % (round(x - 0.1 * E), round(by + 0.6 * E)) + " ".join("%d %d" % (round(x + px * E), round(by + (py + up_ * 0.95) * E)) for px, py in pts) + " %d %d" % (round(x + (wide + 0.1) * E), round(by + 0.6 * E))
+                            ev(5 + k, c, d_, x, by - up, tag + col(hills[k]) + "\\clip(%s)" % win, word, 1.0, fin)
+                        c = d_
+
+            elif kind == "collage":
+                CREAM, INK_ = rgb("#FFF4DC"), rgb("#17161A")
+                pages = [(text_, INK_), (extra, CREAM), (rgb("#0B7A53"), rgb("#FFE9B0")), (rgb("#FFD02E"), INK_), (rgb("#2F8CF0"), [255] * 3), (text_, extra)]
+                if o["color"] or o["text"]:                # the editor's colours: every letter still stands clear of its page
+                    pages = [(pg, CREAM if _dark(hexa(pg)) else INK_) for pg, _c in pages]
+                h_ = sum(map(ord, word))
+                zk = 0.95
+                small = tag.replace("\\fs" + _fs_num(z), "\\fs" + _fs_num(z * zk), 1)
+                for j, (u, ux, uw) in enumerate(us):
+                    rnd = random.Random(h_ * 31 + j * 7 + ord(u[0]))
+                    page, letter = pages[(h_ + (0, 3, 1, 4, 2, 5)[j % 6] + j // 6) % 6]
+                    half, cx = uw / E / 2.0 + 0.072, ux + uw / 2.0
+                    top_, low_, jt = -0.57 - rnd.random() * 0.07, 0.53 + rnd.random() * 0.06, lambda f_=1.0: rnd.uniform(-0.028, 0.028) * f_
+                    pts = [(-half + jt(), top_ + jt()), (0, top_ + jt(0.5)), (half + jt(), top_ + jt()), (half + jt(0.6), 0), (half + jt(), low_ + jt()), (0, low_ + jt(0.5)), (-half + jt(), low_ + jt()), (-half + jt(0.6), 0)]
+                    turn, cy_ = rnd.uniform(1.6, 4.6) * (1 if j % 2 else -1), by + (-0.36 + rnd.uniform(-0.035, 0.035)) * E
+                    cs, sn = (1.0, 0.0) if move else (math.cos(math.radians(turn)), math.sin(math.radians(turn)))      # without movement the page is drawn as it lies
+                    paper = "{\\p4}m " + " l ".join("%s %s" % (e8((px * cs + py * sn) * E), e8((py * cs - px * sn) * E)) for px, py in pts)
+                    lay = 2 if j % 2 == 0 else 5
+                    q0 = min(0.06, 0.34 / many) * j if move else 0.0
+                    a = int(round(C(q0)))
+                    lie = "\\frz%s" % num(turn) if move else ""
+                    if sw > 0:
+                        for sl, d_, bl_, a_ in ((lay - 1, 0.045, 0.05, 0.42), (0, 0.03, 0.22, 0.20)):
+                            ev(sl, C(q0 + 0.05) if move else a, c1, cx, cy_ + d_ * E, "\\1c&H000000&\\blur%.1f" % (bl_ * E) + lie, paper, min(1.0, a_ * sw), fin or 12)
+                    lw = unit_w(u, base_f, z) - track * z
+                    ox, oy = -lw / 2.0 * zk, (-up + 0.36 * E) * zk
+                    if not move:
+                        ev(lay, a, c1, cx, cy_, col(page), paper, 1.0, fin)
+                        ev(lay + 1, a, c1, cx + ox, cy_ + oy, small + col(letter), u, 1.0, fin)
+                        continue
+                    keys = [(q, 1.55 - 0.55 * spring(q, 11, 15), turn + (1 - spring(q, 11, 15)) * (16 if j % 2 else -16)) for q in (0, 0.04, 0.08, 0.13, 0.19, 0.26, 0.36)]
+                    keys[-1] = (0.36, 1.0, turn)
+                    cs_ = [int(round(C(q0 + q))) for q, _k, _t in keys]
+                    stir, t_ = "", cs_[-1] + 20            # afterwards the page never lies quite still, as in an animated film made by hand
+                    while t_ < fade0:
+                        stir += "\\t(%d,%d,\\frz%s)" % ((t_ - cs_[-1]) * 10 - 1, (t_ - cs_[-1]) * 10, num(turn + rnd.uniform(-0.8, 0.8)))
+                        t_ += 20
+                    run = "".join("\\t(%d,%d,\\fscx%s\\fscy%s\\frz%s)" % ((p_ - a) * 10, (q_ - a) * 10, num(100 * k__[1]), num(100 * k__[1]), num(k__[2])) for p_, q_, k__ in zip(cs_, cs_[1:], keys[1:]) if q_ > p_)
+                    ev(lay, a, cs_[-1], cx, cy_, col(page) + "\\fscx155\\fscy155\\frz%s" % num(keys[0][2]), paper, 1.0, 4, anim=run)
+                    ev(lay, cs_[-1], c1, cx, cy_, col(page) + lie, paper, 1.0, anim=stir)
+                    for p_, q_, ka, kb in zip(cs_, cs_[1:], keys, keys[1:]):
+                        spot = []
+                        for _q, k__, tn in (ka, kb):
+                            th = math.radians(-tn)
+                            spot.append((cx + (ox * math.cos(th) - oy * math.sin(th)) * k__, cy_ + (ox * math.sin(th) + oy * math.cos(th)) * k__))
+                        ev(lay + 1, p_, q_, spot[0][0], spot[0][1], small + col(letter) + "\\fscx%s\\fscy%s\\frz%s" % (num(100 * ka[1]), num(100 * ka[1]), num(ka[2])), u, 1.0, 4 if p_ == a else 0, to=spot[1],
+                           anim="\\t(0,%d,\\fscx%s\\fscy%s\\frz%s)" % ((q_ - p_) * 10, num(100 * kb[1]), num(100 * kb[1]), num(kb[2])))
+                    ev(lay + 1, cs_[-1], c1, cx + ox, cy_ + oy, small + col(letter) + "\\org(%s,%s)" % (num(cx), num(cy_)) + lie, u, 1.0, anim=stir)
+
+            elif kind == "eclipse":
+                a, lift = C(0), lambda c, a=C(0), k_=k_: (1 - _ez((0.2, 1.25, 0.35, 1.0), (c - a) / (26.0 * k_))) * 0.36 * E if move and c < a + 26 * k_ else 0.0
+                disc.append((word, x, wd - track * z, c0 + s_ * 100, a, lift))
+                soft(a, x, word, fin or 14)
+                keys = [a + q * 100 * k_ for q in (0, 0.03, 0.06, 0.10, 0.15, 0.20, 0.26)] + [c1] if move else [a, c1]
+                for k, (p_, q_) in enumerate(zip(keys, keys[1:])):
+                    ev(3, p_, q_, x, by - up + lift(p_), tag + col(text_), word, 1.0, (fin or 8 if len(keys) == 2 else 3) if k == 0 and (fin or move) else 0, to=(x, by - up + lift(q_)) if move else None)
+
             elif kind == "pixel":
                 BAY = ((0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5))
                 tone = lambda px, row, s_, ph: ((row + 0.5) * s_ + 0.72) / 0.72 + 0.10 * math.sin(ph - px * 1.6)
@@ -4385,6 +4595,52 @@ def _kinetic(words, look, width, height, o):
                         keyed(9, u, ux, uw, tag + col(extra), keys)
             x += wd + space
 
+        if disc:                                           # Eclipse: one disc for the line, it rolls from word to word
+            cy_, rad = by - 0.36 * E, 0.74 * E
+            inner = [255] * 3 if _dark(hexa(extra)) else dark(extra, 0.24) if o["color"] else rgb("#3A0640")
+            stop = c1 if after is None else min(c1, int(round(c0 + after * 100)))
+            mids = [d_[1] + d_[2] / 2.0 for d_ in disc]
+
+            def ring(cx, cy, v, f_):
+                k4 = 0.5523 * v
+                pts = [(v, 0), (v, k4), (k4, v), (0, v), (-k4, v), (-v, k4), (-v, 0), (-v, -k4), (-k4, -v), (0, -v), (k4, -v), (v, -k4), (v, 0)]
+                pts = ["%d %d" % (round((cx + px) * f_), round((cy + py) * f_)) for px, py in pts]
+                return "m " + pts[0] + " b " + " ".join(pts[1:])
+
+            def show(ca, cb, c, cx, cy, v, f_=0):
+                if v < 1:
+                    return
+                if sw > 0:
+                    ev(1, ca, cb, cx, cy + 0.02 * E, "\\1c&H000000&\\blur%.1f" % (0.15 * E), "{\\p4}" + ring(0, 0, v, 8), min(1.0, 0.30 * sw), f_)
+                ev(4, ca, cb, cx, cy, col(extra), "{\\p4}" + ring(0, 0, v, 8), 1.0, f_)
+                for word, wx, ww, _c, a, lift in disc:
+                    if a <= c and wx - v < cx < wx + ww + v:
+                        ev(5, ca, cb, wx, by - up + lift(c), tag + col(inner) + "\\clip(4,%s)" % ring(cx, cy, v, 8), word, 1.0, f_)
+            if not move:
+                for k, d_ in enumerate(disc):
+                    cb = disc[k + 1][4] if k + 1 < len(disc) else stop
+                    show(d_[4], cb, d_[4], mids[k], cy_, rad, fin if k == 0 else 0)
+            else:
+                begin, trips = disc[0][4], []
+                for k in range(1, len(disc)):
+                    a_ = max(disc[k][3] - 26, trips[-1][0] + 12 if trips else begin + 6)
+                    trips.append((a_, max(12.0, min(36.0, (disc[k + 1][3] - 26 if k + 1 < len(disc) else stop) - a_)), mids[k - 1], mids[k]))
+                q = begin
+                while q < stop:
+                    busy = q < begin + 45 or q > stop - 20 or any(a_ - 5 < q < a_ + d_ for a_, d_, _m, _n in trips)
+                    nxt = min(stop, q + (10 / 3.0 if busy else 5.0))
+                    m_ = (q + nxt) / 2.0
+                    cx, hop = mids[0], 0.0
+                    for a_, d_, _m, there in trips:
+                        f_ = max(0.0, min(1.0, (m_ - a_) / d_))
+                        cx += (there - cx) * _ez((0.5, 0.0, 0.15, 1.0), f_)
+                        hop = max(hop, math.sin(f_ * math.pi) * 0.16)
+                    v = rad * max(0.0, spring((m_ - begin) / 100.0, 8, 13))
+                    if after is not None:                  # the disc of the next line takes over
+                        v *= 1 - _ez((0.4, 0.0, 0.8, 0.6), max(0.0, (m_ - stop + 20) / 20.0))
+                    show(q, nxt, m_, cx + 0.07 * E * math.sin((m_ - begin) / 100.0 * 1.7), cy_ - hop * E, v)
+                    q = nxt
+
     for g, (s0, e) in zip(groups, _spans(groups)):
         raw = [w[0] for w in g]
         txts = [x.lstrip(EM) for x in raw]
@@ -4431,7 +4687,7 @@ def _kinetic(words, look, width, height, o):
         for row, r in enumerate(rows):
             by = first + lh * row
             if kind in _FLAT:
-                flat_row([(txts[i], said[i]) for i in r], by, z, c0, c1, gone)
+                flat_row([(txts[i], said[i]) for i in r], by, z, c0, c1, gone, said[rows[row + 1][0]] if row + 1 < len(rows) else None)
                 continue
             U = []                                         # the letters: word, number in the word, text, number in the row
             for i in r:
@@ -6260,6 +6516,10 @@ def _exact_layer(size, w, h, script, shift=("", ""), ass="c.ass"):
             continue
         ys = [float(v) for m in re.findall(r"\\(?:pos|move)\(([^)]*)\)", l) for v in m.split(",")[1:4:2]]
         z = max([float(v) for v in re.findall(r"\\fs([\d.]+)", l)] or [0])
+        cut = re.findall(r"\\clip\(\d+,(\d+),\d+,(\d+)\)", l) if "\\fscy" in l and "\\p4" not in l else []
+        if cut:                                              # Stretch: a letter pulled tall, seen through a level window: only the window counts
+            top, bottom = min([top] + [int(v[0]) for v in cut]), max([bottom] + [min(h, int(v[1])) for v in cut])
+            continue
         if not ys or "\\an7" not in l:                       # the free version's tag, or anything unknown: the whole frame
             top, bottom = 0, h
             break

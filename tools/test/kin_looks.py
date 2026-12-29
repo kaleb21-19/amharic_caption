@@ -59,7 +59,8 @@ def _ktext(script, layer=5):
 DRAWN = ("kbeam", "kjelly", "kstand", "kspin", "kflag", "kdrop", "krush", "ktwist", "kswirl", "kfan", "kripple", "kpour", "korbit", "kbrake", "kzip", "kfold", "kslice", "kreel", "kblock", "kswing")      # here the letters are drawn, so that they can bend and turn
 BENDS = ("kdrop", "ktwist", "kswirl", "kfan", "kripple", "kpour", "korbit", "kzip", "kfold", "kslice", "kreel", "kblock", "kswing")                  # ... and these bend while they form, a drawing for every step (few are on at one time: quicker to draw than Prism)
 FLAT = {"kboard": 4, "kretro": 8, "kpunch": 3, "kdots": 3, "klines": 3,
-        "kkeys": 6, "kglitch": 6, "ksketch": 4, "kstitch": 3, "kpixel": 3}      # flat colours: the layer each look's letters stand on
+        "kkeys": 6, "kglitch": 6, "ksketch": 4, "kstitch": 3, "kpixel": 3,
+        "keclipse": 3, "kstretch": 5, "kfilament": 3, "kdunes": 3, "kcollage": 3}      # flat colours: the layer each look's letters stand on
 _seen = {}
 
 
@@ -118,7 +119,7 @@ def _kflat(script, tid):
     ends = set(f[2] for f in evs if f[0] == "Dialogue: 3")
     for f in evs:
         layer = int(f[0].split(":")[1])
-        if layer != FLAT[tid] and not (tid == "kpunch" and layer == 7) or "\\p4" in f[9] or (tid == "kglitch" and "\\clip" in f[9]):
+        if layer != FLAT[tid] and not (tid == "kpunch" and layer == 7) and not (tid == "kcollage" and layer == 6) or "\\p4" in f[9] or (tid == "kglitch" and "\\clip" in f[9]):
             continue
         tag, txt = re.match(r"\{([^}]*)\}(.*)$", f[9]).groups()
         num = lambda t, d: float((re.search(r"\\%s([\d.]+)" % t, tag) or [0, d])[1])
@@ -159,7 +160,7 @@ def look(tid):
     check(not bad, "%s: one line, every letter, inside the frame, with every setting %s" % (tid, bad[:3]))
     # the same letter is never drawn twice at one time (gaps or doubles would flicker)
     p_ = _kpieces(A.build(SAY[:3], tid, 1080, 1920))
-    one = sorted((g[0], g[1]) for g in p_ if g[2] == ("ህይወታችን" if tid in ("klight", "kglass", "kpearl", "kember", "kpunch", "kdots", "klines", "kglitch", "kstitch", "kpixel") else "ህ"))   # in these a word moves as one piece
+    one = sorted((g[0], g[1]) for g in p_ if g[2] == ("ህይወታችን" if tid in ("klight", "kglass", "kpearl", "kember", "kpunch", "kdots", "klines", "kglitch", "kstitch", "kpixel", "keclipse", "kdunes") else "ህ"))   # in these a word moves as one piece
     check(one and all(abs(a[1] - b[0]) < 0.001 for a, b in zip(one, one[1:])), "%s: a letter's pieces meet exactly" % tid)
     # smooth: between two frames nothing jumps
     jumps = [abs(b[3] - a[3]) for a, b in zip(sorted(p_), sorted(p_)[1:]) if a[2] == b[2] == "ህ"]
@@ -173,6 +174,8 @@ def look(tid):
     mid = lambda sc: sorted((g[2], round(g[3]), round(g[5])) for g in _kpieces(sc) if g[0] <= 0.75 < g[1])
     if tid == "kpen":                                      # the pen writes a little faster when the next caption is close: compare the place
         mid = lambda sc: sorted(set((g[2], round(g[3]), round(g[5])) for g in _kpieces(sc) if g[1] <= 1.3))
+    if tid == "kcollage":                                  # (the same: compare where the letters lie)
+        mid = lambda sc: sorted(set((g[2], round(g[3]), round(g[5])) for g in _kpieces(sc) if g[0] < 1.2 and g[1] - g[0] > 0.2))
     if tid in ("kmended", "kmercury") + BENDS:                                   # ... and so do the porcelain pieces: a whole letter follows them
         mid = lambda sc: sorted(set((g[2], round(g[3]), round(g[5])) for g in _kpieces(sc) if g[0] < 1.2))
     check(mid(solo) and mid(solo) == mid(A.build([(w, a - .1, b - .1) for w, a, b in SAY], tid, 1080, 1920)), "%s: a caption alone (its own clip in Premiere) sits as it does in the whole video" % tid)

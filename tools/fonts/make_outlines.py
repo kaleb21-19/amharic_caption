@@ -1,6 +1,6 @@
 """The letters' outlines -> outlines.json (shipped with the fonts): V650 for the
 Pen look, V700 for the looks with light inside the letters (Satin, Lamp, Aurora,
-Titanium, Sunrise; there a hole runs the other way round than its letter). Pen draws a hairline round each letter before it fills; the product has
+Titanium, Sunrise) and V800 for Dunes (in these two a hole runs the other way round than its letter). Pen draws a hairline round each letter before it fills; the product has
 no fontTools, and a letter is often several overlapping parts, so the outlines
 are joined and flattened here once.
 
@@ -20,9 +20,9 @@ from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FACES = {"Noto Sans Ethiopic V650": "NotoSansEthiopic-V650.ttf", "Noto Sans Ethiopic V700": "NotoSansEthiopic-V700.ttf"}
+FACES = {"Noto Sans Ethiopic V650": "NotoSansEthiopic-V650.ttf", "Noto Sans Ethiopic V700": "NotoSansEthiopic-V700.ttf", "Noto Sans Ethiopic V800": "NotoSansEthiopic-V800.ttf"}
 CODES = list(range(0x21, 0x7F)) + list(range(0x1200, 0x13A0)) + [0xAB, 0xBB, 0x2013, 0x2014, 0x2018, 0x2019, 0x201C, 0x201D, 0x2026]
-FINE = 0.0012                            # how far a flattened curve may leave the true one (of the em)
+FINE = 0.0012                            # how far a flattened curve may leave the true one (of the em; V800 twice that: Dunes writes it out for every hill)
 
 
 def area(c):
@@ -68,10 +68,10 @@ def main():
                 shape = shape.difference(unary_union(holes))
             rings = []
             for part in getattr(shape, "geoms", [shape]):
-                if "V700" in fam:
+                if "V650" not in fam:
                     part = orient(part)
                 for ring in [part.exterior] + list(part.interiors):
-                    c = [(int(round(x)), int(round(-y))) for x, y in ring.simplify(FINE * upm).coords][:-1]
+                    c = [(int(round(x)), int(round(-y))) for x, y in ring.simplify(FINE * upm * (2 if "V800" in fam else 1)).coords][:-1]
                     if len(c) < 3:
                         continue
                     k = min(range(len(c)), key=lambda q: (round(c[q][0] / (0.125 * upm)), -c[q][1]))
