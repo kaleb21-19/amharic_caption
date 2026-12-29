@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.144';
+const APP_VERSION = '1.95.145';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -2344,7 +2344,67 @@ function wnText(pair) {          // the panel language (Amharic by default)
   return (typeof i18nGetLang === 'function' && i18nGetLang() === 'am') ? pair.am : pair.en;
 }
 
+// ── 1.95.145 The Update button in the header ───────────────────────────────
+// Owner: "some people do not update because it is hidden". Checking sat in the
+// footer's "⋯", and ✕ on the banner took the only other way away for 3 days.
+// This button is always there, in the Studio and in the panel: nothing new ->
+// it asks the server and answers in its own place; a new version -> filled,
+// one press installs it. ✕ on the banner does not hide it.
+let UPD_SAY = null;             // a short answer shown for a few seconds: {text, ok}
+let UPD_SAY_TIMER = 0;
+function updateWaiting() {
+  const latest = readJson(UPDATE_LATEST_KEY);
+  return !!(latest && /^\d+\.\d+\.\d+$/.test(String(latest.version || '')) && versionNewer(latest.version, APP_VERSION));
+}
+function updBtnState() {
+  const st = UPDATE_RUN && UPDATE_RUN.state;
+  if (st === 'running') return { text: '⏳ ' + (UPDATE_RUN.pct >= 0 ? UPDATE_RUN.pct + '%' : L('Updating…')), tip: UPDATE_RUN.text, cls: '' };
+  if (st === 'done') return canOpenNewVersion()
+    ? { text: L('Open the new version'), tip: UPDATE_RUN.text, cls: 'new' }
+    : { text: L('✓ Updated'), tip: UPDATE_RUN.text, cls: 'ok' };
+  if (UPD_SAY) return { text: L(UPD_SAY.text), tip: L(UPD_SAY.text), cls: UPD_SAY.ok ? 'ok' : '' };
+  if (st === 'failed') return { text: L('↻ Try again'), tip: UPDATE_RUN.text, cls: 'new' };
+  if (st === 'full' || updateWaiting()) {
+    const v = (readJson(UPDATE_LATEST_KEY) || {}).version;
+    return { text: L('⬆ Update now'), tip: st === 'full' ? UPDATE_RUN.text : L('Version ' + v + ' is available.'), cls: 'new' };
+  }
+  return { text: L('↻ Update'), tip: L('↻ Check for updates') + ' · v' + APP_VERSION, cls: '' };
+}
+function renderUpdBtn() {
+  const b = document.getElementById('updBtn');
+  if (!b) return;
+  const s = updBtnState();
+  if (b.textContent !== s.text) b.textContent = s.text;
+  b.title = s.tip || '';
+  ['new', 'ok'].forEach((c) => b.classList.toggle(c, s.cls === c));
+}
+function updSay(text, ok, ms) {
+  clearTimeout(UPD_SAY_TIMER);
+  UPD_SAY = { text, ok: !!ok };
+  renderUpdBtn();
+  if (ms) UPD_SAY_TIMER = setTimeout(() => { UPD_SAY = null; renderUpdBtn(); }, ms);
+}
+async function onUpdBtn() {
+  const st = UPDATE_RUN && UPDATE_RUN.state;
+  if (st === 'running') return;
+  if (st === 'done') { if (canOpenNewVersion()) openNewVersion(); else toast(UPDATE_RUN.text); return; }
+  if (UPD_SAY && UPD_SAY.text === 'Checking…') return;
+  if (st === 'full') { openDownloadPage(); return; }
+  if (!updateWaiting()) {
+    updSay('Checking…');
+    const fresh = await checkForUpdate(true);
+    if (!updateWaiting()) { updSay(fresh ? '✓ Newest version' : 'No internet', fresh, 6000); return; }
+    UPD_SAY = null;
+    renderUpdBtn();                       // now filled: installing is the editor's next press
+    return;
+  }
+  // the update stops the engine: never under captions that are being made
+  if (busyForUpdate()) { toast(L('Your captions are still being made. Update when they are ready.'), 'warn'); return; }
+  updateNow();
+}
+
 function renderUpdateBanner() {
+  renderUpdBtn();
   const banner = document.getElementById('updateBanner');
   if (!banner) return;
   const latest = readJson(UPDATE_LATEST_KEY);
@@ -2446,8 +2506,8 @@ function runUpdater(args, onLine, exe) {
     });
   });
 }
-function setUpdateRun(state, text) {
-  UPDATE_RUN = state ? { state, text } : null;
+function setUpdateRun(state, text, pct) {
+  UPDATE_RUN = state ? { state, text, pct } : null;
   renderUpdateBanner();
 }
 // 1.95.144 Premiere: the new version opens in the panel itself (loadHostLayer
@@ -2490,7 +2550,8 @@ async function updateNow() {
     // 1.95.75: the Studio and the Adobe panel share the program folder: one updates, the other waits
     if (/^\[wait\]/.test(line)) { setUpdateRun('running', L('Another window of the program is updating — waiting for it…')); return; }
     const m = /^\[up\] (\d+) (\d+)$/.exec(line);
-    if (m) setUpdateRun('running', L('Downloading the update… ' + mbs(Number(m[1])) + ' / ' + mbs(u.size) + ' MB'));
+    if (m) setUpdateRun('running', L('Downloading the update… ' + mbs(Number(m[1])) + ' / ' + mbs(u.size) + ' MB'),
+      Math.max(0, Math.min(100, Math.floor(Number(m[1]) / Math.max(1, Number(u.size)) * 100))));
   });
   if (r && r.ok) {
     track('update_ok');
@@ -2663,6 +2724,8 @@ function initUpdateBanner() {
   const now = document.getElementById('updateNow');
   if (now) now.addEventListener('click', (e) => { if (e && e.preventDefault) e.preventDefault(); updateNow(); });
   if (check) check.addEventListener('click', (e) => { e.preventDefault(); onUpdateCheck(); });
+  const upd = document.getElementById('updBtn');
+  if (upd) upd.addEventListener('click', () => { onUpdBtn(); });
   const auto = document.getElementById('autoUpdateToggle');
   if (auto) {
     syncAutoUpdateItem();
