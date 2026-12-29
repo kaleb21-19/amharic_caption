@@ -350,6 +350,7 @@ const AM_TEXT = {
   'Updating all captions…': 'ሁሉም ካፕሽኖች እየተቀየሩ ነው…',
   'Apply to all captions': 'በሁሉም ካፕሽኖች ላይ ተግብር',
   'Draws every caption of this video in this look, once': 'የዚህን ቪዲዮ ካፕሽኖች በሙሉ በዚህ መልክ አንድ ጊዜ ይሰራል',
+  'This caption is short, so the change is for all captions. Press «Apply to all captions».': 'ይህ ካፕሽን አጭር ስለሆነ ለውጡ ለሁሉም ካፕሽኖች ነው። «በሁሉም ካፕሽኖች ላይ ተግብር»ን ይጫኑ።',
   'Shown on this caption.': 'በዚህ ካፕሽን ላይ ታይቷል።',
   'Apply it to all captions when it looks right.': 'ሲያምር በሁሉም ካፕሽኖች ላይ ይተግብሩ።',
   'On the timeline': 'በታይምላይኑ ላይ ተቀይሯል',

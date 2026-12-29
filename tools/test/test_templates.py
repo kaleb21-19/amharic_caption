@@ -591,6 +591,38 @@ _p = [l for l in events(A.build(SAY[:3], "kpunch", 1080, 1920)) if l.startswith(
 check(max(len(l) for l in _p) > 600 and max(len(l) for l in events(A.build(SAY[:3], "kpunch", 1080, 1920, opts={"font": "menbere"})) if l.startswith("Dialogue: 6")) < 300, "Punch: the letters are holes in the strip; in another font they are printed on it")
 
 check([[w[0] for w in p] for p in A._kin_phrases([("መንገዱ", 0, .4), ("ግን", .42, .6), ("አልጋ", .62, .8), ("በአልጋ", .82, 1.0), ("አልነበረም።", 1.02, 1.6)], 3, {"lines": 1})][-1][:2] == ["አልጋ", "በአልጋ"], "a doubled word (አልጋ በአልጋ) stays on one caption")
+# 1.95.146 (owner: "when the user makes 2 words or 2 lines it does not work"): the
+# choice works in every kind of look, also with captions of one word each
+_T12 = [(w, round(.4 + i * .4, 3), round(.78 + i * .4, 3)) for i, w in enumerate("ዛሬ ስለ ቪዲዮ ስራ እንነጋገራለን ሰላም ለሁላችሁም እንኳን ደህና መጣችሁ ወደ ቻናላችን".split())]
+
+
+def _on_screen(style, per, opts):
+    """Words on each clip, and the rows each clip is drawn on (looks that move by letter)."""
+    A._CUE_ENDS = frozenset(_T12[min(i + per, 12) - 1][2] for i in range(0, 12, per))
+    A._CUE_SIG, A._SPAN_LOG = A._words_sig(_T12), []
+    rows, real = [], A._kin_rows
+    A._kin_rows = lambda *a, **k: (lambda r: (rows.append(len(r)), r)[1])(real(*a, **k))
+    try:
+        A.build(_T12, style, 1080, 1920, opts=opts)
+        return [sum(1 for w in _T12 if a - .01 <= w[1] < b - .01) for a, b in A._SPAN_LOG], rows
+    finally:
+        A._kin_rows, A._SPAN_LOG, A._CUE_ENDS, A._CUE_SIG = real, None, frozenset(), None
+
+
+for _id in ("kgold", "kglide", "kpunch", "prooneword", "probold", "protv"):
+    check(_on_screen(_id, 1, {"words": 2})[0] == [2] * 6, "%s: 2 words, made with one word each" % _id)
+    check(_on_screen(_id, 1, {"words": 3})[0] == [3] * 4, "%s: 3 words, made with one word each" % _id)
+    check(max(_on_screen(_id, 3, {"words": 2})[0]) == 2, "%s: 2 words, made with three words each" % _id)
+    check(min(_on_screen(_id, 1, {"lines": 2})[0]) >= 2, "%s: 2 lines have words for both" % _id)
+    check(_on_screen(_id, 1, {"words": 1})[0] == [1] * 12, "%s: 1 word" % _id)
+for _id in ("kgold", "ksilk", "kpunch"):
+    for _per in (1, 2, 3, 5):
+        for _o in ({"lines": 2}, {"lines": 2, "words": 2}):
+            _g, _r = _on_screen(_id, _per, _o)
+            check(len(_r) == len(_g) and set(_r) == {2}, "%s: two lines are two rows (%d words per caption, %s): %s" % (_id, _per, _o, _r))
+check(_on_screen("kgold", 1, {})[0] == [1] * 12 and _on_screen("kgold", 3, {})[0] == [3] * 4, "nothing chosen: as before")
+check(A.build(_T12[4:8], "prooneword", 1080, 1920, opts={"lines": 2}).count("\\N") >= 2, "One word on two lines: a word on each")
+check(len(A._kin_rows(["ሰኔ", "30"], [100, 60], 20, 900, 2)) == 1, "a date is not cut in two rows")
 
 # the layer Premiere gets shows what the preview shows (alpha=1 alone: grey white, half the shadow, a dark rim)
 _ff = os.environ.get("AMH_FFMPEG") or ""

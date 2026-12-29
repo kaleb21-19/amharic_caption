@@ -6,7 +6,7 @@
  */
 'use strict';
 
-const APP_VERSION = '1.95.145';
+const APP_VERSION = '1.95.146';
 
 // Panel language (js/i18n.js). L() returns the Amharic for a known English UI
 // string when the panel is in Amharic, else the English; it degrades to a
@@ -10872,7 +10872,29 @@ function inspTake(change) {
   inspSchedule();
   lcDraw();
 }
+// 1.95.146 "2 words" or "2 lines" on a caption of one word: alone it has
+// nothing to show (the press did nothing). Short captions can go together, and
+// that is a change of every caption.
+const wordsIn = (c) => String((c && c.text) || '').trim().split(/\s+/).filter(Boolean).length;
+function inspNeedsAll(key, value) {
+  const rec = INSP.rec, cue = rec && rec.cues[INSP.i], n = wordsIn(cue);
+  if (!cue || !((key === 'words' && value >= 2 && n < value) || (key === 'lines' && value === 2 && n < 2))) return false;
+  const o = inspShown().o, size = (key === 'words' ? value : (o.words || 3)) * ((key === 'lines' ? value : o.lines) === 2 ? 2 : 1);
+  const fits = (a, b) => !!(a && b && !a.off && !b.off && Number(b.start) - Number(a.end) <= 0.6 && !/[\u1362\u1367?!]$/.test(String(a.text || '').trim()) && wordsIn(a) + wordsIn(b) <= size);
+  return fits(rec.cues[INSP.i - 1], cue) || fits(cue, rec.cues[INSP.i + 1]);
+}
 function inspSet(key, value) {
+  if (inspNeedsAll(key, value)) {
+    const own = INSP.rec.cues[INSP.i].look;
+    inspStepNow();
+    INSP.scope = 'all';
+    INSP.pend = Object.assign({}, INSP.pend || own || {}, { [key]: value });
+    INSP.carried = false;
+    inspRefresh();
+    inspNote(L('This caption is short, so the change is for all captions. Press «Apply to all captions».'));
+    lcDraw();
+    return;
+  }
   inspTake((l) => { const n = Object.assign({}, l, { [key]: value }); if (key === 'pos') n.y = null; return n; });
 }
 // another look: its own colours and letters, at the caption's place and size
@@ -11383,13 +11405,17 @@ function lcCue() {
 // of one 0.05 s word was a blink every second (1.94.65 and .66). Now the words
 // follow each other like in the video.
 function lcWindow(cue) {
-  const list = reviewCues || [];
-  let k = list.indexOf(cue);
+  const card = edCard(), list = (card ? INSP.rec.cues : reviewCues) || [];
+  let k = card ? INSP.i : list.indexOf(cue);
   if (k < 0) return [cue];
   const win = [cue];
   const s0 = Number(cue.start);
-  if (hasOwnLook(cue)) return win;                 // drawn in its own look, so alone
-  while (++k < list.length && win.length < 12 && !hasOwnLook(list[k]) && Number(list[k].end) - s0 <= 3.5) win.push(list[k]);
+  if (hasOwnLook(cue) && !(card && INSP.scope === 'all')) return win;                 // drawn in its own look, so alone
+  if (card) {      // 1.95.146 the card shows its own caption; one that shares the screen with the next ones is shown with them
+    const o = inspShown().o;
+    if (wordsIn(cue) >= (o.words || 2) * (o.lines === 2 ? 2 : 1)) return win;
+  }
+  while (++k < list.length && win.length < 12 && !list[k].off && !hasOwnLook(list[k]) && Number(list[k].end) - s0 <= 3.5) win.push(list[k]);
   return win;
 }
 function lcTime(cue) { return Number(cue.start) + 0.7 * Math.max(0, Number(cue.end) - Number(cue.start)); }   // the look settled, not mid-entrance
