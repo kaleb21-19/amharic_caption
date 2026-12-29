@@ -250,7 +250,7 @@ await t('1. load: theme, runtime, version, font pill, health rows, onboarding', 
     assert.ok(p.mid && /^(?:[0-9a-f]{8}|[0-9a-f]{16})$/.test(p.mid), 'machine id created');
     assert.strictEqual(p.els('machineIdDisplay').textContent, p.mid);
     assert.strictEqual(p.document.documentElement.getAttribute('data-theme'), 'dark');
-    assert.strictEqual(p.els('panelVersion').textContent, '1.95.145');
+    assert.strictEqual(p.els('panelVersion').textContent, '1.95.146');
     assert.ok(p.els('statusPill').classList.contains('ready'), 'status pill ready');
     assert.match(String(p.els('statusText').textContent), /^ready/);
     assert.strictEqual(p.els('healthList').children.length, 5, '5 health rows');
@@ -2654,6 +2654,32 @@ await t('4v3. 1.95.65 placing captions again where Premiere hides caption tracks
     assert.strictEqual(Object.keys(JSON.parse(p.evalVm("localStorage.getItem('amh.captionedSeqs')"))).length, 200);
   } finally { p.close(); }
 });
+await t('4v8. 1.95.146 "2 words" / "2 lines" on a caption too short for it: offered for all captions and said so; the preview shows the short ones together', async () => {
+  const p = loadPanel({ realPanel: true });
+  const get = (js) => JSON.parse(p.evalVm('JSON.stringify(' + js + ')'));
+  try {
+    await flush(5);
+    p.evalVm(`i18nSetLang('en'); globalThis.__one = 0; globalThis.__say = ''; edCard = () => true; inspRefresh = () => {}; lcDraw = async () => true; inspSchedule = () => { __one++; }; inspNote = (m) => { __say = m; };
+      globalThis.__set = (texts) => { __one = 0; __say = ''; INSP.scope = 'one'; INSP.pend = null; INSP.hist = []; INSP.i = 1;
+        INSP.rec = { placed: { style: 'kgold', opts: {} }, cues: texts.map((x, i) => ({ start: i * 0.5, end: i * 0.5 + 0.45, text: x })) }; };`);
+    for (const [k, v] of [['words', 2], ['words', 3], ['lines', 2]]) {
+      p.evalVm(`__set(['አንድ', 'ሁለት', 'ሶስት']); inspSet('${k}', ${v})`);
+      assert.deepStrictEqual(get('[INSP.scope, INSP.pend, !!INSP.rec.cues[1].look, __one]'), ['all', { [k]: v }, false, 0], k + ' ' + v + ': for all captions, nothing drawn before Apply');
+      assert.match(p.evalVm('__say'), /for all captions\. Press «Apply to all captions»/);
+      assert.deepStrictEqual(get('lcWindow(INSP.rec.cues[1]).map((c) => c.text)'), ['ሁለት', 'ሶስት'], 'the preview shows them together');
+      p.evalVm('inspUndo()');
+      assert.deepStrictEqual(get('[INSP.scope, INSP.pend]'), ['one', null], '↶ takes it back');
+    }
+    // a caption with enough words, or nothing to go together with: only this caption, as before
+    for (const [texts, k, v] of [[['አንድ', 'ሁለት ሶስት አራት', 'አምስት'], 'words', 2], [['አንድ', 'ሁለት ሶስት', 'አራት'], 'lines', 2], [['አንድ', 'ሁለት', 'ሶስት'], 'words', 1], [['አንድ።', 'ሁለት።', 'ሶስት'], 'words', 2]]) {
+      p.evalVm(`__set(${JSON.stringify(texts)}); inspSet('${k}', ${v})`);
+      assert.deepStrictEqual(get('[INSP.scope, INSP.rec.cues[1].look, __one]'), ['one', { [k]: v }, 1], JSON.stringify(texts) + ' ' + k);
+    }
+    p.evalVm("__set(['አንድ', 'ሁለት ሶስት አራት', 'አምስት'])");
+    assert.strictEqual(p.evalVm('lcWindow(INSP.rec.cues[1]).length'), 1, 'a caption that stands alone is shown alone');
+  } finally { p.close(); }
+});
+
 await t('4v3. 1.95.122 the one caption editor: a look for one caption or for all, ↶, ‹ ›, and a preview that shows what the timeline shows', async () => {
   const dir = process.env.AMH_CAPTIONS_DIR;
   const recFile = path.join(dir, 'edone_talk.srt.amh.json');

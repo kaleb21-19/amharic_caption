@@ -1378,6 +1378,10 @@ def _build_template(words, style, width, height, font=FONT, opts=None):
     # stands on ONE line unless the editor picks two lines
     if int(look.get("rows") or 1) >= 2 and o["lines"] != 2:
         look = dict(look, rows=1, words=min(3, int(look.get("words") or 3)))
+    # 1.95.146 a one-word look takes the editor's words and lines too (it is
+    # then a plain line of its letters); two lines alone = one word on each
+    if look["mode"] == "word" and (o["words"] >= 2 or (o["lines"] == 2 and not o["words"])):
+        look = dict(look, mode="line", hl="none", words=2, pair=not o["words"])
     light = bool(o.get("text")) and _dark(o["text"]) and not o.get("outline_col")
     if o.get("text"):
         look = dict(look, grad_a="", grad_b="")
@@ -2972,7 +2976,7 @@ def _tpl_script(words, look, width, height, o):
                 font, size, kt, kt, bold, spc, align, ml, mr, mv))
     mode = look["mode"]
     NW = 1 if mode == "word" else (o["words"] or look["words"])
-    groups = _phrases(words, NW, o)
+    groups = _phrases(words, NW, dict(o, lines=1) if look.get("pair") else o)
     bottom = 0.24 if portrait else 0.10
     lines = []
     for g, (s0, e) in zip(groups, _spans(groups)):
@@ -3227,10 +3231,11 @@ def _kin_phrases(words, size, o, wide=None):
     """The phrases of a moving look: whole captions when the editor's captions
     are known, else sentences cut where they read well (never one word left
     alone, never after በጣም / ስለ, a number with its unit)."""
-    if size < 2:
+    # 1.95.146 the editor chose the words or two lines: counted like in every
+    # other look (short captions go together). Before, a look of this kind never
+    # joined two captions: made with 1 word each, "2 words" changed nothing.
+    if size < 2 or o.get("words") or o["lines"] == 2:
         return _phrases(words, size, o)
-    if o["lines"] == 2:
-        size = min(10, size * 2)
     ends = o.get("_ends") or ()
     runs, cur = [], []
     for w in words:
@@ -3262,7 +3267,9 @@ def _kin_phrases(words, size, o, wide=None):
 
 def _kin_rows(txts, wd, sp, max_w, most, block=False):
     """The phrase on 1..most rows: every row fits, the rows are even, and no
-    row breaks a date / amount or ends on ስለ, starts on እና."""
+    row breaks a date / amount or ends on ስለ, starts on እና. Two rows asked for
+    are two rows (1.95.146: a phrase that fitted stayed on one); only a phrase
+    that is one date / amount is not cut."""
     n = len(txts)
     best = None
     for mask in range(1 << (n - 1)):
@@ -3280,7 +3287,7 @@ def _kin_rows(txts, wd, sp, max_w, most, block=False):
             cost = 1.6 * math.log(max(ws) / min(ws)) + (0.0 if len(rows) > 1 else 1.1) + 0.06 * len(rows)
         else:
             cost = sum(max(0.0, w - max_w) for w in ws) * 10 / max_w + (max(ws) - min(ws)) / max_w + 0.05 * len(rows)
-            cost += max(ws) / max_w * 0.9
+            cost += max(ws) / max_w * 0.9 + (1.95 if len(rows) == 1 and most > 1 else 0.0)
         for a, b in zip(rows, rows[1:]):
             l_, r_ = txts[a[-1]].lstrip(EM), txts[b[0]].lstrip(EM)
             cost += (2.0 if _keep_together(l_, r_) else 0) + ((0.12 if block else 0.8) if l_ in _K_NO_END else 0) + (0.8 if r_ in _L_NO_START else 0)
