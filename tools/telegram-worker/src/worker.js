@@ -542,7 +542,15 @@ function parseWhatsNew(src) {
   while ((it = ir.exec(m[4])) && items.length < 3) items.push({ am: un(it[1]), en: un(it[2]) });
   return { v: m[1], am: clean(m[2], amL), en: clean(m[3], enL), items };
 }
-async function appNews() {
+async function appNews(ctx) {
+  if (ctx && ctx.waitUntil) {   // the last known news now; a newer version is looked up after the answer
+    const c = await kvGet('app:news');
+    ctx.waitUntil(appNewsFresh().then(async (n) => { const v = JSON.stringify(n); if (n && v !== c) await kvPut('app:news', v, 30 * 86400); }).catch(() => {}));
+    try { return c ? JSON.parse(c) : null; } catch (e) { return null; }
+  }
+  return appNewsFresh();
+}
+async function appNewsFresh() {
   const rel = await latestRelease();
   if (!rel || !rel.version) return null;
   const k = 'appnews:' + rel.version;
@@ -626,14 +634,20 @@ const refAppLink = (code) => `${BOT_LINK}?startapp=r_${code}`;
 async function appInvite(user) {
   const uid = String(user.id);
   const t = refTerms(await getSettings());
-  if (!t.on || !(await isBuyer(uid)) || (await partnerByUid(uid))) return null;
-  const code = await refCodeFor(uid);
-  if (user.first_name) await kvPut('refname:' + code, String(user.first_name).slice(0, 40), 90 * 86400);
-  const target = await refDaysTarget(uid);
-  const rows = ((await DB.prepare(
+  if (!t.on) return null;
+  const [buyer, partner] = await Promise.all([isBuyer(uid), partnerByUid(uid)]);
+  if (!buyer || partner) return null;
+  const named = async () => {
+    const c = await refCodeFor(uid);
+    const n = String(user.first_name || '').slice(0, 40);
+    if (n && (await kvGet('refname:' + c)) !== n) await kvPut('refname:' + c, n, 365 * 86400);
+    return c;
+  };
+  const [code, target, list] = await Promise.all([named(), refDaysTarget(uid), DB.prepare(
     `SELECT r.friend_name, r.created_at, w.status, w.days, w.amount_etb FROM referrals r
      LEFT JOIN referral_rewards w ON w.friend_uid = r.friend_uid AND w.referrer_uid = r.referrer_uid
-     WHERE r.referrer_uid = ? ORDER BY r.created_at DESC LIMIT 30`).bind(uid).all()).results) || [];
+     WHERE r.referrer_uid = ? ORDER BY r.created_at DESC LIMIT 30`).bind(uid).all()]);
+  const rows = (list && list.results) || [];
   const friends = rows.map((r) => ({ name: r.friend_name || '', bought: !!r.status, days: r.status === 'days' ? (r.days || 0) : 0, gift: r.status === 'gift' ? (r.days || 0) : 0, etb: r.status === 'earned' || r.status === 'paid' ? (r.amount_etb || 0) : 0 }));
   const link = refAppLink(code);
   return {
@@ -663,20 +677,22 @@ async function appInvitedBy(user, ref) {
 async function appStart(uid) {
   const o = await DB.prepare("SELECT id, machine_id, created_at FROM orders WHERE uid = ? AND status = 'approved' ORDER BY id DESC LIMIT 1").bind(String(uid)).first();
   if (!o) return null;
-  if (await giftOf(o.id)) return null;
   const code = isCodePlaceholder(o.machine_id);
+  const [gift, ac, got] = await Promise.all([
+    giftOf(o.id),
+    code ? DB.prepare('SELECT redeemed_mid FROM activation_codes WHERE order_id = ?').bind(o.id).first() : null,
+    DB.prepare("SELECT 1 AS x FROM funnel WHERE uid = ? AND event IN ('tg_download', 'app_dl', 'app_dlf') AND ts >= ? LIMIT 1").bind(String(uid), o.created_at).first(),
+  ]);
+  if (gift) return null;
   let act = false;
   let mid = code ? null : String(o.machine_id || '').toLowerCase();
-  if (code) {
-    const ac = await DB.prepare('SELECT redeemed_mid FROM activation_codes WHERE order_id = ?').bind(o.id).first();
-    if (ac && ac.redeemed_mid) { act = true; mid = String(ac.redeemed_mid).toLowerCase(); }
-  }
+  if (ac && ac.redeemed_mid) { act = true; mid = String(ac.redeemed_mid).toLowerCase(); }
   if (mid) {
     const before = await DB.prepare('SELECT 1 AS x FROM key_activations WHERE mid = ? AND first_seen < ? LIMIT 1').bind(mid, o.created_at).first();
     if (before) return null;
     if (!act) act = !!(await DB.prepare('SELECT 1 AS x FROM key_activations WHERE mid = ? AND last_seen >= ? LIMIT 1').bind(mid, o.created_at).first());
   }
-  const dl = act || !!(await DB.prepare("SELECT 1 AS x FROM funnel WHERE uid = ? AND event IN ('tg_download', 'app_dl', 'app_dlf') AND ts >= ? LIMIT 1").bind(String(uid), o.created_at).first());
+  const dl = act || !!got;
   return { id: o.id, code, dl, act };
 }
 
@@ -802,6 +818,7 @@ function initEnv(env) {
   SHARE_HOSTS = parseInt(env.AMH_SHARE_HOSTS, 10) || 3;
   FRESH_MID_LIMIT = parseInt(env.AMH_FRESH_MID_DAY, 10) || 5;
   CACHE = env.AMH_KV || null;
+  ASSETS = env.ASSETS || null;
   SETTINGS_CACHE = null;   // owner settings are re-read on every request
   globalThis.DB = env.DB;
 }
@@ -1322,10 +1339,16 @@ const REF_DEFAULTS = {
 // No 0/O, 1/I/L: codes are read aloud and typed from screenshots.
 const REF_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const BOT_LINK = 'https://t.me/AmharicCaptionsBot';
+let ASSETS = null;   // the Worker's own files (public/)
 let SETTINGS_CACHE = null;
 
 async function getSettings() {
   if (SETTINGS_CACHE) return SETTINGS_CACHE;
+  const mine = readSettings();   // the promise is kept, so callers at the same time share one read
+  SETTINGS_CACHE = mine;
+  return mine;
+}
+async function readSettings() {
   const s = { ...REF_DEFAULTS };
   try {
     const { results } = await DB.prepare('SELECT key, value FROM settings').all();
@@ -1333,7 +1356,6 @@ async function getSettings() {
   } catch (e) {
     log('warn', 'settings_unavailable', { err: String((e && e.message) || e) });
   }
-  SETTINGS_CACHE = s;
   return s;
 }
 
@@ -5222,8 +5244,11 @@ const APP_HTML = String.raw`<!DOCTYPE html>
 <meta name="color-scheme" content="dark">
 <title>Amharic Captions Pro</title>
 <style>
+/* optional: letters never change shape while someone reads; the font is there from the next opening */
+@font-face{font-family:AmhEth;font-weight:400 500;font-display:optional;src:url(/app/s/eth400.woff2) format("woff2");unicode-range:U+1200-137F}
+@font-face{font-family:AmhEth;font-weight:600 800;font-display:optional;src:url(/app/s/eth700.woff2) format("woff2");unicode-range:U+1200-137F}
 :root{--bg:#080d0c;--card:#101917;--card2:#172320;--ink:#f3f8f5;--dim:#c3d2ca;--muted:#8fa398;--brand:#3ddc8a;--on:#04150d;--line:#1d2a26;--line2:#2b3d36;--warn:#f0b429;--bad:#ff9b9b;
---sans:"Inter","Noto Sans Ethiopic","Nyala","Ebrima","Kefa",system-ui,-apple-system,"Segoe UI",sans-serif;--nav:calc(62px + env(safe-area-inset-bottom))}
+--sans:"AmhEth",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Ethiopic","Nyala","Ebrima","Kefa",sans-serif;--nav:calc(62px + env(safe-area-inset-bottom))}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
 button{font:inherit;color:inherit}
@@ -5237,8 +5262,8 @@ main{position:relative;max-width:480px;margin:0 auto;padding:0 20px calc(var(--n
 .lang{margin-left:auto;display:flex;padding:3px;border-radius:99px;background:rgba(8,13,12,.55);border:1px solid rgba(255,255,255,.14)}
 .lang button{border:0;background:none;min-width:40px;height:30px;padding:0 10px;border-radius:99px;font-size:12.5px;font-weight:600;color:var(--dim);cursor:pointer}
 .lang button.on{background:rgba(255,255,255,.16);color:#fff}
-.tab{animation:in .22s ease-out}
-@keyframes in{from{opacity:0;transform:translateY(6px)}}
+.tab.in{animation:in .16s ease-out}
+@keyframes in{from{opacity:.3}}
 .pt{font-size:24px;font-weight:700;line-height:1.3;letter-spacing:-.015em;margin:8px 0 4px}
 .ps{color:var(--muted);font-size:14.5px;margin-bottom:20px}
 /* the opening: our own looks over our own picture, running into the page */
@@ -5403,9 +5428,36 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media (max-width:370px){.wm{font-size:14px;white-space:nowrap}.lang button{padding-left:9px;padding-right:9px}.btn{font-size:15.5px;padding-left:12px;padding-right:12px}.now .big{font-size:26px}}
 </style>
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Ethiopic:wght@400;500;600;700&display=swap">
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script>
+/* The login is in the address: ask for this person's data now, before anything
+   else has loaded. Telegram's own script comes later and nothing waits for it. */
+var BOOT = (function () {
+  var b = { pub: /*PUB*/null, init: '', platform: '', me: null };
+  try {
+    var h = new URLSearchParams(location.hash.slice(1));
+    b.init = h.get('tgWebAppData') || ''; b.platform = h.get('tgWebAppPlatform') || '';
+    if (!b.init) { var o = JSON.parse(sessionStorage.getItem('__telegram__initParams') || '{}') || {}; b.init = o.tgWebAppData || ''; b.platform = b.platform || o.tgWebAppPlatform || ''; }
+  } catch (e) {}
+  try { b.sp = new URLSearchParams(b.init).get('start_param') || ''; } catch (e) { b.sp = ''; }
+  try { b.uid = String(JSON.parse(new URLSearchParams(b.init).get('user') || '{}').id || ''); } catch (e) { b.uid = ''; }
+  b.post = function (path, extra, ms) {
+    var d = { initData: b.init }, c = window.AbortController ? new AbortController() : null, k;
+    if (extra) for (k in extra) d[k] = extra[k];
+    var t = c && setTimeout(function () { c.abort(); }, ms || 30000);
+    return fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d), signal: c ? c.signal : undefined })
+      .then(function (r) { return r.json(); }).then(function (j) { clearTimeout(t); return j; }, function (e) { clearTimeout(t); throw e; });
+  };
+  b.ask = function () {
+    var ref = { ref: /^r_[A-Za-z0-9]{3,20}$/.test(b.sp) ? b.sp : '' };
+    return b.post('/api/app/me', ref, 12000).catch(function () { return b.post('/api/app/me', ref, 15000); });
+  };
+  b.me = b.ask(); b.me.catch(function () {});
+  /* tell Telegram the page is there, without its script */
+  try { var ev = function (n) { if (window.TelegramWebviewProxy) TelegramWebviewProxy.postEvent(n, '{}'); else if (window.external && 'notify' in window.external) window.external.notify(JSON.stringify({ eventType: n, eventData: {} })); else if (window.parent !== window) window.parent.postMessage(JSON.stringify({ eventType: n, eventData: {} }), 'https://web.telegram.org'); }; ev('web_app_ready'); ev('web_app_expand'); } catch (e) {}
+  return b;
+})();
+</script>
+<script async src="https://telegram.org/js/telegram-web-app.js" onload="if (window.onTg) onTg()"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -5431,11 +5483,18 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
 <div class="toast" id="toast" role="status"></div>
 <script>
 (function () {
-  var tg = window.Telegram && window.Telegram.WebApp;
-  var initData = (tg && tg.initData) || '';
+  var tg = null, initData = BOOT.init;
   var info = { tiktok: 'https://www.tiktok.com/@amhariccaptions', bot: 'https://t.me/AmharicCaptionsBot', site: 'https://amhariccaption.com', support: 'https://t.me/AmharicCaptionPro' };
   var data = null, plans = [], sel = 'y1', busy = false, tab = 'home', dirty = false;
-  if (tg) { try { tg.ready(); tg.expand(); tg.setHeaderColor('#080d0c'); tg.setBackgroundColor('#080d0c'); if (tg.setBottomBarColor) tg.setBottomBarColor('#0a100e'); if (tg.MainButton) tg.MainButton.hide(); } catch (e) {} }
+  var KEEP = 'app:me:' + BOOT.uid, last = '', quotes = null, keysData = null, thread = null;
+  function tgReady() {
+    if (tg || !window.Telegram || !window.Telegram.WebApp) return;
+    tg = window.Telegram.WebApp; if (!initData && tg.initData) { initData = BOOT.init = tg.initData; load(); }
+    try { tg.ready(); tg.expand(); tg.setHeaderColor('#080d0c'); tg.setBackgroundColor('#080d0c'); if (tg.setBottomBarColor) tg.setBottomBarColor('#0a100e'); if (tg.MainButton) tg.MainButton.hide(); } catch (e) {}
+    if (sheetBack) try { tg.BackButton.onClick(sheetBack); tg.BackButton.show(); } catch (e) {}
+    homeIcon();
+  }
+  function closeApp() { try { if (tg) tg.close(); } catch (e) {} }
 
   /* one language at a time; Amharic first, the choice is kept */
   var lang = 'am'; try { if (localStorage.getItem('lang') === 'en') lang = 'en'; } catch (e) {}
@@ -5473,20 +5532,17 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
   function act(a, plan) {
     if (busy) return; buzz('medium');
     if (!initData) { openTg(info.bot + (startOf[a] ? '?start=' + startOf[a] : '')); return; }
-    busy = true;
+    busy = true; toast(T('ትንሽ ይጠብቁ…', 'One moment…'));
     api('/api/app/act', { act: a, plan: plan || '' }).then(function (j) {
       busy = false;
-      if (j && j.ok) { good(); tg.close(); } else if (j && j.error === 'nochat') toChat(a, plan); else toast(again());
+      if (j && j.ok) { good(); closeApp(); } else if (j && j.error === 'nochat') toChat(a, plan); else toast(again());
     }).catch(function () { busy = false; toast(net()); });
   }
-  function toChat(a, plan) { openTg(info.bot + '?start=app_' + a + (plan ? '_' + plan : '')); try { tg.close(); } catch (e) {} }
+  function toChat(a, plan) { openTg(info.bot + '?start=app_' + a + (plan ? '_' + plan : '')); closeApp(); }
 
   /* ---------- screens over the page ---------- */
   var sheetPoll = null, sheetBack = null, lastFocus = null;
-  function api(path, extra) {
-    var b = { initData: initData }; if (extra) for (var k in extra) b[k] = extra[k];
-    return fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then(function (r) { return r.json(); });
-  }
+  function api(path, extra) { return BOOT.post(path, extra); }
   /* a POST that reports how much of the body has gone up */
   function upload(path, extra, onProg) {
     return new Promise(function (res, rej) {
@@ -5512,8 +5568,9 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
     if (sheetPoll) { clearInterval(sheetPoll); sheetPoll = null; }
     $('sheet').classList.remove('on'); document.body.style.overflow = '';
     try { tg.BackButton.hide(); if (sheetBack) tg.BackButton.offClick(sheetBack); } catch (e) {}
+    sheetBack = null;
     try { if (lastFocus) lastFocus.focus({ preventScroll: true }); } catch (e) {}
-    if (dirty) { dirty = false; load(); }
+    if (dirty) { dirty = false; if (data && !data.wait) render(); load(); }
   }
   function sheet(title) {
     if (sheetPoll) { clearInterval(sheetPoll); sheetPoll = null; }
@@ -5524,7 +5581,8 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
     si.appendChild(top);
     var body = el('div'); si.appendChild(body);
     $('sheet').scrollTop = 0; $('sheet').classList.add('on'); document.body.style.overflow = 'hidden';
-    try { if (sheetBack) tg.BackButton.offClick(sheetBack); sheetBack = closeSheet; tg.BackButton.onClick(sheetBack); tg.BackButton.show(); } catch (e) {}
+    var was = sheetBack; sheetBack = closeSheet;
+    try { if (was) tg.BackButton.offClick(was); tg.BackButton.onClick(sheetBack); tg.BackButton.show(); } catch (e) {}
     return body;
   }
   function loading(body) { body.textContent = ''; body.appendChild(el('div', 'sk')).style.height = '120px'; var b = body.appendChild(el('div', 'sk')); b.style.height = '64px'; b.style.marginTop = '12px'; }
@@ -5541,9 +5599,16 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
     if (!initData) { act(gift ? 'gift' : 'buy', plan); return; }
     buzz('medium');
     var body = sheet(gift ? T('በስጦታ ይስጡ', 'Give as a gift') : T('ክፍያ', 'Payment'));
+    var ask = { plan: plan, gift: gift ? 1 : 0, other: other ? 1 : 0 }, pre = !other && quotes && quotes[plan + (gift ? 1 : 0)];
+    function again2() { failed(body, function () { checkout(plan, gift, other); }); }
+    if (pre) {
+      draw(pre);   /* the order itself is still booked with the price the server says now */
+      api('/api/app/quote', ask).then(function (q) { if (q && q.ok && q.amount !== pre.amount && body.parentNode && !body.querySelector('.upl')) draw(q); }).catch(function () {});
+      return;
+    }
     loading(body);
-    api('/api/app/quote', { plan: plan, gift: gift ? 1 : 0, other: other ? 1 : 0 }).then(function (q) {
-      if (!q || !q.ok) { failed(body, function () { checkout(plan, gift, other); }); return; }
+    api('/api/app/quote', ask).then(function (q) { if (q && q.ok) draw(q); else again2(); }).catch(again2);
+    function draw(q) {
       body.textContent = '';
       var a = el('div', 'amt', money(q.amount)); a.appendChild(el('small', null, T('ብር', 'birr'))); body.appendChild(a);
       body.appendChild(el('div', 'ln', T(q.label.am, q.label.en) + ' · ' + (gift ? T('ጓደኛዎ ካነቃው ቀን ጀምሮ', 'from the day your friend activates it') : q.renew && !q.renew.ended ? T('ባለዎት ቀን ላይ ይጨመራል', 'added to the days you have') : T('ካረጋገጥን ቀን ጀምሮ', 'from the day we confirm it'))));
@@ -5593,7 +5658,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
             if (n >= 100) { bar.className = 'pbar wait'; lab.textContent = T('ትዕዛዝዎን በመመዝገብ ላይ', 'Booking your order'); pct.textContent = ''; }
           }).then(function (j) {
             if (j && j.ok) {
-              dirty = true; fill.style.width = '100%'; bar.className = 'pbar'; box.className = 'upl busy done'; lab.textContent = T('ደርሷል', 'Received'); pct.textContent = ''; hint.textContent = '';
+              dirty = true; quotes = null; fill.style.width = '100%'; bar.className = 'pbar'; box.className = 'upl busy done'; lab.textContent = T('ደርሷል', 'Received'); pct.textContent = ''; hint.textContent = '';
               good(); setTimeout(function () { showOrder(j.order); }, 900); return;
             }
             if (j && j.error === 'nochat') { toChat(gift ? 'gift' : 'buy', q.plan); return; }
@@ -5604,7 +5669,12 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
       }
       pick();
       body.appendChild(el('div', 'note', T('ብዙ ጊዜ በጥቂት ሰዓታት ውስጥ እናረጋግጣለን። ክፍያው በራሱ አይደገምም።', 'We usually confirm within a few hours. It never charges again by itself.')));
-    }).catch(function () { failed(body, function () { checkout(plan, gift, other); }); });
+    }
+  }
+  /* what this person would pay for each plan: asked when they come to the prices */
+  function askPrices() {
+    if (!initData || quotes || askPrices.on) return; askPrices.on = true;
+    api('/api/app/quote', { peek: 1 }).then(function (j) { askPrices.on = false; if (j && j.ok) quotes = j.q; }).catch(function () { askPrices.on = false; });
   }
   /* a big photo becomes a light JPEG before it is sent */
   function shrink(file, done) {
@@ -5665,9 +5735,13 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
     var body = el('div'); v.appendChild(body);
     if (!initData) { body.appendChild(btn('p', T('በቴሌግራም ይክፈቱ', 'Open in Telegram'), function () { act('mykey'); })); return; }
     function go() {
-      loading(body);
+      if (keysData) draw(keysData); else loading(body);
       api('/api/app/keys').then(function (j) {
-        if (!j || !j.ok) { failed(body, go); return; }
+        if (!j || !j.ok) { if (!keysData) failed(body, go); return; }
+        var same = keysData && JSON.stringify(keysData) === JSON.stringify(j); keysData = j; if (!same) draw(j);
+      }).catch(function () { if (!keysData) failed(body, go); });
+    }
+    function draw(j) {
         body.textContent = '';
         var any = false;
         function card(title, sub, code, cls) {
@@ -5689,9 +5763,8 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
           e.style.marginBottom = '22px'; body.appendChild(e); body.appendChild(btn('p', T('ዋጋዎችን ይመልከቱ', 'See the prices'), function () { show('price'); }));
         }
         body.appendChild(linkBox());
-      }).catch(function () { failed(body, go); });
     }
-    go();
+    keysPage.go = go; go();
   }
   function keys() { closeSheet(); show('key'); }
   /* a key from a gift: link it to this Telegram account */
@@ -5709,7 +5782,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
       function idle() { go.disabled = false; go.textContent = T('ያክሉ', 'Add'); }
       api('/api/app/claim', { key: v }).then(function (j) {
         idle();
-        if (j && j.ok) { good(); toast(T('ቁልፉ ተጨምሯል', 'Key added')); load(); return; }
+        if (j && j.ok) { good(); toast(T('ቁልፉ ተጨምሯል', 'Key added')); quotes = null; load(); if (keysPage.go) keysPage.go(); return; }
         var e = j && j.error;
         err.textContent = e === 'format' ? T('ይህ ቁልፍ አይመስልም። በ AMH- የሚጀምረውን ሙሉ ቁልፍ ይለጥፉ።', 'That is not a key. Paste the whole key that starts with AMH-.')
           : e === 'taken' ? T('ይህ ቁልፍ በሌላ የቴሌግራም አካውንት ተመዝግቧል። ያናግሩን።', 'This key belongs to another Telegram account. Talk to us.')
@@ -5758,7 +5831,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
   }
 
   /* ---------- talk to us: the question goes to us in the bot; the answer comes back here (and to the chat) ---------- */
-  function sp0() { return (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || ''; }
+  function sp0() { return BOOT.sp || (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || ''; }
   function support() {
     if (!initData) { openTg(info.support); return; }
     buzz();
@@ -5795,7 +5868,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
     function draw(msgs, force) {
       var top = msgs.length ? msgs[msgs.length - 1].id : 0;
       if (!force && top === lastId) return;
-      lastId = top; list.textContent = '';
+      lastId = top; if (msgs.length) thread = msgs; list.textContent = '';
       list.appendChild(bubble({ dir: 'out', text: T('ሰላም! እንዴት ልንረዳዎ እንችላለን? ብዙ ጊዜ በጥቂት ሰዓታት ውስጥ እንመልሳለን።', 'Hello! How can we help? We usually answer within a few hours.') }));
       if (!msgs.length) {
         var ch = el('div', 'chips');
@@ -5821,7 +5894,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
         toast(j && j.error === 'throttled' ? T('ብዙ መልእክት ተልኳል፤ ትንሽ ይጠብቁ', 'Too many messages: wait a little') : T('አልተላከም፤ እንደገና ይሞክሩ', 'Not sent: please try again'));
       }).catch(function () { go.disabled = false; if (pb.parentNode) pb.parentNode.removeChild(pb); toast(net()); });
     };
-    draw([], true); pull();
+    draw(thread || [], true); pull();
     sheetPoll = setInterval(pull, 6000);
   }
 
@@ -5830,7 +5903,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
      no use, so the file goes to the Telegram chat, which opens on the computer. ---------- */
   var DL_T = [['win-x64', 'Windows', 'Windows 10 / 11'], ['mac-arm64', 'Mac · M1–M4', 'MacBook, iMac · 2020+'], ['mac-x64', 'Mac · Intel', '–2020']];
   function onComputer() {
-    var p = (tg && tg.platform) || '';
+    var p = (tg && tg.platform !== 'unknown' && tg.platform) || BOOT.platform || '';
     if (p) return /^(tdesktop|macos|weba|webk|web|unigram)$/.test(p);
     return !/Android|iPhone|iPad/i.test(navigator.userAgent);
   }
@@ -6081,13 +6154,13 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
     m.appendChild(mr); v.appendChild(m);
   }
   var homeAdd = false;
-  (function () {
-    if (!tg || !tg.addToHomeScreen || !tg.checkHomeScreenStatus || onComputer()) return;
+  function homeIcon() {
+    if (!tg || !tg.isVersionAtLeast || !tg.isVersionAtLeast('8.0') || !tg.checkHomeScreenStatus || onComputer()) return;
     try {
-      tg.checkHomeScreenStatus(function (st) { homeAdd = st === 'missed' || st === 'unknown'; if (homeAdd && tab === 'help' && data) render(); });
-      tg.onEvent('homeScreenAdded', function () { homeAdd = false; toast(T('ተጨምሯል', 'Added')); good(); if (tab === 'help') render(); });
+      tg.checkHomeScreenStatus(function (st) { homeAdd = st === 'missed' || st === 'unknown'; if (homeAdd) redraw('help'); });
+      tg.onEvent('homeScreenAdded', function () { homeAdd = false; toast(T('ተጨምሯል', 'Added')); good(); redraw('help'); });
     } catch (e) {}
-  })();
+  }
 
   function heroOn() {
     var h = $('hero'); if (h.firstChild) return;
@@ -6107,45 +6180,105 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
       b.onclick = function () { if (tab !== x[0]) { buzz(); show(x[0]); } else window.scrollTo(0, 0); }; n.appendChild(b);
     });
   }
-  function render() {
+  /* a page is built once and kept; it is built again only when its content changed */
+  var made = {}, shown = '';
+  function render() { made = {}; shown = ''; paint(); }
+  function redraw(t) { delete made[t]; if (tab === t) { shown = ''; paint(); } }
+  function paint(anim) {
     document.documentElement.lang = lang; $('lAm').className = lang === 'am' ? 'on' : ''; $('lEn').className = lang === 'en' ? 'on' : ''; $('lAm').setAttribute('aria-pressed', lang === 'am'); $('lEn').setAttribute('aria-pressed', lang === 'en');
-    nav(); if (tab !== 'home') $('hero').classList.add('hide'); if (!data) return;
-    var v = $('view'), y = window.pageYOffset; v.textContent = ''; var p = el('div', 'tab'); v.appendChild(p); PAGES[tab](p); window.scrollTo(0, y);
+    nav(); if (tab !== 'home') $('hero').classList.add('hide');
+    var v = $('view'), wait = !data || (tab === 'home' && data.wait);
+    if (wait) { shown = ''; $('hero').classList.add('hide'); v.textContent = ''; if (data && data.stale) reopen(); else v.appendChild(bones()); return; }
+    if (tab === shown) return;
+    var y = window.pageYOffset, p = made[tab];
+    if (!p) { p = made[tab] = el('div', 'tab'); PAGES[tab](p); } else if (tab === 'home') $('hero').classList.toggle('hide', !p.querySelector('.after')); else if (tab === 'key' && keysPage.go) keysPage.go();
+    p.className = 'tab' + (anim ? ' in' : ''); v.textContent = ''; v.appendChild(p); shown = tab; window.scrollTo(0, y);
+    if (tab === 'price') askPrices();
+    if (tab === 'home') try { var hv = $('hero').querySelector('video'); if (hv && hv.paused && !$('hero').classList.contains('hide')) hv.play().catch(function () {}); } catch (e) {}
   }
-  function show(t) { tab = t; render(); window.scrollTo(0, 0); }
+  function bones() { var b = el('div'), h = [186, 196, 24, 100]; h.forEach(function (n, i) { var x = el('div', 'sk'); x.style.height = n + 'px'; x.style.marginTop = i === 2 ? '40px' : i ? '14px' : '4px'; if (i === 2) x.style.width = '60%'; b.appendChild(x); }); return b; }
+  function show(t) { tab = t; paint(true); window.scrollTo(0, 0); }
   function setLang(l) { if (l === lang) return; buzz(); lang = l; try { localStorage.setItem('lang', l); } catch (e) {} render(); }
   $('lAm').onclick = function () { setLang('am'); }; $('lEn').onclick = function () { setLang('en'); };
 
-  var first = true;
-  function load() {
-    api('/api/app/me', { ref: /^r_[A-Za-z0-9]{3,20}$/.test(sp0()) ? sp0() : '' }).then(function (j) {
-      if (!j || !j.ok) throw 0;
-      ['bot', 'site', 'support', 'tiktok'].forEach(function (k) { if (j[k]) info[k] = j[k]; });
-      info.faq = j.faq || []; info.downloads = j.downloads || []; info.videos = j.videos || []; info.news = j.news || null;
-      data = j; plans = j.plans || [];
-      if (!first) { render(); return; }
-      first = false; var sp = sp0(), hs = location.hash;
+  function use(j) {
+    ['bot', 'site', 'support', 'tiktok'].forEach(function (k) { if (j[k]) info[k] = j[k]; });
+    info.faq = j.faq || []; info.downloads = j.downloads || []; info.videos = j.videos || []; info.news = j.news || null;
+    data = j; plans = j.plans || [];
+  }
+  function sig(j) { return JSON.stringify(j); }
+  /* the last answer stays on this phone (never a key or a code), so the next opening shows it at once */
+  function keep(j) {
+    if (!BOOT.uid || !j.me) return;
+    try { var c = JSON.parse(JSON.stringify(j)); if (c.me.order) c.me.order.code = null; localStorage.setItem(KEEP, JSON.stringify({ t: Date.now(), j: c })); } catch (e) {}
+  }
+  function kept() {
+    try { var c = JSON.parse(localStorage.getItem(KEEP) || 'null'); return BOOT.uid && c && c.j && c.j.me && Date.now() - c.t < 7 * 864e5 ? c.j : null; } catch (e) { return null; }
+  }
+  var opened = false, loading2 = false, lastLoad = 0;
+  function open1(real) {   /* the place a link asked for, once */
+    var sp = sp0(), hs = location.hash;
+    if (opened) return;
+    if (!real) {
       if (sp === 'gift' || sp === 'price' || hs === '#price') tab = 'price';
       if (sp === 'key' || hs === '#key') tab = 'key';
-      render();
-      if (sp === 'support' || hs === '#support') support();
-      else if (sp === 'dl' || hs === '#dl') download();
-      else if (hs === '#invite' && j.me && j.me.invite) invite(j.me.invite);
-      else if (sp === 'gift') $('giftBox').scrollIntoView({ block: 'center' });
-    }).catch(function () { if (data) { toast(net()); return; } failed($('view'), function () { $('view').textContent = ''; load(); }); });
+      return;
+    }
+    opened = true;
+    if (sp === 'support' || hs === '#support') support();
+    else if (sp === 'dl' || hs === '#dl') download();
+    else if (hs === '#invite' && data.me && data.me.invite) invite(data.me.invite);
+    else if (sp === 'gift' && $('giftBox')) $('giftBox').scrollIntoView({ block: 'center' });
   }
-  render(); load();
+  function load(p) {
+    if (loading2) { loading2 = 2; return; }
+    loading2 = true;
+    function end() { var more = loading2 === 2; loading2 = false; lastLoad = Date.now(); if (more) load(); }
+    (p || BOOT.ask()).then(function (j) {
+      if (!j || !j.ok) throw 0;
+      if (initData && !j.me) {   /* the login Telegram gave is a day old: it gives a new one when the app is opened again */
+        if (data && data.me) { toast(T('አፑን ዘግተው እንደገና ይክፈቱ', 'Close the app and open it again')); end(); return; }
+        use(j); data.wait = data.stale = true; render(); end(); return;
+      }
+      var s = sig(j), same = s === last; last = s; keep(j);
+      if (!same) { use(j); render(); if (tab !== 'price') quotes = null; }
+      open1(true); end();
+      if (j.me && !keysData) api('/api/app/keys').then(function (k) { if (k && k.ok && !keysData) keysData = k; }).catch(function () {});
+    }).catch(function () {
+      end();
+      if (data && !data.wait) return;   /* the last known page stays; it asks again when the internet is back */
+      if (tab === 'home' || !data) failed($('view'), function () { $('view').textContent = ''; $('view').appendChild(bones()); load(); });
+    });
+  }
+  function reopen() {
+    var v = $('view'); v.textContent = ''; var r = el('div', 'stt'); add(r.appendChild(el('div', 'ring wt')), ic('clock', 34, 1.8));
+    add(r, el('h4', null, T('አፑን እንደገና ይክፈቱ', 'Open the app again')), el('p', null, T('ለደህንነትዎ መግቢያው በየቀኑ ይታደሳል። ዘግተው እንደገና ይክፈቱ።', 'For your safety the login is renewed every day. Close the app and open it again.'))); v.appendChild(r);
+    var b = btn('p', T('ዝጋ', 'Close'), closeApp); b.style.marginTop = '20px'; v.appendChild(b);
+  }
+  /* coming back (from the chat, the bank app): look again, quietly */
+  document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - lastLoad > 20000) load(); });
+  window.addEventListener('online', function () { load(); });
+
+  var old = kept();
+  if (old) { use(old); last = sig(old); }
+  else if (BOOT.pub) { use(BOOT.pub); data = JSON.parse(JSON.stringify(BOOT.pub)); data.me = null; data.wait = !!initData; }
+  open1(false); paint();
+  window.onTg = tgReady; tgReady();
+  load(BOOT.me);
 })();
 </script>
 </body>
 </html>
 `;
-async function appInfo(user) {
+// What everybody sees: prices, questions, files, videos, news.
+async function appPublic(ctx) {
   const s = await getSettings();
   let rating = null, reviews = [];
   try { const st = JSON.parse(s.review_stats || 'null'); if (st && st.n) rating = { avg: Math.round((st.sum / st.n) * 10) / 10, n: st.n }; } catch (e) {}
   try { reviews = JSON.parse(s.review_public || '[]').slice(0, 5); } catch (e) {}
-  const out = {
+  const or = (p, d) => p.catch(() => d);
+  const [faq, downloads, news, gv] = await Promise.all([or(appFaq(), []), or(appDownloads(), []), or(appNews(ctx), null), or(guideVideos(), {})]);
+  return {
     ok: true,
     plans: [
       { k: MAIN, am: '1 ዓመት', en: '1 year', etb: PRICE_ETB, days: MAIN_DAYS, best: true },
@@ -6155,43 +6288,64 @@ async function appInfo(user) {
     freeMinutes: trialTerms(s).minutes, freeDays: trialTerms(s).week ? WEEK_DAYS : 0,
     rating, reviews,
     support: SUPPORT_URL, site: SITE_URL, bot: BOT_LINK, tiktok: TIKTOK_URL,
-    me: null,
+    faq, downloads, news,
+    videos: GUIDE_VIDEOS.filter(([k]) => gv[k]).map(([k, label]) => ({ k, label, dur: gv[k].dur || 0, play: (gv[k].size || 0) <= GUIDE_MAX })),
   };
-  try { out.faq = await appFaq(); } catch (e) { out.faq = []; }
-  try { out.downloads = await appDownloads(); } catch (e) { out.downloads = []; }
-  try { out.news = await appNews(); } catch (e) { out.news = null; }
-  try {
-    const gv = await guideVideos();
-    out.videos = GUIDE_VIDEOS.filter(([k]) => gv[k]).map(([k, label]) => ({ k, label, dur: gv[k].dur || 0, play: (gv[k].size || 0) <= GUIDE_MAX }));
-  } catch (e) { out.videos = []; }
-  if (!user) return out;
-  const me = { name: user.first_name, licenses: [], codes: 0, trial: null, unread: 0 };
-  try { const u = await DB.prepare("SELECT COUNT(*) AS n FROM support_msgs WHERE uid = ? AND dir = 'out' AND seen = 0").bind(String(user.id)).first(); me.unread = (u && u.n) || 0; } catch (e) { /* 0031 not applied */ }
-  try {
-    const results = await appLicRows(user.id);
-    const today = ymd(todayEatDate());
-    for (const c of results) {
-      const exp = String(c.expiry || '00000000');
-      const forever = exp === '00000000';
-      const daysLeft = forever ? null : Math.round((parseYmd(exp) - parseYmd(today)) / 86400000);
-      me.licenses.push({ forever, until: forever ? null : lastDay(exp), daysLeft, active: !c.revoked && (forever || daysLeft > 0) });
-    }
-  } catch (e) {}
-  try {
-    const rs = (await DB.prepare('SELECT order_id FROM activation_codes WHERE uid = ? AND redeemed_mid IS NULL AND revoked = 0 LIMIT 20').bind(user.id).all()).results || [];
-    let n = 0; for (const r of rs) if (!(await giftOf(r.order_id))) n++;
-    me.codes = n;   // gift codes are for a friend: My key shows them apart
-  } catch (e) {}
-  try {
-    const g = await DB.prepare("SELECT * FROM trial_grants WHERE uid = ?").bind(user.id).first();
-    if (g && g.status === 'active') {
-      me.trial = { left: Math.max(0, Math.floor((g.seconds_total - g.seconds_used) / 60)), until: g.expires_at ? eatDay(g.expires_at) : null, ended: trialExpired(g) };
-      if (isWeek(g)) { me.trial.days = weekLeftDays(g); me.trial.started = !!g.week_start; }
-    }
-  } catch (e) {}
-  try { me.order = await appOrder(user.id); } catch (e) { me.order = null; }
-  try { me.start = await appStart(user.id); } catch (e) { me.start = null; }
-  out.me = me;
+}
+// The public part is also written into the page itself (GET /app), so prices
+// and questions are there before the first answer. Copy in KV, renewed when it changed.
+async function keepPublic(pub) {
+  try { const v = JSON.stringify(pub); if ((await kvGet('app:pub')) !== v) await kvPut('app:pub', v, 30 * 86400); } catch (e) { /* the page asks for it */ }
+}
+async function appPage() {
+  const v = await kvGet('app:pub');
+  return v ? APP_HTML.replace('/*PUB*/null', () => v.replace(/</g, '\\u003c').replace(/\u2028|\u2029/g, ' ')) : APP_HTML;
+}
+// This person's part. Every question to the database goes out at the same time:
+// one after another they took one to three seconds.
+async function appMe(user) {
+  const me = { name: user.first_name, licenses: [], codes: 0, trial: null, unread: 0, order: null, start: null };
+  const part = (f) => f().catch(() => {});
+  await Promise.all([
+    part(async () => {
+      const u = await DB.prepare("SELECT COUNT(*) AS n FROM support_msgs WHERE uid = ? AND dir = 'out' AND seen = 0").bind(String(user.id)).first();
+      me.unread = (u && u.n) || 0;
+    }),
+    part(async () => {
+      const today = ymd(todayEatDate());
+      for (const c of await appLicRows(user.id)) {
+        const exp = String(c.expiry || '00000000');
+        const forever = exp === '00000000';
+        const daysLeft = forever ? null : Math.round((parseYmd(exp) - parseYmd(today)) / 86400000);
+        me.licenses.push({ forever, until: forever ? null : lastDay(exp), daysLeft, active: !c.revoked && (forever || daysLeft > 0) });
+      }
+    }),
+    part(async () => {
+      const rs = (await DB.prepare('SELECT order_id FROM activation_codes WHERE uid = ? AND redeemed_mid IS NULL AND revoked = 0 LIMIT 20').bind(user.id).all()).results || [];
+      me.codes = (await Promise.all(rs.map((r) => giftOf(r.order_id)))).filter((g) => !g).length;   // gift codes are for a friend: My key shows them apart
+    }),
+    part(async () => {
+      const g = await DB.prepare('SELECT * FROM trial_grants WHERE uid = ?').bind(user.id).first();
+      if (g && g.status === 'active') {
+        me.trial = { left: Math.max(0, Math.floor((g.seconds_total - g.seconds_used) / 60)), until: g.expires_at ? eatDay(g.expires_at) : null, ended: trialExpired(g) };
+        if (isWeek(g)) { me.trial.days = weekLeftDays(g); me.trial.started = !!g.week_start; }
+      }
+    }),
+    part(async () => { me.order = await appOrder(user.id); }),
+    part(async () => { me.start = await appStart(user.id); }),
+  ]);
+  return me;
+}
+async function appInfo(user, ref, ctx) {
+  const inv = user ? appInvite(user).catch(() => null) : null;
+  const [pub, me] = await Promise.all([appPublic(ctx), user ? appMe(user) : null]);
+  const keep = keepPublic(pub);
+  if (ctx && ctx.waitUntil) ctx.waitUntil(keep); else await keep;
+  const out = { ...pub, me };
+  if (me) {
+    me.invite = await inv;
+    try { out.invited = me.invite ? null : await appInvitedBy(user, ref); } catch (e) { out.invited = null; }
+  }
   return out;
 }
 // The pay screen for `plan`, sent to the chat (the same one plan:<k> shows).
@@ -6220,20 +6374,22 @@ function bankAccounts() {
 }
 // The purchase state the chat's pay screen sets, without sending it.
 // gift: null, or { from } for a gift.
-async function payState(uid, plan, gift, target) {
+async function payState(uid, plan, gift, target, peek = false) {
   const known = await getFsm(uid);
   let mid = gift ? null : known && known.mid;
   let nonce = gift ? null : known && known.nonce;
   // the app: not opened from the panel's QR, so the app decides the computer
   if (!gift && target !== undefined && !nonce) { mid = target ? target.mid : null; nonce = null; }
-  if (!(known && known.step === 'payout')) await setFsm(uid, { step: 'photo', mid, nonce, hint: 1 });
-  await setPlan(uid, plan);
-  if (gift) await kvPut('gift:on:' + uid, JSON.stringify(gift), 3 * 86400);
-  else await kvDel('gift:on:' + uid);
+  if (!peek) {
+    if (!(known && known.step === 'payout')) await setFsm(uid, { step: 'photo', mid, nonce, hint: 1 });
+    await setPlan(uid, plan);
+    if (gift) await kvPut('gift:on:' + uid, JSON.stringify(gift), 3 * 86400);
+    else await kvDel('gift:on:' + uid);
+  }
   const offer = await referralOffer(uid, mid);
   const shown = planOffer(offer, plan);
   const price = await planPrice(plan, offer, mid);
-  if (offer && price === shown.price) await quoteOffer(uid, offer);
+  if (!peek && offer && price === shown.price) await quoteOffer(uid, offer);
   return { price, shown, mid, nonce };
 }
 // What a purchase in the app is for: the computer of the license this account
@@ -6249,13 +6405,20 @@ async function appRenewTarget(uid) {
     return { mid: String(r.machine_id).toLowerCase(), until: lastDay(r.expiry), ended: parseYmd(r.expiry) <= todayEatDate() };
   } catch (e) { return null; }
 }
-async function appQuote(user, plan, gift, other) {
+// Every price this person would pay, asked while they look at the plans: the
+// pay screen then opens at once. Nothing is written until they press Buy.
+async function appPeek(user) {
+  const q = {};
+  await Promise.all([MAIN, 'm3', 'm1'].flatMap((p) => [0, 1].map(async (g) => { q[p + g] = await appQuote(user, p, !!g, false, true); })));
+  return { ok: true, q };
+}
+async function appQuote(user, plan, gift, other, peek = false) {
   const pl = plan === 'm1' || plan === 'm3' ? plan : MAIN;
   const target = gift || other ? null : await appRenewTarget(user.id);
-  const st = await payState(user.id, pl, gift ? { from: giftName(user) } : null, gift ? undefined : target);
+  const st = await payState(user.id, pl, gift ? { from: giftName(user) } : null, gift ? undefined : target, peek);
   const p = PLANS[pl];
   const full = p ? p.etb : PRICE_ETB;
-  await addFunnel(user.id, gift ? 'app_gift' : 'app_buy');
+  if (!peek) await addFunnel(user.id, gift ? 'app_gift' : 'app_buy');
   return {
     ok: true, plan: pl, gift: !!gift,
     label: { am: p ? p.am : '1 ዓመት', en: p ? p.en : '1 year' },
@@ -6348,11 +6511,14 @@ async function appClaim(user, raw) {
 }
 // My key, in the app: licenses, unused codes.
 async function appKeys(uid) {
+  const licRows = appLicRows(uid);
+  licRows.catch(() => {});
+  const codeRows = Promise.resolve(DB.prepare('SELECT code, order_id FROM activation_codes WHERE uid = ? AND redeemed_mid IS NULL AND revoked = 0 ORDER BY created_at LIMIT 20').bind(String(uid)).all());
+  codeRows.catch(() => {});
   const today = ymd(todayEatDate());
   const lic = [];
   try {
-    const rows = await appLicRows(uid);
-    for (const c of rows) {
+    for (const c of await licRows) {
       const exp = String(c.expiry || '00000000');
       const forever = exp === '00000000';
       const daysLeft = forever ? null : Math.round((parseYmd(exp) - parseYmd(today)) / 86400000);
@@ -6361,8 +6527,9 @@ async function appKeys(uid) {
   } catch (e) {}
   const codes = [], gifts = [];
   try {
-    const rs = (await DB.prepare('SELECT code, order_id FROM activation_codes WHERE uid = ? AND redeemed_mid IS NULL AND revoked = 0 ORDER BY created_at LIMIT 20').bind(String(uid)).all()).results || [];
-    for (const r of rs) ((await giftOf(r.order_id)) ? gifts : codes).push(r.code);
+    const rs = (await codeRows).results || [];
+    const isGift = await Promise.all(rs.map((r) => giftOf(r.order_id)));
+    rs.forEach((r, i) => (isGift[i] ? gifts : codes).push(r.code));
   } catch (e) {}
   return { ok: true, licenses: lic, codes, gifts };
 }
@@ -6394,16 +6561,15 @@ async function appFaq() {
       'We move your license for free. Open the program on the new computer, copy the Machine ID and send it under Talk to us.'),
   ];
 }
-// Out of the public repository, kept in Cloudflare's cache. An iPhone plays a
-// film only when byte ranges are answered.
-async function serveAppMedia(request, name) {
-  const film = name === 'hero.mp4';
-  const path = film ? 'tools/telegram-worker/assets/app-hero.mp4' : 'panel/img/styles/' + name;
+// Pictures and fonts are files of the Worker (public/app/s, wrangler [assets]):
+// Cloudflare sends them without running this code. Only the film passes here:
+// an iPhone plays one only when byte ranges are answered.
+async function serveFilm(request) {
   let res = null;
-  try { res = await fetch('https://raw.githubusercontent.com/kaleb21-19/amharic_caption/main/' + path, { headers: { 'User-Agent': 'amharic-captions-worker' }, cf: { cacheEverything: true, cacheTtl: 86400 } }); } catch (e) { /* below */ }
+  try { res = ASSETS && await ASSETS.fetch(new Request(new URL('/film/app-hero.mp4', request.url))); } catch (e) { /* below */ }
   if (!res || !res.ok) return new Response('not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
   const buf = await res.arrayBuffer();
-  const h = { 'Content-Type': film ? 'video/mp4' : 'image/webp', 'Cache-Control': 'public, max-age=86400', 'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff' };
+  const h = { 'Content-Type': 'video/mp4', 'Cache-Control': 'public, max-age=604800', 'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff' };
   const r = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('Range') || '');
   let from = 0;
   let to = buf.byteLength - 1;
@@ -10204,15 +10370,15 @@ async function syncBotCommands() {
 }
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     initEnv(env);
     const url = new URL(request.url);
 
     // GET /setwebhook?url=... helper (also acts as health check)
     if (request.method === 'GET' && (url.pathname === '/app' || url.pathname === '/app/')) {
-      return new Response(APP_HTML, { headers: {
-        'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300',
-        'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://amhariccaption.com data:; media-src 'self' https://amhariccaption.com; connect-src 'self'; frame-ancestors https://web.telegram.org https://*.telegram.org",
+      return new Response(await appPage(), { headers: {
+        'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60, stale-while-revalidate=604800',
+        'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https://amhariccaption.com data:; media-src 'self' https://amhariccaption.com; connect-src 'self'; frame-ancestors https://web.telegram.org https://*.telegram.org",
         'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer',
       } });
     }
@@ -10272,13 +10438,13 @@ export default {
         // One atomic upsert: an expired window resets n to 1 and rolls the
         // deadline forward in the same statement, so concurrent callers cannot
         // race a read-then-write the way the KV version did.
-        await DB.prepare(
+        const row = await DB.prepare(
           `INSERT INTO rl_counters (k, n, window_end) VALUES (?, 1, ?)
            ON CONFLICT(k) DO UPDATE SET
              n          = CASE WHEN rl_counters.window_end <= ? THEN 1 ELSE rl_counters.n + 1 END,
-             window_end = CASE WHEN rl_counters.window_end <= ? THEN ? ELSE rl_counters.window_end END`
-        ).bind(k, end, now, now, end).run();
-        const row = await DB.prepare('SELECT n FROM rl_counters WHERE k = ?').bind(k).first();
+             window_end = CASE WHEN rl_counters.window_end <= ? THEN ? ELSE rl_counters.window_end END
+           RETURNING n`
+        ).bind(k, end, now, now, end).first();
         return (row ? row.n : 1) > max;
       } catch (e) {
         // Still fail closed, but this can now only happen if D1 itself is
@@ -10295,13 +10461,10 @@ export default {
       try { body = await request.json(); } catch { return json({ ok: false, error: 'bad json' }, 400); }
       const user = await appUser(body && body.initData);
       if (url.pathname === '/api/app/me') {
-        if (await rlHit('rl:appme:' + clientIp(), 60, 60)) return json({ ok: false, error: 'throttled' }, 429);
-        const info = await appInfo(user);
-        if (user && info.me) {
-          try { info.me.invite = await appInvite(user); } catch (e) { info.me.invite = null; }
-          try { info.invited = info.me.invite ? null : await appInvitedBy(user, body && body.ref); } catch (e) { info.invited = null; }
-        }
-        return json(info);
+        // a signed-in person counts alone (one mobile network shares an address between thousands), and does not wait for the count
+        if (!user && await rlHit('rl:appme:' + clientIp(), 60, 60)) return json({ ok: false, error: 'throttled' }, 429);
+        const [hit, info] = await Promise.all([user ? rlHit('rl:appme:u' + user.id, 60, 60) : false, appInfo(user, body && body.ref, ctx)]);
+        return hit ? json({ ok: false, error: 'throttled' }, 429) : json(info);
       }
       if (!user) return json({ ok: false, error: 'auth' }, 401);
       if (url.pathname === '/api/app/order' || url.pathname === '/api/app/keys') {
@@ -10310,6 +10473,7 @@ export default {
       }
       if (url.pathname === '/api/app/quote') {
         if (await rlHit('rl:appquote:' + user.id, 20, 60)) return json({ ok: false, error: 'throttled' }, 429);
+        if (body && body.peek) return json(await appPeek(user));
         return json(await appQuote(user, String((body && body.plan) || ''), !!(body && body.gift), !!(body && body.other)));
       }
       if (url.pathname === '/api/app/pay') {
@@ -10357,8 +10521,8 @@ export default {
       if (await rlHit('rl:ip:' + clientIp() + ':dl', 900, 3600)) return new Response('too many requests', { status: 429 });
       return serveDownload(request, src);
     }
-    // GET/HEAD /app/s/<name> — the Mini App's own pictures: real caption looks and its opening film
-    if ((request.method === 'GET' || request.method === 'HEAD') && /^\/app\/s\/(k[a-z]{2,12}\.webp|hero\.mp4)$/.test(url.pathname)) return serveAppMedia(request, url.pathname.slice(7));
+    // GET/HEAD /app/s/hero.mp4 — the Mini App's opening film (its other files: public/app/s)
+    if ((request.method === 'GET' || request.method === 'HEAD') && url.pathname === '/app/s/hero.mp4') return serveFilm(request);
     // The extension API is intentionally public at the transport layer: a
     // desktop client cannot hold a meaningful shared secret. License checks
     // are protected by the HMAC + D1 row; optional API-key gating is only for

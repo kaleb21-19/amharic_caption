@@ -36,6 +36,13 @@ id = "49415337946e41168f0f2c8958ea3ede"
 # AMH_ALLOWED_ORIGIN: CORS allow-list, comma-separated (include 'null' and
 #                     'file://' for CEP panels). Empty => no browser origin is allowed.
 
+# Files Cloudflare sends itself: the Mini App's pictures and fonts (public/app/s)
+# and its film (public/film, read by the Worker).
+[assets]
+directory = "./public"
+binding = "ASSETS"
+html_handling = "none"
+
 [vars]
 AMH_GROUP_ID = "-1004403686687"
 # Support-group topic ids: topic names in the bot's group messages become links.

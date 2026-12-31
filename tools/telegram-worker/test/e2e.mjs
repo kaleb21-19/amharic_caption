@@ -5259,6 +5259,23 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
   await env.DB.prepare("INSERT INTO customers (machine_id, key, expiry, revoked, uid) VALUES (?, 'k', ?, 0, ?)").bind(MID, yearEnd(20), U).run();
   j = await call('/api/app/me', { initData: sign({ id: Number(U), first_name: 'Selam' }) });
   assert.ok(j.me && j.me.name === 'Selam' && j.me.licenses.length === 1 && j.me.licenses[0].active && j.me.licenses[0].daysLeft === 20, 'their license: active, 20 days left');
+  // 2026-12-31, speed: nothing holds the page back; the public part is written into it; looking at prices changes nothing
+  {
+    const p2 = await (await api(env, '/app')).text();
+    assert.ok(/<script async src="https:\/\/telegram\.org/.test(p2) && !/<link [^>]*https?:/.test(p2), 'no outside file is waited for');
+    const pub = JSON.parse(/pub: (\{.*?\}), init: ''/.exec(p2)[1]);
+    assert.ok(pub.plans.length === 3 && pub.faq.length >= 6 && !('me' in pub) && !/Selam/.test(JSON.stringify(pub)), 'prices and questions are in the page, nothing personal');
+    const sd = sign({ id: Number(U), first_name: 'Selam' });
+    const before = [row(env, 'SELECT COUNT(*) AS n FROM funnel WHERE uid=?', U).n, JSON.stringify(row(env, 'SELECT * FROM fsm WHERE uid=?', U) || null)];
+    const pk = await call('/api/app/quote', { initData: sd, peek: 1 });
+    assert.deepEqual([row(env, 'SELECT COUNT(*) AS n FROM funnel WHERE uid=?', U).n, JSON.stringify(row(env, 'SELECT * FROM fsm WHERE uid=?', U) || null)], before, 'a look at the prices writes nothing');
+    for (const pl of ['y1', 'm3', 'm1']) assert.deepEqual(pk.q[pl + '0'], (({ status, ...q }) => q)(await call('/api/app/quote', { initData: sd, plan: pl })), pl + ': the price shown early is the real one');
+    // with Cloudflare's waitUntil the answer does not wait for GitHub
+    let later = []; GH.calls = 0;
+    const rq = new Request('https://x.workers.dev/api/app/me', { method: 'POST', body: JSON.stringify({ initData: sd }) });
+    const r9 = await (await worker.fetch(rq, env, { waitUntil: (p) => later.push(p) })).json();
+    assert.ok(r9.ok && r9.me.name === 'Selam' && r9.me.licenses.length === 1 && later.length, 'the same answer, the rest later'); await Promise.all(later);
+  }
   j = await call('/api/app/me', { initData: sign({ id: Number(STRANGER), first_name: 'X' }) });
   assert.ok(j.me && !j.me.licenses.length, "someone else never sees it");
   // buttons hand back to the chat
@@ -5328,8 +5345,7 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
   assert.ok(m.length === 1 && !m[0].film && /Welcome to Amharic Captions Pro/.test(m[0].body.text), 'the film refused: the text goes out by itself');
   FILM_REFUSED = false;
   assert.ok(/hero\.mp4$/.test((await hi(880000324))[0].film), 'a stale file id is forgotten');
-  const raw = 'https://raw.githubusercontent.com/kaleb21-19/amharic_caption/main/';
-  GH.raw = { [raw + 'tools/telegram-worker/assets/app-hero.mp4']: '0123456789', [raw + 'panel/img/styles/klight.webp']: 'WEBP' };
+  env.ASSETS = { fetch: async (q) => new URL(q.url).pathname === '/film/app-hero.mp4' ? new Response('0123456789') : new Response('', { status: 404 }) };
   let r = await api(env, '/app/s/hero.mp4');
   assert.ok(r.status === 200 && r.headers.get('Content-Type') === 'video/mp4' && r.headers.get('Accept-Ranges') === 'bytes' && (await r.text()) === '0123456789', 'the film');
   r = await api(env, '/app/s/hero.mp4', { headers: { Range: 'bytes=2-4' } });
@@ -5337,10 +5353,12 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
   r = await api(env, '/app/s/hero.mp4', { headers: { Range: 'bytes=-3' } });
   assert.equal(await r.text(), '789', 'the last bytes');
   assert.equal((await api(env, '/app/s/hero.mp4', { headers: { Range: 'bytes=50-' } })).status, 416, 'past the end');
-  assert.equal((await (await api(env, '/app/s/klight.webp')).text()), 'WEBP', 'a caption look');
-  assert.equal((await api(env, '/app/s/kgone.webp')).status, 404, 'a missing picture');
   for (const p of ['/app/s/evil.js', '/app/s/..%2Fworker.js', '/app/s/hero.mp4.txt']) assert.notEqual((await api(env, p)).status, 200, p);
-  GH.raw = {};
+  // the pictures and fonts the page asks for are really in public/ (Cloudflare sends them)
+  const page = await (await api(env, '/app')).text();
+  const { existsSync } = await import('node:fs');
+  for (const f of ['eth400.woff2', 'eth700.woff2', ...page.match(/\['klight'[^\]]*\]/)[0].match(/k[a-z]+/g).map((k) => k + '.webp')]) assert.ok(existsSync(new URL('../public/app/s/' + f, import.meta.url)), f);
+  assert.ok(existsSync(new URL('../public/film/app-hero.mp4', import.meta.url)), 'the film');
   ok('welcome film (once uploaded, then by id; refused → text) and the app pictures (/app/s/, byte ranges, listed names only)');
 }
 
