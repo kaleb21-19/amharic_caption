@@ -334,6 +334,114 @@ def close(folder, win=None, clock=time.time):
     return "wait"
 
 
+# "Captions follow my cuts": CapCut's own Linkage settings > Overlay. One line in
+# its settings file, for all its projects: changed only on the person's click
+KEY = b"linkageEnableTypes="
+
+
+def _settings():
+    base = os.environ.get("LOCALAPPDATA", "") if os.name == "nt" else ""
+    return os.path.join(base, "CapCut", "User Data", "Config", "globalSetting") if base else ""
+
+
+def _kinds(data):
+    """The line's place and its words; None when this CapCut has no such line."""
+    if data.count(b"\n" + KEY) != 1:
+        return None
+    i = data.index(b"\n" + KEY) + 1 + len(KEY)
+    ends = [k for k in (data.find(b"\r", i), data.find(b"\n", i)) if k >= 0]
+    j = min(ends) if ends else len(data)
+    return i, j, [w.strip() for w in data[i:j].split(b",") if w.strip()]
+
+
+def follow(path=None):
+    """"on" / "off"; "" = not known here (a Mac, another CapCut): no button then."""
+    try:
+        with open(path or _settings(), "rb") as f:
+            k = _kinds(f.read())
+    except OSError:
+        return ""
+    return "" if not k or b"text" not in k[2] else "on" if b"vice" in k[2] else "off"
+
+
+def _write_follow(path, on):
+    with open(path, "rb") as f:
+        data = f.read()
+    i, j, words = _kinds(data)
+    words = [w for w in words if w != b"vice"]
+    if on:
+        words.insert(words.index(b"adjust") + 1 if b"adjust" in words else len(words), b"vice")
+    tmp = path + ".amh"
+    with open(tmp, "wb") as f:
+        f.write(data[:i] + b", ".join(words) + data[j:])
+    os.replace(tmp, path)
+
+
+def _running():
+    import subprocess
+    try:
+        out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq CapCut.exe", "/NH"], capture_output=True, timeout=20,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+        return b"capcut.exe" in out.lower()
+    except Exception:
+        return True                                      # not known: do not write
+
+
+_quit = {"at": 0.0, "none": 0.0, "work": 0.0}
+
+
+def leave(folder, win=None, running=_running, clock=time.time):
+    """CapCut ends completely, by its own X and never by force; asked again and
+    again until "gone". "dialog": an export in front. "other": another project is on
+    the screen, it stays. "stay": no window left, but CapCut has not ended (9.6
+    needs about 20 seconds for it)."""
+    now = clock()
+    if not running():
+        _quit.update(at=0.0, none=0.0, work=0.0)
+        return "gone"
+    if win is None:
+        if os.name != "nt":
+            return ""
+        win = _shut["win"] = _shut["win"] or _Win()
+    s = close(folder, win, clock)
+    if s != "closed":
+        return s
+    if not win.windows(True):
+        _quit["none"] = _quit["none"] or now
+        return "stay" if now - _quit["none"] > 45 else "wait"
+    _quit["none"] = 0.0
+    ws = win.windows()
+    if not ws:
+        win.show()
+        return "wait"
+    main = max(ws, key=lambda h: win.size(h)[0] * win.size(h)[1])
+    if not win.home(main):                               # (a moment of this is our own project closing)
+        _quit["work"] = _quit["work"] or now
+        return "other" if now - _quit["work"] > 6 else "wait"
+    _quit["work"] = 0.0
+    if not win.free(main):
+        return "dialog"
+    if now - _quit["at"] > 8:
+        _quit["at"] = now
+        win.close(main)
+    return "wait"
+
+
+def set_follow(folder, on, win=None, path=None, running=_running, clock=time.time):
+    """The person's click, asked again and again until "done" (or what leave() says).
+    CapCut writes its settings when it ends, so it must have ended first."""
+    path = path or _settings()
+    want = "on" if on else "off"
+    if follow(path) not in ("on", "off"):
+        return ""
+    s = leave(folder, win, running, clock)
+    if s != "gone":
+        return s
+    if follow(path) != want:
+        _write_follow(path, on)
+    return "done" if follow(path) == want else ""
+
+
 def start(folder, bits):
     """In the background; ask `state` how it goes. False: not on this computer."""
     folder = os.path.abspath(str(folder))

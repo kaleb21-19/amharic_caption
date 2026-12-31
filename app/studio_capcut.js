@@ -628,7 +628,8 @@
       }
       const s0 = edit ? plan.segs[0] : null;
       const bits = coverBits();
-      const pic = await writeCover(s0 ? s0.path : video, s0 ? s0.in + Math.min(0.5, (s0.out - s0.in) / 2) : 0.5, stage, bits);
+      const cover = (to) => writeCover(s0 ? s0.path : video, s0 ? s0.in + Math.min(0.5, (s0.out - s0.in) / 2) : 0.5, to, bits);
+      const pic = await cover(stage), again = () => cover(dir);
       for (let i = 0; ; i++) {
         try { fs.renameSync(stage, dir); break; } catch (e) { if (i >= 20) throw e; }      // (an antivirus still reads it)
         await new Promise((r) => setTimeout(r, 250));
@@ -636,7 +637,7 @@
       left = [];
       saveSent(dir, draft, exact ? sentLayer(dir, video, draft, C.layerRecord(draft, layer)) : null);
       wait.remove();
-      await openIt(out, { dir, name, n: built.placed, exact, look, bits, pic });
+      await openIt(out, { dir, name, n: exact ? C.layerSegs(draft).length : built.placed, exact, look, bits, pic, again });
       if (edit) {
         const moving = plan.segs.filter((s) => s.kf.length > 1).length;
         const more = E.sendNote ? E.sendNote(plan, st, tx('am', 'en') === 'am') : null;
@@ -694,8 +695,11 @@
       'This time the Studio could not draw the captions, so they went as CapCut text and may look different. Try sending again.'));
     if (wasOpen && uiFontNew) say(tx('CapCut ክፍት ነበር፦ አማርኛው በጽሑፍ ሳጥኑ ውስጥ እንዲታይ አንድ ጊዜ ዘግተው ይክፈቱት።', 'CapCut was already open: close it and open it once, so Amharic shows in its text box too.'), 'st-warn');
     else if (wasOpen && !auto) say(tx('CapCut ሌላ ፕሮጀክት ላይ ከሆነ መጀመሪያ ያንን ይዝጉ።', 'If CapCut shows another project, close that one first.'));
+    const fol = el('div');
+    out.appendChild(fol);
     const at = el('div');
     out.appendChild(at);
+    if (!auto && exact) followRow(fol, out, o);
     if (!auto) openBtn(at, opened);
     if (auto) {
       tip.style.display = 'none';           // one thing at a time: the tip when it is open
@@ -733,6 +737,7 @@
           top.textContent = '✓ ' + tx('በCapCut ተከፍቷል — ' + n + ' ካፕሽኖች', 'Open in CapCut — ' + n + ' captions');
           todo.textContent = tx('ፕሮጀክትዎ ተከፍቷል', 'Your project is open');
           tip.style.display = '';
+          if (exact) followRow(fol, out, o);
           try { APP.call('openEditor', ['capcut']); } catch (e) {}      // in front
         } else { todo.textContent = byHand; tip.style.display = ''; openBtn(at, opened); }
       };
@@ -765,6 +770,48 @@
   }
   // CapCut has the project open: it saves it and goes to its first page
   // (Windows, amh_ccopen.py); on a Mac the person closes CapCut
+  // "Captions follow my cuts": CapCut's own setting (Linkage settings > Overlay),
+  // off when CapCut is new. It is for all its projects, so: said, and on a click only
+  function followRow(box, out, o) {
+    let now = '';
+    try { now = APP.call('capcutFollow', []); } catch (e) {}
+    if (now !== 'on' && now !== 'off') return;
+    const on = now === 'on';
+    box.textContent = '';
+    box.className = 'st-ccswap';
+    box.appendChild(btn('st-btn', on ? tx('አጥፋ', 'Turn off') : '✂️ ' + tx('ካፕሽኖች ከቆረጣዬ ጋር ይሂዱ', 'Captions follow my cuts'), '', () => setFollow(box, out, o, !on)));
+    box.appendChild(el('div', 'st-sub', on
+      ? '✓ ' + tx('በCapCut ሲቆርጡ ካፕሽኖቹ አብረው ይሄዳሉ።', 'When you cut in CapCut, the captions move along.')
+      : tx('CapCut አንዴ ተዘግቶ ይከፈታል። ይህ የCapCut ቅንብር ነው፦ በሁሉም ፕሮጀክቶችዎ ከቪዲዮው በላይ ያሉ ቪዲዮና ፎቶዎችም ከቆረጣው ጋር ይሄዳሉ ወይም ይጠፋሉ።',
+        'CapCut closes and opens once. This is a setting of CapCut: in all your projects, videos and photos on top of the main video also move or go away with a cut.')));
+  }
+  async function setFollow(box, out, o, on) {
+    if (making) return;
+    making = true;
+    let ok = false;
+    try {
+      box.textContent = '';
+      const line = box.appendChild(el('div', 'st-sub', '')), end = Date.now() + 5 * 60000;
+      const say = {
+        wait: tx('CapCut ስራዎን አስቀምጦ እየተዘጋ ነው፣ ከዚያ በራሱ ይከፈታል — ግማሽ ደቂቃ ያህል…', 'CapCut saves your work, closes and opens again — about half a minute…'),
+        dialog: tx('በCapCut የተከፈተውን መስኮት (ለምሳሌ Export) ይጨርሱ — ከዚያ በራሱ ይቀጥላል።', 'Finish the window that is open in CapCut (an export, for example) — then it goes on by itself.'),
+        other: tx('CapCut ውስጥ ሌላ ፕሮጀክት ተከፍቷል። እሱን ይዝጉ (×) — ከዚያ በራሱ ይቀጥላል።', 'CapCut has another project open. Close it (×) — then it goes on by itself.'),
+        stay: tx('CapCut ገና አልተዘጋም። ሙሉ በሙሉ ይዝጉት — ከዚያ በራሱ ይቀጥላል።', 'CapCut has not ended yet. Close it completely — then it goes on by itself.')
+      };
+      for (;;) {
+        const s = APP.call('capcutFollowSet', [o.dir, on]);
+        if (s === 'done') { ok = true; break; }
+        if (!say[s] || Date.now() > end || line.isConnected === false) break;
+        line.textContent = '⏳ ' + say[s];
+        await new Promise((r) => setTimeout(r, 700));
+      }
+      if (ok) o.pic = o.again ? await o.again() : false;      // CapCut put its own picture there
+    } catch (e) {}
+    making = false;
+    if (ok) { out.textContent = ''; await openIt(out, o); return; }
+    followRow(box, out, o);
+    box.appendChild(el('div', 'st-warn', tx('በዚህ ጊዜ አልተቀየረም። እንደገና ይሞክሩ።', 'It was not changed this time. Please try again.')));
+  }
   async function untilFree(dir, out, wait) {
     let s = '';
     try { s = APP.call('closeCapcut', [dir]); } catch (e) {}
@@ -799,14 +846,28 @@
   // appeared (seen in 9.6). Two seconds out of its folder, and it reads all of
   // it again; without that our own click cannot find the project's new picture.
   const AWAY = 'amh-moving ';
-  async function readAgain(dir) {
-    if (!(await capcutRunning())) return;
+  // CapCut can keep a drawing open after the project is closed (seen after a cut,
+  // 9.6): then the folder cannot be moved, and CapCut itself is closed and opened
+  async function readAgain(dir, wait) {
+    if (!(await capcutRunning()) || (await outAndIn(dir))) return;
+    let s = '';
+    for (const end = Date.now() + 90000; Date.now() < end; await new Promise((r) => setTimeout(r, 700))) {
+      try { s = APP.call('leaveCapcut', [dir]); } catch (e) { return; }
+      if (s !== 'wait') return;                 // gone; or an export, another project: they stay
+      wait.textContent = '⏳ ' + tx('CapCut አንዴ ተዘግቶ በራሱ ይከፈታል — ግማሽ ደቂቃ ያህል…', 'CapCut closes once and opens again by itself — about half a minute…');
+    }
+  }
+  async function outAndIn(dir) {
     const away = path.join(path.dirname(path.dirname(dir)), AWAY + path.basename(dir));
-    if (fs.existsSync(away)) return;
-    try { fs.renameSync(dir, away); } catch (e) { return; }
+    if (fs.existsSync(away)) return false;
+    // (just written: CapCut or an antivirus may still read one of its files)
+    for (let i = 0; ; i++) {
+      try { fs.renameSync(dir, away); break; } catch (e) { if (i >= 8) return false; }
+      await new Promise((r) => setTimeout(r, 250));
+    }
     await new Promise((r) => setTimeout(r, 2200));
     for (let i = 0; ; i++) {
-      try { fs.renameSync(away, dir); return; } catch (e) { if (i >= 40) throw e; }
+      try { fs.renameSync(away, dir); return true; } catch (e) { if (i >= 40) throw e; }
       await new Promise((r) => setTimeout(r, 250));
     }
   }
@@ -878,14 +939,15 @@
       const big = (n) => { try { return fs.statSync(path.join(at, n)).size > 150e6; } catch (e) { return false; } };
       try { fs.readdirSync(at).filter((n) => /^Captions[^/]*\.mov$/.test(n) && n !== file && (old.indexOf(n) < 0 || big(n))).forEach((n) => { try { fs.unlinkSync(path.join(at, n)); } catch (e) {} }); } catch (e) {}
       const s0 = src.edit ? src.plan.segs[0] : null, bits = coverBits();
-      const pic = await writeCover(s0 ? s0.path : video, s0 ? s0.in + Math.min(0.5, (s0.out - s0.in) / 2) : 0.5, p.dir, bits);
+      const again = () => writeCover(s0 ? s0.path : video, s0 ? s0.in + Math.min(0.5, (s0.out - s0.in) / 2) : 0.5, p.dir, bits);
+      const pic = await again();
       wait.textContent = '⏳ ' + tx('ወደ CapCut እየገባ ነው…', 'Putting them into CapCut…');
-      await readAgain(p.dir);
+      await readAgain(p.dir, wait);
       wait.remove();
       if (fixed.length) say('✍ ' + tx('በCapCut የቀየሩት ቃል ተወስዷል፦ ', 'The words you changed in CapCut are in: ') + fixed.slice(0, 3).map((e) => '«' + String(e.text).replace(/\s+/g, ' ').trim() + '»').join(', '));
       if (split) say('✂ ' + tx('በCapCut አዲስ መስመር ያደረጉበት ቦታ ካፕሽኑ ለሁለት ተከፍሏል።', 'Where you made a new line in CapCut, the caption is now broken in two.'));
       if (up.off) say(tx('በCapCut ያጠፏቸው ' + up.off + ' ካፕሽኖች እንደጠፉ ቀርተዋል።', up.off + ' caption(s) you deleted in CapCut stay deleted.'));
-      await openIt(out, { dir: p.dir, name: p.name, n: up.clips || built.placed, exact: true, look: m.look, bits, pic });
+      await openIt(out, { dir: p.dir, name: p.name, n: up.clips || built.placed, exact: true, look: m.look, bits, pic, again });
     } catch (e) {
       if (put) try { fs.unlinkSync(put); } catch (e2) {}      // the new drawing never got in
       bad(fullDisk(e) ? FULL() : tx('አልተሳካም፦ ', 'Failed: ') + (e && e.message ? e.message : e));

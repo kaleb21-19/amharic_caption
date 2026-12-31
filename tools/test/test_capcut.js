@@ -736,6 +736,18 @@ test('the exact caption layer: one clip a caption, above every picture, the text
     const p = C.dropLayer(d); assert.strictEqual(p.tracks.length, 1); assert.ok(!p.materials.videos.some((v) => C.isLayerPath(v.path))); assert.strictEqual(d.tracks.length, 2);
     const back = up(p, { main: C.mainOf(fresh()), t0: 0, clips: [], off: [] }, S0); assert.strictEqual(back.clips, 4, 'and from Plain back to a look');
   });
+  test('Update: a cut in the middle of a caption (Overlay linked): its rest comes back; a caption deleted by hand does not', () => {
+    const cut = (hand) => {
+      const { d, rec } = sent(), v = d.tracks[0].segments, L = d.tracks[1].segments, end = v[0].source_timerange.duration;
+      const from = L[1].target_timerange.start - 2e5, to = L[1].target_timerange.start + 3e5, b = J(v[0]);
+      b.id = 'B'; b.extra_material_refs = []; b.source_timerange = { start: v[0].source_timerange.start + to, duration: end - to }; b.target_timerange = { start: from, duration: end - to };
+      v[0].source_timerange.duration = v[0].target_timerange.duration = from; v.push(b);
+      L.splice(hand ? 2 : 1, 1); L.forEach((s) => { if (s.target_timerange.start > from) s.target_timerange.start -= to - from; });
+      return up(d, rec, S0);
+    };
+    const r = cut(false); assert.strictEqual(r.off, 0); assert.strictEqual(r.clips, 4, 'all four are heard');
+    assert.strictEqual(cut(true).off, 1, 'by hand: it stays away');
+  });
   test('Update: a new line typed in CapCut breaks the caption there', () => {
     const mat = (t) => ({ id: 'T', content: JSON.stringify({ text: t }) }), dr = (t) => ({ materials: { texts: [mat(t)] }, tracks: [{ type: 'text', name: 'Amharic Captions', segments: [{ id: 'S', material_id: 'T', target_timerange: { start: 1e6, duration: 2e6 } }] }] });
     const cues = [{ start: 0, end: 4, text: 'ሰላም *ነው*  ምንሽ ዛሬ' }], map = [[0, 9e6, 0, 9e6]];
