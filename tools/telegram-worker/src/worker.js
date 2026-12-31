@@ -5410,7 +5410,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
 .qa .an{display:none;padding:0 16px 18px;font-size:14.5px;color:var(--dim);line-height:1.65;white-space:pre-line}.qa.on .an{display:block}
 .lnk{margin-top:14px}
 .lnk input{width:100%;padding:15px 16px;border-radius:14px;border:1px solid var(--line2);background:var(--card);color:var(--ink);font:16px ui-monospace,Menlo,Consolas,monospace;outline:none}.lnk input:focus{border-color:var(--brand)}
-.vid{display:block;width:100%;aspect-ratio:16/9;border-radius:16px;background:#000}
+.vid{display:block;height:min(66svh,640px);max-width:100%;aspect-ratio:9/16;margin:0 auto;border-radius:16px;background:#000}.vid.wide{height:auto;width:100%;aspect-ratio:16/9}
 .vh{display:flex;justify-content:space-between;gap:10px;margin:26px 0 10px;font-size:16px}.vh span{color:var(--muted);font-size:13.5px}
 .vmore{margin:26px 0 12px;font-weight:700;font-size:16px}
 .chat{display:flex;flex-direction:column;gap:8px;min-height:calc(88vh - 170px);padding-bottom:8px}
@@ -5809,6 +5809,7 @@ var BOOT = (function () {
     if (!v.play) { toChatVid(box, v); return box; }
     var vd = document.createElement('video');
     vd.className = 'vid'; vd.controls = true; vd.preload = 'metadata'; vd.setAttribute('playsinline', ''); vd.src = '/v/' + v.k + '.mp4';
+    vd.onloadedmetadata = function () { if (vd.videoWidth > vd.videoHeight) vd.classList.add('wide'); };   /* our videos are tall */
     vd.onerror = function () { toChatVid(box, v); };
     box.appendChild(vd);
     return box;
