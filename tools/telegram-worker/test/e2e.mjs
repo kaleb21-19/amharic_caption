@@ -5345,7 +5345,7 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
   assert.ok(m.length === 1 && !m[0].film && /Welcome to Amharic Captions Pro/.test(m[0].body.text), 'the film refused: the text goes out by itself');
   FILM_REFUSED = false;
   assert.ok(/hero\.mp4$/.test((await hi(880000324))[0].film), 'a stale file id is forgotten');
-  env.ASSETS = { fetch: async (q) => new URL(q.url).pathname === '/film/app-hero.mp4' ? new Response('0123456789') : new Response('', { status: 404 }) };
+  env.ASSETS = { fetch: async (q) => new URL(q.url).pathname === '/film/app-looks.mp4' ? new Response('0123456789') : new Response('', { status: 404 }) };
   let r = await api(env, '/app/s/hero.mp4');
   assert.ok(r.status === 200 && r.headers.get('Content-Type') === 'video/mp4' && r.headers.get('Accept-Ranges') === 'bytes' && (await r.text()) === '0123456789', 'the film');
   r = await api(env, '/app/s/hero.mp4', { headers: { Range: 'bytes=2-4' } });
@@ -5357,8 +5357,8 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
   // the pictures and fonts the page asks for are really in public/ (Cloudflare sends them)
   const page = await (await api(env, '/app')).text();
   const { existsSync } = await import('node:fs');
-  for (const f of ['eth400.woff2', 'eth700.woff2', ...page.match(/\['klight'[^\]]*\]/)[0].match(/k[a-z]+/g).map((k) => k + '.webp')]) assert.ok(existsSync(new URL('../public/app/s/' + f, import.meta.url)), f);
-  assert.ok(existsSync(new URL('../public/film/app-hero.mp4', import.meta.url)), 'the film');
+  for (const f of ['eth400.woff2', 'eth700.woff2']) assert.ok(existsSync(new URL('../public/app/s/' + f, import.meta.url)), f);
+  assert.ok(existsSync(new URL('../public/film/app-looks.mp4', import.meta.url)), 'the film');
   ok('welcome film (once uploaded, then by id; refused → text) and the app pictures (/app/s/, byte ranges, listed names only)');
 }
 
