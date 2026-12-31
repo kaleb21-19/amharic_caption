@@ -1165,9 +1165,13 @@
     const lost = !mapped.length && (old.length > 0 || Math.abs(len(now) - len(here)) < US), toCC = lost ? now.map((x) => [x[3], x[3] + x[4], x[3], x[3] + x[4]]) : mapped;
     const still = sameMain(rec.main, now) && (lost || sameMain(rec.here || rec.main, here));      // nothing cut since we sent it
     const sum = (l) => l.reduce((n, x) => n + x[1] - x[0], 0);
+    // its beginning went with a cut: with "Overlay" linked CapCut throws the whole
+    // caption away, but the rest is still spoken. That is not "deleted" by the person
+    const before = timeMap(now, rec.here || rec.main), begins = (map, m) => mapSpan(map, m[0], Math.min(m[1], m[0] + 2 * FR2)).length > 0;
+    const cutOff = (m) => begins(before, m) && !begins(toCC, m);
     // deleted in CapCut: we sent it, its part of the video is still there, it is not
     const gone = !old.length ? [] : rec.clips.filter((c) => old.reduce((n, o) => n + over(c[0], c[1], o.a, o.b), 0) < 0.25 * (c[1] - c[0]) &&
-      mapSpan(toNew, c[0], c[1]).some((m) => sum(mapSpan(toCC, m[0], m[1])) > 0.25 * (c[1] - c[0])));
+      mapSpan(toNew, c[0], c[1]).some((m) => !cutOff(m) && sum(mapSpan(toCC, m[0], m[1])) > 0.25 * (c[1] - c[0])));
     const off = gone.concat(old.length ? rec.off || [] : []).reduce((l, c) => l.concat(mapSpan(toNew, c[0], c[1]).map((m) => [m[0], m[1]])), []);
     old.forEach((o) => { o.at = mapSpan(toNew, o.a, o.b); });
     const looks = Array.from(new Set(old.map((o) => JSON.stringify(o.sg.clip)))), all = looks.length === 1 ? JSON.parse(looks[0]) : null;

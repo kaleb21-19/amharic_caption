@@ -550,6 +550,69 @@ def t_capcut_closes():
     shutil.rmtree(root)
 
 
+def t_capcut_follow():
+    """Captions follow my cuts: one line of CapCut's settings, only when CapCut has ended, only on the click."""
+    import amh_ccopen as O
+    root = tempfile.mkdtemp()
+    f, d = os.path.join(root, "globalSetting"), os.path.join(root, "p", "ours")
+    os.makedirs(d)
+    A, B = b"[General]\r\nx=C:/\xc3\xa9\r\nlinkageEnableTypes=", b"\r\nlast=1\r\n"
+    was = A + b"text, effect, sticker, filter, adjust, sound, tts" + B
+
+    def put(data):
+        with open(f, "wb") as h:
+            h.write(data)
+
+    def got():
+        with open(f, "rb") as h:
+            return h.read()
+
+    class Win:
+        ws, small, at_home, ok, did = [1], [1], False, True, ()
+
+        def windows(self, small=False): return self.small if small else self.ws
+        def size(self, h): return 1410, 900
+        def home(self, h): return self.at_home
+        def free(self, h): return self.ok
+        def close(self, h): self.did += ("close",)
+        def show(self): self.did += ("show",)
+    w, now, runs = Win(), [100.0], [True]
+    ask = lambda on=True: O.set_follow(d, on, w, f, lambda: runs[0], lambda: now[0])
+    assert O.follow(f) == "" and ask() == "", "no such file: no button"
+    for odd in (b"[General]\nx=1\n", A + B, A + b"text" + B + b"linkageEnableTypes=text\n"):
+        put(odd)
+        assert O.follow(f) == "" and ask() == "" and got() == odd, "another CapCut: hands off"
+    put(was)
+    assert O.follow(f) == "off"
+    lock = os.path.join(d, ".locked")
+    open(lock, "w").close()
+    w.ok = False
+    assert ask() == "dialog" and not w.did, "never under an export"
+    w.ok = True
+    assert ask() == "wait" and w.did == ("close",), "our project first"
+    os.remove(lock)
+    now[0] += 1
+    assert ask() == "wait" and w.did == ("close",), "its first page is not there yet"
+    now[0] += 9
+    assert ask() == "other" and w.did == ("close",), "another project on the screen: it stays"
+    w.at_home, w.ok = True, False
+    assert ask() == "dialog" and w.did == ("close",)
+    w.ok = True
+    assert ask() == "wait" and ask() == "wait" and w.did == ("close",) * 2, "then CapCut itself, one X"
+    w.ws = w.small = []
+    assert ask() == "wait"
+    now[0] += 20
+    assert ask() == "wait", "it needs its time"
+    now[0] += 30
+    assert ask() == "stay" and got() == was, "nothing is written while it runs"
+    runs[0] = False
+    assert ask() == "done" and O.follow(f) == "on"
+    assert got() == A + b"text, effect, sticker, filter, adjust, vice, sound, tts" + B, "only this line, as CapCut writes it"
+    assert ask() == "done" and ask(False) == "done" and got() == was, "and back, byte for byte"
+    assert os.listdir(root) == ["globalSetting", "p"]
+    shutil.rmtree(root)
+
+
 def t_capcut_opens():
     """CapCut opens our project by itself: only on its own strip, only by one click, and it says so only when it is true."""
     import amh_ccopen as O
@@ -698,6 +761,7 @@ def t_capcut_opens():
 
 
 t("Update in CapCut: our project closed like with its own X, never under an export or another one", t_capcut_closes)
+t("Captions follow my cuts: one line of CapCut's settings, only when CapCut has ended, back byte for byte", t_capcut_follow)
 t("CapCut opens the project we made by itself (its strip, one click, true or not)", t_capcut_opens)
 t("1.94.79: the Desktop link becomes 'Amharic Captions Studio' (same target, only our own link)", t_rename_link)
 t("editors: CapCut / DaVinci found where installed (or by Start-menu shortcut), no other program can be opened, Amharic .srt path copied", t_editors)

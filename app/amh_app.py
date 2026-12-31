@@ -446,6 +446,15 @@ def sync_op(op, a):
     if op == "closeCapcut":                              # this project closed in CapCut, before its captions are changed
         import amh_ccopen
         return amh_ccopen.close(a[0])
+    if op == "leaveCapcut":                              # CapCut ends, to read a project afresh
+        import amh_ccopen
+        return amh_ccopen.leave(a[0])
+    if op == "capcutFollow":                             # do the captions follow a cut made in CapCut: on / off / ""
+        import amh_ccopen
+        return amh_ccopen.follow()
+    if op == "capcutFollowSet":                          # the person's click: CapCut closed, its setting changed
+        import amh_ccopen
+        return amh_ccopen.set_follow(a[0], bool(a[1]))
     if op == "copyText":
         return copy_text(str(a[0]))
     if op == "openURL":
