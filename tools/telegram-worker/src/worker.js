@@ -346,19 +346,19 @@ function tgDlCaption(t, f) {
   // The desktop icon is "Amharic Captions Studio" (1.94.79; it was "Make Amharic Captions").
   return (
     `📦 <b>አማርኛ ካፕሽን ፕሮ — ${win ? 'Windows' : 'Mac'}</b>\n` +
-    '💻 ይህን ፋይል <b>በኮምፒውተርዎ</b> ላይ ይክፈቱ።\n\n' +
+    '<b>1.</b> 💻 በኮምፒውተርዎ ላይ <b>ፋይሉን ይጫኑ</b>፤ እስኪወርድ ይጠብቁ\n' +
     (win
-      ? '<b>1.</b> ፋይሉ ላይ Right-click → <b>Extract All</b>\n<b>2.</b> <b>Install.cmd</b> ን ሁለቴ ይጫኑ\n'
-      : '<b>1.</b> ዚፑን ሁለቴ ይጫኑ\n<b>2.</b> <b>Install.command</b> ላይ Right-click → <b>Open</b>\n') +
-    '<b>3.</b> ዴስክቶፕዎ ላይ «Amharic Captions Studio» ን ይክፈቱ\n\n' +
+      ? '<b>2.</b> የወረደው ፋይል ላይ Right-click → <b>Extract All</b>\n<b>3.</b> <b>Install.cmd</b> ን ሁለቴ ይጫኑ\n'
+      : '<b>2.</b> ዚፑን ሁለቴ ይጫኑ\n<b>3.</b> <b>Install.command</b> ላይ Right-click → <b>Open</b>\n') +
+    '<b>4.</b> ዴስክቶፕዎ ላይ «Amharic Captions Studio» ን ይክፈቱ\n\n' +
     (f.lite ? '🧠 የአማርኛ ሞዴሉ በመጀመሪያው አጠቃቀም አንድ ጊዜ ይወርዳል።\n' : '') +
-    `<i>Open this file on your computer: ${win ? 'Extract All → Install.cmd' : 'open the zip → right-click Install.command → Open'} → Amharic Captions Studio on your desktop.</i>`
+    `<i>On your computer, press the file to download it, then: ${win ? 'Extract All → Install.cmd' : 'open the zip → right-click Install.command → Open'} → Amharic Captions Studio on your desktop.</i>`
   );
 }
 async function sendTgDownload(chatId, uid, t) {
   const files = await tgDlFiles();
   const f = files[t];
-  if (!f) { await showTgDownload(chatId, null); return; }
+  if (!f) { await showTgDownload(chatId, null); return false; }
   const r = await safeSend(tg(TOKEN, 'sendDocument', {
     chat_id: chatId, document: f.file_id, caption: tgDlCaption(t, f), parse_mode: 'HTML',
     reply_markup: { inline_keyboard: [[{ text: '👀 እንዴት እንደሚጫን · Show me how', url: BOT_LINK + '?startapp=install_' + (t === 'win-x64' ? 'win' : 'mac') }], [SUPPORT_BTN]] },
@@ -366,9 +366,10 @@ async function sendTgDownload(chatId, uid, t) {
   if (!r || !r.ok) {
     log('error', 'tg_download_send_failed', { t, err: String((r && r.description) || '') });
     await sendText(chatId, '⚠️ ፋይሉን መላክ አልተቻለም — ከዌብሳይቱ ያውርዱ።\n<i>Could not send the file — please download it from the website.</i>', [[INSTALL_BTN], [SUPPORT_BTN]]);
-    return;
+    return false;
   }
   try { await addFunnel(String(uid), 'tg_download'); } catch (e) {}
+  return true;
 }
 
 // ── 🎬 guide videos (owner, 2026-12-23) ──────────────────────────────────
@@ -5272,7 +5273,7 @@ main{max-width:480px;margin:0 auto;padding:0 24px calc(18px + env(safe-area-inse
 .wave i.v{background:var(--brand)}.wave.warn i.v{background:var(--warn)}
 .wave.say i{animation:lit .25s ease-out both}
 @keyframes lit{from{background:var(--line2);transform:scaleY(.55)}60%{transform:scaleY(1.12)}to{background:var(--brand);transform:none}}
-.wave.busy i{animation:hum 1.6s ease-in-out infinite}
+.wave.busy i{animation:hum 1.6s ease-in-out infinite}.wave.send i{animation-name:hums;animation-duration:1.1s}@keyframes hums{0%,60%,100%{background:var(--line2)}25%{background:var(--brand)}}
 @keyframes hum{0%,100%{background:var(--line2);transform:scaleY(.5)}45%{background:var(--warn);transform:none}}
 .big{font-size:clamp(34px,11.4vw,50px);text-wrap:balance;line-height:1.24;font-weight:700;letter-spacing:-.025em}
 html[lang=en] .big{line-height:1.1}
@@ -5410,7 +5411,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
 .qa .an{display:none;padding:0 16px 18px;font-size:14.5px;color:var(--dim);line-height:1.65;white-space:pre-line}.qa.on .an{display:block}
 .lnk{margin-top:14px}
 .lnk input{width:100%;padding:15px 16px;border-radius:14px;border:1px solid var(--line2);background:var(--card);color:var(--ink);font:16px ui-monospace,Menlo,Consolas,monospace;outline:none}.lnk input:focus{border-color:var(--brand)}
-.vid{display:block;width:100%;aspect-ratio:16/9;border-radius:16px;background:#000}
+.vid{display:block;height:min(66svh,640px);max-width:100%;aspect-ratio:9/16;margin:0 auto;border-radius:16px;background:#000}.vid.wide{height:auto;width:100%;aspect-ratio:16/9}
 .vh{display:flex;justify-content:space-between;gap:10px;margin:26px 0 10px;font-size:16px}.vh span{color:var(--muted);font-size:13.5px}
 .vmore{margin:26px 0 12px;font-weight:700;font-size:16px}
 .chat{display:flex;flex-direction:column;gap:8px;min-height:calc(88vh - 170px);padding-bottom:8px}
@@ -5809,6 +5810,7 @@ var BOOT = (function () {
     if (!v.play) { toChatVid(box, v); return box; }
     var vd = document.createElement('video');
     vd.className = 'vid'; vd.controls = true; vd.preload = 'metadata'; vd.setAttribute('playsinline', ''); vd.src = '/v/' + v.k + '.mp4';
+    vd.onloadedmetadata = function () { if (vd.videoWidth > vd.videoHeight) vd.classList.add('wide'); };   /* our videos are tall */
     vd.onerror = function () { toChatVid(box, v); };
     box.appendChild(vd);
     return box;
@@ -5905,10 +5907,8 @@ var BOOT = (function () {
   function pcOf(t) { return String(t || '').indexOf('mac') === 0 ? 'mac' : t ? 'win' : ''; }
   function gotIt() { try { return JSON.parse(localStorage.getItem('got') || 'null'); } catch (e) { return null; } }
   /* the file is on its way: remember it, and go straight to the first step */
-  function dlDone(t, chat) {
-    try { localStorage.setItem('gs_dl', '1'); localStorage.setItem('got', JSON.stringify({ t: t, chat: chat ? 1 : 0 })); } catch (e) {} dirty = true; good();
-    steps(t, chat ? 0 : 1);
-  }
+  function got(t, chat) { try { localStorage.setItem('gs_dl', '1'); localStorage.setItem('got', JSON.stringify({ t: t, chat: chat ? 1 : 0 })); } catch (e) {} dirty = true; }
+  function dlDone(t) { got(t, false); good(); steps(t, 1); }
   /* a small picture of what they will see on the computer */
   function mock(k, x) {
     var m = el('div', 'mk'), d; m.setAttribute('aria-hidden', 'true');
@@ -5931,7 +5931,7 @@ var BOOT = (function () {
   function steps(t, from) {
     var mac = pcOf(t) === 'mac', v = vidOf('install'); walk.from = from || 0;
     walk(T('እንዴት እንደሚጫን', 'How to install'), [
-      [mock('file'), T('ፋይሉ ወደ ቻትዎ ተልኳል። ቴሌግራምን በኮምፒውተርዎ ከፍተው ያውርዱት።', 'The file is in your chat. Open Telegram on your computer and download it.')],
+      [mock('file'), onComputer() ? T('በቻቱ ውስጥ ፋይሉን ይጫኑ፤ እስኪወርድ ይጠብቁ።', 'Press the file in the chat and wait until it is downloaded.') : T('ፋይሉ ቻትዎ ውስጥ ነው። ቴሌግራምን በኮምፒውተርዎ ከፍተው ያውርዱት።', 'The file is in your chat. Open Telegram on your computer and download it.')],
       mac ? [mock('win', 'amharic-captions.zip'), T('የወረደውን ዚፕ ፋይል ሁለቴ ይጫኑ።', 'Double-click the zip file you downloaded.')]
         : [mock('menu', ['amharic-captions.zip', ['Open', 'Extract All…', 'Copy'], 1]), T('በወረደው ፋይል ላይ Right-click አድርገው Extract All ይጫኑ።', 'Right-click the file you downloaded and press Extract All.')],
       mac ? [mock('menu', ['Install.command', ['Open', 'Get Info', 'Rename'], 0]), T('Install.command ላይ Right-click አድርገው Open ይጫኑ።', 'Right-click Install.command and press Open.')]
@@ -5956,45 +5956,49 @@ var BOOT = (function () {
   function download() {
     buzz();
     var body = sheet(T('የትኛው ኮምፒውተር አለዎት?', 'Which computer do you have?'));
-    if (onComputer()) dlHere(body); else dlChat(body, true);
+    if (initData && (info.downloads || []).length) dlChat(body); else if (onComputer()) dlWeb(body); else body.appendChild(btn('p', 'amhariccaption.com/install', function () { openWeb(info.site + '/install'); }));
   }
-  function dlHere(body) {
+  /* the file lands in the chat, and the app covers the chat: so say it is
+     being sent, say it arrived, and close onto it (owner: "until he closes the
+     app he does not see the file") */
+  function send(d) {
+    var body = sheet(T('ፋይሉን እየላክን ነው…', 'Sending the file…')), live = true;
+    body.appendChild(wave(0, 'busy send'));
+    function stop() { if (!body.parentNode || !$('sheet').classList.contains('on')) live = false; return !live; }
+    function bad(t) { if (stop()) return; download(); toast(t); }
+    api('/api/app/act', { act: 'dlf', t: d.t }).then(function (j) {
+      if (j && j.error === 'nochat') { toChat('dl'); return; }
+      if (!j || !j.ok) { bad(again()); return; }
+      got(d.t, true); good(); if (stop()) { render(); return; }
+      body = sheet(T('ፋይሉ ቻትዎ ውስጥ ነው', 'The file is in your chat'));
+      var went = false; function go() { if (went || !body.parentNode || !$('sheet').classList.contains('on')) return; went = true; closeSheet(); openTg(info.bot); closeApp(); }
+      add(body, wave(1), el('p', 'wt', onComputer() ? T('ቻቱ አሁን ይከፈታል። ፋይሉን ይጫኑ፤ ይወርዳል።', 'The chat opens now. Press the file and it downloads.') : T('ቻቱ አሁን ይከፈታል። ፋይሉን በኮምፒውተርዎ ቴሌግራም ላይ ያውርዱት።', 'The chat opens now. Download the file in Telegram on your computer.')), btn('p', T('ቻቱን ክፈት', 'Open the chat'), go)); body.lastChild.style.marginTop = '22px';
+      setTimeout(go, 2600);
+    }).catch(function () { bad(net()); });
+  }
+  /* in the browser: it shows its own progress */
+  function dlWeb(body, only) {
     var mac = /Mac/i.test(navigator.platform || navigator.userAgent);
     (mac ? [1, 2, 0] : [0, 1, 2]).forEach(function (n) {
-      var d = DL_T[n], c = el('button', 'bnk', d[1]); c.appendChild(ic('down', 22));
-      c.onclick = function () {
-        buzz('medium');
-        var name = 'amharic-captions-' + d[0] + '.zip', url = location.origin + '/dl/' + name;
-        if (tg && tg.downloadFile && tg.isVersionAtLeast && tg.isVersionAtLeast('8.0')) {
-          try { tg.downloadFile({ url: url, file_name: name }, function (ok) { if (ok) dlDone(d[0], false); }); return; } catch (e) {}
-        }
-        openWeb(url); dlDone(d[0], false);
-      };
+      var d = DL_T[n]; if (only && only.indexOf(d[0]) < 0) return;
+      var c = el('button', 'bnk', d[1]); c.appendChild(ic('down', 22));
+      c.onclick = function () { buzz('medium'); openWeb(location.origin + '/dl/amharic-captions-' + d[0] + '.zip'); dlDone(d[0]); };
       body.appendChild(c);
     });
-    if (initData && (info.downloads || []).length) { var b = el('button', 'lk2', T('በቴሌግራም ይላክልኝ', 'Send it to me in Telegram')); b.onclick = function () { dlChat(sheet(T('የትኛው ኮምፒውተር አለዎት?', 'Which computer do you have?'), download)); }; body.appendChild(b); }
   }
   function byWeb() {
     var b = sheet(T('በኮምፒውተርዎ ላይ ይክፈቱ', 'Open this on your computer'), download), r = el('div', 'pay'), p = el('p', 'nm', 'amhariccaption.com/install'); p.style.cssText = 'font-size:clamp(14px,4.4vw,19px);white-space:nowrap';
     add(b, add(r, p, copyBtn('https://amhariccaption.com/install')), el('div', 'note', T('በኮምፒውተርዎ ብራውዘር ይህን ጽፈው ያውርዱ።', 'Type this in the browser on your computer and download.')));
   }
-  function dlChat(body, web) {
-    var list = info.downloads || [];
-    if (!initData || !list.length) { body.appendChild(btn('p', 'amhariccaption.com/install', function () { openWeb(info.site + '/install'); })); return; }
+  function dlChat(body) {
+    var list = (info.downloads || []).slice(), pc = onComputer(), mac = pc && /Mac/i.test(navigator.platform || navigator.userAgent);
+    if (mac) list.reverse();
     list.forEach(function (d) {
-      var c = el('button', 'bnk'), t = el('span', null, d.label.replace(/^[^A-Za-z]+/, '')), s = el('small', null, T('ፋይሉ ወደ ቻትዎ ይላካል', 'The file goes to your chat') + (d.mb ? ' · ' + d.mb + ' MB' : '')); t.appendChild(s); c.appendChild(t); c.appendChild(ic('chev', 20));
-      c.onclick = function () {
-        buzz('medium'); c.disabled = true; s.textContent = T('በመላክ ላይ…', 'Sending…');
-        function idle() { c.disabled = false; s.textContent = T('ፋይሉ ወደ ቻትዎ ይላካል', 'The file goes to your chat'); }
-        api('/api/app/act', { act: 'dlf', t: d.t }).then(function (j) {
-          if (j && j.error === 'nochat') { toChat('dl'); return; }
-          if (!j || !j.ok) { idle(); toast(again()); return; }
-          if (body.parentNode && $('sheet').classList.contains('on')) dlDone(d.t, true);
-        }).catch(function () { idle(); toast(net()); });
-      };
-      body.appendChild(c);
+      var c = el('button', 'bnk'), t = el('span', null, d.label.replace(/^[^A-Za-z]+/, '')); if (d.mb) t.appendChild(el('small', null, d.mb + ' MB')); c.appendChild(t); c.appendChild(ic('chev', 20));
+      c.onclick = function () { buzz('medium'); send(d); }; body.appendChild(c);
     });
-    if (web) { var b = el('button', 'lk2', T('በብራውዘር ላውርድ', 'Download in a browser')); b.onclick = function () { buzz(); byWeb(); }; body.appendChild(b); }
+    if (pc) dlWeb(body, DL_T.map(function (d) { return d[0]; }).filter(function (t) { return !list.some(function (d) { return d.t === t; }); }));
+    var b = el('button', 'lk2', T('በብራውዘር ላውርድ', 'Download in a browser')); b.onclick = function () { buzz(); if (pc) dlWeb(sheet(T('በብራውዘር ያውርዱ', 'Download in a browser'), download)); else byWeb(); }; body.appendChild(b);
   }
 
   /* ---------- invite friends: free days for each friend who buys ---------- */
@@ -6040,7 +6044,7 @@ var BOOT = (function () {
   var WAVE = [48,88,100,100,21,75,69,80,73,80,72,33,66,66,59,55,60,50,49,32,39,37,10,45,10,51,37,68,98,67,54,40,38,41,48,50,58,29,10,10], RUN = 2600;
   function wave(part, cls) {
     var w = el('div', 'wave ' + (cls || '')); w.setAttribute('aria-hidden', 'true');
-    WAVE.forEach(function (h, i) { var b = el('i', (i + .5) / WAVE.length < part ? 'v' : ''); b.style.height = h + '%'; if (cls === 'say') b.style.animationDelay = 350 + i / WAVE.length * RUN + 'ms'; if (cls === 'busy') b.style.animationDelay = i * 40 + 'ms'; w.appendChild(b); });
+    WAVE.forEach(function (h, i) { var b = el('i', (i + .5) / WAVE.length < part ? 'v' : ''); b.style.height = h + '%'; if (cls === 'say') b.style.animationDelay = 350 + i / WAVE.length * RUN + 'ms'; if (/^busy/.test(cls || '')) b.style.animationDelay = i * 40 + 'ms'; w.appendChild(b); });
     return w;
   }
   function say(lines) {   /* each word lights when the voice reaches it */
@@ -6575,8 +6579,7 @@ async function appAct(user, act, plan, target = '') {
   if (act === 'dl') { await showTgDownload(uid, null); return true; }
   if (act === 'dlf') {
     if (!TG_DL_TARGETS.some(([x]) => x === target)) return false;
-    await sendTgDownload(uid, uid, target);
-    return true;
+    return await sendTgDownload(uid, uid, target);
   }
   if (act === 'faq') { await showFaq(uid, null, null); return true; }
   if (act === 'vid') { if (!GUIDE_VIDEOS.some(([k]) => k === target)) return false; return await sendGuideVideo(uid, target); }
