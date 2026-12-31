@@ -315,6 +315,21 @@ function draftWith(video) {
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   });
 
+  await t('a full disk in the middle of Update leaves all four copies of the project as they were', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'amh_full_')), tl = path.join(dir, 'Timelines', 'ID');
+    try {
+      fs.mkdirSync(tl, { recursive: true });
+      const all = [dir, tl].map((x) => ['draft_content.json', 'template-2.tmp'].map((n) => path.join(x, n))).flat(); all.forEach((f) => fs.writeFileSync(f, 'old'));
+      const src = SRC.replace(/\r/g, ''), body = src.slice(src.indexOf('  function putDraft('), src.indexOf('\n  }\n', src.indexOf('  function putDraft(')) + 4);
+      const run = (room) => { let n = 0; const f2 = Object.assign({}, fs, { writeFileSync(...a) { if (++n > room) { fs.writeFileSync(a[0], 'ha'); throw new Error('ENOSPC: no space left on device'); } return fs.writeFileSync(...a); } }); return new Function('fs', 'path', body + '; return putDraft;')(f2, path); };
+      for (const room of [0, 1, 2, 3]) {
+        assert.throws(() => run(room)(dir, { id: 'ID' }), /ENOSPC/);
+        all.forEach((f) => { assert.strictEqual(fs.readFileSync(f, 'utf8'), 'old'); assert.ok(!fs.existsSync(f + '.new')); });
+      }
+      run(9)(dir, { id: 'ID' }); all.forEach((f) => assert.strictEqual(fs.readFileSync(f, 'utf8'), '{"id":"ID"}'));
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  });
+
   console.log('\n' + passed + ' passed, ' + failed + ' failed');
   process.exit(failed ? 1 : 0);
 })();

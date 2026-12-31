@@ -729,6 +729,63 @@ test('the exact caption layer: one clip a caption, above every picture, the text
     c.source_timerange = { start: 4e6, duration: 8e6 }; c.target_timerange = { start: 4e6, duration: 8e6 }; k.push(c);
     assert.deepStrictEqual(clips(up(e.d, e.rec, S0).draft), [[1, 3], [3, 5], [5, 7], [7, 9]]);
   });
+  test('Update: another video file, a compound clip, Plain: nothing is lost', () => {
+    const { d, rec } = sent(); d.materials.videos[0].path = 'C:/cache/enhanced.mp4'; d.tracks[1].segments[1].clip.scale.x = 2;
+    const r = up(d, rec, [[0, 1], [1, 2], [2, 4], [4, 6], [6, 8]]);
+    assert.deepStrictEqual(clips(r.draft), [[1, 2], [2, 3], [3, 5], [5, 7], [7, 9]]); assert.strictEqual(r.draft.tracks[1].segments[2].clip.scale.x, 2);
+    const p = C.dropLayer(d); assert.strictEqual(p.tracks.length, 1); assert.ok(!p.materials.videos.some((v) => C.isLayerPath(v.path))); assert.strictEqual(d.tracks.length, 2);
+    const back = up(p, { main: C.mainOf(fresh()), t0: 0, clips: [], off: [] }, S0); assert.strictEqual(back.clips, 4, 'and from Plain back to a look');
+  });
+  test('Update: a new line typed in CapCut breaks the caption there', () => {
+    const mat = (t) => ({ id: 'T', content: JSON.stringify({ text: t }) }), dr = (t) => ({ materials: { texts: [mat(t)] }, tracks: [{ type: 'text', name: 'Amharic Captions', segments: [{ id: 'S', material_id: 'T', target_timerange: { start: 1e6, duration: 2e6 } }] }] });
+    const cues = [{ start: 0, end: 4, text: 'ሰላም *ነው*  ምንሽ ዛሬ' }], map = [[0, 9e6, 0, 9e6]];
+    const go = (t, was) => C.breaksInCues(cues, C.newBreaks(dr(t), { S: was }), map).map((b) => [cues[b[0]].text.slice(0, b[1]), cues[b[0]].text.slice(b[1]).trim()]);
+    assert.deepStrictEqual(go('ነው\n ምንሽ', 'ነው ምንሽ'), [['ሰላም *ነው*', 'ምንሽ ዛሬ']]);
+    assert.deepStrictEqual(go('ነው\nምንሽ', 'ነው\nምንሽ'), [], 'our own two lines are no break');
+    assert.deepStrictEqual(go('ነው ምንሽ\n', 'ነው ምንሽ'), [], 'an empty line at the end is nothing');
+    assert.deepStrictEqual(go('ምንሽ\nዛሬ', 'ምንሽ ዛሬ').length, 1); assert.deepStrictEqual(go('ሌላ\nቃል', 'ሌላ ቃል'), []);
+  });
+  test('Update: 1500 people who do anything they like in CapCut, five times each', () => {
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = (n) => Math.floor(rnd() * n);
+    for (let run = 0; run < 1500; run++) {
+      let { d, rec } = sent(), spans = S0, dead = 0;
+      for (let turn = 0; turn < 5; turn++) {
+        for (let k = pick(5); k > 0; k--) {
+          const what = pick(9), main = d.tracks[0].segments, L = C.layerSegs(d);
+          const x = L.length ? L[pick(L.length)] : null, s = main[pick(main.length)];
+          if (what === 0 && x && L.length > 1) x.t.segments.splice(x.t.segments.indexOf(x.sg), 1);
+          else if (what === 1 && x) { x.sg.clip.scale = { x: 1 + rnd(), y: 1 }; x.sg.clip.transform = { x: 0, y: rnd() }; }
+          else if (what === 2 && x && x.sg.source_timerange.duration > 6e5) { x.sg.source_timerange.duration -= 3e5; x.sg.target_timerange.duration = Math.round(x.sg.source_timerange.duration / x.sg.speed); }
+          else if (what === 3 && s.source_timerange.duration > 2e6) {       // cut the video, sometimes take a part out
+            const c = J(s), half = Math.round(s.source_timerange.duration / 2), sp = s.speed || 1, cut = pick(2) ? 5e5 : 0;
+            c.id = 'c' + run + '_' + turn + '_' + k; c.extra_material_refs = []; c.source_timerange = { start: s.source_timerange.start + half + cut, duration: s.source_timerange.duration - half - cut };
+            s.source_timerange.duration = half; main.splice(main.indexOf(s) + 1, 0, c);
+          } else if (what === 4 && main.length > 1) main.splice(main.indexOf(s), 1);
+          else if (what === 5) s.speed = [0.5, 1, 1.5, 2][pick(4)];
+          else if (what === 6 && main.length > 1) main.push(main.shift());
+          else if (what === 7 && x) x.t.attribute = 2;
+          else if (what === 8 && x) { d.tracks.push({ type: 'video', id: 'N' + k + turn, attribute: 0, flag: 2, segments: [x.sg] }); x.t.segments.splice(x.t.segments.indexOf(x.sg), 1); }
+          let at = 0; main.forEach((q) => { q.target_timerange = { start: at, duration: Math.round(q.source_timerange.duration / (q.speed || 1)) }; at += q.target_timerange.duration; });
+        }
+        if (pick(2)) { const n = 2 + pick(8), a = []; for (let i = 0; i <= n; i++) a.push(Math.round((i * 8 / n) * 30) / 30); spans = a.slice(1).map((e, i) => [a[i], e]); }
+        const r = C.updateLayer(d, sk, lay(spans, '-' + turn), rec, fresh());
+        if (!r) { dead++; break; }                                         // every part with words is cut out
+        whole(r.draft);
+        const end = d.tracks[0].segments.reduce((m, q) => Math.max(m, q.target_timerange.start + q.target_timerange.duration), 0);
+        C.layerSegs(r.draft).forEach((x) => { const q = x.sg; assert.ok(q.source_timerange.start >= 0 && q.source_timerange.start + q.source_timerange.duration <= 10e6 + 1);
+          assert.ok(q.target_timerange.duration > 0 && Number.isInteger(q.target_timerange.start) && Number.isInteger(q.source_timerange.duration));
+          assert.ok(Math.abs(q.source_timerange.duration / q.target_timerange.duration - q.speed) < 0.02, 'speed ' + q.speed); assert.ok(q.target_timerange.start < end + 1e6);
+          assert.ok(q.extra_material_refs.some((m) => r.draft.materials.speeds.some((v) => v.id === m && Math.abs(v.speed - q.speed) < 1e-9))); });
+        assert.strictEqual(r.draft.tracks[0].segments.length, d.tracks[0].segments.length, 'their video is never touched');
+        // every caption on its own words: the second of the video under it is the second it was made for
+        const m = C.mainOf(r.draft);
+        C.layerSegs(r.draft).forEach((x) => { const q = x.sg, at = q.target_timerange.start + q.target_timerange.duration / 2, u = m.find((v) => at >= v[3] && at < v[3] + v[4]);
+          assert.ok(u, 'over the video'); const src = u[1] + (at - u[3]) * (u[2] - u[1]) / u[4], mine = 1e6 + q.source_timerange.start + q.source_timerange.duration / 2;
+          assert.ok(Math.abs(src - mine) < 1.5e5, 'run ' + run + '.' + turn + ': the caption is ' + ((mine - src) / 1e6).toFixed(2) + ' s off'); });
+        d = J(r.draft); rec = J(r.rec);
+      }
+    }
+  });
   test('Update: words changed in CapCut\'s text line go back into the Studio', () => {
     const map = [[4e6, 9e6, 5e6, 10e6]];                             // CapCut's 4-9 s = ours 5-10 s
     const cues = [{ start: 1, end: 5, text: 'ነው ምንሽ' }, { start: 5, end: 8, text: 'ሰላም *ነው* ምንሽ ዛሬ', wt: [[5, 6], [6, 7], [7, 7.5], [7.5, 8]] }];

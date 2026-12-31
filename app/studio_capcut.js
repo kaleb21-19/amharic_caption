@@ -553,6 +553,10 @@
   // captions stay in sight, as before.
   const OWN_DIR = '##_draftpath_placeholder_0E685133-18CE-45ED-8CB8-2904A212EC80_##';      // CapCut's own word for "this project's folder"
   const seenCues = (src) => (src.edit ? ((typeof reviewCues !== 'undefined' && reviewCues) || []) : src.items[0].cues);
+  // the disk is full: said in plain words, not as an error of the computer
+  const fullDisk = (e) => /no space left|enospc|errno 28|winerror 112|disk full|not enough space/i.test(String((e && e.message) || e || ''));
+  const FULL = () => tx('ኮምፒውተርዎ ላይ ቦታ አልቋል። ጥቂት ቦታ ያስለቅቁና እንደገና ይሞክሩ። የCapCut ፕሮጀክትዎ እንደነበረ ነው።', 'Your computer has no free space left. Free some space and try again. Your CapCut project is as it was.');
+  let noRoom = false;
   async function drawLayer(cues, w, h, total, st, note) {
     if (typeof renderStyled !== 'function' || typeof STYLE === 'undefined' || STYLE === 'plain' || (typeof STYLE_OK !== 'undefined' && !STYLE_OK)) return null;
     const rows = styleCues(cues).filter((q) => q[1] < total);
@@ -561,12 +565,14 @@
     let o = styleOpts(STYLE);
     if (st && ed.offMouth) o = ed.offMouth(E.capsOptsFor(o, st.fmt, st.fmt), st, w, h);
     const file = path.join(os.tmpdir(), 'amh_capcut_' + Date.now() + '.mov');
+    noRoom = false;
     try {
-      const r = await renderStyled({ cues: rows, style: STYLE, opts: o, width: w, height: h, fps: 30, out: file, mode: 'overlay',
+      const r = await renderStyled({ cues: rows, style: STYLE, opts: o, width: w, height: h, fps: 30, out: file, mode: 'overlay', codec: 'capcut',
         tag: typeof needsTag === 'function' ? needsTag() : true }, note);
       if (!fs.existsSync(file)) throw new Error('no file');
       return { file, path: OWN_DIR + '/amharic/Captions.mov', name: 'Captions.mov', w, h, t0: r.t0 || 0, dur: r.duration, spans: r.spans || [], fps: 30 };
     } catch (e) {
+      noRoom = fullDisk(e);
       try { fs.unlinkSync(file); } catch (e2) {}
       if (typeof log === 'function') log('CapCut: the caption layer could not be drawn (' + (e && e.message ? e.message : e) + '); the captions went as text.');
       return null;
@@ -584,6 +590,7 @@
     const src = studioItems(video);
     if (!src.items.some((it) => it.cues.length)) { say(tx('የሚገባ ካፕሽን የለም።', 'There are no captions to put in.'), 'st-warn'); return; }
     const wait = say('⏳ ' + tx('የCapCut ፕሮጀክት እየተሰራ ነው…', 'Making the CapCut project…'));
+    let left = [];
     try {
       const sk = await (await fetch('/__app/capcut_new.json')).json();
       const chosen = window.__amhAppChosen && window.__amhAppChosen();
@@ -598,24 +605,36 @@
       const seen = seenCues(src);
       const layer = await drawLayer(seen, cv.width, cv.height, draft.duration / 1e6, edit ? st : null,
         (x) => { wait.textContent = '⏳ ' + drawing + Math.round(Math.max(0, Math.min(1, x)) * 100) + '%'; });
+      if (!layer && noRoom) throw new Error('no space left');
+      if (layer) left.push(layer.file);
       const exact = !!(layer && C.addLayer(draft, sk, layer, draft.duration));
       const files = nd.files(draft);
+      // built beside CapCut's list, moved in when it is whole: CapCut never sees half
+      // a project, not even when the disk is full
+      const stage = path.join(path.dirname(root), 'amh-making ' + name);
       Object.keys(files).forEach((rel) => {
-        const f = path.join(dir, rel);
+        const f = path.join(stage, rel);
+        left.push(f);
         if (!fs.existsSync(path.dirname(f))) fs.mkdirSync(path.dirname(f), { recursive: true });
         fs.writeFileSync(f, files[rel], { encoding: 'utf8' });
       });
       // (the folder is made whole at once: CapCut looks at a new folder when it
       // appears, and does not look again at one that was still empty)
       if (exact) {
-        const to = path.join(dir, 'amharic', 'Captions.mov');
+        const to = path.join(stage, 'amharic', 'Captions.mov');
+        left.push(to);
         fs.mkdirSync(path.dirname(to), { recursive: true });
         try { fs.renameSync(layer.file, to); } catch (e) { fs.copyFileSync(layer.file, to); try { fs.unlinkSync(layer.file); } catch (e2) {} }      // (another disk)
       }
-      saveSent(dir, draft, exact ? sentLayer(dir, video, draft, C.layerRecord(draft, layer)) : null);
       const s0 = edit ? plan.segs[0] : null;
       const bits = coverBits();
-      const pic = await writeCover(s0 ? s0.path : video, s0 ? s0.in + Math.min(0.5, (s0.out - s0.in) / 2) : 0.5, dir, bits);
+      const pic = await writeCover(s0 ? s0.path : video, s0 ? s0.in + Math.min(0.5, (s0.out - s0.in) / 2) : 0.5, stage, bits);
+      for (let i = 0; ; i++) {
+        try { fs.renameSync(stage, dir); break; } catch (e) { if (i >= 20) throw e; }      // (an antivirus still reads it)
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      left = [];
+      saveSent(dir, draft, exact ? sentLayer(dir, video, draft, C.layerRecord(draft, layer)) : null);
       wait.remove();
       await openIt(out, { dir, name, n: built.placed, exact, look, bits, pic });
       if (edit) {
@@ -632,7 +651,8 @@
       if (window.__amhCapCut) setTimeout(() => homeCard(), 300);
     } catch (e) {
       wait.remove();
-      say(tx('አልተሳካም፦ ', 'Failed: ') + (e && e.message ? e.message : e), 'st-warn');
+      left.forEach((f) => { try { fs.unlinkSync(f); } catch (e2) {} });      // only the files made just now
+      say(fullDisk(e) ? FULL() : tx('አልተሳካም፦ ', 'Failed: ') + (e && e.message ? e.message : e), 'st-warn');
     }
   }
 
@@ -664,8 +684,8 @@
     pick.appendChild(how);
     out.appendChild(pick);
     const tip = exact
-      ? say(tx('ቃል ማረም፣ መከፋፈል ወይም መልኩን መቀየር ይፈልጋሉ? እዚህ ስቱዲዮው ውስጥ ይቀይሩ፣ ከዚያ «በCapCut አዘምን» ይጫኑ። በCapCut ውስጥ ያደረጉት እንዳለ ይቆያል።',
-        'Want to change a word, split a caption or change the look? Do it here in the Studio, then press «Update in CapCut». What you did in CapCut stays.'))
+      ? say(tx('ቃል ማረም፣ መከፋፈል ወይም መልኩን መቀየር ይፈልጋሉ? እዚህ ስቱዲዮው ውስጥ ይቀይሩ፣ ከዚያ «በCapCut አዘምን» ይጫኑ። በCapCut ውስጥ ያደረጉት እንዳለ ይቆያል። ቪዲዮውን እዚያ ከቆረጡ ካፕሽኖቹን ከድምፁ ጋር እንደገና ያስተካክላል።',
+        'Want to change a word, split a caption or change the look? Do it here in the Studio, then press «Update in CapCut». What you did in CapCut stays. If you cut the video there, Update puts the captions back on the voice.'))
       : say(tx('ካፕሽን ይጫኑ፦ ቃሉን፣ ፎንቱን፣ ቀለሙንና እንቅስቃሴውን በCapCut ውስጥ ይቀይራሉ።', 'Click a caption there to change its words, font, colour or animation.'));
     // CapCut's Color button does not take a colour light off (seen in 9.6): a ready style does
     if (!exact && (look.grad || look.hlGrad)) tip.textContent = tx('ካፕሽን ይጫኑ፦ ቃሉን፣ ፎንቱንና እንቅስቃሴውን ይቀይራሉ። ሌላ ቀለም ከፈለጉ መጀመሪያ «Preset style» አንዱን፣ ከዚያ «Color» ይጫኑ።',
@@ -768,13 +788,12 @@
   // CapCut keeps the same project text in two places (and a copy of each)
   function putDraft(dir, d) {
     const text = JSON.stringify(d), tl = path.join(dir, 'Timelines', String(d.id || '-'));
-    [dir, tl].forEach((x) => {
-      if (x !== dir && !fs.existsSync(path.join(x, 'draft_content.json'))) return;
-      const f = path.join(x, 'draft_content.json');
-      fs.writeFileSync(f + '.new', text, { encoding: 'utf8' });
-      fs.renameSync(f + '.new', f);
-      if (fs.existsSync(path.join(x, 'template-2.tmp'))) fs.writeFileSync(path.join(x, 'template-2.tmp'), text, { encoding: 'utf8' });
-    });
+    const to = [];
+    [dir, tl].forEach((x) => ['draft_content.json', 'template-2.tmp'].forEach((n) => { const f = path.join(x, n); if ((x === dir && n === 'draft_content.json') || fs.existsSync(f)) to.push(f); }));
+    // all written first, then all put in place: a full disk leaves the project as it was
+    try { to.forEach((f) => fs.writeFileSync(f + '.new', text, { encoding: 'utf8' })); }
+    catch (e) { to.forEach((f) => { try { fs.unlinkSync(f + '.new'); } catch (e2) {} }); throw e; }
+    to.forEach((f) => fs.renameSync(f + '.new', f));
   }
   // CapCut's first page keeps the picture and the facts it read when a project
   // appeared (seen in 9.6). Two seconds out of its folder, and it reads all of
@@ -809,7 +828,7 @@
     const say = (t, cls) => { const d = el('div', cls || 'st-sub', t); out.appendChild(d); return d; };
     const bad = (t) => { out.textContent = ''; say(t, 'st-warn'); out.appendChild(btn('st-btn', '✂️ ' + tx('አዲስ ፕሮጀክት ስራ', 'Make a new project'), '', () => newProject(video, out))); };
     const wait = say('⏳ ' + tx('ካፕሽኖቹ እየተዘጋጁ ነው…', 'Getting your captions ready…'));
-    let layer = null;
+    let layer = null, put = '';
     try {
       if (!(await untilFree(p.dir, out, wait))) { wait.remove(); return; }
       const first = readDraft(p.dir), sk = await (await fetch('/__app/capcut_new.json')).json(), root = draftsDir(), rec = p.l.rec;
@@ -817,48 +836,59 @@
       let src = studioItems(video), m = await studioDraft(video, src, sk, root, p.name);
       // words changed in CapCut's text line: into the Studio's captions
       const edits = C.userEdits(first, loadSent(p.l.dir)), cuesNow = (typeof reviewCues !== 'undefined' && reviewCues) || [];
-      let fixed = [];
-      if (edits.length) {
-        const map = C.timeMap(C.mainOf(first), C.mainOf(m.nd.draft));
+      const broken = C.newBreaks(first, loadSent(p.l.dir));
+      let fixed = [], split = 0;
+      if (edits.length || broken.length) {
+        let map = C.timeMap(C.mainOf(first), C.mainOf(m.nd.draft));
+        if (!map.length) map = C.mainOf(m.nd.draft).map((x) => [x[3], x[3] + x[4], x[3], x[3] + x[4]]);      // (another file there now: the same moments)
         if (C.editsToCues(cuesNow.map((c) => Object.assign({}, c)), edits, map).length) {
           if (typeof pushReviewUndo === 'function') pushReviewUndo('capcut');
           fixed = C.editsToCues(reviewCues, edits, map);
           if (typeof renderReview === 'function') renderReview(true);
           learn(fixed);
-          src = studioItems(video); m = await studioDraft(video, src, sk, root, p.name);
         }
+        // a line break typed there: the caption is broken in two, as with ✂ here
+        if (typeof splitReview === 'function') C.breaksInCues(reviewCues, broken, map).forEach((b) => { if (splitReview(b[0], b[1]) >= 0) split++; });
+        if (fixed.length || split) { src = studioItems(video); m = await studioDraft(video, src, sk, root, p.name); }
       }
       if (!src.items.some((it) => it.cues.length)) { bad(tx('የሚገባ ካፕሽን የለም።', 'There are no captions to put in.')); return; }
       const cv = m.nd.draft.canvas_config, drawing = tx('ካፕሽኖቹ ልክ እንደ ስቱዲዮው እየተሳሉ ነው… ', 'Drawing your captions exactly as in the Studio… ');
       layer = await drawLayer(seenCues(src), cv.width, cv.height, m.nd.draft.duration / 1e6, src.edit ? src.st : null,
         (x) => { wait.textContent = '⏳ ' + drawing + Math.round(Math.max(0, Math.min(1, x)) * 100) + '%'; });
-      if (!layer) { bad(tx('በዚህ ጊዜ ስቱዲዮው ካፕሽኑን መሳል አልቻለም። የCapCut ፕሮጀክትዎ እንደነበረ ነው።', 'This time the Studio could not draw the captions. Your CapCut project is as it was.')); return; }
+      const plain = !layer && (typeof STYLE === 'undefined' || STYLE === 'plain');      // CapCut's own text shows it
+      if (!layer && !plain) { bad(noRoom ? FULL() : tx('በዚህ ጊዜ ስቱዲዮው ካፕሽኑን መሳል አልቻለም። የCapCut ፕሮጀክትዎ እንደነበረ ነው።', 'This time the Studio could not draw the captions. Your CapCut project is as it was.')); return; }
       // opened again meanwhile? Its newest state is what we change
       if (!(await untilFree(p.dir, out, wait))) { wait.remove(); return; }
       const d = readDraft(p.dir), file = 'Captions-' + Date.now().toString(36) + '.mov';
-      layer.path = OWN_DIR + '/amharic/' + file;
-      const up = d && C.updateLayer(d, sk, layer, rec, m.nd.draft);
+      if (layer) layer.path = OWN_DIR + '/amharic/' + file;
+      const up = d && (plain ? { draft: C.dropLayer(d), off: 0, rec: { main: C.mainOf(m.nd.draft), here: C.mainOf(d), t0: 0, clips: [], off: [] } } : C.updateLayer(d, sk, layer, rec, m.nd.draft));
       if (!up) { bad(tx('የዚህ ቪዲዮ ክፍል በCapCut ፕሮጀክቱ ውስጥ አልተገኘም።', 'No part of this video was found in the CapCut project.')); return; }
       const built = C.buildTrackAll(up.draft, src.items.map((it) => ({ video: it.video, cues: C.phraseCues(it.cues, typeof STYLE !== 'undefined' ? STYLE : 'plain', m.look) })), m.look);
-      const next = built.placed ? C.hideText(C.addTrack(up.draft, built)) : up.draft;
+      if (plain && !built.placed) { bad(tx('የዚህ ቪዲዮ ክፍል በCapCut ፕሮጀክቱ ውስጥ አልተገኘም።', 'No part of this video was found in the CapCut project.')); return; }
+      const all = built.placed ? C.addTrack(up.draft, built) : up.draft, next = plain ? all : C.hideText(all);
       const at = path.join(p.dir, 'amharic'), old = d.materials.videos.filter((v) => C.isLayerPath(v.path)).map((v) => String(v.path).split('/').pop());
-      fs.mkdirSync(at, { recursive: true });
-      try { fs.renameSync(layer.file, path.join(at, file)); } catch (e) { fs.copyFileSync(layer.file, path.join(at, file)); }
+      if (layer) fs.mkdirSync(at, { recursive: true });
+      if (layer) try { fs.renameSync(layer.file, path.join(at, file)); } catch (e) { fs.copyFileSync(layer.file, path.join(at, file)); }
       fs.copyFileSync(path.join(p.dir, 'draft_content.json'), path.join(p.dir, 'draft_content.json' + BACKUP));
+      put = path.join(at, file);
       putDraft(p.dir, next);
+      put = '';
       saveSent(p.dir, next, sentLayer(p.dir, video, next, up.rec));
-      // the drawing before this one stays (the backup needs it), older ones go
-      try { fs.readdirSync(at).filter((n) => /^Captions[^/]*\.mov$/.test(n) && n !== file && old.indexOf(n) < 0).forEach((n) => { try { fs.unlinkSync(path.join(at, n)); } catch (e) {} }); } catch (e) {}
+      // the drawing before this one stays (the backup needs it) unless it is big; older ones go
+      const big = (n) => { try { return fs.statSync(path.join(at, n)).size > 150e6; } catch (e) { return false; } };
+      try { fs.readdirSync(at).filter((n) => /^Captions[^/]*\.mov$/.test(n) && n !== file && (old.indexOf(n) < 0 || big(n))).forEach((n) => { try { fs.unlinkSync(path.join(at, n)); } catch (e) {} }); } catch (e) {}
       const s0 = src.edit ? src.plan.segs[0] : null, bits = coverBits();
       const pic = await writeCover(s0 ? s0.path : video, s0 ? s0.in + Math.min(0.5, (s0.out - s0.in) / 2) : 0.5, p.dir, bits);
       wait.textContent = '⏳ ' + tx('ወደ CapCut እየገባ ነው…', 'Putting them into CapCut…');
       await readAgain(p.dir);
       wait.remove();
       if (fixed.length) say('✍ ' + tx('በCapCut የቀየሩት ቃል ተወስዷል፦ ', 'The words you changed in CapCut are in: ') + fixed.slice(0, 3).map((e) => '«' + String(e.text).replace(/\s+/g, ' ').trim() + '»').join(', '));
+      if (split) say('✂ ' + tx('በCapCut አዲስ መስመር ያደረጉበት ቦታ ካፕሽኑ ለሁለት ተከፍሏል።', 'Where you made a new line in CapCut, the caption is now broken in two.'));
       if (up.off) say(tx('በCapCut ያጠፏቸው ' + up.off + ' ካፕሽኖች እንደጠፉ ቀርተዋል።', up.off + ' caption(s) you deleted in CapCut stay deleted.'));
-      await openIt(out, { dir: p.dir, name: p.name, n: up.clips, exact: true, look: m.look, bits, pic });
+      await openIt(out, { dir: p.dir, name: p.name, n: up.clips || built.placed, exact: true, look: m.look, bits, pic });
     } catch (e) {
-      bad(tx('አልተሳካም፦ ', 'Failed: ') + (e && e.message ? e.message : e));
+      if (put) try { fs.unlinkSync(put); } catch (e2) {}      // the new drawing never got in
+      bad(fullDisk(e) ? FULL() : tx('አልተሳካም፦ ', 'Failed: ') + (e && e.message ? e.message : e));
     } finally {
       making = false;
       if (layer) try { fs.unlinkSync(layer.file); } catch (e) {}
