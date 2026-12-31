@@ -1077,6 +1077,186 @@
     ourTracks(draft).forEach((t) => { t.attribute = 2; (t.segments || []).forEach((sg) => { sg.track_attribute = 2; }); });
     return segs.length;
   }
+  // ── "Update in CapCut" (1.95.150) ───────────────────────────────────────
+  // The captions are changed in the Studio (words, breaks, look, colour) and
+  // the SAME CapCut project gets the new drawing. What the person did in
+  // CapCut stays: a caption moved, made bigger, animated or deleted, and the
+  // video cut again. Two clocks: "ours" = the Studio's timeline, and CapCut's.
+  // The video under the captions ties them together (file + second in it).
+  const FR = 33334, FR2 = 2 * FR;                                            // one and two frames, µs
+  const isLayerPath = (p) => /(^|\/)amharic\/Captions[^/]*\.mov$/i.test(String(p || '').replace(/\\/g, '/'));
+  // the main track, as [file, from, to (µs in the file), at, length (µs on the timeline)]
+  function mainOf(draft) {
+    const byId = {};
+    ((draft.materials && draft.materials.videos) || []).forEach((v) => { byId[v.id] = v; });
+    const t = (draft.tracks || []).find((x) => x.type === 'video');
+    return ((t && t.segments) || []).filter((s) => byId[s.material_id] && s.source_timerange && s.target_timerange && s.target_timerange.duration > 0)
+      .map((s) => [normPath(byId[s.material_id].path), s.source_timerange.start, s.source_timerange.start + s.source_timerange.duration, s.target_timerange.start, s.target_timerange.duration])
+      .sort((x, y) => x[3] - y[3]);
+  }
+  function sameMain(a, b) {
+    return a.length === b.length && a.every((x, i) => x[0] === b[i][0] && [1, 2, 3, 4].every((k) => Math.abs(x[k] - b[i][k]) <= FR2));
+  }
+  // where each moment of timeline `a` is on timeline `b`: [from, to, from', to']
+  function timeMap(a, b) {
+    const used = {}, out = [];
+    b.forEach((q) => {
+      const free = [[q[1], q[2]]];
+      a.map((p, i) => [p, i]).filter((x) => x[0][0] === q[0])
+        // the same part used twice: each use has its own, the nearest first
+        .sort((x, y) => (used[x[1]] || 0) - (used[y[1]] || 0) || Math.abs(x[0][3] - q[3]) - Math.abs(y[0][3] - q[3]))
+        .forEach((x) => {
+          const p = x[0], ka = p[4] / (p[2] - p[1]), kb = q[4] / (q[2] - q[1]);
+          for (let i = 0; i < free.length; i++) {
+            const s = Math.max(free[i][0], p[1]), e = Math.min(free[i][1], p[2]);
+            if (e - s < FR) continue;
+            used[x[1]] = (used[x[1]] || 0) + 1;
+            out.push([p[3] + (s - p[1]) * ka, p[3] + (e - p[1]) * ka, q[3] + (s - q[1]) * kb, q[3] + (e - q[1]) * kb]);
+            const rest = [[free[i][0], s], [e, free[i][1]]].filter((r) => r[1] - r[0] >= FR);
+            free.splice(i, 1, ...rest);
+            i += rest.length - 1;
+          }
+        });
+    });
+    out.sort((x, y) => x[2] - y[2]);
+    // a cut with nothing taken out is no cut for a caption
+    return out.reduce((l, x) => {
+      const p = l[l.length - 1];
+      if (p && Math.abs(p[1] - x[0]) <= 2000 && Math.abs(p[3] - x[2]) <= 2000 &&
+        Math.abs((p[3] - p[2]) / (p[1] - p[0]) - (x[3] - x[2]) / (x[1] - x[0])) < 0.002) { p[1] = x[1]; p[3] = x[3]; } else l.push(x);
+      return l;
+    }, []);
+  }
+  // a stretch of time on the other timeline: [[from, to, from', to']]
+  function mapSpan(map, s, e) {
+    const out = [];
+    map.forEach((m) => {
+      const a = Math.max(s, m[0]), b = Math.min(e, m[1]);
+      if (b <= a) return;
+      const k = (m[3] - m[2]) / (m[1] - m[0]);
+      out.push([a, b, m[2] + (a - m[0]) * k, m[2] + (b - m[0]) * k]);
+    });
+    return out;
+  }
+  const over = (a, b, c, d) => Math.max(0, Math.min(b, d) - Math.max(a, c));
+  function layerClips(layer) {
+    const fps = layer.fps || 30, from = Math.round((layer.t0 || 0) * fps), us = (n) => Math.round(n * US / fps);
+    return layerSpans(layer).map((x) => [us(from + x[0]), us(from + x[1])]);
+  }
+  const layerT0 = (layer) => Math.round(Math.round((layer.t0 || 0) * (layer.fps || 30)) * US / (layer.fps || 30));
+  // what we sent, kept in the Studio's folder for the next Update
+  function layerRecord(draft, layer) { return { main: mainOf(draft), t0: layerT0(layer), clips: layerClips(layer), off: [] }; }
+  function layerSegs(draft) {
+    const ids = new Set(((draft.materials && draft.materials.videos) || []).filter((v) => isLayerPath(v.path)).map((v) => v.id));
+    const out = [];
+    (draft.tracks || []).forEach((t) => { if (t.type === 'video') (t.segments || []).forEach((sg) => { if (ids.has(sg.material_id)) out.push({ sg, t }); }); });
+    return out;
+  }
+  // draft: CapCut's project as it is now. studio: a fresh project of the
+  // Studio's timeline (not written). rec: what we sent the last time.
+  // Returns { draft (a copy), clips, off (deleted in CapCut, stay out), rec }.
+  function updateLayer(draft, sk, layer, rec, studio, rand) {
+    const d = clone(draft), now = mainOf(studio), here = mainOf(d), t0 = layerT0(layer), end = Math.round(layer.dur * US);
+    const toNew = timeMap(rec.main, now), toCC = timeMap(now, here), still = sameMain(rec.main, now) && sameMain(rec.main, here);
+    const old = layerSegs(d).map((x) => ({ sg: x.sg, t: x.t, a: x.sg.source_timerange.start + rec.t0, b: x.sg.source_timerange.start + x.sg.source_timerange.duration + rec.t0 }));
+    const sum = (l) => l.reduce((n, x) => n + x[1] - x[0], 0);
+    // deleted in CapCut: we sent it, its part of the video is still there, it is not
+    const gone = !old.length ? [] : rec.clips.filter((c) => old.reduce((n, o) => n + over(c[0], c[1], o.a, o.b), 0) < 0.25 * (c[1] - c[0]) &&
+      mapSpan(toNew, c[0], c[1]).some((m) => sum(mapSpan(toCC, m[0], m[1])) > 0.25 * (c[1] - c[0])));
+    const off = gone.concat(old.length ? rec.off || [] : []).reduce((l, c) => l.concat(mapSpan(toNew, c[0], c[1]).map((m) => [m[0], m[1]])), []);
+    old.forEach((o) => { o.at = mapSpan(toNew, o.a, o.b); });
+    const looks = Array.from(new Set(old.map((o) => JSON.stringify(o.sg.clip)))), all = looks.length === 1 ? JSON.parse(looks[0]) : null;
+    const lane = 1 + d.tracks.reduce((n, t) => (t.type !== 'video' ? n : (t.segments || []).reduce((m, sg) => Math.max(m, sg.track_render_index || 0), n)), 0);
+    const have = {};                                                         // every part a clip points at, by its id
+    Object.keys(d.materials).forEach((k) => { if (Array.isArray(d.materials[k])) d.materials[k].forEach((x) => { if (x && x.id) have[x.id] = [k, x]; }); });
+    const mat = Object.assign(clone(sk.videoMaterial), { id: uuid(rand), path: String(layer.path).replace(/\\/g, '/'), material_name: layer.name,
+      duration: Math.max(1, end), width: layer.w, height: layer.h, has_audio: false, local_material_id: uuid(rand).toLowerCase() });
+    const made = [], out = { clips: layerClips(layer), off: [] };
+    out.clips.forEach((c) => {
+      if (off.reduce((n, x) => n + over(c[0], c[1], x[0], x[1]), 0) >= 0.6 * (c[1] - c[0])) { out.off.push(c); return; }
+      let model = null, best = 0;
+      old.forEach((o) => { const n = o.at.reduce((s, m) => s + over(c[0], c[1], m[0], m[1]), 0); if (n > best) { best = n; model = o; } });
+      let parts;
+      const was = still ? rec.clips.find((r) => Math.abs(r[0] - c[0]) <= FR2 && Math.abs(r[1] - c[1]) <= FR2) : null;
+      if (was && model) {
+        // the same caption, the same video: exactly as the person left it (cut shorter, moved, split)
+        parts = old.filter((o) => over(was[0], was[1], o.a, o.b) > 0.5 * (o.b - o.a)).map((o) => ({ o, a: o.a, b: o.b, at: o.sg.target_timerange.start, len: o.sg.target_timerange.duration }));
+      } else if (still) {
+        const by = model ? model.sg.target_timerange.start - model.a : 0, d0 = Math.abs(by) > FR2 && Math.abs(by) < 3 * US ? by : 0;
+        parts = [{ o: model, a: c[0], b: c[1], at: Math.max(0, c[0] + d0), len: c[1] - c[0] }];
+      } else parts = mapSpan(toCC, c[0], c[1]).map((m) => ({ o: model, a: m[0], b: m[1], at: m[2], len: m[3] - m[2] }));
+      parts.forEach((p) => {
+        const s = Math.max(0, Math.round(p.a - t0)), len = Math.min(Math.round(p.b - t0), end) - s, tl = Math.round(p.len * (len / (p.b - p.a)));
+        if (len < FR2 || tl < FR2) return;
+        const base = clone(p.o ? p.o.sg : sk.videoSegment), speed = Math.abs(len / tl - 1) < 0.002 ? 1 : len / tl;
+        if (!p.o && all) base.clip = clone(all);
+        const refs = [];
+        const add = (k, x) => { const n = Object.assign(clone(x), { id: uuid(rand) }); if (k === 'speeds') { n.speed = speed; n.mode = 0; n.curve_speed = null; }
+          if (k === 'material_animations') (n.animations || []).forEach((q) => { if (q.duration > tl) { q.duration = tl; q.start = 0; } });
+          (d.materials[k] = d.materials[k] || []).push(n); refs.push(n.id); };
+        if (p.o) (p.o.sg.extra_material_refs || []).forEach((r) => { if (have[r]) add(have[r][0], have[r][1]); });
+        else Object.keys(sk.videoExtras).forEach((k) => add(k, sk.videoExtras[k]));
+        (base.common_keyframes || []).forEach((k) => { k.id = uuid(rand); (k.keyframe_list || []).forEach((q) => { q.id = uuid(rand); }); });
+        const sg = Object.assign(base, { id: uuid(rand), material_id: mat.id, extra_material_refs: refs, speed, volume: 0, visible: true, track_attribute: 0,
+          source_timerange: { start: s, duration: len }, target_timerange: { start: Math.round(p.at), duration: tl } });
+        if (!p.o) Object.assign(sg, { last_nonzero_volume: 1, render_index: lane, track_render_index: lane });
+        made.push({ sg, t: p.o ? p.o.t : null });
+      });
+    });
+    if (!made.length) return null;
+    // the old clips out, with what only they used
+    const drop = new Set(old.map((o) => o.sg.id)), spare = new Set();
+    old.forEach((o) => (o.sg.extra_material_refs || []).forEach((r) => spare.add(r)));
+    const lanes = Array.from(new Set(old.map((o) => o.t)));
+    lanes.forEach((t) => { t.segments = t.segments.filter((sg) => !drop.has(sg.id)); });
+    made.sort((x, y) => x.sg.target_timerange.start - y.sg.target_timerange.start).forEach((m) => {
+      const a = m.sg.target_timerange.start, b = a + m.sg.target_timerange.duration;
+      const fits = (t) => t.segments.every((q) => over(a, b, q.target_timerange.start, q.target_timerange.start + q.target_timerange.duration) < 1);
+      const list = (m.t ? [m.t] : []).concat(lanes);
+      // a frame over the next one (rounding): shorter, not on a new line
+      const near = list[0] && list[0].segments.find((q) => q.target_timerange.start < a && q.target_timerange.start + q.target_timerange.duration > a && q.target_timerange.start + q.target_timerange.duration - a <= FR2 && made.some((n) => n.sg === q));
+      if (near) { const cut = near.target_timerange.start + near.target_timerange.duration - a; near.target_timerange.duration -= cut; near.source_timerange.duration -= Math.round(cut * near.speed); }
+      let t = list.find(fits);
+      if (!t) {
+        t = Object.assign(clone(sk.videoTrack), { id: uuid(rand), flag: 2, segments: [] });
+        d.tracks.splice(d.tracks.map((x) => x.type).lastIndexOf('video') + 1, 0, t);
+        lanes.push(t);
+      }
+      t.segments.push(m.sg);
+      t.segments.sort((x, y) => x.target_timerange.start - y.target_timerange.start);
+    });
+    d.tracks = d.tracks.filter((t) => lanes.indexOf(t) < 0 || t.segments.length);
+    lanes.forEach((t) => { t.attribute = (t.attribute || 0) & ~2; });         // its eye open again
+    const inUse = new Set();
+    d.tracks.forEach((t) => (t.segments || []).forEach((sg) => { inUse.add(sg.material_id); (sg.extra_material_refs || []).forEach((r) => inUse.add(r)); }));
+    Object.keys(d.materials).forEach((k) => { if (Array.isArray(d.materials[k])) d.materials[k] = d.materials[k].filter((x) => !x || !spare.has(x.id) || inUse.has(x.id)); });
+    d.materials.videos = d.materials.videos.filter((v) => !isLayerPath(v.path) || inUse.has(v.id)).concat([mat]);
+    return { draft: d, clips: made.length, off: out.off.length, rec: { main: now, t0, clips: out.clips, off: out.off } };
+  }
+  // the text line under the drawing: its eye closed
+  function hideText(draft) {
+    ourTracks(draft).forEach((t) => { t.attribute = (t.attribute || 0) | 2; (t.segments || []).forEach((sg) => { sg.track_attribute = (sg.track_attribute || 0) | 2; }); });
+    return draft;
+  }
+  // words changed in CapCut's text line, back into the Studio's captions.
+  // edits: userEdits() of CapCut's project; map: CapCut's clock -> ours.
+  // Changes `cues` in place; returns the edits that found their words.
+  function editsToCues(cues, edits, map) {
+    const esc = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), done = [];
+    (edits || []).forEach((e) => {
+      const at = mapSpan(map, e.start, e.end), was = String(e.was || '').split(/\s+/).filter(Boolean);
+      if (!at.length || !was.length) return;
+      const re = new RegExp('(^|\\s)(\\*?)' + was.map(esc).join('\\*?\\s+\\*?') + '(\\*?)(?=\\s|$)');
+      const hit = (cues || []).map((c) => [c, at.reduce((n, m) => n + over(c.start * US, c.end * US, m[2], m[3]), 0)])
+        .filter((x) => x[1] > 0 && re.test(x[0].text)).sort((x, y) => y[1] - x[1])[0];
+      if (!hit) return;
+      const c = hit[0], n = String(c.text).split(/\s+/).filter(Boolean).length, now = String(e.text).replace(/\s+/g, ' ').trim();
+      c.text = String(c.text).replace(re, (m, sp, a, b) => sp + (a && b && now ? a + now + b : now)).replace(/ {2,}/g, ' ').trim();
+      if (Array.isArray(c.wt) && String(c.text).split(/\s+/).filter(Boolean).length !== n) delete c.wt;
+      done.push(e);
+    });
+    return done;
+  }
   // a project name not used yet in the drafts folder: "<name>", "<name> (2)", ...
   function freeName(base, taken) {
     const clean = String(base || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Amharic Captions';
@@ -1085,7 +1265,7 @@
     for (let i = 2; ; i++) { const n = clean + ' (' + i + ')'; if (low.indexOf(n.toLowerCase()) < 0) return n; }
   }
 
-  const api = { layerSpans, addLayer, MOVE, lightKeys, phraseCues, keyWord, PHRASE, editDraft, ccTitleSize, titleTrack, TITLES_NAME, clipPlace, ccSize, STYLE_SIZE, PRO, CC_ANIMS, ccAnimEntry, twoLines, fitLines, lineRoom, fontEm, textEm, FONT_EM, newDraft, freeName, TEMPLATE, NAME, uuid, rgb, placements, placeCue, styledText, contentOf, lookFor, GRAD, canGradient, customDrafts, buildTrack, buildTrackAll, videosOf, addTrack, chosenAnims, spreadAnims, fitAnims, sentMap, userEdits, keepEdits, wordPairs, textOf, expectedSent, removeOurs, ourTracks, summary, normPath };
+  const api = { mainOf, timeMap, mapSpan, layerRecord, layerSegs, updateLayer, hideText, editsToCues, isLayerPath, layerSpans, addLayer, MOVE, lightKeys, phraseCues, keyWord, PHRASE, editDraft, ccTitleSize, titleTrack, TITLES_NAME, clipPlace, ccSize, STYLE_SIZE, PRO, CC_ANIMS, ccAnimEntry, twoLines, fitLines, lineRoom, fontEm, textEm, FONT_EM, newDraft, freeName, TEMPLATE, NAME, uuid, rgb, placements, placeCue, styledText, contentOf, lookFor, GRAD, canGradient, customDrafts, buildTrack, buildTrackAll, videosOf, addTrack, chosenAnims, spreadAnims, fitAnims, sentMap, userEdits, keepEdits, wordPairs, textOf, expectedSent, removeOurs, ourTracks, summary, normPath };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AmhCapCut = api;
 })(typeof window !== 'undefined' ? window : this);

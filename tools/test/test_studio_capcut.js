@@ -237,11 +237,83 @@ function draftWith(video) {
         assert.strictEqual(d.tracks.length, drawn ? 3 : 2);
         assert.strictEqual(text.attribute, drawn ? 2 : 0);
         assert.strictEqual(d.materials.videos.some((m) => /^##_draftpath_placeholder_[-0-9A-F]+_##\/amharic\/Captions\.mov$/.test(m.path)), drawn, 'inside the project: a new name does not lose it');
-        assert.strictEqual(/captions look exactly as in the Studio/.test(said), drawn, said);
+        assert.strictEqual(/press «Update in CapCut»/.test(said), drawn, said);
         assert.strictEqual(/could not draw/.test(said), !drawn, 'said honestly');
       } finally { fs.rmSync(dir, { recursive: true, force: true }); }
     });
   }
+
+  // 1.95.150 (owner: "what if he wants to break the word, remove it, make it different")
+  await t('Update in CapCut: the same project, the Studio\'s changes in, the person\'s own changes kept', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'amh-ccup-'));
+    try {
+      const { sb } = load(dir, ['{}']);
+      const app = path.join(__dirname, '..', '..', 'app'), video = path.join(dir, 'talk.mp4');
+      fs.writeFileSync(video, 'x');
+      const root = sb.__amhCapCut.draftsDir(); fs.mkdirSync(root, { recursive: true });
+      Object.assign(sb.AmhCapCut, require(path.join(app, 'capcut_core.js')));
+      let spans = [[0, 1], [1, 2]], n = 0, drawn = null, fail = false, shut = ['wait', 'dialog', 'closed'], renders = 0, onDraw = null;
+      Object.assign(sb, {
+        FONT_FILES: { sans: ['none.ttf'] }, FFMPEG: 'ffmpeg', TextDecoder, STYLE: 'kcollage', STYLE_OK: true, styleLabel: () => 'Collage', loadStyle: 0,
+        styleOpts: () => ({}), needsTag: () => false, styleCues: (c) => c.map((q) => [q.text, q.start, q.end]), renderReview: () => { renders++; },
+        renderStyled: async (j) => { drawn = j; if (fail) throw new Error('no'); fs.writeFileSync(j.out, 'mov' + (++n)); if (onDraw) onDraw(); return { ok: true, t0: 1, duration: 2, spans }; },
+        reviewCues: [{ start: 1, end: 2, text: 'ሰላም ጓደኞቼ' }, { start: 2, end: 3, text: 'ቡና ዛሬ' }],
+        fetch: async () => ({ json: async () => JSON.parse(fs.readFileSync(path.join(app, 'capcut_new.json'), 'utf8')) }),
+        execFile: (exe, args, o, cb) => (args.indexOf('-frames:v') < 0 ? cb(null, '', 'Duration: 00:00:05.00\nStream #0:0: Video: h264, 1080x1920\nStream #0:1: Audio: aac') : cb(new Error('no picture')))
+      });
+      sb.AmhStudio.projectId = (p) => String(p).replace(/\W+/g, '_').slice(-60);
+      sb.__amhApp.call = (op) => (op === 'closeCapcut' ? (shut.length > 1 ? shut.shift() : shut[0]) : true);
+      const card = () => { const h = fakeEl('div'), out = fakeEl('div'); const k = sb.__amhCapCutCard((i, title, sub) => ({ c: fakeEl('div'), h, out, sub })); return { k, h, out }; };
+      sb.__amhAppChosen = () => ({ path: video, name: 'talk.mp4' });
+      assert.deepStrictEqual(card().h.children.map((b) => b.textContent), ['✂️ Open in CapCut'], 'the first time');
+      await sb.__amhCapCut.newProject(video, fakeEl('div'));
+      const c1 = card();
+      assert.deepStrictEqual(c1.h.children.map((b) => b.textContent), ['✂️ Update in CapCut', 'Make a new project'], 'and after that');
+      // the person works in CapCut: a caption bigger, a word changed in the text line, an effect; the project gets another name
+      const was = path.join(root, fs.readdirSync(root)[0]), now = path.join(root, 'My name'), read = (f) => JSON.parse(fs.readFileSync(path.join(now, f), 'utf8'));
+      fs.renameSync(was, now);
+      const d = read('draft_content.json'), tl = path.join('Timelines', d.id);
+      d.tracks[1].segments[0].clip.scale = { x: 1.5, y: 1.5 }; d.tracks.push({ id: 'FX', type: 'effect', segments: [] });
+      const words = d.tracks.find((x) => x.type === 'text').segments.map((g) => d.materials.texts.find((m) => m.id === g.material_id)).find((m) => /ዛሬ/.test(m.content));
+      words.content = words.content.replace('ዛሬ', 'ነገ');
+      [now, path.join(now, tl)].forEach((x) => { fs.writeFileSync(path.join(x, 'draft_content.json'), JSON.stringify(d)); fs.writeFileSync(path.join(x, 'template-2.tmp'), JSON.stringify(d)); });
+      // ... and in the Studio: the first caption split
+      sb.reviewCues.splice(0, 1, { start: 1, end: 1.5, text: 'ሰላም' }, { start: 1.5, end: 2, text: 'ጓደኞቼ' });
+      spans = [[0, 0.5], [0.5, 1], [1, 2]];
+      // still working in CapCut while the Studio draws: that is kept too
+      onDraw = () => { const x = read('draft_content.json'); x.late = 1; fs.writeFileSync(path.join(now, 'draft_content.json'), JSON.stringify(x)); };
+      const c2 = card(); assert.ok(sb.__amhCapCut.lastSent(video).name === 'My name', 'found under its new name');
+      await sb.__amhCapCut.updateProject(sb.__amhCapCut.lastSent(video), video, c2.out);
+      const texts = (q) => [q.textContent].concat((q.children || []).map(texts)).join(' | '), said = texts(c2.out);
+      const e = read('draft_content.json');
+      assert.strictEqual(fs.readdirSync(root).length, 1, 'no second project: ' + said);
+      assert.strictEqual(e.late, 1); assert.ok(e.tracks.some((x) => x.id === 'FX'));
+      assert.deepStrictEqual(e.tracks[1].segments.map((g) => [g.target_timerange.start / 1e6, g.clip.scale.x]), [[1, 1.5], [1.5, 1.5], [2, 1]]);
+      assert.strictEqual(sb.reviewCues[2].text, 'ቡና ነገ', 'the word typed in CapCut is in the Studio'); assert.ok(renders && drawn.cues.some((q) => /ነገ/.test(q[0])), 'and drawn');
+      assert.ok(/words you changed in CapCut are in/.test(said) && /3 captions/.test(said), said);
+      for (const f of [path.join(tl, 'draft_content.json'), 'template-2.tmp', path.join(tl, 'template-2.tmp')]) assert.deepStrictEqual(read(f), e, f + ' says the same');
+      const mov = e.materials.videos.map((v) => v.path).filter((x) => /amharic/.test(x)); assert.strictEqual(mov.length, 1);
+      assert.ok(fs.existsSync(path.join(now, 'amharic', mov[0].split('/').pop())), 'its file is there');
+      assert.ok(e.tracks.find((x) => x.type === 'text').attribute === 2);
+      assert.ok(fs.existsSync(path.join(now, 'draft_content.json.amharic-captions.bak')));
+      // again: only the drawing before stays; a drawing that fails changes nothing
+      onDraw = null; await sb.__amhCapCut.updateProject(sb.__amhCapCut.lastSent(video), video, fakeEl('div'));
+      assert.strictEqual(fs.readdirSync(path.join(now, 'amharic')).length, 2);
+      const keep = fs.readFileSync(path.join(now, 'draft_content.json'), 'utf8'); fail = true;
+      const o3 = fakeEl('div'); await sb.__amhCapCut.updateProject(sb.__amhCapCut.lastSent(video), video, o3);
+      assert.ok(/as it was/.test(texts(o3)) && /Make a new project/.test(texts(o3)), texts(o3)); assert.strictEqual(fs.readFileSync(path.join(now, 'draft_content.json'), 'utf8'), keep);
+      // CapCut running: the folder steps out and in again; if the computer stopped just then, it is put back
+      fail = false; let seen = 0;
+      sb.spawn = () => ({ stdout: { on: (e, f) => f('CapCut.exe 1') }, on(e, f) { if (e === 'close') setImmediate(() => f(0)); } });
+      const look = setInterval(() => { if (!fs.existsSync(now)) seen++; }, 100);
+      await sb.__amhCapCut.updateProject(sb.__amhCapCut.lastSent(video), video, fakeEl('div')); clearInterval(look);
+      assert.ok(seen > 10 && fs.existsSync(now), 'out for two seconds, and back');
+      fs.renameSync(now, path.join(path.dirname(root), 'amh-moving My name'));
+      assert.deepStrictEqual(card().h.children.length, 2); assert.ok(fs.existsSync(now), 'put back');
+      fs.rmSync(now, { recursive: true, force: true });
+      assert.deepStrictEqual(card().h.children.map((b) => b.textContent), ['✂️ Open in CapCut'], 'deleted in CapCut: a new one again');
+    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  });
 
   console.log('\n' + passed + ' passed, ' + failed + ' failed');
   process.exit(failed ? 1 : 0);

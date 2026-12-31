@@ -298,6 +298,42 @@ def run(folder, bits, win, tell, wait=90.0, sleep=time.sleep, clock=time.time, w
     return ok
 
 
+_shut = {"dir": "", "at": 0.0, "win": None}
+
+
+def close(folder, win=None, clock=time.time):
+    """Before "Update in CapCut" (the person's click): asked again and again until
+    "closed". CapCut has this project open: the same as its own X, CapCut saves it
+    and goes to its first page. "dialog": an export stands in front, never closed."""
+    folder = os.path.abspath(str(folder))
+    if win is None:
+        if os.name != "nt" or not os.path.isfile(os.path.join(folder, "draft_content.json")):
+            return ""
+        win = _shut["win"] = _shut["win"] or _Win()
+    if not is_open(folder):
+        return "closed"
+    every = win.windows(True)
+    if not every:
+        return "closed"                                  # a mark left from a crash
+    mine = os.path.getmtime(os.path.join(folder, ".locked")) if is_open(folder) else 0
+    if any(t > mine for t in others(folder).values()):
+        return "closed"                                  # another project is the one on the screen
+    if _shut["dir"] == folder and clock() - _shut["at"] < 8:
+        return "wait"
+    ws = win.windows()
+    if not ws:
+        win.show()                                       # down in the taskbar
+        return "wait"
+    main = max(ws, key=lambda h: win.size(h)[0] * win.size(h)[1])
+    if win.home(main):
+        return "closed"
+    if not win.free(main):
+        return "dialog"
+    _shut.update(dir=folder, at=clock())
+    win.close(main)
+    return "wait"
+
+
 def start(folder, bits):
     """In the background; ask `state` how it goes. False: not on this computer."""
     folder = os.path.abspath(str(folder))
