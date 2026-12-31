@@ -92,6 +92,11 @@ case "$OS" in
         FFURL_MIRROR="${AMH_FFMIRROR_MAC_ARM64:-https://web.archive.org/web/20250719013055id_/https://www.osxexperts.net/ffmpeg711arm.zip}"
         FF_SHA256="${AMH_FFSHA_MAC_ARM64:-59e39a5cec2e5d2307ed079c53227a9181e64b87454ed4de998349e044bfdc70}"
         PY_SHA256_DEFAULT="a84adc050a29e0c7387c885ff13e6ac4b0027f9e841359e200d647313dbb5b03"
+        # 1.95.149: osxexperts.net is gone and the Archive refuses (429). First our
+        # own published package: the same binary, its own SHA-256 pinned here
+        # (equal in v1.95.122 and v1.95.144). Do not delete that release.
+        FF_OWN_URL="${AMH_FFOWN_MAC_ARM64-https://github.com/kaleb21-19/amharic_caption/releases/download/v1.95.144/amharic-captions-mac-arm64-lite.zip}"
+        FF_OWN_SHA256="011221d75eae36943b5a6a28f70e25928cfb5602fe616d06da0a3b9b55ff6b75"
         FF_EXPECT_ARCH="arm64";;
       x86_64)
         TARGET="mac-x64"
@@ -99,6 +104,8 @@ case "$OS" in
         FFURL_BASE="${AMH_FFURL_MAC_X64:-https://evermeet.cx/ffmpeg/ffmpeg-7.1.zip}"
         FF_SHA256="${AMH_FFSHA_MAC_X64:-5a1303c7babaffff3c32c141ff49c7f44bd3b3b3e7dcea992fd7d04b6558ef43}"
         PY_SHA256_DEFAULT="77bfa2b959edc0d653830f14f08ab8260156d4b5930368886d4e1c6a76f1d2d4"
+        FF_OWN_URL="${AMH_FFOWN_MAC_X64-https://github.com/kaleb21-19/amharic_caption/releases/download/v1.95.144/amharic-captions-mac-x64-lite.zip}"
+        FF_OWN_SHA256="31b54ce40088787bc967d9938863a28a6bed0fdf54c42f51f04e1e178b35d536"   # = the ffmpeg inside evermeet's 7.1 zip
         FF_EXPECT_ARCH="x86_64";;
       *) echo "unsupported Mac arch: $ARCH"; exit 1;;
     esac
@@ -235,6 +242,16 @@ if [[ -f "$FF" && -f "$FF_PIN" ]]; then
   else
     echo "  [step] staged ffmpeg pin/hash mismatch — re-fetching"
     rm -f "$FF" "$FF_PIN"
+  fi
+fi
+if [[ ! -f "$FF" && -n "${FF_OWN_URL:-}" && -n "$HOSTPY" ]]; then
+  echo "  [step] ffmpeg for $TARGET from our own published package"
+  if "$HOSTPY" "$ROOT/tools/zip_member.py" "$FF_OWN_URL" com.amharic.captions/runtime/bin/ffmpeg "$FF_OWN_SHA256" "$FF"; then
+    chmod +x "$FF"
+    printf '%s %s %s\n' "${FF_SHA256:-UNPINNED}" "$(hash_file "$FF")" "$FFURL_BASE" > "$FF_PIN"
+  else
+    echo "  [warn] our own package did not answer - trying the original sites"
+    rm -f "$FF"
   fi
 fi
 if [[ ! -f "$FF" ]]; then
