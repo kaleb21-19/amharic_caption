@@ -559,6 +559,9 @@ def t_capcut_opens():
         def free(self, h):
             return True
 
+        def blocked(self, ws):
+            return O._Win.blocked(self, ws) if ws else False
+
         def image(self, h):
             self.n += 1
             return self.pages(self)
@@ -590,6 +593,12 @@ def t_capcut_opens():
         r = go(Win(lambda w: ours, opens=False))
         assert r[:2] == (False, ["no"]) and r[2] == ["click"] * 3, "never more than three clicks"
         assert go(Win(lambda w: ours), wanted=lambda: False)[2] == [], "a newer send took over"
+        # 1.95.148: an advert stands in front of CapCut's first page (seen on the
+        # owner's computer: three clicks into nothing, then "no")
+        ad = Win(lambda w: ours)
+        ad.free = lambda h: now[0] > 100
+        r = go(ad)
+        assert r[0] is True and r[1][0] == "popup" and r[1][-2:] == ["wait", "open"] and r[2] == ["click"], "an advert: said, waited for, one click after it"
     finally:
         shutil.rmtree(root0, ignore_errors=True)
 

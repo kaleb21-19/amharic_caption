@@ -1026,6 +1026,57 @@
     };
     return { draft: d, files, id: did, fold };
   }
+  // 1.95.148: the captions exactly as the Studio draws them - a see-through
+  // video above everything but the titles, one clip a caption (each can be
+  // moved or deleted), and the text captions under a closed eye: CapCut cannot
+  // draw paper letters, boards or a light that moves over the words (customers:
+  // "not the same as in the Studio"). Seen in CapCut 9.6: QuickTime Animation
+  // and ProRes 4444 both keep their transparency; a track's attribute 2 = its
+  // eye is closed. layer: { path, w, h, t0, dur, spans: [[from, to]] seconds
+  // of the file, fps }. Returns the number of clips.
+  function layerSpans(layer) {
+    const fps = layer.fps || 30, end = Math.round(layer.dur * fps);
+    const f = (t) => Math.max(0, Math.min(end, Math.round(t * fps)));
+    const src = (layer.spans || []).map((x) => [f(x[0]), f(x[1])]).filter((x) => x[1] > x[0]).sort((a, b) => a[0] - b[0]);
+    if (!src.length) return [[0, end]];
+    const out = [];
+    src.forEach((x) => {
+      const prev = out[out.length - 1];
+      // the same moment twice, or a blink: one clip. Else the one before ends where this begins
+      if (prev && (x[0] - prev[0] < 3 || x[1] - prev[1] < 3)) { prev[1] = Math.max(prev[1], x[1]); return; }
+      if (prev && prev[1] > x[0]) { x = [x[0], Math.max(x[1], prev[1])]; prev[1] = x[0]; }
+      out.push(x.slice());
+    });
+    return out;
+  }
+  function addLayer(draft, sk, layer, total, rand) {
+    const fps = layer.fps || 30, us = (n) => Math.round(n * US / fps);
+    const vpath = String(layer.path).replace(/\\/g, '/');
+    const mat = Object.assign(clone(sk.videoMaterial), { id: uuid(rand), path: vpath, material_name: layer.name || vpath.split('/').pop(),
+      duration: Math.max(1, Math.round(layer.dur * US)), width: layer.w, height: layer.h, has_audio: false, local_material_id: uuid(rand).toLowerCase() });
+    const from = Math.round((layer.t0 || 0) * fps), last = total > 0 ? total : Infinity;
+    const lane = 1 + draft.tracks.reduce((n, t) => (t.type !== 'video' ? n : (t.segments || []).reduce((m, sg) => Math.max(m, sg.track_render_index || 0), n)), 0);
+    const segs = [];
+    layerSpans(layer).forEach((x) => {
+      const start = us(from + x[0]), len = Math.min(us(from + x[1]), last) - start;
+      if (!(len > 0)) return;
+      const refs = [];
+      Object.keys(sk.videoExtras).forEach((k) => {
+        const e = Object.assign(clone(sk.videoExtras[k]), { id: uuid(rand) });
+        (draft.materials[k] = draft.materials[k] || []).push(e);
+        refs.push(e.id);
+      });
+      segs.push(Object.assign(clone(sk.videoSegment), { id: uuid(rand), material_id: mat.id, extra_material_refs: refs,
+        source_timerange: { start: us(x[0]), duration: len }, target_timerange: { start, duration: len },
+        volume: 0, last_nonzero_volume: 1, render_index: lane, track_render_index: lane }));
+    });
+    if (!segs.length) return 0;
+    draft.materials.videos.push(mat);
+    const at = draft.tracks.map((t) => t.type).lastIndexOf('video') + 1;
+    draft.tracks.splice(at, 0, Object.assign(clone(sk.videoTrack), { id: uuid(rand), flag: 2, segments: segs }));
+    ourTracks(draft).forEach((t) => { t.attribute = 2; (t.segments || []).forEach((sg) => { sg.track_attribute = 2; }); });
+    return segs.length;
+  }
   // a project name not used yet in the drafts folder: "<name>", "<name> (2)", ...
   function freeName(base, taken) {
     const clean = String(base || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Amharic Captions';
@@ -1034,7 +1085,7 @@
     for (let i = 2; ; i++) { const n = clean + ' (' + i + ')'; if (low.indexOf(n.toLowerCase()) < 0) return n; }
   }
 
-  const api = { MOVE, lightKeys, phraseCues, keyWord, PHRASE, editDraft, ccTitleSize, titleTrack, TITLES_NAME, clipPlace, ccSize, STYLE_SIZE, PRO, CC_ANIMS, ccAnimEntry, twoLines, fitLines, lineRoom, fontEm, textEm, FONT_EM, newDraft, freeName, TEMPLATE, NAME, uuid, rgb, placements, placeCue, styledText, contentOf, lookFor, GRAD, canGradient, customDrafts, buildTrack, buildTrackAll, videosOf, addTrack, chosenAnims, spreadAnims, fitAnims, sentMap, userEdits, keepEdits, wordPairs, textOf, expectedSent, removeOurs, ourTracks, summary, normPath };
+  const api = { layerSpans, addLayer, MOVE, lightKeys, phraseCues, keyWord, PHRASE, editDraft, ccTitleSize, titleTrack, TITLES_NAME, clipPlace, ccSize, STYLE_SIZE, PRO, CC_ANIMS, ccAnimEntry, twoLines, fitLines, lineRoom, fontEm, textEm, FONT_EM, newDraft, freeName, TEMPLATE, NAME, uuid, rgb, placements, placeCue, styledText, contentOf, lookFor, GRAD, canGradient, customDrafts, buildTrack, buildTrackAll, videosOf, addTrack, chosenAnims, spreadAnims, fitAnims, sentMap, userEdits, keepEdits, wordPairs, textOf, expectedSent, removeOurs, ourTracks, summary, normPath };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AmhCapCut = api;
 })(typeof window !== 'undefined' ? window : this);

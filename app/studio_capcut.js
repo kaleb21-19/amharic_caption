@@ -513,6 +513,29 @@
     making = true;
     try { await makeNew(video, out); } finally { making = false; }
   }
+  // 1.95.148: the captions drawn by the Studio itself, as a see-through video in
+  // the project's own folder. Null when it cannot be drawn: then the text
+  // captions stay in sight, as before.
+  const OWN_DIR = '##_draftpath_placeholder_0E685133-18CE-45ED-8CB8-2904A212EC80_##';      // CapCut's own word for "this project's folder"
+  async function drawLayer(cues, w, h, total, st, note) {
+    if (typeof renderStyled !== 'function' || typeof STYLE === 'undefined' || STYLE === 'plain' || (typeof STYLE_OK !== 'undefined' && !STYLE_OK)) return null;
+    const rows = styleCues(cues).filter((q) => q[1] < total);
+    if (!rows.length) return null;
+    const ed = window.__amhEditor, E = window.AmhEdit;
+    let o = styleOpts(STYLE);
+    if (st && ed.offMouth) o = ed.offMouth(E.capsOptsFor(o, st.fmt, st.fmt), st, w, h);
+    const file = path.join(os.tmpdir(), 'amh_capcut_' + Date.now() + '.mov');
+    try {
+      const r = await renderStyled({ cues: rows, style: STYLE, opts: o, width: w, height: h, fps: 30, out: file, mode: 'overlay',
+        tag: typeof needsTag === 'function' ? needsTag() : true }, note);
+      if (!fs.existsSync(file)) throw new Error('no file');
+      return { file, path: OWN_DIR + '/amharic/Captions.mov', name: 'Captions.mov', w, h, t0: r.t0 || 0, dur: r.duration, spans: r.spans || [], fps: 30 };
+    } catch (e) {
+      try { fs.unlinkSync(file); } catch (e2) {}
+      if (typeof log === 'function') log('CapCut: the caption layer could not be drawn (' + (e && e.message ? e.message : e) + '); the captions went as text.');
+      return null;
+    }
+  }
   async function makeNew(video, out) {
     out.textContent = '';
     const say = (t, cls) => { const d = el('div', cls || 'st-sub', t); out.appendChild(d); return d; };
@@ -556,12 +579,24 @@
       const draft = C.addTrack(nd.draft, built);
       const dir = path.join(root, name);
       if (fs.existsSync(dir)) throw new Error(dir);
+      const drawing = tx('ካፕሽኖቹ ልክ እንደ ስቱዲዮው እየተሳሉ ነው… ', 'Drawing your captions exactly as in the Studio… ');
+      const seen = edit ? ((typeof reviewCues !== 'undefined' && reviewCues) || []) : items[0].cues;
+      const layer = await drawLayer(seen, cv.width, cv.height, draft.duration / 1e6, edit ? st : null,
+        (x) => { wait.textContent = '⏳ ' + drawing + Math.round(Math.max(0, Math.min(1, x)) * 100) + '%'; });
+      const exact = !!(layer && C.addLayer(draft, sk, layer, draft.duration));
       const files = nd.files(draft);
       Object.keys(files).forEach((rel) => {
         const f = path.join(dir, rel);
         if (!fs.existsSync(path.dirname(f))) fs.mkdirSync(path.dirname(f), { recursive: true });
         fs.writeFileSync(f, files[rel], { encoding: 'utf8' });
       });
+      // (the folder is made whole at once: CapCut looks at a new folder when it
+      // appears, and does not look again at one that was still empty)
+      if (exact) {
+        const to = path.join(dir, 'amharic', 'Captions.mov');
+        fs.mkdirSync(path.dirname(to), { recursive: true });
+        try { fs.renameSync(layer.file, to); } catch (e) { fs.copyFileSync(layer.file, to); try { fs.unlinkSync(layer.file); } catch (e2) {} }      // (another disk)
+      }
       saveSent(dir, draft);
       const s0 = edit ? plan.segs[0] : null;
       const bits = coverBits();
@@ -590,10 +625,16 @@
       how.appendChild(el('div', 'st-sub', name));
       pick.appendChild(how);
       out.appendChild(pick);
-      const tip = say(tx('ካፕሽን ይጫኑ፦ ቃሉን፣ ፎንቱን፣ ቀለሙንና እንቅስቃሴውን በCapCut ውስጥ ይቀይራሉ።', 'Click a caption there to change its words, font, colour or animation.'));
+      const tip = exact
+        // two eyes on the left of CapCut's timeline: the drawn captions, and the same ones as text
+        ? say(tx('ካፕሽኑ ልክ እንደ ስቱዲዮው ነው። ቃሉን ወይም ፎንቱን በCapCut ውስጥ ለመቀየር፦ በግራ በኩል የጽሑፍ መስመሩን (TI) 👁 ይክፈቱ፣ የ«Captions.mov» መስመሩን 👁 ይዝጉ።',
+          'The captions look exactly as in the Studio. To change a word or the font inside CapCut: on the left of the timeline open the 👁 of the text line (TI) and close the 👁 of the «Captions.mov» line.'))
+        : say(tx('ካፕሽን ይጫኑ፦ ቃሉን፣ ፎንቱን፣ ቀለሙንና እንቅስቃሴውን በCapCut ውስጥ ይቀይራሉ።', 'Click a caption there to change its words, font, colour or animation.'));
       // CapCut's Color button does not take a colour light off (seen in 9.6): a ready style does
-      if (look.grad || look.hlGrad) tip.textContent = tx('ካፕሽን ይጫኑ፦ ቃሉን፣ ፎንቱንና እንቅስቃሴውን ይቀይራሉ። ሌላ ቀለም ከፈለጉ መጀመሪያ «Preset style» አንዱን፣ ከዚያ «Color» ይጫኑ።',
+      if (!exact && (look.grad || look.hlGrad)) tip.textContent = tx('ካፕሽን ይጫኑ፦ ቃሉን፣ ፎንቱንና እንቅስቃሴውን ይቀይራሉ። ሌላ ቀለም ከፈለጉ መጀመሪያ «Preset style» አንዱን፣ ከዚያ «Color» ይጫኑ።',
         'Click a caption there to change its words, font or animation. For another colour: first one of Preset style, then Color.');
+      if (!exact && typeof STYLE !== 'undefined' && STYLE !== 'plain') say(tx('በዚህ ጊዜ ስቱዲዮው ካፕሽኑን መሳል አልቻለም፤ እንደ CapCut ጽሑፍ ተልኳል፣ መልኩ ሊለይ ይችላል። እንደገና ይላኩት።',
+        'This time the Studio could not draw the captions, so they went as CapCut text and may look different. Try sending again.'));
       if (wasOpen && uiFontNew) say(tx('CapCut ክፍት ነበር፦ አማርኛው በጽሑፍ ሳጥኑ ውስጥ እንዲታይ አንድ ጊዜ ዘግተው ይክፈቱት።', 'CapCut was already open: close it and open it once, so Amharic shows in its text box too.'), 'st-warn');
       else if (wasOpen && !auto) say(tx('CapCut ሌላ ፕሮጀክት ላይ ከሆነ መጀመሪያ ያንን ይዝጉ።', 'If CapCut shows another project, close that one first.'));
       const at = el('div');
@@ -605,7 +646,7 @@
         const look = () => {
           let s = 'no';
           try { s = APP.call('openCapcutState', []); } catch (e) {}
-          const kind = s === 'busy' || s === 'dialog' ? s : '';
+          const kind = s === 'busy' || s === 'dialog' || s === 'popup' ? s : '';
           if (swap && kind && kind !== shown) { swap.remove(); swap = null; }
           if (kind && !swap && Date.now() > hold) {
             shown = kind;
@@ -613,14 +654,17 @@
             let was = '';
             try { was = APP.call('openCapcutOther', []) || ''; } catch (e) {}
             top.textContent = '✓ ' + tx('ዝግጁ ነው — ' + built.placed + ' ካፕሽኖች', 'Ready — ' + built.placed + ' captions');
-            todo.textContent = tx('CapCut ውስጥ ሌላ ፕሮጀክት ተከፍቷል', 'CapCut has another project open');
+            todo.textContent = kind === 'popup' ? tx('CapCut ትንሽ መስኮት እያሳየ ነው', 'CapCut is showing a small window')
+              : tx('CapCut ውስጥ ሌላ ፕሮጀክት ተከፍቷል', 'CapCut has another project open');
             swap = el('div', 'st-ccswap');
             if (kind === 'busy') swap.appendChild(btn('st-btn primary', tx('ይህን ፕሮጀክት ክፈት', 'Open this project now'), '', () => {
               try { APP.call('openCapcutSwitch', [dir]); } catch (e) {}
               swap.remove(); swap = null; hold = Date.now() + 9000;
               todo.textContent = moment;
             }));
-            swap.appendChild(el('div', 'st-sub', kind === 'dialog'
+            swap.appendChild(el('div', 'st-sub', kind === 'popup'
+              ? tx('በCapCut ውስጥ ይዝጉት (×)፤ ፕሮጀክትዎ ከዚያ በራሱ ይከፈታል።', 'Close it in CapCut (×). Your project then opens by itself.')
+              : kind === 'dialog'
               ? tx('በCapCut የተከፈተውን መስኮት (ለምሳሌ Export) መጀመሪያ ይጨርሱ።', 'Finish the window that is open in CapCut first (an export, for example).')
               : tx('CapCut «' + was + '»ን ራሱ ያስቀምጣል።', 'CapCut saves «' + was + '» by itself.')));
             how.appendChild(swap);
@@ -665,8 +709,8 @@
     // 1.95.68 (owner: "the user starts from the Studio, so he does not need
     // the open / close CapCut stuff"): Send = a NEW CapCut project with the
     // video and the captions - never an existing project, never "close CapCut"
-    const k = card('✂️', 'CapCut', tx('እንደ አዲስ CapCut ፕሮጀክት — ካፕሽኑ በ«' + sname + '» ስታይል፣ እንደሚታረም ጽሑፍ',
-      'A new CapCut project — the captions in the «' + sname + '» style, as text you can change'));
+    const k = card('✂️', 'CapCut', tx('እንደ አዲስ CapCut ፕሮጀክት — ካፕሽኑ ልክ እዚህ እንደሚያዩት («' + sname + '»)፣ የሚታረም ጽሑፍም አለው',
+      'A new CapCut project — the captions just as you see them here («' + sname + '»), with the text to edit too'));
     const go = btn('st-btn primary st-ccgo', '✂️ ' + tx('በCapCut ክፈት', 'Open in CapCut'), '', () => k.run());
     k.h.appendChild(go);
     k.run = () => { go.style.display = 'none'; newProject(c.path, k.out); };

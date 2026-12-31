@@ -82,7 +82,7 @@ class _Win:
         for f, res, args in (
                 (u.GetDC, P, [P]), (u.ReleaseDC, C.c_int, [P, P]), (u.PrintWindow, C.c_int, [P, P, W.UINT]),
                 (u.GetClientRect, C.c_int, [P, P]), (u.ClientToScreen, C.c_int, [P, P]), (u.IsIconic, C.c_int, [P]),
-                (u.IsWindowVisible, C.c_int, [P]), (u.IsWindowEnabled, C.c_int, [P]), (u.GetWindowThreadProcessId, W.DWORD, [P, P]),
+                (u.IsWindowVisible, C.c_int, [P]), (u.IsWindowEnabled, C.c_int, [P]), (u.FindWindowW, P, [W.LPCWSTR, W.LPCWSTR]), (u.GetWindowThreadProcessId, W.DWORD, [P, P]),
                 (u.PostMessageW, C.c_int, [P, W.UINT, C.c_size_t, C.c_ssize_t]),
                 (g.CreateCompatibleDC, P, [P]), (g.CreateCompatibleBitmap, P, [P, C.c_int, C.c_int]), (g.SelectObject, P, [P, P]),
                 (g.GetDIBits, C.c_int, [P, P, W.UINT, W.UINT, P, P, W.UINT]), (g.DeleteObject, C.c_int, [P]), (g.DeleteDC, C.c_int, [P]),
@@ -178,6 +178,15 @@ class _Win:
         """False while CapCut shows a window that must be answered first (Export)."""
         return bool(self.u.IsWindowEnabled(hwnd))
 
+    def blocked(self, ws):
+        """A small window of CapCut's own must be answered before a project can be clicked."""
+        if any(self.home(h) for h in ws if not self.free(h)):
+            return True
+        if ws:
+            return False
+        h = self.u.FindWindowW(None, "Environment testing")
+        return bool(h) and bool(self.u.IsWindowVisible(h)) and self._exe(h) == "vedetector.exe"
+
     def scroll(self, hwnd, steps):
         w, h = self.size(hwnd)
         p = self.W.POINT(int(w * 0.55), int(h * 0.7))
@@ -216,7 +225,7 @@ def run(folder, bits, win, tell, wait=90.0, sleep=time.sleep, clock=time.time, w
     end = t0 + wait
     # a mark left from a crash: CapCut is not even running, so nothing is open
     old = others(folder) if not win.windows(True) else {}
-    clicks, seen, looks, last, inuse, shut = 0, None, 0, 0.0, 0, 0.0
+    clicks, seen, looks, last, inuse, shut, held = 0, None, 0, 0.0, 0, 0.0, 0
     while clock() < end and wanted():
         if is_open(folder):
             tell("open")
@@ -247,9 +256,18 @@ def run(folder, bits, win, tell, wait=90.0, sleep=time.sleep, clock=time.time, w
             end = max(end, min(clock() + wait, t0 + longest))
             sleep(0.5 if inuse < 4 or shut else 1.0)
             continue
-        if inuse >= 4:
+        # an advert or CapCut's own computer check in front of its first page: a
+        # click does nothing there, and our time must not run out (1.95.148)
+        if win.blocked(ws):
+            held += 1
+            if held >= 4:
+                tell("popup")
+            end = max(end, min(clock() + wait, t0 + longest))
+            sleep(0.5)
+            continue
+        if inuse >= 4 or held >= 4:
             tell("wait")
-        inuse = 0
+        inuse = held = 0
         spot = None
         for hwnd in ws:
             img = win.image(hwnd)
