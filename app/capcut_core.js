@@ -1145,7 +1145,7 @@
   }
   const layerT0 = (layer) => Math.round(Math.round((layer.t0 || 0) * (layer.fps || 30)) * US / (layer.fps || 30));
   // what we sent, kept in the Studio's folder for the next Update
-  function layerRecord(draft, layer) { return { main: mainOf(draft), t0: layerT0(layer), clips: layerClips(layer), off: [] }; }
+  function layerRecord(draft, layer) { return { main: mainOf(draft), here: mainOf(draft), t0: layerT0(layer), clips: layerClips(layer), off: [] }; }
   function layerSegs(draft) {
     const ids = new Set(((draft.materials && draft.materials.videos) || []).filter((v) => isLayerPath(v.path)).map((v) => v.id));
     const out = [];
@@ -1157,8 +1157,13 @@
   // Returns { draft (a copy), clips, off (deleted in CapCut, stay out), rec }.
   function updateLayer(draft, sk, layer, rec, studio, rand) {
     const d = clone(draft), now = mainOf(studio), here = mainOf(d), t0 = layerT0(layer), end = Math.round(layer.dur * US);
-    const toNew = timeMap(rec.main, now), toCC = timeMap(now, here), still = sameMain(rec.main, now) && sameMain(rec.main, here);
+    const toNew = timeMap(rec.main, now), mapped = timeMap(now, here);
     const old = layerSegs(d).map((x) => ({ sg: x.sg, t: x.t, a: x.sg.source_timerange.start + rec.t0, b: x.sg.source_timerange.start + x.sg.source_timerange.duration + rec.t0 }));
+    // our video is not on CapCut's main line any more (another file after
+    // "Enhance quality", a compound clip): the captions stay where they are
+    const len = (m) => m.reduce((n, x) => Math.max(n, x[3] + x[4]), 0);
+    const lost = !mapped.length && (old.length > 0 || Math.abs(len(now) - len(here)) < US), toCC = lost ? now.map((x) => [x[3], x[3] + x[4], x[3], x[3] + x[4]]) : mapped;
+    const still = sameMain(rec.main, now) && (lost || sameMain(rec.here || rec.main, here));      // nothing cut since we sent it
     const sum = (l) => l.reduce((n, x) => n + x[1] - x[0], 0);
     // deleted in CapCut: we sent it, its part of the video is still there, it is not
     const gone = !old.length ? [] : rec.clips.filter((c) => old.reduce((n, o) => n + over(c[0], c[1], o.a, o.b), 0) < 0.25 * (c[1] - c[0]) &&
@@ -1181,10 +1186,12 @@
       if (was && model) {
         // the same caption, the same video: exactly as the person left it (cut shorter, moved, split)
         parts = old.filter((o) => over(was[0], was[1], o.a, o.b) > 0.5 * (o.b - o.a)).map((o) => ({ o, a: o.a, b: o.b, at: o.sg.target_timerange.start, len: o.sg.target_timerange.duration }));
-      } else if (still) {
-        const by = model ? model.sg.target_timerange.start - model.a : 0, d0 = Math.abs(by) > FR2 && Math.abs(by) < 3 * US ? by : 0;
-        parts = [{ o: model, a: c[0], b: c[1], at: Math.max(0, c[0] + d0), len: c[1] - c[0] }];
-      } else parts = mapSpan(toCC, c[0], c[1]).map((m) => ({ o: model, a: m[0], b: m[1], at: m[2], len: m[3] - m[2] }));
+      } else {
+        // moved by hand a little: its new neighbours keep that distance
+        const own = still && model ? mapSpan(toCC, model.a, model.b)[0] : null, by = own ? model.sg.target_timerange.start - own[2] : 0;
+        const d0 = Math.abs(by) > FR2 && Math.abs(by) < 3 * US ? by : 0;
+        parts = mapSpan(toCC, c[0], c[1]).map((m) => ({ o: model, a: m[0], b: m[1], at: Math.max(0, m[2] + d0), len: m[3] - m[2] }));
+      }
       parts.forEach((p) => {
         const s = Math.max(0, Math.round(p.a - t0)), len = Math.min(Math.round(p.b - t0), end) - s, tl = Math.round(p.len * (len / (p.b - p.a)));
         if (len < FR2 || tl < FR2) return;
@@ -1231,7 +1238,49 @@
     d.tracks.forEach((t) => (t.segments || []).forEach((sg) => { inUse.add(sg.material_id); (sg.extra_material_refs || []).forEach((r) => inUse.add(r)); }));
     Object.keys(d.materials).forEach((k) => { if (Array.isArray(d.materials[k])) d.materials[k] = d.materials[k].filter((x) => !x || !spare.has(x.id) || inUse.has(x.id)); });
     d.materials.videos = d.materials.videos.filter((v) => !isLayerPath(v.path) || inUse.has(v.id)).concat([mat]);
-    return { draft: d, clips: made.length, off: out.off.length, rec: { main: now, t0, clips: out.clips, off: out.off } };
+    return { draft: d, clips: made.length, off: out.off.length, rec: { main: now, here, t0, clips: out.clips, off: out.off } };
+  }
+  // the look is Plain now: CapCut's own text can show it, the drawing goes
+  function dropLayer(draft) {
+    const d = clone(draft), ids = new Set(layerSegs(d).map((x) => x.sg.id));
+    d.tracks.forEach((t) => { if (t.type === 'video' && (t.segments || []).some((sg) => ids.has(sg.id))) { t.segments = t.segments.filter((sg) => !ids.has(sg.id)); if (!t.segments.length) t.gone = 1; } });
+    d.tracks = d.tracks.filter((t) => !t.gone);
+    d.materials.videos = d.materials.videos.filter((v) => !isLayerPath(v.path));
+    return d;
+  }
+  // a line break typed in CapCut's text line = "break the caption here".
+  // Returns [{ start, end, text, at }]: after which word, and when (CapCut's clock)
+  function newBreaks(draft, sent) {
+    const out = [], texts = (draft.materials && draft.materials.texts) || [];
+    const at = (s) => { const l = String(s || '').split(/\n/).map((x) => x.split(/\s+/).filter(Boolean).length); let n = 0; return l.slice(0, -1).map((k) => (n += k)); };
+    if (sent) ourTracks(draft).forEach((t) => (t.segments || []).forEach((sg) => {
+      if (!Object.prototype.hasOwnProperty.call(sent, sg.id)) return;
+      const m = texts.find((x) => x.id === sg.material_id), now = m ? textOf(m) : '', was = at(sent[sg.id]), words = now.split(/\s+/).filter(Boolean).length;
+      const n = at(now).filter((k) => k > 0 && k < words && was.indexOf(k) < 0), r = sg.target_timerange || {};
+      if (n.length) out.push({ start: r.start || 0, end: (r.start || 0) + (r.duration || 0), text: now, at: n });
+    }));
+    return out;
+  }
+  // where in the Studio's captions that is: [caption, letter], the last first
+  function breaksInCues(cues, breaks, map) {
+    const out = [];
+    (breaks || []).forEach((b) => {
+      const words = b.text.split(/\s+/).filter(Boolean), at = mapSpan(map, b.start, b.end);
+      let best = null, score = 0;
+      (cues || []).forEach((c, i) => {
+        const have = String(c.text).split(/\s+/).filter(Boolean).map((w) => w.replace(/\*/g, ''));
+        const n = at.reduce((s, m) => s + over(c.start * US, c.end * US, m[2], m[3]), 0);
+        for (let k = 0; k + words.length <= have.length; k++) if (n > score && words.every((w, j) => w === have[k + j])) { best = [i, k]; score = n; break; }
+      });
+      if (!best) return;
+      b.at.forEach((k) => {
+        const re = /\S+/g, t = String(cues[best[0]].text);
+        let m = null;
+        for (let j = 0; j < best[1] + k; j++) m = re.exec(t);
+        if (m && /\S/.test(t.slice(m.index + m[0].length))) out.push([best[0], m.index + m[0].length]);
+      });
+    });
+    return out.sort((x, y) => y[0] - x[0] || y[1] - x[1]);
   }
   // the text line under the drawing: its eye closed
   function hideText(draft) {
@@ -1265,7 +1314,7 @@
     for (let i = 2; ; i++) { const n = clean + ' (' + i + ')'; if (low.indexOf(n.toLowerCase()) < 0) return n; }
   }
 
-  const api = { mainOf, timeMap, mapSpan, layerRecord, layerSegs, updateLayer, hideText, editsToCues, isLayerPath, layerSpans, addLayer, MOVE, lightKeys, phraseCues, keyWord, PHRASE, editDraft, ccTitleSize, titleTrack, TITLES_NAME, clipPlace, ccSize, STYLE_SIZE, PRO, CC_ANIMS, ccAnimEntry, twoLines, fitLines, lineRoom, fontEm, textEm, FONT_EM, newDraft, freeName, TEMPLATE, NAME, uuid, rgb, placements, placeCue, styledText, contentOf, lookFor, GRAD, canGradient, customDrafts, buildTrack, buildTrackAll, videosOf, addTrack, chosenAnims, spreadAnims, fitAnims, sentMap, userEdits, keepEdits, wordPairs, textOf, expectedSent, removeOurs, ourTracks, summary, normPath };
+  const api = { mainOf, timeMap, mapSpan, layerRecord, layerSegs, updateLayer, dropLayer, newBreaks, breaksInCues, hideText, editsToCues, isLayerPath, layerSpans, addLayer, MOVE, lightKeys, phraseCues, keyWord, PHRASE, editDraft, ccTitleSize, titleTrack, TITLES_NAME, clipPlace, ccSize, STYLE_SIZE, PRO, CC_ANIMS, ccAnimEntry, twoLines, fitLines, lineRoom, fontEm, textEm, FONT_EM, newDraft, freeName, TEMPLATE, NAME, uuid, rgb, placements, placeCue, styledText, contentOf, lookFor, GRAD, canGradient, customDrafts, buildTrack, buildTrackAll, videosOf, addTrack, chosenAnims, spreadAnims, fitAnims, sentMap, userEdits, keepEdits, wordPairs, textOf, expectedSent, removeOurs, ourTracks, summary, normPath };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.AmhCapCut = api;
 })(typeof window !== 'undefined' ? window : this);

@@ -783,7 +783,7 @@ if ff:
     tmp = tempfile.mkdtemp(prefix="amh_parts_")
     try:
         long_cues = [["ሰላም ውድ ጓደኞቼ ዛሬ", 0.66 + 1.9 * i, 2.3 + 1.9 * i] for i in range(5)]
-        for st, codec, rate in (("probold", "qtrle", 30), ("kgold", "qtrle", 24000 / 1001.0), ("kglass", "prores", 25)):
+        for st, codec, rate in (("probold", "qtrle", 30), ("kcollage", "capcut", 30), ("kgold", "qtrle", 24000 / 1001.0), ("kglass", "prores", 25)):
             if codec == "prores" and not A._has_encoder(ff, "prores_ks"):
                 continue
             seen = []

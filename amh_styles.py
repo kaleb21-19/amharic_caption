@@ -6735,8 +6735,18 @@ def _overlay_codec(job):
     Windows: QuickTime Animation (qtrle, argb) - Premiere on Windows shows it
     right. Mac: ProRes 4444 with alpha - Premiere on Apple Silicon decoded
     qtrle as smeared streaks (customer screenshot, 1.16.7). job["codec"]
-    ("qtrle" / "prores") overrides, for tests."""
-    want = job.get("codec") or ("prores" if sys.platform == "darwin" else "qtrle")
+    ("qtrle" / "prores") overrides, for tests. "capcut": the same picture in
+    about half the space (a 10 minute video was over 2 GB): PNG frames on
+    Windows, a lighter ProRes 4444 on a Mac."""
+    want = job.get("codec")
+    if want == "capcut":
+        if sys.platform == "darwin" and _has_encoder(job["ffmpeg"], "prores_ks"):
+            return ["-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le",
+                    "-alpha_bits", "8", "-qscale:v", "9", "-vendor", "apl0"]
+        if sys.platform != "darwin" and _has_encoder(job["ffmpeg"], "png"):
+            return ["-c:v", "png", "-pix_fmt", "rgba", "-pred", "mixed"]
+        want = None
+    want = want or ("prores" if sys.platform == "darwin" else "qtrle")
     if want == "prores" and _has_encoder(job["ffmpeg"], "prores_ks"):
         return ["-c:v", "prores_ks", "-profile:v", "4444", "-pix_fmt", "yuva444p10le",
                 "-alpha_bits", "16", "-vendor", "apl0"]
