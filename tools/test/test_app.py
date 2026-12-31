@@ -508,6 +508,48 @@ def t_rename_link():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def t_capcut_closes():
+    """Update in CapCut: our project is closed like with its own X, never under an export, never another one."""
+    import amh_ccopen as O
+    root = tempfile.mkdtemp()
+    d, two = os.path.join(root, "ours"), os.path.join(root, "two")
+    os.mkdir(d), os.mkdir(two)
+    lock = os.path.join(d, ".locked")
+
+    class Win:
+        ws, small, at_home, ok, did = [1], [1], False, True, ()
+
+        def windows(self, small=False): return self.small if small else self.ws
+        def size(self, h): return 1410, 900
+        def home(self, h): return self.at_home
+        def free(self, h): return self.ok
+        def close(self, h): self.did += ("close",)
+        def show(self): self.did += ("show",)
+    w, now = Win(), [100.0]
+    ask = lambda: O.close(d, w, lambda: now[0])
+    assert ask() == "closed" and not w.did, "not open"
+    open(lock, "w").close()
+    w.ok = False
+    assert ask() == "dialog" and not w.did, "an export in front is never closed"
+    w.ok = True
+    assert ask() == "wait" and ask() == "wait" and w.did == ("close",), "one X, then wait"
+    now[0] += 9
+    assert ask() == "wait" and w.did == ("close",) * 2, "still open: once more"
+    os.remove(lock)
+    assert ask() == "closed"
+    open(lock, "w").close()
+    now[0] += 9
+    w.did, w.ws = (), []
+    assert ask() == "wait" and w.did == ("show",), "down in the taskbar"
+    w.small = []
+    assert ask() == "closed", "a mark left from a crash"
+    w.ws = w.small = [1]
+    open(os.path.join(two, ".locked"), "w").close()
+    os.utime(os.path.join(two, ".locked"), (time.time() + 60,) * 2)
+    assert ask() == "closed" and "close" not in w.did, "another project is on the screen: it stays"
+    shutil.rmtree(root)
+
+
 def t_capcut_opens():
     """CapCut opens our project by itself: only on its own strip, only by one click, and it says so only when it is true."""
     import amh_ccopen as O
@@ -655,6 +697,7 @@ def t_capcut_opens():
     assert O.switch(root) is False, "nothing waits: nothing to switch"
 
 
+t("Update in CapCut: our project closed like with its own X, never under an export or another one", t_capcut_closes)
 t("CapCut opens the project we made by itself (its strip, one click, true or not)", t_capcut_opens)
 t("1.94.79: the Desktop link becomes 'Amharic Captions Studio' (same target, only our own link)", t_rename_link)
 t("editors: CapCut / DaVinci found where installed (or by Start-menu shortcut), no other program can be opened, Amharic .srt path copied", t_editors)
