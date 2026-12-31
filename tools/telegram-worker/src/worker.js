@@ -345,17 +345,14 @@ function tgDlCaption(t, f) {
   // The owner: customers did not know where the program is after installing.
   // The desktop icon is "Amharic Captions Studio" (1.94.79; it was "Make Amharic Captions").
   return (
-    `📦 <b>አማርኛ ካፕሽን ፕሮ — ${win ? 'Windows' : 'Mac'}</b>\n\n` +
-    '<b>①</b> ፋይሉን ይጫኑ — ይወርዳል\n' +
+    `📦 <b>አማርኛ ካፕሽን ፕሮ — ${win ? 'Windows' : 'Mac'}</b>\n` +
+    '💻 ይህን ፋይል <b>በኮምፒውተርዎ</b> ላይ ይክፈቱ።\n\n' +
     (win
-      ? '<b>②</b> ፋይሉ ላይ Right-click → <b>Extract All</b>\n<b>③</b> በተከፈተው አቃፊ <b>Install.cmd</b> ን ሁለቴ ይጫኑ\n'
-      : '<b>②</b> ዚፑን ሁለቴ ይጫኑ — አቃፊ ይከፈታል\n<b>③</b> <b>Install.command</b> ላይ Right-click → <b>Open</b>\n') +
-    '<b>④</b> ተጠናቋል! 🎉\n\n' +
-    '💻 <b>ዴስክቶፕዎ ላይ «Amharic Captions Studio» የሚል አዶ ይታያል — ሁለቴ ይጫኑት።</b>\n' +
-    '🎬 Premiere / After Effects፦ Window → Extensions → Amharic Captions\n\n' +
-    (f.lite ? '🧠 የአማርኛ ሞዴሉ በመጀመሪያው አጠቃቀም አንድ ጊዜ ይወርዳል።\n' : '🧠 ሁሉም ተካትቷል — ሞዴሉን ማውረድ አያስፈልግም።\n') +
-    '🔄 ማሻሻያ በፕሮግራሙ ውስጥ በአንድ ንክኪ።\n\n' +
-    `<i>${win ? 'Extract All → Install.cmd' : 'Open the zip → Install.command'}, then double-click <b>Amharic Captions Studio</b> on your desktop.</i>`
+      ? '<b>1.</b> ፋይሉ ላይ Right-click → <b>Extract All</b>\n<b>2.</b> <b>Install.cmd</b> ን ሁለቴ ይጫኑ\n'
+      : '<b>1.</b> ዚፑን ሁለቴ ይጫኑ\n<b>2.</b> <b>Install.command</b> ላይ Right-click → <b>Open</b>\n') +
+    '<b>3.</b> ዴስክቶፕዎ ላይ «Amharic Captions Studio» ን ይክፈቱ\n\n' +
+    (f.lite ? '🧠 የአማርኛ ሞዴሉ በመጀመሪያው አጠቃቀም አንድ ጊዜ ይወርዳል።\n' : '') +
+    `<i>Open this file on your computer: ${win ? 'Extract All → Install.cmd' : 'open the zip → right-click Install.command → Open'} → Amharic Captions Studio on your desktop.</i>`
   );
 }
 async function sendTgDownload(chatId, uid, t) {
@@ -364,7 +361,7 @@ async function sendTgDownload(chatId, uid, t) {
   if (!f) { await showTgDownload(chatId, null); return; }
   const r = await safeSend(tg(TOKEN, 'sendDocument', {
     chat_id: chatId, document: f.file_id, caption: tgDlCaption(t, f), parse_mode: 'HTML',
-    reply_markup: { inline_keyboard: [[SUPPORT_BTN]] },
+    reply_markup: { inline_keyboard: [[{ text: '👀 እንዴት እንደሚጫን · Show me how', url: BOT_LINK + '?startapp=install_' + (t === 'win-x64' ? 'win' : 'mac') }], [SUPPORT_BTN]] },
   }));
   if (!r || !r.ok) {
     log('error', 'tg_download_send_failed', { t, err: String((r && r.description) || '') });
@@ -372,7 +369,6 @@ async function sendTgDownload(chatId, uid, t) {
     return;
   }
   try { await addFunnel(String(uid), 'tg_download'); } catch (e) {}
-  try { await sendGuideVideo(chatId, 'install'); } catch (e) { /* the file is what matters */ }
 }
 
 // ── 🎬 guide videos (owner, 2026-12-23) ──────────────────────────────────
@@ -406,7 +402,7 @@ async function saveGuideVideo(chatId, uid, msg) {
   await sendText(chatId,
     `✅ <b>Saved as the ${esc(name)} video</b>${info ? ' (' + info + ')' : ''}.\n\n` +
     (name === 'install'
-      ? 'Customers see it in the Mini App (Install guide, and while a download starts), and the bot sends it right after the program file.'
+      ? 'Customers see it in the Mini App (in the install steps). It is sent to the chat only when they ask for it.'
       : 'Customers see it in the Mini App with the install video (Install guide).') +
     (v.size > GUIDE_MAX
       ? '\n\n⚠️ It is over 20 MB: Telegram lets a bot read only 20 MB, so the app cannot play it inside: customers get it in the chat instead. Export it under 20 MB (720p is plenty) and send it again to play it in the app.'
@@ -674,6 +670,16 @@ async function appInvitedBy(user, ref) {
 // was used by the panel since the order; downloaded = the bot sent the file,
 // or the app downloaded it (the app keeps that), or it is activated. Not for
 // gifts, nor for a renewal of a computer already in use.
+// The program has reached them: the bot sent the file, or it already ran on
+// their computer (a free week that began). Then nobody is told to install again.
+async function hasProgram(uid) {
+  const u = String(uid);
+  const [f, t] = await Promise.all([
+    DB.prepare("SELECT 1 AS x FROM funnel WHERE uid = ? AND event = 'tg_download' LIMIT 1").bind(u).first(),
+    DB.prepare('SELECT 1 AS x FROM trial_grants WHERE uid = ? LIMIT 1').bind(u).first(),
+  ]);
+  return !!(f || t);
+}
 async function appStart(uid) {
   const o = await DB.prepare("SELECT id, machine_id, created_at FROM orders WHERE uid = ? AND status = 'approved' ORDER BY id DESC LIMIT 1").bind(String(uid)).first();
   if (!o) return null;
@@ -681,7 +687,7 @@ async function appStart(uid) {
   const [gift, ac, got] = await Promise.all([
     giftOf(o.id),
     code ? DB.prepare('SELECT redeemed_mid FROM activation_codes WHERE order_id = ?').bind(o.id).first() : null,
-    DB.prepare("SELECT 1 AS x FROM funnel WHERE uid = ? AND event IN ('tg_download', 'app_dl', 'app_dlf') AND ts >= ? LIMIT 1").bind(String(uid), o.created_at).first(),
+    hasProgram(uid),
   ]);
   if (gift) return null;
   let act = false;
@@ -5036,9 +5042,8 @@ async function placeOrder(uid, chatId, uname, privateChat, s) {
       '<i>Once confirmed, the panel on your computer activates by itself — nothing to paste.</i>'
     : mid
       ? '🔑 ሲረጋገጥ ደረሰኝና ቁልፍዎ እዚሁ ይደርሳል።\n<i>Once confirmed, your receipt and key arrive right here.</i>'
-      : '🔑 ሲረጋገጥ ደረሰኝና <b>አጭር የማግበሪያ ኮድ</b> እዚሁ ይደርስዎታል።\n' +
-        '<i>Once confirmed, your receipt and a short activation code arrive right here.</i>\n\n' +
-        '📲 እስከዚያው መተግበሪያውን ይጫኑ (ከታች «አጫጫን»)።\n<i>Meanwhile, install the app (Install guide below).</i>';
+      : '🔑 ሲረጋገጥ <b>የማግበሪያ ኮድዎ</b> እዚሁ ይደርስዎታል። አሁን ምንም ማድረግ አያስፈልግዎትም።\n' +
+        '<i>Once confirmed, your activation code arrives right here. Nothing to do now.</i>';
   const statusText =
     '📥 <b>ክፍያዎ ደርሶናል · Received</b>\n\n' +
     `🧾 ትዕዛዝ / Order: <b>#${orderId}</b>\n` +
@@ -5049,7 +5054,7 @@ async function placeOrder(uid, chatId, uname, privateChat, s) {
     '⏱ ብዙ ጊዜ በጥቂት ሰዓታት ውስጥ እናረጋግጣለን (በኢትዮጵያ የስራ ሰዓት)።\n<i>We usually confirm within a few hours (Ethiopian working hours).</i>\n' +
     '🔄 የተሳሳተ ስክሪንሾት ከሆነ ትክክለኛውን ብቻ ይላኩ።\n<i>Wrong screenshot? Just send the right one.</i>';
   const r = await sendText(chatId, statusText,
-    mid || gift ? null : [[{ text: '📲 አጫጫን · Install guide', url: `${SITE_URL}/install` }]]);
+    mid || gift ? null : [[{ text: '📥 ፕሮግራሙን ያውርዱ · Get the program', url: BOT_LINK + '?startapp=dl' }]]);
   const statusMsgId = r && r.ok ? r.result.message_id : null;
   if (statusMsgId) await DB.prepare('UPDATE orders SET status_msg_id=? WHERE id=?').bind(statusMsgId, orderId).run();
 
@@ -5259,8 +5264,7 @@ html[lang=am] .e,html[lang=en] .a{display:none}
 main{max-width:480px;margin:0 auto;padding:0 24px calc(18px + env(safe-area-inset-bottom));min-height:100vh;min-height:100svh;display:flex;flex-direction:column}
 .hd{display:flex;align-items:center;justify-content:space-between;height:64px;flex:0 0 64px}
 .lgo{width:34px;height:34px}
-.mn{position:relative;width:48px;height:48px;margin-right:-12px;border:0;background:none;display:grid;place-items:center;cursor:pointer;color:var(--ink)}
-.mn .dot{position:absolute;top:10px;right:9px;width:9px;height:9px;border-radius:50%;background:var(--brand);box-shadow:0 0 0 2px var(--bg)}
+.lng{min-width:52px;height:44px;margin-right:-10px;border:0;background:none;cursor:pointer;color:var(--dim);font-size:15px;font-weight:600}
 #view,.home{flex:1;display:flex;flex-direction:column}
 .mid{flex:1;display:flex;flex-direction:column;justify-content:center;padding:12px 0 24px}
 .wave{display:flex;align-items:center;justify-content:space-between;height:72px;margin-bottom:30px}
@@ -5280,10 +5284,39 @@ html[lang=en] .big{line-height:1.1}
 .sub1{color:var(--muted);font-size:16.5px;margin-top:10px;max-width:22em;text-wrap:pretty}
 .sub1.gold{color:#f5cf6b}
 .lk2{display:block;width:100%;min-height:48px;margin-top:6px;border:0;background:none;color:var(--dim);font-size:16px;font-weight:600;cursor:pointer}
+.code{display:flex;align-items:center;gap:12px;margin-top:22px;padding:14px 12px 14px 20px;border-radius:20px;background:var(--card)}
+.code b{flex:1;font-size:clamp(22px,7.4vw,30px);font-weight:700;letter-spacing:.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* always in the same place, with names: nothing to look for */
+.bar{display:flex;margin:14px -10px 0;border-top:1px solid var(--line);padding-top:8px}
+.bar button{position:relative;flex:1;min-width:0;min-height:58px;border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;color:var(--dim);font-size:13.5px;font-weight:600;cursor:pointer}
+.bar button:active{color:var(--brand)}
+.bar .dot{position:absolute;top:6px;left:calc(50% + 10px);width:9px;height:9px;border-radius:50%;background:var(--brand);box-shadow:0 0 0 2px var(--bg)}
+/* one step at a time, with what they will see on the computer */
+.mk{height:184px;border-radius:22px;background:#090e0c;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#e9efec;font-size:14.5px;overflow:hidden}
+.mk .hit{box-shadow:0 0 0 2px var(--brand),0 0 0 7px rgba(61,220,138,.16)}
+.mk .file{display:flex;align-items:center;gap:13px;padding:12px 18px 12px 12px;border-radius:16px;background:#1c2824;font-weight:600}
+.mk .file i{width:44px;height:44px;border-radius:50%;background:var(--brand);color:var(--on);display:grid;place-items:center}
+.mk .file small{display:block;font-weight:400;color:var(--muted);font-size:13px}
+.mk .cm{width:210px;border-radius:12px;background:#26332e;padding:6px}
+.mk .cm div{padding:8px 12px;border-radius:8px;color:#9fb0a8}.mk .cm .hit{color:#fff;font-weight:600;background:#33443d}
+.mk .zip{font-weight:600}
+.mk .win{width:246px;border-radius:12px;background:#1c2824;overflow:hidden}
+.mk .win>small{display:block;padding:8px 12px;color:var(--muted);background:#26332e;font-size:12.5px}
+.mk .win>div{margin:10px;padding:10px 12px;border-radius:8px;font-weight:600;background:#33443d}.mk .win>p{height:9px;margin:0 12px 12px;border-radius:9px;background:#2a3833;width:56%}
+.mk .app{display:grid;justify-items:center;gap:9px;padding:14px 18px;border-radius:16px;font-weight:600}
+.mk .bt{padding:13px 20px;border-radius:12px;background:#26332e;font-weight:600;font-size:15.5px}
+.mk .fi{display:flex;gap:8px;align-items:center}.mk .fi span{padding:12px 14px;border-radius:10px;background:#1c2824;font-weight:600;letter-spacing:.02em;white-space:nowrap}
+.wt{font-size:21px;line-height:1.45;font-weight:700;letter-spacing:-.01em;margin:20px 0 0;min-height:2.9em;text-wrap:pretty}
+.pr{display:flex;gap:5px;margin:14px 0 18px}.pr i{flex:1;height:4px;border-radius:9px;background:var(--line2)}.pr i.v{background:var(--brand)}
+.path{display:grid;gap:2px;margin:4px 0 22px}
+.path div{display:flex;align-items:center;gap:14px;min-height:52px;font-size:17px;font-weight:600;color:var(--muted)}
+.path i{flex:0 0 28px;height:28px;border-radius:50%;display:grid;place-items:center;box-shadow:0 0 0 2px var(--line2) inset}
+.path .ok{color:var(--ink)}.path .ok i{background:var(--brand);color:var(--on);box-shadow:none}
+.path .now{color:var(--ink)}.path .now i{box-shadow:0 0 0 2px var(--warn) inset}.path .now i:after{content:"";width:10px;height:10px;border-radius:50%;background:var(--warn);animation:pulse 1.2s ease-in-out infinite}
 .tab.in{animation:in .18s ease-out}
 @keyframes in{from{opacity:.2;transform:translateY(8px)}}
 .btn{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:58px;border:0;border-radius:18px;padding:12px 18px;font-weight:700;font-size:17px;line-height:1.3;cursor:pointer;transition:transform .12s,opacity .12s;text-align:center}
-.btn:active,.row:active,.os:active{transform:scale(.985)}
+.btn:active,.row:active{transform:scale(.985)}
 .btn.p{background:var(--brand);color:var(--on)}
 .btn.s{background:var(--card2);color:var(--ink);margin-top:10px;font-weight:600;font-size:15.5px}
 .btn[disabled]{opacity:.55}
@@ -5318,7 +5351,7 @@ html[lang=en] .big{line-height:1.1}
 .inc{display:grid;gap:9px;margin:14px 0}.inc div{display:flex;gap:10px;color:var(--dim)}.inc svg{flex:0 0 18px;margin-top:3px;color:var(--brand)}
 .bon{margin-top:8px;font-size:14.5px;color:#f5cf6b;font-weight:600}
 /* the payment: one question on each step */
-.bnk{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:68px;padding:0 4px;border:0;border-bottom:1px solid var(--line);background:none;font-size:20px;font-weight:600;text-align:left;cursor:pointer}
+.bnk{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:68px;padding:0 4px;border:0;border-bottom:1px solid var(--line);background:none;font-size:20px;font-weight:600;text-align:left;cursor:pointer}.bnk small{display:block;font-size:14px;font-weight:400;color:var(--muted)}.bnk[disabled]{opacity:.6}
 .bnk:first-child{border-top:1px solid var(--line)}.bnk svg{color:var(--muted)}
 .pay{display:flex;align-items:center;gap:12px;padding:15px 0;border-bottom:1px solid var(--line)}
 .pay p{flex:1;min-width:0;font-size:24px;font-weight:700;line-height:1.35;letter-spacing:-.01em;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
@@ -5326,10 +5359,6 @@ html[lang=en] .big{line-height:1.1}
 .pay small{display:block;font-size:14px;font-weight:400;letter-spacing:0;color:var(--muted)}
 .only{margin:16px 0 20px;color:var(--warn);font-size:15px}
 .pickf input{display:none}
-/* the menu: words only */
-.men button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:56px;padding:0;border:0;background:none;font-size:21px;font-weight:600;letter-spacing:-.01em;text-align:left;cursor:pointer}
-.men button:active{color:var(--brand)}
-.men+.seg{margin-top:16px}
 .toast{position:fixed;z-index:60;left:50%;bottom:calc(100px + env(safe-area-inset-bottom));transform:translate(-50%,10px);max-width:88vw;background:#24332e;color:var(--ink);padding:12px 18px;border-radius:14px;font-size:14.5px;opacity:0;transition:all .2s;pointer-events:none;text-align:center}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .sk{border-radius:18px;background:var(--card);animation:pulse 1.2s ease-in-out infinite}
@@ -5370,8 +5399,6 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
 @keyframes rot{to{transform:rotate(360deg)}}
 .ring.bad{color:var(--bad)}.ring.wt{color:var(--warn)}
 .stt h4{font-size:22px;font-weight:700;line-height:1.35;margin-bottom:6px}.stt p{margin:0 auto;max-width:340px;color:var(--dim);font-size:15px}
-.facts{margin:22px 0 0;border-radius:16px;background:var(--card);text-align:left;padding:4px 16px}
-.facts div{display:flex;justify-content:space-between;gap:10px;padding:12px 0;font-size:14.5px}.facts div+div{border-top:1px solid var(--line)}.facts span{color:var(--muted)}.facts b{font-weight:600}
 .codebox{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:20px 0 0;padding:14px 10px 14px 18px;border-radius:16px;background:var(--card2)}.codebox code{font-size:19px;font-weight:600;letter-spacing:.04em;overflow-wrap:anywhere;text-align:left}
 .kc{padding:18px;border-radius:20px;background:var(--card);margin-bottom:12px}
 .kc h4{font-size:18px;font-weight:700;line-height:1.4}.kc .sub{color:var(--muted);font-size:13.5px}.kc.off h4{color:var(--warn)}
@@ -5381,11 +5408,6 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
 .qa button{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:12px 16px;border:0;background:none;text-align:left;font-weight:600;font-size:15.5px;line-height:1.45;cursor:pointer}
 .qa button svg{margin-left:auto;flex:0 0 18px;color:var(--muted);transition:transform .2s}.qa.on button svg{transform:rotate(90deg)}
 .qa .an{display:none;padding:0 16px 18px;font-size:14.5px;color:var(--dim);line-height:1.65;white-space:pre-line}.qa.on .an{display:block}
-.osel{display:grid;gap:10px}
-.os{display:flex;align-items:center;gap:14px;width:100%;min-height:72px;padding:14px 16px;border-radius:18px;background:var(--card);border:0;text-align:left;cursor:pointer}
-.os>div{flex:1;min-width:0}.os b{display:block;font-size:16px;line-height:1.4}.os small{color:var(--muted);font-size:13.5px}.os>svg{color:var(--brand);flex:0 0 22px}
-.os .here{display:inline-block;margin-left:8px;padding:1px 9px;border-radius:99px;background:var(--card2);color:var(--brand);font-size:12px;font-weight:600}
-.pcn{display:flex;gap:14px;align-items:flex-start;margin-bottom:20px;color:var(--brand)}.pcn svg{flex:0 0 34px}.pcn b{display:block;color:var(--ink);font-size:16.5px;line-height:1.45}.pcn span{display:block;color:var(--dim);font-size:14.5px;margin-top:2px}
 .lnk{margin-top:14px}
 .lnk input{width:100%;padding:15px 16px;border-radius:14px;border:1px solid var(--line2);background:var(--card);color:var(--ink);font:16px ui-monospace,Menlo,Consolas,monospace;outline:none}.lnk input:focus{border-color:var(--brand)}
 .vid{display:block;width:100%;aspect-ratio:16/9;border-radius:16px;background:#000}
@@ -5405,7 +5427,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
 .ivf{margin-top:8px}.ivf .r{display:flex;align-items:center;gap:12px;min-height:54px;font-size:15px}.ivf .r+.r{border-top:1px solid var(--line)}.ivf .av{width:34px;height:34px;border-radius:50%;background:var(--card2);display:grid;place-items:center;font-weight:700;color:var(--brand)}.ivf .st{margin-left:auto;font-size:13.5px;color:var(--muted)}.ivf .st.ok{color:var(--brand);font-weight:600}
 .foot{text-align:center;color:var(--muted);font-size:13px;margin-top:28px}
 .btn:focus-visible,button:focus-visible,.row:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
-@media (max-height:600px){.wave{height:52px;margin-bottom:20px}.num{font-size:88px}.big{font-size:32px}.sub1{font-size:15px;margin-top:8px}.cost{margin-top:20px;font-size:52px}.gets{margin:14px 0 18px}.gets p{padding:9px 0;font-size:15px}.men button{min-height:48px;font-size:19px}.hd{height:56px;flex-basis:56px}}
+@media (max-height:600px){.wave{height:52px;margin-bottom:20px}.num{font-size:88px}.big{font-size:32px}.sub1{font-size:15px;margin-top:8px}.cost{margin-top:20px;font-size:52px}.gets{margin:14px 0 18px}.gets p{padding:9px 0;font-size:15px}.mk{height:150px;gap:6px}.mk .cm div{padding:5px 12px}.bar{margin-top:8px;padding-top:4px}.bar button{min-height:50px}.wt{font-size:18px;margin-top:14px}.hd{height:56px;flex-basis:56px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <script>
@@ -5451,7 +5473,7 @@ var BOOT = (function () {
 <main>
   <header class="hd">
     <svg class="lgo" viewBox="0 0 260 260" role="img" aria-label="Amharic Captions Pro"><use href="#lg"/></svg>
-    <button type="button" class="mn" id="menu" aria-label="Menu"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9h16M4 15h16"/></svg></button>
+    <button type="button" class="lng" id="lng"></button>
   </header>
   <div id="view"></div>
 </main>
@@ -5675,40 +5697,32 @@ var BOOT = (function () {
     rd.readAsDataURL(file);
   }
   function showOrder(o) {
-    var body = sheet(T('ትዕዛዝዎ', 'Your order'));
+    var body = sheet(!o || o.status === 'pending' ? T('ክፍያዎ ደርሶናል', 'We got your payment') : o.status === 'approved' ? T('ክፍያዎ ተረጋግጧል', 'Payment confirmed') : T('ክፍያውን ማረጋገጥ አልቻልንም', 'We could not confirm it'));
     drawOrder(body, o);
     if (o && o.status === 'pending') sheetPoll = setInterval(function () {
-      api('/api/app/order').then(function (j) { if (j && j.ok && j.order && j.order.status !== 'pending') { clearInterval(sheetPoll); sheetPoll = null; dirty = true; body.textContent = ''; drawOrder(body, j.order); good(); } });
+      api('/api/app/order').then(function (j) { if (j && j.ok && j.order && j.order.status !== 'pending') { dirty = true; showOrder(j.order); good(); } });
     }, 15000);
   }
   function drawOrder(body, o) {
     var r = el('div', 'stt');
     if (!o) { r.appendChild(el('p', null, T('ትዕዛዝ የለም', 'No order yet'))); body.appendChild(r); return; }
-    function fact(k, v) { var d = el('div'); d.appendChild(el('span', null, k)); d.appendChild(el('b', null, v)); return d; }
-    var facts = el('div', 'facts');
-    facts.appendChild(fact(T('ትዕዛዝ', 'Order'), '#' + o.id)); facts.appendChild(fact(T('ፕላን', 'Plan'), T(o.label.am, o.label.en) + (o.gift ? T(' · ስጦታ', ' · gift') : '')));
-    if (o.amount) facts.appendChild(fact(T('መጠን', 'Amount'), birr(o.amount)));
     if (o.status === 'pending') {
-      add(r.appendChild(el('div', 'ring wt spin')), ic('clock', 34, 1.8));
-      add(r, el('h4', null, T('ክፍያዎ ደርሶናል', 'We got your payment')), el('p', null, T('በማረጋገጥ ላይ ነን። ብዙ ጊዜ ጥቂት ሰዓታት ይወስዳል። አፑን መዝጋት ይችላሉ፤ በቻቱም እናሳውቅዎታለን።', 'We are checking it, usually within a few hours. You can close the app: we tell you in the chat too.')));
-      facts.appendChild(fact(T('ተራዎ', 'Your turn'), '#' + (o.pos || 1)));
-      r.appendChild(facts); body.appendChild(r);
-      var d0 = btn('p', T('እስከዚያው ፕሮግራሙን ያውርዱ', 'Download the program meanwhile'), download, 'down'); d0.style.marginTop = '18px'; body.appendChild(d0);
-    } else if (o.status === 'approved') {
-      add(r.appendChild(el('div', 'ring')), ic('ok', 38, 2.4));
-      r.appendChild(el('h4', null, T('ተረጋግጧል', 'Confirmed')));
-      if (o.code && !o.used) {
-        r.appendChild(el('p', null, o.gift ? T('ይህን የስጦታ ኮድ ለጓደኛዎ ይላኩ።', 'Send this gift code to your friend.') : T('በፕሮግራሙ «የፈቃድ ቁልፍ» ላይ ይለጥፉና «አግብር» ይጫኑ።', 'Paste it into License key in the program and press Activate.')));
-        var cb = el('div', 'codebox'); cb.appendChild(el('code', null, o.code)); cb.appendChild(copyBtn(o.code)); r.appendChild(cb);
-      } else r.appendChild(el('p', null, o.code ? T('ኮዱ ነቅቷል።', 'The code is activated.') : T('ፕሮግራሙን ይክፈቱ፤ በራሱ ይታደሳል።', 'Open the program: it updates by itself.')));
-      r.appendChild(facts); body.appendChild(r);
-      if (!o.gift) { var dl = btn('p', T('ፕሮግራሙን ያውርዱ', 'Download the program'), download, 'down'); dl.style.marginTop = '18px'; body.appendChild(dl); }
-    } else {
-      add(r.appendChild(el('div', 'ring bad')), ic('bang', 34, 2.2));
-      add(r, el('h4', null, T('ክፍያውን ማረጋገጥ አልቻልንም', 'We could not confirm it')), el('p', null, T('ያናግሩን፤ አብረን እናስተካክለዋለን።', 'Talk to us and we will sort it out.')), facts); body.appendChild(r);
-      var h = btn('p', T('ያናግሩን', 'Talk to us'), support, 'help'); h.style.marginTop = '18px'; body.appendChild(h);
+      var p = el('div', 'path');
+      [['ok', T('ስክሪንሾትዎ ደርሶናል', 'We have your screenshot')], ['now', T('ክፍያውን እያረጋገጥን ነው', 'We are checking the payment')], ['', o.phone === false ? T('ፕሮግራሙ በራሱ ይነቃል', 'The program turns itself on') : o.gift ? T('የስጦታ ኮዱ ይደርስዎታል', 'You get the gift code') : T('ኮድዎ ይደርስዎታል', 'You get your code')]].forEach(function (x) { var d = el('div', x[0]), i = el('i'); if (x[0] === 'ok') i.appendChild(ic('ok', 17, 3)); add(p, add(d, i, el('span', null, x[1]))); });
+      add(body, p, el('p', 'wt', T('አሁን ምንም ማድረግ አያስፈልግዎትም።', 'You do not need to do anything now.')));
+      body.lastChild.style.cssText = 'margin:0;min-height:0'; body.appendChild(el('p', 'sub1', T('ብዙ ጊዜ በጥቂት ሰዓታት ውስጥ ይጠናቀቃል። አፑን መዝጋት ይችላሉ፤ በቻቱ እንነግርዎታለን።', 'It usually takes a few hours. You can close the app: we tell you in the chat.')));
+      body.appendChild(btn('p', T('እሺ', 'OK'), closeSheet)).style.marginTop = '22px';
+      body.appendChild(el('div', 'note', T('ትዕዛዝ ', 'Order ') + '#' + o.id + ', ' + T(o.label.am, o.label.en) + (o.amount ? ', ' + birr(o.amount) : ''))).style.textAlign = 'center'; return;
     }
-    body.appendChild(btn('s', T('ዝጋ', 'Close'), closeSheet));
+    if (o.status === 'approved') {
+      if (o.code && !o.used) {
+        var c = el('div', 'code'); c.style.marginTop = '6px'; add(body, add(c, el('b', null, o.code), copyBtn(o.code)));
+        if (o.gift) { body.appendChild(el('p', 'sub1', T('ይህን የስጦታ ኮድ ለጓደኛዎ ይላኩ።', 'Send this gift code to your friend.'))); body.appendChild(btn('p', T('እሺ', 'OK'), closeSheet)).style.marginTop = '20px'; }
+        else body.appendChild(btn('p', T('የት ልጻፈው?', 'Where do I type it?'), function () { whereCode(o.code); })).style.marginTop = '20px';
+      } else { add(body, el('p', 'wt', o.code ? T('ኮዱ ነቅቷል።', 'The code is activated.') : T('ፕሮግራሙን ይክፈቱ፤ በራሱ ይነቃል።', 'Open the program: it turns itself on.'))); body.appendChild(btn('p', T('እሺ', 'OK'), closeSheet)); }
+      return;
+    }
+    add(body, el('p', 'wt', T('ያናግሩን፤ አብረን እናስተካክለዋለን።', 'Talk to us and we will sort it out.')), btn('p', T('ያናግሩን', 'Talk to us'), support));
   }
 
   /* ---------- my key ---------- */
@@ -5730,7 +5744,7 @@ var BOOT = (function () {
           if (code) { var kv = el('div', 'kv'); kv.appendChild(el('code', null, code)); kv.appendChild(copyBtn(code)); k.appendChild(kv); }
           body.appendChild(k); return k;
         }
-        (j.codes || []).forEach(function (c) { any = true; card(T('የማግበሪያ ኮድ', 'Activation code'), T('በፕሮግራሙ «የፈቃድ ቁልፍ» ላይ ይለጥፉና «አግብር» ይጫኑ', 'Paste it into License key in the program, then press Activate'), c); });
+        (j.codes || []).forEach(function (c) { any = true; card(T('የማግበሪያ ኮድ', 'Activation code'), '', c).appendChild(btn('s', T('የት ልጻፈው?', 'Where do I type it?'), function () { whereCode(c); })); });
         (j.licenses || []).forEach(function (l) {
           any = true;
           var k = card(l.active ? (l.forever ? T('ፈቃድዎ ለዘለቄታው ነው', 'Your license is forever') : T(l.daysLeft + ' ቀን ቀርቷል', l.daysLeft + ' days left')) : T('ፈቃድዎ አብቅቷል', 'Your license has ended'),
@@ -5816,7 +5830,7 @@ var BOOT = (function () {
   function support() {
     if (!initData) { openTg(info.support); return; }
     buzz();
-    if (data && data.me && data.me.unread) { data.me.unread = 0; dirty = true; dot(); }
+    if (data && data.me && data.me.unread) { data.me.unread = 0; dirty = true; }
     var CHIPS = [T('መጫን አልቻልኩም', 'I cannot install it'), T('ቁልፌ አልሰራም', 'My key does not work'), T('ከፍያለሁ፤ ኮዱ የት ነው?', 'I paid. Where is my code?')];
     var body = sheet(T('ያናግሩን', 'Talk to us'));
     var list = el('div', 'chat'); body.appendChild(list);
@@ -5888,74 +5902,99 @@ var BOOT = (function () {
     if (p) return /^(tdesktop|macos|weba|webk|web|unigram)$/.test(p);
     return !/Android|iPhone|iPad/i.test(navigator.userAgent);
   }
-  function dlDone(body, t, title, first) {
-    try { localStorage.setItem('gs_dl', '1'); } catch (e) {} dirty = true;
-    var mac = t.indexOf('mac') === 0;
-    body.textContent = '';
-    var r = el('div', 'stt'); add(r.appendChild(el('div', 'ring')), ic('ok', 38, 2.4)); r.appendChild(el('h4', null, title)); body.appendChild(r);
-    var st = el('div', 'how'); st.style.marginTop = '20px';
-    [first, mac ? T('ዚፑን ይክፈቱ፣ Install.command ላይ Right-click → Open', 'Open the zip, right-click Install.command → Open') : T('ፋይሉ ላይ Right-click → Extract All፣ ከዚያ Install.cmd ን ይክፈቱ', 'Right-click the file → Extract All, then open Install.cmd'),
-      T('ዴስክቶፕ ላይ «Amharic Captions Studio» ን ይክፈቱ', 'Open “Amharic Captions Studio” on your desktop')].forEach(function (x, i) { var d = el('div'); d.appendChild(el('i', null, String(i + 1))); d.appendChild(el('b', null, x)); st.appendChild(d); });
-    body.appendChild(st);
-    var iv = vidOf('install');
-    if (iv) { var h = el('div', 'vh'); h.appendChild(el('b', null, vName(iv))); if (iv.dur) h.appendChild(el('span', null, mmss(iv.dur))); body.appendChild(h); body.appendChild(player(iv)); }
-    body.appendChild(btn('s', T('ገባኝ', 'Got it'), closeSheet));
+  function pcOf(t) { return String(t || '').indexOf('mac') === 0 ? 'mac' : t ? 'win' : ''; }
+  function gotIt() { try { return JSON.parse(localStorage.getItem('got') || 'null'); } catch (e) { return null; } }
+  /* the file is on its way: remember it, and go straight to the first step */
+  function dlDone(t, chat) {
+    try { localStorage.setItem('gs_dl', '1'); localStorage.setItem('got', JSON.stringify({ t: t, chat: chat ? 1 : 0 })); } catch (e) {} dirty = true; good();
+    steps(t, chat ? 0 : 1);
   }
-  function osRow(label, sub, tagText) {
-    var c = el('button', 'os'); var t = el('div'); var b = el('b', null, label); if (tagText) b.appendChild(el('span', 'here', tagText));
-    t.appendChild(b); t.appendChild(el('small', null, sub)); c.appendChild(t); c.appendChild(ic('down')); return c;
+  /* a small picture of what they will see on the computer */
+  function mock(k, x) {
+    var m = el('div', 'mk'), d; m.setAttribute('aria-hidden', 'true');
+    function hit(c, text) { return el('div', c + ' hit', text); }
+    if (k === 'file') { d = el('div', 'file'); var i = el('i'); i.appendChild(ic('down', 22, 2.2)); var w = el('div', null, 'amharic-captions.zip'); w.appendChild(el('small', null, 'Telegram')); add(m, add(d, i, w)); }
+    else if (k === 'menu') { d = el('div', 'cm'); x[1].forEach(function (y, n) { d.appendChild(n === x[2] ? hit('', y) : el('div', null, y)); }); add(m, el('div', 'zip', x[0]), d); }
+    else if (k === 'win') { d = el('div', 'win'); add(m, add(d, el('small', null, 'amharic-captions'), hit('', x), el('p'))); }
+    else if (k === 'app') { d = hit('app'); d.innerHTML = '<svg width="58" height="58" viewBox="0 0 260 260"><use href="#lg"/></svg>'; d.appendChild(el('span', null, 'Amharic Captions Studio')); m.appendChild(d); }
+    else if (k === 'btn') m.appendChild(hit('bt', x));
+    else if (k === 'code') { d = el('div', 'fi'); add(m, add(d, el('span', null, x), hit('bt', T('አግብር', 'Activate')))); }
+    return m;
   }
+  /* list: [picture, sentence]; at: where to begin; end: the last button */
+  function walk(title, list, n, end, more) {
+    var body = sheet(title, n > (walk.from || 0) ? function () { walk(title, list, n - 1, end, more); } : null), p = el('div', 'pr'), lastOne = n === list.length - 1;
+    list.forEach(function (x, i) { p.appendChild(el('i', i <= n ? 'v' : '')); });
+    add(body, list[n][0], el('p', 'wt', list[n][1]), p, btn('p', lastOne ? end : T('ቀጥሎ', 'Next'), function () { buzz(); if (lastOne) closeSheet(); else walk(title, list, n + 1, end, more); }));
+    if (more) { var b = el('button', 'lk2', more[0]); b.onclick = more[1]; body.appendChild(b); }
+  }
+  function steps(t, from) {
+    var mac = pcOf(t) === 'mac', v = vidOf('install'); walk.from = from || 0;
+    walk(T('እንዴት እንደሚጫን', 'How to install'), [
+      [mock('file'), T('ፋይሉ ወደ ቻትዎ ተልኳል። ቴሌግራምን በኮምፒውተርዎ ከፍተው ያውርዱት።', 'The file is in your chat. Open Telegram on your computer and download it.')],
+      mac ? [mock('win', 'amharic-captions.zip'), T('የወረደውን ዚፕ ፋይል ሁለቴ ይጫኑ።', 'Double-click the zip file you downloaded.')]
+        : [mock('menu', ['amharic-captions.zip', ['Open', 'Extract All…', 'Copy'], 1]), T('በወረደው ፋይል ላይ Right-click አድርገው Extract All ይጫኑ።', 'Right-click the file you downloaded and press Extract All.')],
+      mac ? [mock('menu', ['Install.command', ['Open', 'Get Info', 'Rename'], 0]), T('Install.command ላይ Right-click አድርገው Open ይጫኑ።', 'Right-click Install.command and press Open.')]
+        : [mock('win', 'Install.cmd'), T('Install.cmd ን ሁለቴ ይጫኑ።', 'Double-click Install.cmd.')],
+      [mock('app'), T('ዴስክቶፕዎ ላይ ይህን ይክፈቱ። ዝግጁ ነዎት!', 'Open this on your desktop. You are ready!')]
+    ], walk.from, T('ገባኝ', 'Got it'), v ? [T('በቪዲዮ ይመልከቱ', 'Watch the video'), function () { guide('install'); }] : null);
+  }
+  /* which computer? asked once, then remembered */
+  function howTo() { var g = gotIt(); buzz(); if (g && g.t) { steps(g.t, g.chat ? 0 : 1); return; } askPc(T('የትኛው ኮምፒውተር አለዎት?', 'Which computer do you have?'), function (t) { steps(t, 1); }); }
+  function askPc(title, fn) {
+    var b = sheet(title); [['win-x64', 'Windows'], ['mac-arm64', 'Mac']].forEach(function (x) { var r = el('button', 'bnk', x[1]); r.appendChild(ic('chev', 20)); r.onclick = function () { buzz(); fn(x[0]); }; b.appendChild(r); }); return b;
+  }
+  function whereCode(code) {
+    buzz(); walk.from = 0; code = typeof code === 'string' ? code : myCode();
+    walk(T('ኮዱ የት ይጻፋል?', 'Where does the code go?'), [
+      [mock('app'), T('በኮምፒውተርዎ ፕሮግራሙን ይክፈቱ።', 'Open the program on your computer.')],
+      [mock('btn', T('🔑 የማግበሪያ ኮድ አለኝ', '🔑 I have an activation code')), T('ወደ ታች ወርደው ይህን ይጫኑ።', 'Scroll down and press this.')],
+      [mock('code', code || 'XXXX-XXXX'), T('ኮዱን ጽፈው «አግብር» ይጫኑ። ተጠናቀቀ!', 'Type the code and press Activate. Done!')]
+    ], 0, T('ገባኝ', 'Got it'), [T('ፕሮግራሙ የለኝም', 'I do not have the program'), download]);
+  }
+  function myCode() { var o = data && data.me && data.me.order; return (o && o.status === 'approved' && !o.gift && !o.used && o.code) || (keysData && keysData.codes && keysData.codes[0]) || ''; }
   function download() {
     buzz();
-    var body = sheet(T('ፕሮግራሙን ያውርዱ', 'Download the program'));
-    if (onComputer()) dlHere(body); else dlPhone(body);
+    var body = sheet(T('የትኛው ኮምፒውተር አለዎት?', 'Which computer do you have?'));
+    if (onComputer()) dlHere(body); else dlChat(body, true);
   }
   function dlHere(body) {
-    body.appendChild(el('div', 'ps', T('ኮምፒውተርዎን ይምረጡ', 'Choose your computer')));
-    var mac = /Mac/i.test(navigator.platform || navigator.userAgent), g = el('div', 'osel');
-    (mac ? [1, 2, 0] : [0, 1, 2]).forEach(function (n, k) {
-      var d = DL_T[n], c = osRow(d[1], d[2], k === 0 ? T('ይህ ኮምፒውተር', 'This one') : '');
+    var mac = /Mac/i.test(navigator.platform || navigator.userAgent);
+    (mac ? [1, 2, 0] : [0, 1, 2]).forEach(function (n) {
+      var d = DL_T[n], c = el('button', 'bnk', d[1]); c.appendChild(ic('down', 22));
       c.onclick = function () {
         buzz('medium');
         var name = 'amharic-captions-' + d[0] + '.zip', url = location.origin + '/dl/' + name;
-        var done = function () { dlDone(body, d[0], T('ማውረድ ጀምሯል', 'Downloading'), T('ሲጨርስ «Downloads» ውስጥ ያገኙታል', 'When it finishes, it is in your Downloads folder')); };
         if (tg && tg.downloadFile && tg.isVersionAtLeast && tg.isVersionAtLeast('8.0')) {
-          try { tg.downloadFile({ url: url, file_name: name }, function (ok) { if (ok) done(); }); return; } catch (e) {}
+          try { tg.downloadFile({ url: url, file_name: name }, function (ok) { if (ok) dlDone(d[0], false); }); return; } catch (e) {}
         }
-        openWeb(url); done();
+        openWeb(url); dlDone(d[0], false);
       };
-      g.appendChild(c);
+      body.appendChild(c);
     });
-    body.appendChild(g);
-    if (initData && (info.downloads || []).length) body.appendChild(btn('s', T('ኢንተርኔት ቀርፋፋ ነው? በቴሌግራም ይላክልኝ', 'Slow internet? Send it in Telegram'), function () { body.textContent = ''; dlChat(body); }));
+    if (initData && (info.downloads || []).length) { var b = el('button', 'lk2', T('በቴሌግራም ይላክልኝ', 'Send it to me in Telegram')); b.onclick = function () { dlChat(sheet(T('የትኛው ኮምፒውተር አለዎት?', 'Which computer do you have?'), download)); }; body.appendChild(b); }
   }
-  function dlPhone(body) {
-    var h = el('div', 'pcn'); h.appendChild(ic('pc', 34, 1.7)); var t = el('div');
-    t.appendChild(el('b', null, T('ፕሮግራሙ የሚሠራው በኮምፒውተር ላይ ነው', 'The program runs on a computer')));
-    t.appendChild(el('span', null, T('ኮምፒውተርዎን ይምረጡ። ፋይሉን ወደ ቻትዎ እንልካለን፤ ቴሌግራምን በኮምፒውተርዎ ሲከፍቱ ያገኙታል።', 'Choose your computer. We send the file to your chat: open Telegram on the computer and it is there.')));
-    h.appendChild(t); body.appendChild(h);
-    dlChat(body);
-    body.appendChild(el('div', 'note', T('ወይም በኮምፒውተርዎ ብራውዘር ይህን ይክፈቱ፦', 'Or open this in the browser on your computer:')));
-    var r = el('div', 'acc'); r.style.marginTop = '8px'; var bk = el('div', 'bk'); var cd = el('code', null, 'amhariccaption.com/install'); cd.style.fontSize = '15px'; bk.appendChild(cd); r.appendChild(bk); r.appendChild(copyBtn('https://amhariccaption.com/install')); body.appendChild(r);
+  function byWeb() {
+    var b = sheet(T('በኮምፒውተርዎ ላይ ይክፈቱ', 'Open this on your computer'), download), r = el('div', 'pay'), p = el('p', 'nm', 'amhariccaption.com/install'); p.style.cssText = 'font-size:clamp(14px,4.4vw,19px);white-space:nowrap';
+    add(b, add(r, p, copyBtn('https://amhariccaption.com/install')), el('div', 'note', T('በኮምፒውተርዎ ብራውዘር ይህን ጽፈው ያውርዱ።', 'Type this in the browser on your computer and download.')));
   }
-  function dlChat(body) {
+  function dlChat(body, web) {
     var list = info.downloads || [];
     if (!initData || !list.length) { body.appendChild(btn('p', 'amhariccaption.com/install', function () { openWeb(info.site + '/install'); })); return; }
-    var g = el('div', 'osel');
     list.forEach(function (d) {
-      var c = osRow(d.label.replace(/^[^A-Za-z]+/, ''), (d.mb ? d.mb + ' MB · ' : '') + T('ወደ ቻትዎ ይላካል', 'sent to your chat'), '');
+      var c = el('button', 'bnk'), t = el('span', null, d.label.replace(/^[^A-Za-z]+/, '')), s = el('small', null, T('ፋይሉ ወደ ቻትዎ ይላካል', 'The file goes to your chat') + (d.mb ? ' · ' + d.mb + ' MB' : '')); t.appendChild(s); c.appendChild(t); c.appendChild(ic('chev', 20));
       c.onclick = function () {
-        buzz('medium'); c.disabled = true; c.style.opacity = '.6';
-        function idle() { c.disabled = false; c.style.opacity = '1'; }
+        buzz('medium'); c.disabled = true; s.textContent = T('በመላክ ላይ…', 'Sending…');
+        function idle() { c.disabled = false; s.textContent = T('ፋይሉ ወደ ቻትዎ ይላካል', 'The file goes to your chat'); }
         api('/api/app/act', { act: 'dlf', t: d.t }).then(function (j) {
           if (j && j.error === 'nochat') { toChat('dl'); return; }
           if (!j || !j.ok) { idle(); toast(again()); return; }
-          dlDone(body, d.t, T('ወደ ቻትዎ ተልኳል', 'Sent to your chat'), T('ቴሌግራምን በኮምፒውተርዎ ይክፈቱና ፋይሉን ያውርዱ', 'Open Telegram on your computer and download the file'));
+          if (body.parentNode && $('sheet').classList.contains('on')) dlDone(d.t, true);
         }).catch(function () { idle(); toast(net()); });
       };
-      g.appendChild(c);
+      body.appendChild(c);
     });
-    body.appendChild(g);
+    if (web) { var b = el('button', 'lk2', T('በብራውዘር ላውርድ', 'Download in a browser')); b.onclick = function () { buzz(); byWeb(); }; body.appendChild(b); }
   }
 
   /* ---------- invite friends: free days for each friend who buys ---------- */
@@ -6013,14 +6052,13 @@ var BOOT = (function () {
   /* the screen: where this person stands, and the one next step */
   function homePage(v) {
     var me = data.me || {}, lic = (me.licenses || []).filter(function (x) { return x.active; })[0] || (me.licenses || [])[0], t = me.trial, o = me.order;
-    var mid = el('div', 'mid'), foot = el('div'), FREE = data.freeDays || 7, dl = T('ፕሮግራሙን ያውርዱ', 'Download the program'), buy = T('ፕላን ይምረጡ', 'Choose a plan'); add(v, mid, foot);
+    var mid = el('div', 'mid'), foot = el('div'), FREE = data.freeDays || 7, dl = T('ፕሮግራሙን ያውርዱ', 'Download the program'), buy = T('ፕላን ይምረጡ', 'Choose a plan'); add(v, mid, foot, bar());
     function put(w, big, unit, sub, cls) { mid.appendChild(w); if (big != null) mid.appendChild(/^\d+$/.test(big) ? el('div', 'num', String(big)) : el('h1', 'big', big)); if (unit) mid.appendChild(el('div', 'unit', unit)); if (sub) mid.appendChild(el('p', 'sub1 ' + (cls || ''), sub)); }
     function go(text, fn, quiet) { foot.appendChild(btn(quiet ? 's' : 'p', text, fn)); }
     function also(text, fn) { var b = el('button', 'lk2', text); b.onclick = fn; foot.appendChild(b); }
-    function help() { also(T('ያናግሩን', 'Talk to us'), support); }
     if (o && o.status === 'pending') {
-      put(wave(0, 'busy'), T('ክፍያዎን እያረጋገጥን ነው', 'We are checking your payment'), '', T('ብዙ ጊዜ ጥቂት ሰዓታት ይወስዳል። ሲያልቅ በቻቱ እንነግርዎታለን።', 'It usually takes a few hours. We tell you in the chat when it is done.'));
-      go(T('ትዕዛዜን አሳይ', 'Show my order'), function () { showOrder(o); }, true); also(dl, download); return;
+      put(wave(0, 'busy'), T('ክፍያዎን እያረጋገጥን ነው', 'We are checking your payment'), '', me.got ? T('ምንም ማድረግ አያስፈልግዎትም። ብዙ ጊዜ በጥቂት ሰዓታት ውስጥ በቻቱ እንነግርዎታለን።', 'Nothing to do now. We tell you in the chat, usually within a few hours.') : T('ብዙ ጊዜ ጥቂት ሰዓታት ይወስዳል። እስከዚያው ፕሮግራሙን ያውርዱ።', 'It usually takes a few hours. Meanwhile, download the program.'));
+      if (!me.got) go(dl, download, true); return;
     }
     if (me.start && start(me.start)) return;
     if (lic) {
@@ -6028,27 +6066,43 @@ var BOOT = (function () {
       if (lic.forever) put(wave(1), T('ለዘለቄታው የእርስዎ ነው', 'Yours forever'));
       else if (lic.active) put(wave(Math.max(.03, lic.daysLeft / 365), soon ? 'warn' : ''), lic.daysLeft, T('ቀን ቀርቷል', lic.daysLeft === 1 ? 'day left' : 'days left'), soon ? T('አሁን ካደሱ +7 ነጻ ቀን ያገኛሉ', 'Renew now and get 7 days free') : T('ፈቃድዎ እስከ ' + lic.until + ' ይሠራል', 'Your license works until ' + lic.until), soon ? 'gold' : '');
       else put(wave(0), T('ፈቃድዎ አብቅቷል', 'Your license has ended'), '', T('ሲያድሱ ሁሉም እንደነበረ ይቀጥላል።', 'Renew and everything continues as it was.'));
-      if (soon || !lic.active) { go(T('ያድሱ', 'Renew'), price); help(); } else { go(dl, download, true); if (me.invite) also(T('ጓደኛ ይጋብዙ', 'Invite a friend'), function () { invite(me.invite); }); else help(); }
-    } else if (me.codes) { put(wave(1), T('ኮድዎ ዝግጁ ነው', 'Your code is ready'), '', T('በፕሮግራሙ ላይ ያስገቡት።', 'Enter it in the program.')); go(T('ኮዴን አሳይ', 'Show my code'), keys); also(dl, download); }
-    else if (t && t.ended) { put(wave(0), T('ነጻ ቀኖችዎ አብቅተዋል', 'Your free days have ended'), '', T('ፕላን ሲመርጡ ሁሉም እንደገና ይከፈታል።', 'Choose a plan and everything opens again.')); go(buy, price); help(); }
+      if (soon || !lic.active) go(T('ያድሱ', 'Renew'), price); else if (me.invite) go(T('ጓደኛ ይጋብዙ፣ ነጻ ቀን ያግኙ', 'Invite a friend, get free days'), function () { invite(me.invite); }, true);
+    } else if (me.codes) codeHome();
+    else if (t && t.ended) { put(wave(0), T('ነጻ ቀኖችዎ አብቅተዋል', 'Your free days have ended'), '', T('ፕላን ሲመርጡ ሁሉም እንደገና ይከፈታል።', 'Choose a plan and everything opens again.')); go(buy, price); }
     else if (t && t.days) {
-      put(wave(t.days / FREE), t.days, T('ነጻ ቀን', t.days === 1 ? 'free day' : 'free days'), t.started ? T('እስከዚያ ሁሉም ነገር ክፍት ነው።', 'Everything is open until then.') : T('የመጀመሪያውን ካፕሽን ሲሠሩ ይጀምራሉ።', 'They start with your first caption.'));
-      if (t.started) { go(buy, price); also(dl, download); } else { go(dl, download); also(T('እንዴት እንደሚጫን', 'How to install'), function () { guide('install'); }); }
-    } else if (t) { put(wave(Math.min(1, t.left / (data.freeMinutes || t.left || 1))), t.left, T('ነጻ ደቂቃ', 'free minutes'), t.until ? T('እስከ ', 'Until ') + t.until : ''); go(dl, download); also(buy, price); }
-    else {   /* never here before */
+      put(wave(t.days / FREE), t.days, T('ነጻ ቀን', t.days === 1 ? 'free day' : 'free days'), t.started ? T('እስከዚያ ሁሉም ነገር ክፍት ነው።', 'Everything is open until then.') : T('በኮምፒውተርዎ ፕሮግራሙን ይክፈቱ። የመጀመሪያውን ካፕሽን ሲሠሩ ቀኖቹ ይጀምራሉ።', 'Open the program on your computer. The days start with your first caption.'));
+      if (t.started) go(buy, price); else go(buy, price, true);
+    } else if (t) { put(wave(Math.min(1, t.left / (data.freeMinutes || t.left || 1))), t.left, T('ነጻ ደቂቃ', 'free minutes'), t.until ? T('እስከ ', 'Until ') + t.until : ''); go(buy, price); }
+    else if (me.got || gotIt()) {   /* the file is with them, the program has not run yet */
+      var pc = gotIt() && !gotIt().chat; put(wave(.5), pc ? T('ፋይሉ ወርዷል', 'You have the file') : T('ፋይሉ ቻትዎ ውስጥ ነው', 'The file is in your chat'), '', T('አሁን በኮምፒውተርዎ ይጫኑት።', 'Now install it on your computer.')); go(T('እንዴት እንደሚጫን', 'How to install'), howTo); also(T('ፋይሉን እንደገና ያውርዱ', 'Download it again'), download);
+    } else {   /* never here before */
       var iv = data.invited && data.invited.discount, lines = T(['ይናገሩ።', 'ካፕሽኑ በራሱ', 'ይጻፋል።'], ['Just speak.', 'The captions', 'write themselves.']);
       function run() { mid.textContent = ''; add(mid, wave(1, 'say'), say(lines), el('p', 'sub1' + (iv ? ' gold' : ''), iv ? T((data.invited.name || 'ጓደኛዎ') + ' ጋብዘዎታል፦ ሲገዙ ' + birr(iv) + ' ይቀንስልዎታል', (data.invited.name || 'A friend') + ' invited you: ' + birr(iv) + ' off when you buy') : T('የአማርኛ ካፕሽን ለPremiere፣ CapCut እና DaVinci።', 'Amharic captions for Premiere, CapCut and DaVinci.'))); }
-      run(); mid.onclick = run; go(freeText(), download); also(T('ዋጋ', 'Price'), price);
+      run(); mid.onclick = run; go(freeText(), download);
+    }
+    /* the code itself, and one question answered: where does it go? */
+    function codeHome() {
+      var c = myCode(); put(wave(2 / 3), T('ኮድዎ ይኸው', 'Here is your code'), '', c ? '' : T('ክፍያዎ ተረጋግጧል።', 'Your payment is confirmed.'));
+      if (c) { var x = el('div', 'code'); add(mid, add(x, el('b', null, c), copyBtn(c)), el('p', 'sub1', T('በኮምፒውተርዎ ፕሮግራም ላይ ይጻፉት።', 'Type it into the program on your computer.'))); go(T('የት ልጻፈው?', 'Where do I type it?'), whereCode); }
+      else go(T('ኮዴን አሳይ', 'Show my code'), keys);
     }
     /* paid: install, then the code, one at a time, until it works */
     function start(g) {
       var ls = '', seen = ''; try { ls = localStorage.getItem('gs_dl') || ''; seen = localStorage.getItem('gs_done') || ''; } catch (e) {}
-      var had = g.dl || g.act || !!ls; if (had && g.act && seen === String(g.id)) return false;
-      if (!had) { put(wave(1 / 3), T('ክፍያዎ ተረጋግጧል', 'Your payment is confirmed'), '', T('አሁን ፕሮግራሙን በኮምፒውተርዎ ይጫኑ።', 'Now install the program on your computer.')); go(dl, download); also(T('እንዴት እንደሚጫን', 'How to install'), function () { guide('install'); }); }
-      else if (!g.act) { put(wave(2 / 3), T('አሁን ኮዱን ያስገቡ', 'Now enter your code'), '', T('በፕሮግራሙ «የፈቃድ ቁልፍ» ላይ ይለጥፉና «አግብር» ይጫኑ።', 'Paste it into License key in the program, then press Activate.')); go(g.code ? T('ኮዴን አሳይ', 'Show my code') : T('ቁልፌን አሳይ', 'Show my key'), keys); help(); }
+      var had = g.dl || g.act || !!ls || me.got; if (had && g.act && seen === String(g.id)) return false;
+      if (!had) { put(wave(1 / 3), T('ክፍያዎ ተረጋግጧል', 'Your payment is confirmed'), '', T('አሁን ፕሮግራሙን በኮምፒውተርዎ ይጫኑ። ኮድዎ እዚህ ይጠብቅዎታል።', 'Now install the program on your computer. Your code waits here.')); go(dl, download); also(T('ፕሮግራሙ አለኝ', 'I have the program'), function () { buzz(); try { localStorage.setItem('gs_dl', '1'); } catch (e) {} render(); }); }
+      else if (!g.act && g.code) codeHome();
+      else if (!g.act) { put(wave(2 / 3), T('ክፍያዎ ተረጋግጧል', 'Your payment is confirmed'), '', T('በኮምፒውተርዎ ፕሮግራሙን ይክፈቱ። በራሱ ካልነቃ ቁልፍዎን ያስገቡ።', 'Open the program on your computer. If it does not turn itself on, enter your key.')); go(T('ቁልፌን አሳይ', 'Show my key'), keys); }
       else { put(wave(1), T('ዝግጁ ነዎት!', 'You are ready!'), '', T('የመጀመሪያውን ካፕሽን ይሥሩ።', 'Make your first caption.')); go(T('ገባኝ', 'Got it'), function () { buzz(); try { localStorage.setItem('gs_done', String(g.id)); } catch (e) {} render(); }); }
       return true;
     }
+  }
+
+  /* the names under the screen: the same four, in every state */
+  function bar() {
+    var b = el('div', 'bar'), me = data.me || {};
+    [['tag', T('ዋጋ', 'Price'), price], ['down', T('ማውረጃ', 'Download'), download], ['key', T('ቁልፌ', 'My key'), keys, me.codes], ['help', T('እገዛ', 'Help'), helpPage, me.unread]].forEach(function (x) { var c = el('button'); add(c, ic(x[0], 23), el('span', null, x[1])); if (x[3]) c.appendChild(el('span', 'dot')); c.onclick = x[2]; b.appendChild(c); });
+    return b;
   }
 
   /* the price: choose how long, see one number, buy */
@@ -6081,19 +6135,9 @@ var BOOT = (function () {
     draw(); pricePage.draw = draw;
   }
 
-  /* everything else is behind the two lines at the top */
-  function menu() {
-    if (!data) return; buzz();
-    var me = data.me || {}, b = sheet(T('ማውጫ', 'Menu')), m = el('div', 'men');
-    function it(text, fn, n) { var x = el('button', null, text); if (n) x.appendChild(el('span', 'nb', String(n))); x.onclick = fn; m.appendChild(x); }
-    it(T('ቁልፌ', 'My key'), keys, me.codes); it(T('ዋጋ', 'Price'), price); it(T('ፕሮግራሙን ያውርዱ', 'Download the program'), download); it(T('እንዴት እንደሚጫን', 'How to install'), function () { guide('install'); });
-    if (me.invite) it(T('ጓደኛ ይጋብዙ', 'Invite a friend'), function () { invite(me.invite); });
-    it(T('ያናግሩን', 'Talk to us'), support, me.unread); it(T('ጥያቄዎችና ሌሎች', 'Questions and more'), helpPage);
-    var l = el('div', 'seg'); [['am', 'አማርኛ', 'lAm'], ['en', 'English', 'lEn']].forEach(function (x) { var c = el('button', lang === x[0] ? 'on' : '', x[1]); c.id = x[2]; c.setAttribute('aria-pressed', lang === x[0]); c.onclick = function () { setLang(x[0]); }; l.appendChild(c); });
-    add(b, m, l);
-  }
   function helpPage() {
-    var v = sheet(T('ጥያቄዎችና ሌሎች', 'Questions and more'), menu);
+    buzz(); var me = data.me || {}, v = sheet(T('እገዛ', 'Help'));
+    var tr = rows(row('help', T('ያናግሩን', 'Talk to us'), T('ብዙ ጊዜ በጥቂት ሰዓታት ውስጥ እንመልሳለን', 'We usually answer within a few hours'), support, me.unread), row('down', T('እንዴት እንደሚጫን', 'How to install'), '', howTo), row('key', T('ኮዱ የት ይጻፋል?', 'Where does the code go?'), '', whereCode), (info.videos || []).length ? row('play', T('ቪዲዮዎች', 'Videos'), '', function () { guide('install'); }) : null, me.invite ? row('gift', T('ጓደኛ ይጋብዙ', 'Invite a friend'), '', function () { invite(me.invite); }) : null); tr.style.marginBottom = '20px'; v.appendChild(tr);
     (info.faq || []).forEach(function (f) {
       var c = el('div', 'qa'), q = el('button', null, T(f.q.am, f.q.en)); q.setAttribute('aria-expanded', 'false'); q.appendChild(ic('chev', 18)); c.appendChild(q); c.appendChild(el('div', 'an', T(f.a.am, f.a.en)));
       q.onclick = function () { buzz(); q.setAttribute('aria-expanded', c.classList.toggle('on') ? 'true' : 'false'); }; v.appendChild(c);
@@ -6115,16 +6159,15 @@ var BOOT = (function () {
     } catch (e) {}
   }
 
-  function dot() { var m = $('menu'), o = m.querySelector('.dot'), me = (data && data.me) || {}; if (o) m.removeChild(o); if (me.unread || me.codes) m.appendChild(el('span', 'dot')); }
   function render() {
-    document.documentElement.lang = lang; dot();
+    document.documentElement.lang = lang; $('lng').textContent = lang === 'en' ? 'አማርኛ' : 'English';
     var v = $('view'), wait = !data || data.wait; v.textContent = '';
     if (wait) { if (data && data.stale) reopen(); else v.appendChild(bones()); return; }
     var p = el('div', 'home'); homePage(p); v.appendChild(p);
   }
   function bones() { var b = el('div', 'home'), m = el('div', 'mid'); m.appendChild(wave(0)); var x = el('div', 'sk'); x.style.cssText = 'height:92px;width:58%'; m.appendChild(x); var f = el('div', 'sk'); f.style.cssText = 'height:58px;margin-bottom:54px'; add(b, m, f); return b; }
-  function setLang(l) { if (l === lang) return; buzz(); lang = l; try { localStorage.setItem('lang', l); } catch (e) {} render(); menu(); }
-  $('menu').onclick = menu; $('sheet').onclick = function (e) { if (e.target === $('sheet')) closeSheet(); };
+  function setLang(l) { if (l === lang) return; buzz(); lang = l; try { localStorage.setItem('lang', l); } catch (e) {} render(); }
+  $('lng').onclick = function () { setLang(lang === 'en' ? 'am' : 'en'); }; $('sheet').onclick = function (e) { if (e.target === $('sheet')) closeSheet(); };
 
   function use(j) {
     ['bot', 'site', 'support', 'tiktok'].forEach(function (k) { if (j[k]) info[k] = j[k]; });
@@ -6152,6 +6195,8 @@ var BOOT = (function () {
     opened = true;
     if (sp === 'support' || hs === '#support') support();
     else if (sp === 'dl' || hs === '#dl') download();
+    else if (sp.indexOf('install') === 0) { if (sp === 'install') howTo(); else steps(sp.slice(8), 0); }
+    else if (sp === 'code') whereCode();
     else if (hs === '#invite' && data.me && data.me.invite) invite(data.me.invite);
   }
   function load(p) {
@@ -6167,7 +6212,7 @@ var BOOT = (function () {
       var s = sig(j), same = s === last; last = s; keep(j);
       if (!same) { use(j); render(); if (at === 'price') { if (pricePage.draw) pricePage.draw(); } else if (at !== 'pay') quotes = null; }
       open1(true); end();
-      if (j.me && !keysData) api('/api/app/keys').then(function (k) { if (k && k.ok && !keysData) keysData = k; }).catch(function () {});
+      if (j.me && !keysData) api('/api/app/keys').then(function (k) { if (k && k.ok && !keysData) { keysData = k; if (data && data.me && data.me.codes && !$('view').querySelector('.code')) render(); if (at === 'pay' || at === 'price') return; } }).catch(function () {});
     }).catch(function () {
       end();
       if (data && !data.wait) return;   /* the last known page stays; it asks again when the internet is back */
@@ -6228,7 +6273,7 @@ async function appPage() {
 // This person's part. Every question to the database goes out at the same time:
 // one after another they took one to three seconds.
 async function appMe(user) {
-  const me = { name: user.first_name, licenses: [], codes: 0, trial: null, unread: 0, order: null, start: null };
+  const me = { name: user.first_name, licenses: [], codes: 0, trial: null, unread: 0, order: null, start: null, got: false };
   const part = (f) => f().catch(() => {});
   await Promise.all([
     part(async () => {
@@ -6257,6 +6302,7 @@ async function appMe(user) {
     }),
     part(async () => { me.order = await appOrder(user.id); }),
     part(async () => { me.start = await appStart(user.id); }),
+    part(async () => { me.got = await hasProgram(user.id); }),
   ]);
   return me;
 }
@@ -6478,8 +6524,8 @@ async function appFaq() {
       'ስክሪንሾቱን ከላኩ በኋላ ብዙ ጊዜ በጥቂት ሰዓታት ውስጥ (በኢትዮጵያ የሥራ ሰዓት)። ኮዱ «ቁልፌ» ገጽ ላይ ይታያል፤ በቻቱም እናሳውቅዎታለን።',
       'Usually within a few hours of sending the screenshot (Ethiopian working hours). The code appears under My key, and we tell you in the chat.'),
     qa('key', 'ቁልፉ አልሠራም', 'My key does not work',
-      '1. «ቁልፌ» ገጽ ላይ «ቅዳ» ን ተጭነው ሙሉውን ይቅዱ።\n2. ቁልፉ የሚሠራው ለተሠራለት ኮምፒውተር ብቻ ነው።\n3. ሲያግብሩ ኢንተርኔት ያስፈልጋል።\nአሁንም ካልሠራ የስህተቱን ስክሪንሾት ይላኩልን።',
-      '1. Press Copy under My key, so nothing is missing.\n2. A key works only on the computer it was made for.\n3. You need internet while activating.\nStill not working? Send us a screenshot of the error.'),
+      '1. በፕሮግራሙ ከታች «🔑 የማግበሪያ ኮድ አለኝ» ን ተጭነው ያስገቡት።\n2. ቁልፉ የሚሠራው ለተሠራለት ኮምፒውተር ብቻ ነው።\n3. ሲያግብሩ ኢንተርኔት ያስፈልጋል።\nአሁንም ካልሠራ የስህተቱን ስክሪንሾት ይላኩልን።',
+      '1. In the program, press “I have an activation code” at the bottom and enter it there.\n2. A key works only on the computer it was made for.\n3. You need internet while activating.\nStill not working? Send us a screenshot of the error.'),
     qa('newpc', 'ኮምፒውተር ቀየርኩ', 'I changed my computer',
       'በነጻ እናዛውርልዎታለን። በአዲሱ ኮምፒውተር ፕሮግራሙን ይክፈቱ፣ Machine ID ን ቀድተው «ያናግሩን» ላይ ይላኩልን።',
       'We move your license for free. Open the program on the new computer, copy the Machine ID and send it under Talk to us.'),
@@ -6539,20 +6585,21 @@ async function appAct(user, act, plan, target = '') {
   return false;
 }
 
+// The box for the code is folded in the program: they press the button they
+// see there («🔑 የማግበሪያ ኮድ አለኝ»), so the message uses the same words.
 function activationCodeMessage(code, receipt = null) {
   return (
-    '✅ <b>ክፍያዎ ተረጋግጧል · Payment confirmed</b>\n\n' +
-    receiptBlock(receipt) +
-    '🔑 የማግበሪያ ኮድዎ / Your activation code:\n' +
-    `<code>${esc(code)}</code>\n\n` +
-    '<b>①</b> አማርኛ ካፕሽን ፕሮን ይጫኑ (ከታች «አጫጫን») · <i>install the app (Install guide below)</i>\n' +
-    '<b>②</b> ፓነሉን (Premiere / After Effects) ወይም <b>Amharic Captions Studio</b> ን (CapCut / DaVinci) ይክፈቱ፣ ኮዱን <b>«የፈቃድ ቁልፍ»</b> ላይ ይጻፉ · <i>open the panel or Amharic Captions Studio and type the code into “License key”</i>\n' +
-    '<b>③</b> <b>«አግብር»</b> ይጫኑ — ተጠናቋል! · <i>press Activate — done!</i>\n\n' +
-    '🖥 ኮዱ ለአንድ ኮምፒውተር ብቻ ነው። <i>One code = one computer.</i>\n\n' +
-    '💬 ጥያቄ ካለ እዚሁ ይጻፉልን። <i>Questions? Just write here.</i>\n' +
-    '🙏 አማርኛ ካፕሽን ፕሮን ስለመረጡ እናመሰግናለን! <i>Thank you for choosing Amharic Captions Pro!</i>'
-  );
+    '✅ <b>ክፍያዎ ተረጋግጧል። ኮድዎ ይኸው፦</b>\n' +
+    '<i>Payment confirmed. Your activation code:</i>\n\n' +
+    `🔑 <code>${esc(code)}</code>\n\n` +
+    '<b>1.</b> በኮምፒውተርዎ ፕሮግራሙን ይክፈቱ · <i>open the program</i>\n' +
+    '<b>2.</b> ከታች <b>«🔑 የማግበሪያ ኮድ አለኝ»</b> ን ይጫኑ · <i>press “I have an activation code”</i>\n' +
+    '<b>3.</b> ኮዱን ጽፈው <b>«አግብር»</b> ይጫኑ · <i>type the code, press Activate</i>\n\n' +
+    'ኮዱ የሚሠራው ለአንድ ኮምፒውተር ነው። <i>One code = one computer.</i>\n\n' +
+    receiptBlock(receipt)
+  ).trim();
 }
+const CODE_KB = () => [[{ text: '👀 የት ልጻፈው? · Show me where', url: BOT_LINK + '?startapp=code' }], [{ text: '📥 ፕሮግራሙ የለኝም · Get the program', url: BOT_LINK + '?startapp=dl' }]];
 
 function keyDeliveryMessage(key, expiry, chatType, selfActivating = false, receipt = null) {
   expiry = String(expiry || '00000000');
@@ -9290,7 +9337,7 @@ async function approve(chatId, messageId, orderId, cbId) {
     delivery = await sendText(o.uid, giftCardMessage(key, o.plan, gift.from), GIFT_CARD_KB());
   } else delivery = codeOrder
     ? await sendText(o.uid, activationCodeMessage(key, { id: o.id, plan: o.plan, amount: o.amount_etb, expiry }),
-      [[{ text: '📲 አጫጫን · Install guide', url: `${SITE_URL}/install` }]])
+      CODE_KB())
     : await sendText(o.uid, keyDeliveryMessage(key, expiry, 'private', !!o.nonce,
       { id: o.id, plan: o.plan, amount: o.amount_etb, expiry }));
   const delivered = !!(delivery && delivery.ok);
@@ -9319,7 +9366,9 @@ async function approve(chatId, messageId, orderId, cbId) {
   // The key has already gone out — this never withholds what they paid for.
   // It only checks, and if they are not in the group yet, offers the jobs feed
   // once, at the point of highest intent, with a one-tap way to confirm.
-  if (delivered) await nudgeGroupJoin(o.uid);
+  // A code still has to be typed: that comes first, and the group is offered
+  // once the program is on (/api/redeem).
+  if (delivered && !codeOrder) await nudgeGroupJoin(o.uid);
 
   const left = await pendingCount();
   const sentWhat = gift ? `🎁 gift card (code <code>${esc(key)}</code>)` : codeOrder ? `activation code <code>${esc(key)}</code>` : 'key';
@@ -11001,6 +11050,7 @@ export default {
         await sendText(ac.uid,
           '🎉 <b>አማርኛ ካፕሽን ፕሮ በኮምፒውተርዎ ላይ ነቅቷል!</b>\n<i>Amharic Captions Pro is now activated on your computer.</i>\n\n' +
           'እርስዎ ካልሆኑ ወዲያውኑ ይጻፉልን። <i>If this was not you, message us right away.</i>');
+        try { await nudgeGroupJoin(ac.uid); } catch (e) { /* the license is on: that is what matters */ }
       }
       return json({ ok: true, key });
     }

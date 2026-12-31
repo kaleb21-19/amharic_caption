@@ -2842,7 +2842,7 @@ console.log('\n:: scenario 23 — simple buying: no Machine ID for the customer'
   await photo(F, 'AgAC-phone');
   o = row(env, 'SELECT * FROM orders WHERE uid=?', F);
   assert.ok(o && /^code-[a-z2-9]{8}$/.test(o.machine_id), 'phone order books WITHOUT a Machine ID: ' + (o && o.machine_id));
-  assert.ok(allTo(F).includes('activation code') && kbOf(lastTo(F)).includes('/install'), 'told: you get a short code; install meanwhile (button)');
+  assert.ok(allTo(F).includes('activation code') && kbOf(lastTo(F)).includes('startapp=dl'), 'told: you get a short code; get the program meanwhile (button)');
   const card = OUTBOUND.find((x) => x.method === 'sendPhoto' && String(x.body.chat_id) === String(A) && String(x.body.caption).includes('Paid from the phone'));
   assert.ok(card, 'admin card says: paid from the phone, approving sends a code');
   o = await approveLatest(F);
@@ -4898,7 +4898,8 @@ console.log('\n:: 📥 the program as a Telegram file');
   await cb(env, { id: U }, 'dl:win-x64');
   const doc = OUTBOUND.slice(n).find((x) => x.method === 'sendDocument' && String(x.body.chat_id) === String(U));
   assert.ok(doc && doc.body.document === 'BQACwin123', 'the saved file, no new upload');
-  assert.ok(/Extract All/.test(doc.body.caption) && /Install\.cmd/.test(doc.body.caption) && /ሁሉም ተካትቷል/.test(doc.body.caption), 'install steps, Amharic first');
+  assert.ok(JSON.stringify(doc.body.reply_markup).includes('startapp=install_win'), 'and one button: how to install it');
+  assert.ok(/Extract All/.test(doc.body.caption) && /Install\.cmd/.test(doc.body.caption), 'install steps, Amharic first');
   assert.ok(doc.body.caption.length <= 1024, 'fits a Telegram caption');
   assert.ok(/ዴስክቶፕዎ ላይ «Amharic Captions Studio»/.test(doc.body.caption) && !/Make Amharic Captions/.test(doc.body.caption), 'says where the program is after installing (1.94.79 name)');
   assert.equal(row(env, "SELECT COUNT(*) AS n FROM funnel WHERE event='tg_download'").n, 1, 'counted');
@@ -5590,12 +5591,12 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
   assert.equal((await v.text()), 'MP4DATA', 'the video bytes');
   assert.equal((await api(env, '/v/premiere.mp4')).status, 404, 'a video not sent yet');
   assert.equal((await api(env, '/v/hack.mp4')).status, 404, 'unknown name');
-  // after a download the bot sends the file, then the install video
+  // after a download the bot sends the file and nothing else
   await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('tgfile_win_x64', ?)").bind(JSON.stringify({ file_id: 'BQAC-win', name: 'amharic-captions-win-x64.zip', size: 700 * 1048576 })).run();
   n = OUTBOUND.length;
   await call('/api/app/act', { initData: sign({ id: U, first_name: 'L' }), act: 'dlf', t: 'win-x64' });
   const sent = OUTBOUND.slice(n).filter((x) => String(x.body.chat_id) === String(U)).map((x) => x.method);
-  assert.ok(sent.indexOf('sendDocument') > -1 && sent.indexOf('sendVideo') > sent.indexOf('sendDocument'), 'file, then the video: ' + sent);
+  assert.ok(sent.includes('sendDocument') && !sent.includes('sendVideo'), 'the file only; the video is sent when they ask: ' + sent);
   // "watch in the chat"
   n = OUTBOUND.length;
   assert.ok((await call('/api/app/act', { initData: sign({ id: U, first_name: 'L' }), act: 'vid', t: 'install' })).ok, 'sent to the chat');
@@ -5606,7 +5607,7 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
   assert.ok(j.videos.find((x) => x.k === 'premiere').play === false, 'too big to play in the app');
   assert.equal((await api(env, '/v/premiere.mp4')).status, 404, 'not streamed');
   assert.ok(/media-src 'self'/.test((await api(env, '/app')).headers.get('Content-Security-Policy') || ''), 'the app may play its own videos');
-  ok('guide videos: the owner sends one with a caption (customers / no caption ignored); the app lists it and plays it from /v/ (streamed, Range); a download is followed by the install video; "watch in the chat"; over 20 MB plays in the chat only');
+  ok('guide videos: the owner sends one with a caption (customers / no caption ignored); the app lists it and plays it from /v/ (streamed, Range); a download sends the file only; "watch in the chat"; over 20 MB plays in the chat only');
 }
 
 {
@@ -5771,6 +5772,12 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
   g = await st(U); assert.ok(g.dl && !g.act, 'downloaded');
   env.DB.prepare("INSERT INTO key_activations (key, ip, mid) VALUES ('k1', '1.2.3.4', ?)").bind(MID).run();
   g = await st(U); assert.ok(g.dl && g.act, 'activated');
+  // someone who tried the program has it: never told to install it again
+  const T = 880001004;
+  env.DB.prepare("INSERT INTO orders (uid, username, machine_id, ref, photo_key, chat_id, status, amount_etb, plan) VALUES (?, 't', 'code-tttt2345', '', '', ?, 'approved', 2500, 'y1')").bind(String(T), String(T)).run();
+  assert.equal((await st(T)).dl, false, 'not yet');
+  env.DB.prepare("INSERT INTO trial_grants (uid, machine_id, seconds_total) VALUES (?, 'aa11aa11aa11aa11', 1200)").bind(String(T)).run();
+  assert.equal((await st(T)).dl, true, 'the trial ran on their computer: the program is there');
   // a renewal of a computer already in use: no checklist
   const R = 880001002, RM = 'cd56cd56cd56cd56';
   env.DB.prepare("INSERT INTO key_activations (key, ip, mid, first_seen) VALUES ('k2', '1.2.3.5', ?, datetime('now', '-60 days'))").bind(RM).run();
