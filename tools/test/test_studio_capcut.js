@@ -197,6 +197,52 @@ function draftWith(video) {
     });
   }
 
+  // 1.95.148 (customers: "not what they made in the Studio, the font, everything")
+  for (const drawn of [true, false]) {
+    await t(drawn ? 'the captions go to CapCut as the Studio draws them, the text under a closed eye' : 'they cannot be drawn: the text captions stay in sight', async () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'amh-ccexact-'));
+      try {
+        const { sb } = load(dir, ['{}']);
+        const app = path.join(__dirname, '..', '..', 'app'), video = path.join(dir, 'talk.mp4');
+        fs.writeFileSync(video, 'x');
+        const root = sb.__amhCapCut.draftsDir();
+        fs.mkdirSync(root, { recursive: true });
+        Object.assign(sb.AmhCapCut, require(path.join(app, 'capcut_core.js')));
+        let job = null, empty = null, file = '';
+        Object.assign(sb, {
+          FONT_FILES: { sans: ['none.ttf'] }, FFMPEG: 'ffmpeg', TextDecoder, STYLE: 'kcollage', STYLE_OK: true,
+          styleOpts: () => ({ font: 'menbere', size: 1.2 }), needsTag: () => false,
+          styleCues: (c) => c.map((q) => [q.text, q.start, q.end]),
+          renderStyled: async (j, note) => {
+            job = j; empty = fs.readdirSync(root).length === 0; file = j.out; note(0.5);
+            fs.writeFileSync(j.out, 'mov');
+            if (!drawn) throw new Error('no');
+            return { ok: true, t0: 1, duration: 2, spans: [[0, 1], [1, 2]] };
+          },
+          reviewCues: [{ start: 1, end: 3, text: 'ሰላም ጓደኞቼ' }],
+          fetch: async () => ({ json: async () => JSON.parse(fs.readFileSync(path.join(app, 'capcut_new.json'), 'utf8')) }),
+          execFile: (exe, args, o, cb) => (args.indexOf('-frames:v') < 0 ? cb(null, '', 'Duration: 00:00:05.00\nStream #0:0: Video: h264, 1080x1920\nStream #0:1: Audio: aac') : cb(new Error('no picture')))
+        });
+        const out = fakeEl('div');
+        await sb.__amhCapCut.newProject(video, out);
+        const said = JSON.stringify(out, (k, v) => (k === 'firstChild' ? undefined : v));
+        const made = fs.readdirSync(root);
+        assert.strictEqual(made.length, 1, said);
+        const d = JSON.parse(fs.readFileSync(path.join(root, made[0], 'draft_content.json'), 'utf8')), mov = path.join(root, made[0], 'amharic', 'Captions.mov');
+        assert.ok(job.style === 'kcollage' && job.mode === 'overlay' && job.opts.font === 'menbere' && job.opts.size === 1.2 && job.width === 1080 && job.height === 1920, 'the person\'s own look, font and size');
+        assert.ok(empty, 'CapCut never sees a half-made project: the folder comes when all is drawn');
+        assert.ok(!fs.existsSync(file), 'nothing left in the temp folder');
+        assert.strictEqual(fs.existsSync(mov), drawn);
+        const text = d.tracks.find((x) => x.type === 'text');
+        assert.strictEqual(d.tracks.length, drawn ? 3 : 2);
+        assert.strictEqual(text.attribute, drawn ? 2 : 0);
+        assert.strictEqual(d.materials.videos.some((m) => /^##_draftpath_placeholder_[-0-9A-F]+_##\/amharic\/Captions\.mov$/.test(m.path)), drawn, 'inside the project: a new name does not lose it');
+        assert.strictEqual(/captions look exactly as in the Studio/.test(said), drawn, said);
+        assert.strictEqual(/could not draw/.test(said), !drawn, 'said honestly');
+      } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+    });
+  }
+
   console.log('\n' + passed + ' passed, ' + failed + ' failed');
   process.exit(failed ? 1 : 0);
 })();

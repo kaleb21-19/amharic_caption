@@ -642,4 +642,31 @@ test('the light inside the letters moves, and the colours themselves have no key
   assert.strictEqual(seg('kink', { light: true }, 'ሰላም', 12.2).common_keyframes[0].keyframe_list.length, 2, 'a very short caption');
 });
 
+// 1.95.148: the captions as the Studio draws them, a see-through video on top;
+// the same captions as text under a closed eye
+test('the exact caption layer: one clip a caption, above every picture, the text hidden', () => {
+  const sk = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'app', 'capcut_new.json'), 'utf8'));
+  const V = 'C:/v/talk.mp4', nd = C.newDraft(sk, { path: V, dur: 10, w: 1080, h: 1920, audio: true }, { root: 'C:/d', name: 'x' });
+  const lk = C.lookFor('kcollage', { light: true }, 'C:/x/NotoSansEthiopic-SemiBold.ttf', true, undefined, 16 / 9);
+  const d = C.addTrack(nd.draft, C.buildTrack(nd.draft, V, [{ start: 1, end: 3, text: 'ሰላም ቡና' }, { start: 3, end: 11, text: 'ሰላም' }], lk));
+  const vids = d.materials.videos.length;
+  const layer = { path: 'C:\\p\\Captions.mov', name: 'Captions.mov', w: 1080, h: 1920, t0: 1, dur: 10.5, fps: 30, spans: [[0, 2.1], [2, 6], [5.98, 6.02], [7, 10.5]] };
+  assert.deepStrictEqual(C.layerSpans(layer), [[0, 60], [60, 181], [210, 315]], 'whole frames, never two clips at the same moment');
+  assert.strictEqual(C.addLayer(d, sk, layer, 10e6), 3);
+  assert.deepStrictEqual(d.tracks.map((t) => t.type), ['video', 'video', 'text'], 'over the video, under the text');
+  const t = d.tracks[1], m = d.materials.videos[vids];
+  assert.strictEqual(m.path, 'C:/p/Captions.mov'); assert.strictEqual(m.has_audio, false);
+  t.segments.forEach((sg, i) => {
+    const a = sg.target_timerange, b = sg.source_timerange;
+    assert.strictEqual(sg.material_id, m.id); assert.strictEqual(a.duration, b.duration);
+    assert.strictEqual(a.start - b.start, 1e6, 'each clip shows its own moment of the file');
+    assert.ok(a.start + a.duration <= 10e6, 'never past the end of the video');
+    assert.ok(!i || a.start >= t.segments[i - 1].target_timerange.start + t.segments[i - 1].target_timerange.duration);
+    assert.strictEqual(sg.track_render_index, 1);
+    sg.extra_material_refs.forEach((r) => assert.ok(Object.keys(d.materials).some((k) => (d.materials[k] || []).some((x) => x.id === r)), 'every part is there'));
+  });
+  assert.ok(d.tracks[2].attribute === 2 && d.tracks[2].segments.every((sg) => sg.track_attribute === 2 && sg.visible !== false), 'the text: its eye is closed, one click opens it');
+  assert.deepStrictEqual(C.layerSpans({ dur: 2, spans: [] }), [[0, 60]], 'no times known: one clip');
+});
+
 console.log('ALL PASS  (' + passed + ' tests)');
