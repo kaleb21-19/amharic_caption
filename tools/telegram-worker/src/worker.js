@@ -4360,17 +4360,17 @@ async function startLabel() {
 // them. If Telegram does not take the film, the text goes out as before.
 async function sendHome(chatId, home, extra = '') {
   if (home.film) {
-    const known = await kvGet('film:looks1');
+    const known = await kvGet('film:voice1');
     const r = await tg(TOKEN, 'sendAnimation', {
-      chat_id: chatId, animation: known || APP_URL + '/s/hero.mp4', caption: home.text + extra, parse_mode: 'HTML',
+      chat_id: chatId, animation: known || APP_URL + '/s/hero.mp4?voice', caption: home.text + extra, parse_mode: 'HTML',
       reply_markup: { inline_keyboard: home.kb },
     });
     if (r && r.ok) {
       const f = r.result && (r.result.animation || r.result.document || r.result.video);
-      if (!known && f && f.file_id) await kvPut('film:looks1', f.file_id, 90 * 86400);
+      if (!known && f && f.file_id) await kvPut('film:voice1', f.file_id, 90 * 86400);
       return r;
     }
-    if (known) await kvDel('film:looks1');
+    if (known) await kvDel('film:voice1');
   }
   return sendText(chatId, home.text + extra, home.kb);
 }
@@ -5248,44 +5248,45 @@ const APP_HTML = String.raw`<!DOCTYPE html>
 @font-face{font-family:AmhEth;font-weight:400 500;font-display:optional;src:url(/app/s/eth400.woff2) format("woff2");unicode-range:U+1200-137F}
 @font-face{font-family:AmhEth;font-weight:600 800;font-display:optional;src:url(/app/s/eth700.woff2) format("woff2");unicode-range:U+1200-137F}
 :root{--bg:#080d0c;--card:#101917;--card2:#172320;--ink:#f3f8f5;--dim:#c3d2ca;--muted:#8fa398;--brand:#3ddc8a;--on:#04150d;--line:#1d2a26;--line2:#2b3d36;--warn:#f0b429;--bad:#ff9b9b;
---sans:"AmhEth",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Ethiopic","Nyala","Ebrima","Kefa",sans-serif;--nav:calc(62px + env(safe-area-inset-bottom))}
+--sans:"AmhEth",system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans Ethiopic","Nyala","Ebrima","Kefa",sans-serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
 button{font:inherit;color:inherit}
 h1,h2,h3,h4,p{margin:0}
 .hide{display:none!important}
 html[lang=am] .e,html[lang=en] .a{display:none}
-main{position:relative;max-width:480px;margin:0 auto;padding:0 20px calc(var(--nav) + 28px);min-height:100vh}
-.hd{position:relative;z-index:2;display:flex;align-items:center;gap:10px;height:60px}
-.hd .lgo{width:32px;height:32px;flex:0 0 32px}
-.wm{font-size:15.5px;font-weight:600;letter-spacing:-.01em;white-space:nowrap}
-.hd.t .lgo{display:none}.hd.t .wm{font-size:22px;font-weight:700}
-.lang{margin-left:auto;display:flex;padding:3px;border-radius:99px;background:rgba(8,13,12,.55);border:1px solid rgba(255,255,255,.14)}
-.lang button{border:0;background:none;min-width:40px;height:30px;padding:0 10px;border-radius:99px;font-size:12.5px;font-weight:600;color:var(--dim);cursor:pointer}
-.lang button.on{background:rgba(255,255,255,.16);color:#fff}
+/* one screen: a line of voice, what it says, one button */
+main{max-width:480px;margin:0 auto;padding:0 24px calc(18px + env(safe-area-inset-bottom));min-height:100vh;min-height:100svh;display:flex;flex-direction:column}
+.hd{display:flex;align-items:center;justify-content:space-between;height:64px;flex:0 0 64px}
+.lgo{width:34px;height:34px}
+.mn{position:relative;width:48px;height:48px;margin-right:-12px;border:0;background:none;display:grid;place-items:center;cursor:pointer;color:var(--ink)}
+.mn .dot{position:absolute;top:10px;right:9px;width:9px;height:9px;border-radius:50%;background:var(--brand);box-shadow:0 0 0 2px var(--bg)}
+#view,.home{flex:1;display:flex;flex-direction:column}
+.mid{flex:1;display:flex;flex-direction:column;justify-content:center;padding:12px 0 24px}
+.wave{display:flex;align-items:center;justify-content:space-between;height:72px;margin-bottom:30px}
+.wave i{width:4px;border-radius:9px;background:var(--line2)}
+.wave i.v{background:var(--brand)}.wave.warn i.v{background:var(--warn)}
+.wave.say i{animation:lit .25s ease-out both}
+@keyframes lit{from{background:var(--line2);transform:scaleY(.55)}60%{transform:scaleY(1.12)}to{background:var(--brand);transform:none}}
+.wave.busy i{animation:hum 1.6s ease-in-out infinite}
+@keyframes hum{0%,100%{background:var(--line2);transform:scaleY(.5)}45%{background:var(--warn);transform:none}}
+.big{font-size:clamp(34px,11.4vw,50px);text-wrap:balance;line-height:1.24;font-weight:700;letter-spacing:-.025em}
+html[lang=en] .big{line-height:1.1}
+.big span{display:inline-block;white-space:pre}
+.big.say span{animation:word .35s ease-out both}
+@keyframes word{from{opacity:.13}to{opacity:1}}
+.num{font-size:clamp(96px,32vw,136px);line-height:.95;font-weight:700;letter-spacing:-.055em;font-variant-numeric:tabular-nums;margin-left:-5px}
+.unit{font-size:24px;font-weight:700;letter-spacing:-.01em;margin-top:12px;line-height:1.35}
+.sub1{color:var(--muted);font-size:16.5px;margin-top:10px;max-width:22em;text-wrap:pretty}
+.sub1.gold{color:#f5cf6b}
+.lk2{display:block;width:100%;min-height:48px;margin-top:6px;border:0;background:none;color:var(--dim);font-size:16px;font-weight:600;cursor:pointer}
 .tab.in{animation:in .18s ease-out}
 @keyframes in{from{opacity:.2;transform:translateY(8px)}}
-/* the opening: five of our looks, moving; the page fits the screen */
-.hero{position:absolute;left:0;right:0;top:0;height:max(250px,calc(100svh - var(--nav) - 236px));overflow:hidden;background:#3b3a3a center 60%/cover}
-.hero video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 60%}
-.hero:after{content:"";position:absolute;inset:0;background:linear-gradient(rgba(8,13,12,.5),rgba(8,13,12,0) 26%,rgba(8,13,12,0) 58%,var(--bg) 98%)}
-.hero.mini{height:210px;background-position:center 44%}.hero.mini video{object-position:center 44%}
-.one{position:relative;z-index:1;display:flex;flex-direction:column;min-height:calc(100svh - 60px - var(--nav) - 16px)}
-.one.new{justify-content:flex-end;min-height:max(500px,calc(100svh - 60px - var(--nav) - 16px))}
-.pick{display:flex;gap:6px;margin-bottom:20px}
-.pick button{flex:1;min-width:0;min-height:44px;padding:0;border:0;background:none;color:rgba(255,255,255,.72);font-size:13px;font-weight:600;cursor:pointer;text-shadow:0 1px 6px rgba(0,0,0,.6)}
-.pick button.on{color:#fff}
-.pick i{display:block;height:3px;margin-top:7px;border-radius:9px;background:rgba(255,255,255,.26);overflow:hidden}
-.pick i:after{content:"";display:block;height:100%;width:100%;border-radius:9px;background:#fff;transform:translateX(calc(-102% + var(--p,0)*102%))}
-h1{font-size:28px;line-height:1.32;font-weight:700;letter-spacing:-.02em;text-wrap:balance}
-html[lang=en] h1{font-size:30px;line-height:1.16}
-.lead{color:var(--dim);font-size:15.5px;margin:8px 0 20px;text-wrap:pretty}
-.btn{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:54px;border:0;border-radius:16px;padding:12px 18px;font-weight:700;font-size:16.5px;line-height:1.3;cursor:pointer;transition:transform .12s,opacity .12s;text-align:center}
+.btn{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:58px;border:0;border-radius:18px;padding:12px 18px;font-weight:700;font-size:17px;line-height:1.3;cursor:pointer;transition:transform .12s,opacity .12s;text-align:center}
 .btn:active,.row:active,.os:active{transform:scale(.985)}
 .btn.p{background:var(--brand);color:var(--on)}
 .btn.s{background:var(--card2);color:var(--ink);margin-top:10px;font-weight:600;font-size:15.5px}
 .btn[disabled]{opacity:.55}
-.under{text-align:center;color:var(--muted);font-size:13.5px;margin-top:11px}
 .sec{margin-top:32px}
 .sec>h2{font-size:17px;font-weight:700;letter-spacing:-.01em;margin:0 0 12px}
 .how{display:grid;gap:16px}
@@ -5303,86 +5304,46 @@ html[lang=en] h1{font-size:30px;line-height:1.16}
 .chev{flex:0 0 auto;color:var(--muted)}
 .nb{min-width:22px;height:22px;padding:0 7px;border-radius:99px;background:var(--brand);color:var(--on);font-size:12px;font-weight:700;display:grid;place-items:center}
 .gap{margin-top:14px}
-/* where you stand: one ring, one next step */
-.me{align-items:center;text-align:center;justify-content:space-between;gap:18px}
-.me .mid{margin:auto 0;width:100%}
-.dial{position:relative;width:min(232px,34svh);margin:0 auto 20px;aspect-ratio:1}
-.dial>svg{display:block;width:100%;height:100%;transform:rotate(-90deg)}
-.dial>svg circle{fill:none;stroke-width:9;stroke:var(--card2)}
-.dial>svg .v{stroke:var(--brand);stroke-linecap:round;transition:stroke-dashoffset .7s cubic-bezier(.2,.7,.2,1)}
-.dial.warn>svg .v{stroke:var(--warn)}
-.dial.turn>svg{animation:rot 2.4s linear infinite}
-.dial .in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--ink)}
-.dial .in b{font-size:64px;line-height:1.05;font-weight:700;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
-.dial .in b.w{font-size:27px;letter-spacing:-.01em;line-height:1.3}
-.dial .in span{font-size:15px;color:var(--dim);margin-top:2px}
-.dial .in svg{width:58px;height:58px;color:var(--brand);transform:none}.dial.warn .in svg{color:var(--warn)}
-.me h2{font-size:21px;font-weight:700;letter-spacing:-.01em;line-height:1.35}
-.me .sub{color:var(--muted);font-size:14.5px;margin-top:3px}
-.me .btn.p{margin-top:20px}
-.tiles{display:flex;gap:10px;width:100%}
-.tile{flex:1;min-width:0;min-height:88px;border:0;border-radius:20px;background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:12px 6px;font-size:13.5px;font-weight:600;line-height:1.3;cursor:pointer;transition:transform .12s}
-.tile:active,.col:active{transform:scale(.97)}
-.tile svg{color:var(--brand)}
-.now{border-radius:24px;background:var(--card);padding:20px;text-align:left;width:100%}
-.now .btn{margin-top:18px}.now .btn+.btn{margin-top:10px}
-.bon{margin-top:10px;font-size:14.5px;color:#f5cf6b;font-weight:600}
-/* get started */
-.gsh{display:flex;align-items:center;justify-content:space-between;gap:10px}.gsh b{font-size:18px}.gsn{font-size:13.5px;color:var(--muted)}
-.gss{display:flex;gap:13px;padding-top:16px}
-.gsi{width:28px;height:28px;flex:0 0 28px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:var(--card2);color:var(--muted)}
-.gss.ok .gsi{background:var(--brand);color:var(--on)}.gss.nx .gsi{box-shadow:0 0 0 2px var(--brand) inset;color:var(--brand)}
-.gst2{flex:1;min-width:0}.gst2 b{display:block;font-size:15.5px;font-weight:600;line-height:1.75}.gst2 small{display:block;font-size:13.5px;color:var(--muted)}
-.gss.ok .gst2 b{color:var(--muted);font-weight:500}.gss:not(.ok):not(.nx) .gst2{opacity:.55}
-.gst2 .btn{margin-top:12px}
 .lk{display:block;width:100%;margin-top:16px;padding:8px 0;border:0;background:none;color:var(--dim);font-size:14px;cursor:pointer;text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--line2)}
-/* the price: what you get, three plans side by side, one button */
-.sell{padding-top:104px}
-.sell h1{font-size:26px}
-.inc{display:grid;gap:7px;margin:12px 0 20px}
-.inc div{display:flex;gap:10px;font-size:15px;color:var(--dim);line-height:1.5}.inc svg{flex:0 0 18px;margin-top:3px;color:var(--brand)}
-.cols{display:flex;gap:9px;align-items:stretch}
-.col{position:relative;flex:1;min-width:0;border:0;border-radius:20px;background:var(--card);box-shadow:0 0 0 1px var(--line) inset;padding:22px 4px 15px;text-align:center;cursor:pointer;transition:transform .12s,background .15s,box-shadow .15s}
-.col.sel{background:#12291f;box-shadow:0 0 0 2px var(--brand) inset}
-.col .nm{display:block;font-size:14.5px;font-weight:600;color:var(--dim)}.col.sel .nm{color:var(--ink)}
-.col b{display:block;font-size:25px;line-height:1.3;font-weight:700;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.col s{display:block;font-size:13px;line-height:1.2;color:var(--muted)}
-.col small{display:block;font-size:12.5px;color:var(--muted)}
-.col em{position:absolute;top:-10px;left:50%;transform:translateX(-50%);white-space:nowrap;font-style:normal;font-size:12px;font-weight:700;line-height:20px;color:var(--on);background:var(--brand);border-radius:99px;padding:0 10px}
-.buy{position:sticky;bottom:calc(var(--nav) + 10px);z-index:5}
-.per{text-align:center;font-size:14.5px;color:var(--dim);margin:14px 0 16px;min-height:22px}
-.two{display:flex;justify-content:center;gap:26px}.two .lk{width:auto;margin-top:8px}
-/* the payment */
-.bill{display:flex;align-items:center;gap:12px;padding:16px 18px;border-radius:20px;background:var(--card)}
-.bill div{flex:1;min-width:0;font-weight:600;font-size:16px}.bill small{display:block;font-weight:400;font-size:13px;color:var(--muted);line-height:1.45}
-.bill .amt{flex:0 0 auto;font-size:27px;white-space:nowrap}.bill .amt small{display:inline;font-size:15px}
-.bks{display:flex;gap:4px;padding:4px;border-radius:16px;background:var(--card);margin-bottom:10px}
-.bks button{flex:1;min-width:0;min-height:44px;border:0;border-radius:12px;background:none;color:var(--muted);font-size:14.5px;font-weight:600;cursor:pointer}
-.bks button.on{background:var(--line2);color:var(--ink)}
-.bank{border-radius:20px;background:var(--card);padding:4px 10px 4px 18px}
-.bank>div{display:flex;align-items:center;gap:10px;min-height:68px;padding:8px 0}.bank>div+div{box-shadow:0 -1px 0 var(--line)}
-.bank p{flex:1;min-width:0;font-size:16px;font-weight:600;line-height:1.4;overflow-wrap:anywhere}.bank p small{display:block;font-size:13px;font-weight:400;color:var(--muted)}
-.bank p.no{font-size:21px;letter-spacing:.01em;font-variant-numeric:tabular-nums}
-.fin{position:sticky;bottom:0;margin:0 -20px;padding:14px 20px calc(16px + env(safe-area-inset-bottom));background:linear-gradient(rgba(8,13,12,0),var(--bg) 18px)}
-.fin input{display:none}
-/* bottom menu */
-nav{position:fixed;left:0;right:0;bottom:0;z-index:30;height:var(--nav);padding-bottom:env(safe-area-inset-bottom);background:rgba(10,16,14,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 -1px 0 var(--line)}
-nav div{display:flex;max-width:480px;margin:0 auto;height:62px}
-nav button{position:relative;flex:1;border:0;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer}
-nav button.on{color:var(--brand)}
-nav .dot{position:absolute;top:8px;left:calc(50% + 9px);width:9px;height:9px;border-radius:50%;background:var(--brand);box-shadow:0 0 0 2px var(--bg)}
-nav .dot.w{background:var(--warn)}
-.toast{position:fixed;z-index:60;left:50%;bottom:calc(var(--nav) + 16px);transform:translate(-50%,10px);max-width:88vw;background:#24332e;color:var(--ink);padding:12px 18px;border-radius:14px;font-size:14.5px;opacity:0;transition:all .2s;pointer-events:none;text-align:center}
+/* the price */
+.seg{display:flex;gap:4px;padding:4px;border-radius:18px;background:var(--bg);box-shadow:0 0 0 1px var(--line) inset}
+.seg button{flex:1;min-width:0;min-height:48px;border:0;border-radius:14px;background:none;color:var(--muted);font-size:16px;font-weight:600;cursor:pointer;transition:background .15s,color .15s}
+.seg button.on{background:var(--ink);color:#0b1210}
+.cost{display:flex;align-items:baseline;gap:9px;font-size:clamp(56px,18vw,76px);line-height:1;font-weight:700;letter-spacing:-.05em;font-variant-numeric:tabular-nums;margin-top:30px}
+.cost small{font-size:22px;letter-spacing:0;font-weight:600;color:var(--dim)}
+.cost s{font-size:20px;letter-spacing:0;font-weight:500;color:var(--muted)}
+.per{font-size:16.5px;color:var(--dim);margin-top:10px;min-height:26px}
+.gets{margin:26px 0 28px;border-top:1px solid var(--line)}
+.gets p{padding:13px 0;border-bottom:1px solid var(--line);font-size:16px;line-height:1.45}
+.inc{display:grid;gap:9px;margin:14px 0}.inc div{display:flex;gap:10px;color:var(--dim)}.inc svg{flex:0 0 18px;margin-top:3px;color:var(--brand)}
+.bon{margin-top:8px;font-size:14.5px;color:#f5cf6b;font-weight:600}
+/* the payment: one question on each step */
+.bnk{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:68px;padding:0 4px;border:0;border-bottom:1px solid var(--line);background:none;font-size:20px;font-weight:600;text-align:left;cursor:pointer}
+.bnk:first-child{border-top:1px solid var(--line)}.bnk svg{color:var(--muted)}
+.pay{display:flex;align-items:center;gap:12px;padding:15px 0;border-bottom:1px solid var(--line)}
+.pay p{flex:1;min-width:0;font-size:24px;font-weight:700;line-height:1.35;letter-spacing:-.01em;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.pay p.nm{font-size:18px;font-weight:600;letter-spacing:0}
+.pay small{display:block;font-size:14px;font-weight:400;letter-spacing:0;color:var(--muted)}
+.only{margin:16px 0 20px;color:var(--warn);font-size:15px}
+.pickf input{display:none}
+/* the menu: words only */
+.men button{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:56px;padding:0;border:0;background:none;font-size:21px;font-weight:600;letter-spacing:-.01em;text-align:left;cursor:pointer}
+.men button:active{color:var(--brand)}
+.men+.seg{margin-top:16px}
+.toast{position:fixed;z-index:60;left:50%;bottom:calc(100px + env(safe-area-inset-bottom));transform:translate(-50%,10px);max-width:88vw;background:#24332e;color:var(--ink);padding:12px 18px;border-radius:14px;font-size:14.5px;opacity:0;transition:all .2s;pointer-events:none;text-align:center}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 .sk{border-radius:18px;background:var(--card);animation:pulse 1.2s ease-in-out infinite}
 @keyframes pulse{50%{opacity:.45}}
 /* screens over the page */
-.sheet{position:fixed;inset:0;z-index:40;background:var(--bg);overflow-y:auto;visibility:hidden;transform:translateY(100%);transition:transform .28s cubic-bezier(.2,.85,.25,1),visibility 0s .28s;-webkit-overflow-scrolling:touch}
-.sheet.on{visibility:visible;transform:none;transition-delay:0s}
-.si{max-width:480px;margin:0 auto;padding:0 20px calc(36px + env(safe-area-inset-bottom))}
-.stop{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:12px;min-height:64px;margin:0 -20px 8px;padding:8px 20px;background:var(--bg)}
-.stop h3{flex:1;font-size:20px;font-weight:700;line-height:1.3}
-.x{width:44px;height:44px;margin-right:-8px;border-radius:50%;border:0;background:none;color:var(--dim);display:grid;place-items:center;cursor:pointer;flex:0 0 44px}
+/* a tray comes up over the screen and is as high as what it holds */
+.sheet{position:fixed;inset:0;z-index:40;background:rgba(3,6,5,.72);visibility:hidden;opacity:0;transition:opacity .22s,visibility 0s .28s}
+.sheet.on{visibility:visible;opacity:1;transition-delay:0s}
+.si{--bg:#0f1715;--card:#17211e;--card2:#202c28;--line:#22302b;position:absolute;left:0;right:0;bottom:0;max-width:480px;max-height:94vh;max-height:94svh;margin:0 auto;padding:0 24px calc(20px + env(safe-area-inset-bottom));overflow-y:auto;background:var(--bg);border-radius:28px 28px 0 0;transform:translateY(100%);transition:transform .3s cubic-bezier(.2,.85,.25,1);-webkit-overflow-scrolling:touch}
+.sheet.on .si{transform:none}
+.stop{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:12px;min-height:72px;margin:0 -24px 6px;padding:14px 24px 6px;background:var(--bg)}
+.stop h3{flex:1;font-size:22px;font-weight:700;line-height:1.3;letter-spacing:-.01em}
+.x.bk{margin:0 -4px 0 -12px}
+.x{width:44px;height:44px;margin-right:-10px;border-radius:50%;border:0;background:none;color:var(--dim);display:grid;place-items:center;cursor:pointer;flex:0 0 44px}
 .amt{font-size:38px;font-weight:700;letter-spacing:-.02em;line-height:1.15;font-variant-numeric:tabular-nums}.amt small{font-size:17px;font-weight:500;color:var(--muted);margin-left:7px;letter-spacing:0}
 .ln{color:var(--dim);font-size:14.5px;margin-top:4px}
 .rnw{margin-top:14px;padding:14px 16px;border-radius:16px;background:var(--card);font-size:14px;color:var(--dim)}.rnw b{display:block;color:var(--ink);font-size:15px}
@@ -5430,7 +5391,7 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
 .vid{display:block;width:100%;aspect-ratio:16/9;border-radius:16px;background:#000}
 .vh{display:flex;justify-content:space-between;gap:10px;margin:26px 0 10px;font-size:16px}.vh span{color:var(--muted);font-size:13.5px}
 .vmore{margin:26px 0 12px;font-weight:700;font-size:16px}
-.chat{display:flex;flex-direction:column;gap:8px;min-height:calc(100vh - 210px);padding-bottom:8px}
+.chat{display:flex;flex-direction:column;gap:8px;min-height:calc(88vh - 170px);padding-bottom:8px}
 .bub{max-width:84%;padding:11px 14px;border-radius:18px;font-size:15px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 .bub.me{align-self:flex-end;background:#174532;border-bottom-right-radius:6px}.bub.us{align-self:flex-start;background:var(--card2);border-bottom-left-radius:6px}
 .bub small{display:block;font-size:11.5px;color:var(--muted);margin-top:3px;text-align:right}
@@ -5444,10 +5405,8 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
 .ivf{margin-top:8px}.ivf .r{display:flex;align-items:center;gap:12px;min-height:54px;font-size:15px}.ivf .r+.r{border-top:1px solid var(--line)}.ivf .av{width:34px;height:34px;border-radius:50%;background:var(--card2);display:grid;place-items:center;font-weight:700;color:var(--brand)}.ivf .st{margin-left:auto;font-size:13.5px;color:var(--muted)}.ivf .st.ok{color:var(--brand);font-weight:600}
 .foot{text-align:center;color:var(--muted);font-size:13px;margin-top:28px}
 .btn:focus-visible,button:focus-visible,.row:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
-@media (max-width:350px){h1{font-size:25px}.col b{font-size:21px}.pick button{font-size:12px}.sell h1{font-size:23px}}
-@media (max-height:600px){.one.new{min-height:0;padding-top:max(150px,calc(100svh - var(--nav) - 330px))}.hero:not(.mini){height:max(240px,calc(100svh - var(--nav) - 190px))}.one.new .under,.one.new .lead{display:none}.one.new h1{font-size:21px;margin-bottom:14px}.pick{margin-bottom:12px}.dial{width:min(190px,30svh);margin-bottom:12px}.tile{min-height:74px;gap:6px;font-size:12.5px}.me{gap:12px}.dial .in b{font-size:50px}.sell{padding-top:70px}.hero.mini{height:170px}.inc{gap:3px;margin:8px 0 18px}}
+@media (max-height:600px){.wave{height:52px;margin-bottom:20px}.num{font-size:88px}.big{font-size:32px}.sub1{font-size:15px;margin-top:8px}.cost{margin-top:20px;font-size:52px}.gets{margin:14px 0 18px}.gets p{padding:9px 0;font-size:15px}.men button{min-height:48px;font-size:19px}.hd{height:56px;flex-basis:56px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-@media (max-width:370px){.wm{font-size:14px;white-space:nowrap}.lang button{padding-left:9px;padding-right:9px}.btn{font-size:15.5px;padding-left:12px;padding-right:12px}}
 </style>
 <script>
 /* The login is in the address: ask for this person's data now, before anything
@@ -5490,28 +5449,24 @@ var BOOT = (function () {
 <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".16"/><stop offset=".5" stop-color="#ffffff" stop-opacity=".03"/><stop offset="1" stop-color="#2FE38A" stop-opacity=".25"/></linearGradient>
 <symbol id="lg" viewBox="0 0 260 260"><rect x="0" y="0" width="260" height="260" rx="58.162" fill="url(#tG)"/><rect x="0" y="0" width="260" height="260" rx="58.162" fill="url(#hl)"/><rect x="1.04" y="1.04" width="257.92" height="257.92" rx="58.162" fill="none" stroke="url(#rim)" stroke-width="2.08"/><path d="M192.24 88.02 A75.08 75.08 0 1 0 192.24 171.98" fill="none" stroke="url(#cG)" stroke-width="20.48" stroke-linecap="round"/><path d="M99.29 165.83 L124.88 81.37 L150.48 165.83" fill="none" stroke="#F5F8F6" stroke-width="20.48" stroke-linecap="round" stroke-linejoin="round"/><rect x="99.91" y="119.76" width="115.40" height="20.48" rx="10.24" fill="url(#bG)"/></symbol></defs></svg>
 <main>
-  <div class="hero hide" id="hero" aria-hidden="true"></div>
   <header class="hd">
-    <svg class="lgo" viewBox="0 0 260 260" aria-hidden="true"><use href="#lg"/></svg>
-    <div class="wm">Amharic Captions Pro</div>
-    <div class="lang" role="group" aria-label="Language"><button type="button" id="lAm">አማ</button><button type="button" id="lEn">EN</button></div>
+    <svg class="lgo" viewBox="0 0 260 260" role="img" aria-label="Amharic Captions Pro"><use href="#lg"/></svg>
+    <button type="button" class="mn" id="menu" aria-label="Menu"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9h16M4 15h16"/></svg></button>
   </header>
-  <div id="meTop"></div>
-  <div id="view"><div class="sk" style="height:190px;margin-top:8px"></div><div class="sk" style="height:62px;margin-top:14px"></div><div class="sk" style="height:62px;margin-top:10px"></div></div>
+  <div id="view"></div>
 </main>
-<nav aria-label="Menu"><div id="nav"></div></nav>
 <div class="sheet" id="sheet" role="dialog" aria-modal="true"><div class="si" id="si"></div></div>
 <div class="toast" id="toast" role="status"></div>
 <script>
 (function () {
   var tg = null, initData = BOOT.init;
   var info = { tiktok: 'https://www.tiktok.com/@amhariccaptions', bot: 'https://t.me/AmharicCaptionsBot', site: 'https://amhariccaption.com', support: 'https://t.me/AmharicCaptionPro' };
-  var data = null, plans = [], sel = 'y1', busy = false, tab = 'home', dirty = false;
+  var data = null, plans = [], sel = 'y1', busy = false, dirty = false;
   var KEEP = 'app:me:' + BOOT.uid, last = '', quotes = null, keysData = null, thread = null;
   function tgReady() {
     if (tg || !window.Telegram || !window.Telegram.WebApp) return;
     tg = window.Telegram.WebApp; if (!initData && tg.initData) { initData = BOOT.init = tg.initData; load(); }
-    try { tg.ready(); tg.expand(); tg.setHeaderColor('#080d0c'); tg.setBackgroundColor('#080d0c'); if (tg.setBottomBarColor) tg.setBottomBarColor('#0a100e'); if (tg.MainButton) tg.MainButton.hide(); } catch (e) {}
+    try { tg.ready(); tg.expand(); tg.setHeaderColor('#080d0c'); tg.setBackgroundColor('#080d0c'); if (tg.setBottomBarColor) tg.setBottomBarColor('#080d0c'); if (tg.MainButton) tg.MainButton.hide(); } catch (e) {}
     if (sheetBack) try { tg.BackButton.onClick(sheetBack); tg.BackButton.show(); } catch (e) {}
     homeIcon();
   }
@@ -5528,7 +5483,7 @@ var BOOT = (function () {
     home: '<path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/>', tag: '<path d="M3 11V4a1 1 0 0 1 1-1h7l10 10-8 8z"/><path d="M7.5 7.5v.01"/>',
     key: '<circle cx="8" cy="15" r="4"/><path d="m10.8 12.2 8.2-8.2M16 7l2 2M14 9l2 2"/>', help: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
     down: '<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>', play: '<path d="M7 4.5v15l12-7.5z"/>', gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5"/>',
-    chev: '<path d="m9 6 6 6-6 6"/>', ok: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>', cam: '<rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3"/>', phone: '<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 8v6M9 11h6M11 18h2"/>',
+    back: '<path d="m15 6-6 6 6 6"/>', chev: '<path d="m9 6 6 6-6 6"/>', ok: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>', cam: '<rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3"/>', phone: '<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M12 8v6M9 11h6M11 18h2"/>',
     pc: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>', img: '<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>', send: '<path d="M5 12h14"/><path d="m13 6 6 6-6 6"/>', clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', bang: '<path d="M12 6v8M12 18v.01"/>', star: '<path d="m12 4 2.4 5 5.6.8-4 3.9.9 5.5L12 16.6 7.1 19.2l.9-5.5-4-3.9 5.6-.8z"/>', globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>'
   };
   function ic(n, s, w) { var d = document.createElement('div'); d.innerHTML = '<svg width="' + (s || 22) + '" height="' + (s || 22) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (w || 1.9) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICO[n] + '</svg>'; return d.firstChild; }
@@ -5589,20 +5544,26 @@ var BOOT = (function () {
     if (sheetPoll) { clearInterval(sheetPoll); sheetPoll = null; }
     $('sheet').classList.remove('on'); document.body.style.overflow = '';
     try { tg.BackButton.hide(); if (sheetBack) tg.BackButton.offClick(sheetBack); } catch (e) {}
-    sheetBack = null;
+    sheetBack = null; pricePage.draw = null; at = '';
     try { if (lastFocus) lastFocus.focus({ preventScroll: true }); } catch (e) {}
-    if (dirty) { dirty = false; if (data && !data.wait) render(); load(); }
+    if (dirty) { dirty = false; render(); load(); }
   }
-  function sheet(title) {
+  /* title, and where the arrow goes back to (none: it closes) */
+  function sheet(title, back) {
     if (sheetPoll) { clearInterval(sheetPoll); sheetPoll = null; }
-    if (!$('sheet').classList.contains('on')) lastFocus = document.activeElement;
-    var si = $('si'); si.textContent = '';
-    var top = el('div', 'stop'); top.appendChild(el('h3', null, title));
-    var x = el('button', 'x'); x.setAttribute('aria-label', T('ዝጋ', 'Close')); x.appendChild(ic('x')); x.onclick = closeSheet; top.appendChild(x);
+    var si = $('si'), open = $('sheet').classList.contains('on'), was = sheetBack, h0 = open ? si.offsetHeight : 0;
+    if (!open) lastFocus = document.activeElement;
+    si.textContent = ''; pricePage.draw = null; at = '';
+    var top = el('div', 'stop'), x = el('button', 'x' + (back ? ' bk' : '')); x.setAttribute('aria-label', back ? T('ተመለስ', 'Back') : T('ዝጋ', 'Close')); x.appendChild(ic(back ? 'back' : 'x', 24)); x.onclick = function () { buzz(); (back || closeSheet)(); };
+    if (back) top.appendChild(x); top.appendChild(el('h3', null, title)); if (!back) top.appendChild(x);
     si.appendChild(top);
     var body = el('div'); si.appendChild(body);
-    $('sheet').scrollTop = 0; $('sheet').classList.add('on'); document.body.style.overflow = 'hidden';
-    var was = sheetBack; sheetBack = closeSheet;
+    si.scrollTop = 0; $('sheet').classList.add('on'); document.body.style.overflow = 'hidden';
+    if (h0) requestAnimationFrame(function () {   /* the tray grows or shrinks to the next step */
+      var h1 = si.offsetHeight; if (!si.animate || Math.abs(h1 - h0) < 4 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      si.animate([{ height: h0 + 'px' }, { height: h1 + 'px' }], { duration: 240, easing: 'cubic-bezier(.2,.85,.25,1)' }); body.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
+    });
+    sheetBack = back || closeSheet;
     try { if (was) tg.BackButton.offClick(was); tg.BackButton.onClick(sheetBack); tg.BackButton.show(); } catch (e) {}
     return body;
   }
@@ -5619,66 +5580,59 @@ var BOOT = (function () {
   function checkout(plan, gift, other) {
     if (!initData) { act(gift ? 'gift' : 'buy', plan); return; }
     buzz('medium');
-    var body = sheet(gift ? T('በስጦታ ይስጡ', 'Give as a gift') : T('ክፍያ', 'Payment'));
+    var title = T('በየትኛው ባንክ ይከፍላሉ?', 'Which bank will you use?'), body = sheet(title, price), step = 1; at = 'pay';
     var ask = { plan: plan, gift: gift ? 1 : 0, other: other ? 1 : 0 }, pre = !other && quotes && quotes[plan + (gift ? 1 : 0)];
     function again2() { failed(body, function () { checkout(plan, gift, other); }); }
     if (pre) {
       draw(pre);   /* the order itself is still booked with the price the server says now */
-      api('/api/app/quote', ask).then(function (q) { if (q && q.ok && q.amount !== pre.amount && body.parentNode && !body.querySelector('.upl')) draw(q); }).catch(function () {});
+      api('/api/app/quote', ask).then(function (q) { if (q && q.ok && q.amount !== pre.amount && step < 3 && $('sheet').classList.contains('on') && at === 'pay') { toast(T('ዋጋው ተስተካክሏል', 'The price was updated')); draw(q); } }).catch(function () {});
       return;
     }
     loading(body);
     api('/api/app/quote', ask).then(function (q) { if (q && q.ok) draw(q); else again2(); }).catch(again2);
     function draw(q) {
+      if (step > 1) { body = sheet(title, price); at = 'pay'; } step = 1;
       body.textContent = '';
-      var bill = el('div', 'bill'), wh = el('div', null, T(q.label.am, q.label.en)), a = el('span', 'amt', money(q.amount)); a.appendChild(el('small', null, T('ብር', 'birr')));
-      wh.appendChild(el('small', null, gift ? T('ጓደኛዎ ካነቃው ቀን ጀምሮ', 'From the day your friend activates it') : q.renew && !q.renew.ended ? T('ባለዎት ቀን ላይ ይጨመራል', 'Added to the days you have') : T('ካረጋገጥን ቀን ጀምሮ', 'From the day we confirm it')));
-      add(body, add(bill, wh, a));
-      if (q.discount) body.appendChild(el('div', 'ln', q.discount === 'friend' ? T('የጓደኛ ቅናሽ ተቀንሷል፤ ዋጋው ' + birr(q.full) + ' ነበር', 'Your friend’s discount is taken off; it was ' + birr(q.full)) : T('ቀድሞ የከፈሉት ተቀንሷል', 'What you already paid is taken off')));
       if (q.renew) {
-        var rn = el('div', 'rnw');
+        var rn = el('div', 'rnw'); rn.style.margin = '0 0 16px';
         rn.appendChild(el('b', null, q.renew.ended ? T('ፈቃድዎን ያድሳል', 'Renews your license') : T('ፈቃድዎን ያራዝማል', 'Extends your license')));
-        rn.appendChild(el('span', null, T('ኮምፒውተር ', 'Computer ') + q.renew.mid8 + '. ' + T('ምንም ኮድ አይጻፉም፤ ፕሮግራሙ በራሱ ይታደሳል።', 'Nothing to type: the program updates by itself.')));
-        if (q.renew.bonus) rn.appendChild(el('div', 'bon', T('ከማብቃቱ በፊት ስላደሱ +' + q.renew.bonus + ' ነጻ ቀን', '+' + q.renew.bonus + ' free days for renewing early')));
-        var oth = el('button', 'lk', T('ለሌላ ኮምፒውተር ነው?', 'Is it for another computer?')); oth.onclick = function () { checkout(plan, false, true); }; rn.appendChild(oth);
+        rn.appendChild(el('span', null, T('ኮምፒውተር ', 'Computer ') + q.renew.mid8 + '. ' + T('ምንም ኮድ አይጻፉም።', 'Nothing to type.')));
+        if (q.renew.bonus) rn.appendChild(el('div', 'bon', T('+' + q.renew.bonus + ' ነጻ ቀን ይጨመርልዎታል', 'You get ' + q.renew.bonus + ' extra days free')));
+        var oth = el('button', 'lk', T('ለሌላ ኮምፒውተር ነው?', 'Is it for another computer?')); oth.style.cssText = 'width:auto;margin-top:6px'; oth.onclick = function () { checkout(plan, false, true); }; rn.appendChild(oth);
         body.appendChild(rn);
-      } else if (q.other) body.appendChild(el('div', 'ln', T('ለአዲስ ኮምፒውተር፤ የማግበሪያ ኮድ ያገኛሉ', 'For a new computer: you get an activation code')));
-      function stp(n, t) { var s = el('div', 'step'); s.appendChild(el('i', null, n)); s.appendChild(el('span', null, t)); body.appendChild(s); }
-      stp('1', T('ባንክ ይምረጡና ያስተላልፉ', 'Choose a bank and transfer'));
-      var bks = el('div', 'bks'), bank = el('div', 'bank'), at = 0; try { at = Math.min(q.accounts.length - 1, +localStorage.getItem('bank') || 0); } catch (e) {}
-      function line(label, text, copyText, cls) { var d = el('div'), p = el('p', cls || '', null); p.appendChild(el('small', null, label)); p.appendChild(document.createTextNode(text)); d.appendChild(p); if (copyText) d.appendChild(copyBtn(copyText)); return d; }
-      function pickBank(n) {
-        at = n; try { localStorage.setItem('bank', n); } catch (e) {} bank.textContent = ''; var ac = q.accounts[n];
-        for (var i = 0; i < bks.childNodes.length; i++) { bks.childNodes[i].className = i === n ? 'on' : ''; bks.childNodes[i].setAttribute('aria-pressed', i === n); }
-        add(bank, line(T('የሂሳብ ቁጥር', 'Account number'), ac.number, ac.number, 'no'), line(T('የሂሳቡ ስም', 'Account name'), q.name), line(T('መጠን', 'Amount'), birr(q.amount), String(q.amount)));
-      }
-      q.accounts.forEach(function (ac, n) { var b = el('button', '', ac.bank); b.onclick = function () { buzz(); pickBank(n); }; bks.appendChild(b); });
-      if (q.accounts.length > 1) body.appendChild(bks); body.appendChild(bank); pickBank(at);
-      body.appendChild(el('div', 'note', T('ከዚህ ውጭ ለሌላ ስም በጭራሽ አይክፈሉ።', 'Never pay any other name.')));
-      stp('2', T('የክፍያውን ስክሪንሾት ይላኩ', 'Send the payment screenshot'));
-      body.appendChild(el('div', 'note', T('ብዙ ጊዜ በጥቂት ሰዓታት ውስጥ እናረጋግጣለን። ኮዱ እዚሁ ይደርስዎታል።', 'We usually confirm within a few hours. Your code arrives right here.'))).style.marginTop = '-4px';
-      var zone = el('div'); zone.style.display = 'contents'; body.appendChild(zone);
-      function pick() {
-        zone.textContent = '';
-        var f = el('div', 'fin'), d = el('label', 'btn p'), inp = el('input'); inp.type = 'file'; inp.accept = 'image/*';
-        add(f, add(d, ic('img', 21, 2), el('span', null, T('ከፍያለሁ፣ ስክሪንሾት ልምረጥ', 'I paid: choose the screenshot')), inp));
-        inp.onchange = function () { if (inp.files && inp.files[0]) shrink(inp.files[0], ready); };
-        zone.appendChild(f);
-      }
+      } else if (q.other) body.appendChild(el('div', 'rnw', T('ለአዲስ ኮምፒውተር፤ የማግበሪያ ኮድ ያገኛሉ', 'For a new computer: you get an activation code'))).style.margin = '0 0 16px';
+      var ls = el('div'); q.accounts.forEach(function (ac) { var b = el('button', 'bnk', ac.bank); b.appendChild(ic('chev', 20)); b.onclick = function () { buzz(); transfer(q, ac); }; ls.appendChild(b); }); body.appendChild(ls);
+    }
+    function transfer(q, ac) {
+      body = sheet(T('ይህን ያስተላልፉ', 'Transfer this'), function () { draw(q); }); at = 'pay'; step = 2;
+      function line(label, text, copyText, cls) { var d = el('div', 'pay'), p = el('p', cls || ''); p.appendChild(el('small', null, label)); p.appendChild(document.createTextNode(text)); d.appendChild(p); if (copyText) d.appendChild(copyBtn(copyText)); body.appendChild(d); }
+      line(T(q.label.am + (gift ? '፣ ስጦታ' : ''), q.label.en + (gift ? ', gift' : '')), birr(q.amount), String(q.amount));
+      line(ac.bank, ac.number, ac.number); line(T('የሂሳቡ ስም', 'Account name'), q.name, '', 'nm');
+      if (q.discount) body.appendChild(el('div', 'note', q.discount === 'friend' ? T('የጓደኛ ቅናሽ ተቀንሷል፤ ዋጋው ' + birr(q.full) + ' ነበር', 'Your friend’s discount is taken off; it was ' + birr(q.full)) : T('ቀድሞ የከፈሉት ተቀንሷል', 'What you already paid is taken off')));
+      body.appendChild(el('p', 'only', T('ከዚህ ስም ውጭ ለማንም አይክፈሉ።', 'Never pay any other name.')));
+      body.appendChild(choose('btn p', T('ከፍያለሁ፣ ስክሪንሾት ልላክ', 'I paid, send the screenshot'), function (img) { proof(q, ac, img); }));
+    }
+    function choose(cls, text, done) {
+      var d = el('label', cls + ' pickf'), inp = el('input'); inp.type = 'file'; inp.accept = 'image/*';
+      inp.onchange = function () { if (inp.files && inp.files[0]) shrink(inp.files[0], done); }; return add(d, el('span', null, text), inp);
+    }
+    function proof(q, ac, img0) {
+      body = sheet(T('ይህ ነው?', 'Is this the one?'), function () { transfer(q, ac); }); at = 'pay'; step = 3;
+      var zone = el('div'); body.appendChild(zone);
       function ready(img) {
-        zone.textContent = ''; setTimeout(function () { box.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 60);
+        zone.textContent = '';
         var box = el('div', 'upl'); var im = el('img'); im.src = img; im.alt = ''; box.appendChild(im);
         var ov = el('div', 'ov'); ov.appendChild(el('div', 'chk', '✓')); box.appendChild(ov); zone.appendChild(box);
         var prog = el('div'); zone.appendChild(prog);
         var send = el('button', 'btn p', T('ላክ', 'Send')); send.style.marginTop = '14px';
-        var other2 = el('button', 'btn s', T('ሌላ ምስል ምረጥ', 'Choose another picture')); other2.onclick = pick;
+        var other2 = choose('btn s', T('ሌላ ምስል ምረጥ', 'Choose another picture'), ready);
         function idle(msg) {
-          box.className = 'upl'; prog.textContent = ''; send.className = 'btn p'; other2.className = 'btn s';
+          box.className = 'upl'; prog.textContent = ''; send.className = 'btn p'; other2.className = 'btn s pickf';
           if (msg) { prog.appendChild(el('div', 'err', msg)); send.textContent = T('እንደገና ላክ', 'Send again'); }
         }
         send.onclick = function () {
           buzz('medium');
-          box.className = 'upl busy'; send.className = 'btn p hide'; other2.className = 'btn s hide'; prog.textContent = '';
+          box.className = 'upl busy'; send.className = 'btn p hide'; other2.className = 'btn s pickf hide'; prog.textContent = '';
           var bar = el('div', 'pbar'); var fill = el('i'); bar.appendChild(fill);
           var rw = el('div', 'pst'); var lab = el('b', null, T('በመላክ ላይ', 'Sending')); var pct = el('span', null, '0%'); rw.appendChild(lab); rw.appendChild(pct);
           prog.appendChild(bar); prog.appendChild(rw); var hint = el('div', 'phint', T('ጥቂት ሰከንዶች ብቻ፤ አፑን አይዝጉ', 'A few seconds; keep the app open')); prog.appendChild(hint);
@@ -5696,8 +5650,7 @@ var BOOT = (function () {
         };
         zone.appendChild(send); zone.appendChild(other2);
       }
-      pick();
-      body.appendChild(el('div', 'note', T('ብዙ ጊዜ በጥቂት ሰዓታት ውስጥ እናረጋግጣለን። ክፍያው በራሱ አይደገምም።', 'We usually confirm within a few hours. It never charges again by itself.')));
+      ready(img0);
     }
   }
   /* what this person would pay for each plan: asked when they come to the prices */
@@ -5788,13 +5741,13 @@ var BOOT = (function () {
         if (!any) {
           var e = el('div', 'stt'); add(e.appendChild(el('div', 'ring')), ic('key', 34, 1.8));
           add(e, el('h4', null, T('እስካሁን ቁልፍ የለም', 'No key yet')), el('p', null, T('ክፍያዎ እንደተረጋገጠ ኮዱ እዚህ ይታያል። ለነጻ ሙከራው ቁልፍ አያስፈልግም።', 'Your code appears here as soon as your payment is confirmed. The free trial needs no key.')));
-          e.style.marginBottom = '22px'; body.appendChild(e); body.appendChild(btn('p', T('ዋጋዎችን ይመልከቱ', 'See the prices'), function () { show('price'); }));
+          e.style.marginBottom = '22px'; body.appendChild(e); body.appendChild(btn('p', T('ዋጋዎችን ይመልከቱ', 'See the prices'), price));
         }
         body.appendChild(linkBox());
     }
     keysPage.go = go; go();
   }
-  function keys() { closeSheet(); show('key'); }
+  function keys() { buzz(); keysPage(sheet(T('ቁልፌ', 'My key'))); }
   /* a key from a gift: link it to this Telegram account */
   function linkBox() {
     var w = el('div', 'lnk');
@@ -5863,7 +5816,7 @@ var BOOT = (function () {
   function support() {
     if (!initData) { openTg(info.support); return; }
     buzz();
-    if (data && data.me && data.me.unread) { data.me.unread = 0; dirty = true; nav(); }
+    if (data && data.me && data.me.unread) { data.me.unread = 0; dirty = true; dot(); }
     var CHIPS = [T('መጫን አልቻልኩም', 'I cannot install it'), T('ቁልፌ አልሰራም', 'My key does not work'), T('ከፍያለሁ፤ ኮዱ የት ነው?', 'I paid. Where is my code?')];
     var body = sheet(T('ያናግሩን', 'Talk to us'));
     var list = el('div', 'chat'); body.appendChild(list);
@@ -5892,7 +5845,7 @@ var BOOT = (function () {
       if (pending || m.at) b.appendChild(el('small', null, pending ? T('በመላክ ላይ…', 'Sending…') : hhmm(m.at)));
       return b;
     }
-    function bottom() { var sh = $('sheet'); sh.scrollTop = sh.scrollHeight; }
+    function bottom() { var sh = $('si'); sh.scrollTop = sh.scrollHeight; }
     function draw(msgs, force) {
       var top = msgs.length ? msgs[msgs.length - 1].id : 0;
       if (!force && top === lastId) return;
@@ -6043,187 +5996,135 @@ var BOOT = (function () {
       b.appendChild(btn('s', T('ገባኝ', 'Got it'), closeSheet));
     });
   }
-  function installRow() { return row('play', T('እንዴት እንደሚጫን', 'How to install'), vidOf('install') ? T('አጭር ቪዲዮ', 'A short video') : '', function () { guide('install'); }); }
-  /* the ring: how much is left. parts = days shown one by one (the free week) */
-  function dial(o) {
-    var d = el('div', 'dial' + (o.warn ? ' warn' : '') + (o.turn ? ' turn' : '')), R = 60, C = 2 * Math.PI * R, h = '', i, k = o.parts || 0, one = k ? C / k : 0, gap = 17;
-    if (k) for (i = 0; i < k; i++) h += '<circle cx="66" cy="66" r="60" class="' + (i < o.on ? 'v' : '') + '" stroke-linecap="round" stroke-dasharray="' + (one - gap) + ' ' + (C - one + gap) + '" stroke-dashoffset="' + (-(i * one + gap / 2)) + '"/>';
-    else h = '<circle cx="66" cy="66" r="60"/>' + (o.part ? '<circle cx="66" cy="66" r="60" class="v" stroke-dasharray="' + C + '" stroke-dashoffset="' + C + '"/>' : '');
-    d.innerHTML = '<svg viewBox="0 0 132 132" aria-hidden="true">' + h + '</svg>';
-    if (!k && o.part) { var c = d.querySelector('.v'), end = C * (1 - Math.max(.02, Math.min(1, o.part))); requestAnimationFrame(function () { requestAnimationFrame(function () { c.style.strokeDashoffset = end; }); }); }
-    var n = el('div', 'in'); if (o.icon) n.appendChild(ic(o.icon, 58, 1.6)); if (o.big != null) n.appendChild(el('b', /^\d+$/.test(o.big) ? '' : 'w', String(o.big))); if (o.small) n.appendChild(el('span', null, o.small)); d.appendChild(n);
-    return d;
+  /* the voice: the shape of a real spoken sentence. On the first screen it runs and the
+     words follow it; for a customer the green part is how much they have left */
+  var WAVE = [48,88,100,100,21,75,69,80,73,80,72,33,66,66,59,55,60,50,49,32,39,37,10,45,10,51,37,68,98,67,54,40,38,41,48,50,58,29,10,10], RUN = 2600;
+  function wave(part, cls) {
+    var w = el('div', 'wave ' + (cls || '')); w.setAttribute('aria-hidden', 'true');
+    WAVE.forEach(function (h, i) { var b = el('i', (i + .5) / WAVE.length < part ? 'v' : ''); b.style.height = h + '%'; if (cls === 'say') b.style.animationDelay = 350 + i / WAVE.length * RUN + 'ms'; if (cls === 'busy') b.style.animationDelay = i * 40 + 'ms'; w.appendChild(b); });
+    return w;
   }
-  function tile(icon, text, fn) { var b = el('button', 'tile'); b.appendChild(ic(icon, 25, 1.8)); b.appendChild(el('span', null, text)); b.onclick = fn; return b; }
-
-  /* paid: Paid, Download, Activate, until it works */
-  function start(g) {
-    var ls = '', seen = ''; try { ls = localStorage.getItem('gs_dl') || ''; seen = localStorage.getItem('gs_done') || ''; } catch (e) {}
-    var dl = g.dl || g.act || !!ls, on = g.act;
-    if (dl && on && seen === String(g.id)) return null;
-    var c = el('div', 'now'), n = 1 + (dl ? 1 : 0) + (on ? 1 : 0), hd = el('div', 'gsh');
-    hd.appendChild(el('b', null, dl && on ? T('ዝግጁ ነዎት!', 'You are ready!') : T('ከዚህ ይጀምሩ', 'Start here'))); if (!(dl && on)) hd.appendChild(el('span', 'gsn', T(n + ' ከ 3', n + ' of 3'))); c.appendChild(hd);
-    var next = !dl ? 2 : (!on ? 3 : 0);
-    function stp(k, ok, t, sub, bs) {
-      var r = el('div', 'gss' + (ok ? ' ok' : '') + (k === next ? ' nx' : '')); r.appendChild(el('span', 'gsi', ok ? '✓' : String(k)));
-      var x = el('div', 'gst2'); x.appendChild(el('b', null, t)); if (k === next) { if (sub) x.appendChild(el('small', null, sub)); (bs || []).forEach(function (b) { x.appendChild(b); }); } r.appendChild(x); c.appendChild(r);
-    }
-    stp(1, true, T('ክፍያዎ ተረጋግጧል', 'Your payment is confirmed'));
-    stp(2, dl, T('ፕሮግራሙን በኮምፒውተርዎ ይጫኑ', 'Install the program on your computer'), '', [btn('p', T('ያውርዱ', 'Download'), download, 'down')].concat(vidOf('install') ? [btn('s', T('እንዴት እንደሚጫን', 'How to install'), function () { guide('install'); }, 'play')] : []));
-    stp(3, on, T('ኮዱን ያስገቡ', 'Enter your code'), T('በፕሮግራሙ «የፈቃድ ቁልፍ» ላይ ይለጥፉና «አግብር» ይጫኑ', 'Paste it into License key in the program, then press Activate'), [btn('p', g.code ? T('ኮዴን አሳይ', 'Show my code') : T('ቁልፌን አሳይ', 'Show my key'), keys, 'key')]);
-    if (dl && on) c.appendChild(btn('s', T('ገባኝ', 'Got it'), function () { buzz(); try { localStorage.setItem('gs_done', String(g.id)); } catch (e) {} render(); }));
-    else { var h = el('button', 'lk', T('ተቸግረዋል? ያናግሩን', 'Stuck? Talk to us')); h.onclick = support; c.appendChild(h); }
-    return c;
+  function say(lines) {   /* each word lights when the voice reaches it */
+    var h = el('h1', 'big say'), n = lines.join(' ').length, at0 = 0;
+    lines.forEach(function (l) { var d = el('div'); l.split(' ').forEach(function (x, i, all) { var w = el('span', null, x + (i < all.length - 1 ? ' ' : '')); w.style.animationDelay = 350 + at0 / n * RUN + 'ms'; at0 += x.length + 1; d.appendChild(w); }); h.appendChild(d); });
+    return h;
   }
 
+  /* the screen: where this person stands, and the one next step */
   function homePage(v) {
-    var me = data.me || {}, lic = (me.licenses || []).filter(function (x) { return x.active; })[0] || (me.licenses || [])[0], t = me.trial;
-    var o = me.order, waiting = o && o.status === 'pending', st = me.start && !waiting ? start(me.start) : null, h = $('hero');
-    if (!waiting && !st && !lic && !me.codes && !t) { newHome(v); return; }
-    h.className = 'hero hide'; v.classList.add('one', 'me');
-    var mid = el('div', 'mid'); v.appendChild(mid);
-    function say(d, title, sub, text, fn, icon) { mid.appendChild(dial(d)); mid.appendChild(el('h2', null, title)); if (sub) mid.appendChild(el('div', 'sub', sub)); if (text) mid.appendChild(btn('p', text, fn, icon)); }
-    function price() { show('price'); }
-    if (waiting) {
-      say({ part: .28, turn: true, warn: true, icon: 'clock' }, T('ክፍያዎን እያረጋገጥን ነው', 'We are checking your payment'), T('ብዙ ጊዜ ጥቂት ሰዓታት · ተራዎ #' + (o.pos || 1), 'Usually a few hours · you are #' + (o.pos || 1)), T('ትዕዛዜን አሳይ', 'Show my order'), function () { showOrder(o); });
-    } else if (st) mid.appendChild(st);
-    else if (lic) {
-      var soon = !lic.forever && lic.active && lic.daysLeft <= 7;
-      say(lic.forever ? { part: 1, big: T('ለዘለቄታው', 'Forever') } : { part: lic.active ? lic.daysLeft / 365 : 0, warn: soon || !lic.active, big: lic.active ? lic.daysLeft : 0, small: T('ቀን ቀርቷል', lic.daysLeft === 1 ? 'day left' : 'days left') },
-        !lic.active ? T('ፈቃድዎ አብቅቷል', 'Your license has ended') : soon ? T('ፈቃድዎ ሊያበቃ ነው', 'Your license ends soon') : T('ፈቃድዎ እየሠራ ነው', 'Your license is active'),
-        lic.forever ? '' : (lic.active ? T('እስከ ', 'Until ') : T('ያበቃው ', 'Ended ')) + lic.until, soon || !lic.active ? T('ያድሱ', 'Renew') : '', price);
-      if (soon) mid.insertBefore(el('div', 'bon', T('አሁን ካደሱ +7 ነጻ ቀን', 'Renew now and get 7 days free')), mid.lastChild);
-    } else if (me.codes) say({ part: 1, icon: 'key' }, T('ኮድዎ ዝግጁ ነው', 'Your code is ready'), T('በፕሮግራሙ ላይ ያስገቡት', 'Enter it in the program'), T('ኮዴን አሳይ', 'Show my code'), keys);
-    else if (t.ended) say({ parts: data.freeDays || 7, on: 0, warn: true, big: 0, small: T('ቀን ቀርቷል', 'days left') }, T('ነጻ ቀኖችዎ አብቅተዋል', 'Your free days have ended'), T('ፕላን ሲመርጡ ሁሉም እንደገና ይከፈታል', 'Choose a plan and everything opens again'), T('ፕላን ይምረጡ', 'Choose a plan'), price);
-    else if (t.days) say({ parts: data.freeDays || 7, on: t.days, big: t.days, small: T('ነጻ ቀን', t.days === 1 ? 'free day' : 'free days') }, t.started ? T('ሁሉም ነገር ክፍት ነው', 'Everything is open') : T('ነጻ ቀኖችዎ ዝግጁ ናቸው', 'Your free days are ready'),
-      t.started ? T('ከዚያ በኋላ ፕላን ይመርጣሉ', 'After that you choose a plan') : T('የመጀመሪያውን ካፕሽን ሲሠሩ ይጀምራሉ', 'They start with your first caption'), t.started ? T('ፕላን ይምረጡ', 'Choose a plan') : T('ፕሮግራሙን ያውርዱ', 'Download the program'), t.started ? price : download, t.started ? '' : 'down');
-    else say({ part: Math.min(1, t.left / (data.freeMinutes || t.left || 1)), big: t.left, small: T('ነጻ ደቂቃ', 'free minutes') }, T('ሁሉም ነገር ክፍት ነው', 'Everything is open'), t.until ? T('እስከ ', 'Until ') + t.until : '', T('ፕሮግራሙን ያውርዱ', 'Download the program'), download, 'down');
-    var ts = el('div', 'tiles');
-    if (!st) ts.appendChild(tile('down', T('ያውርዱ', 'Download'), download));
-    ts.appendChild(tile('play', T('አጫጫን', 'Install'), function () { guide('install'); }));
-    if (me.invite) ts.appendChild(tile('gift', T('ጓደኛ ይጋብዙ', 'Invite'), function () { invite(me.invite); }));
-    ts.appendChild(tile('help', T('ያናግሩን', 'Contact'), support));
-    v.appendChild(ts);
-  }
-  /* never here before: the captions themselves, and one button */
-  var LOOKS = [['ወርቅ', 'Gold'], ['አውሮራ', 'Aurora'], ['ብዕር', 'Pen'], ['ሰንፔር', 'Sapphire'], ['ሮዝ', 'Rose']], EACH = 2.6;
-  function newHome(v) {
-    $('hero').className = 'hero'; heroOn(); v.classList.add('one', 'new');
-    var p = el('div', 'pick'); p.id = 'pick';
-    LOOKS.forEach(function (n, i) { var b = el('button', '', T(n[0], n[1])); b.appendChild(el('i')); b.onclick = function () { var f = $('hero').querySelector('video'); if (!f) return; try { tg.HapticFeedback.selectionChanged(); } catch (e) {} f.currentTime = i * EACH + .05; f.play(); beat(); }; p.appendChild(b); });
-    add(v, p, el('h1', null, T('በአማርኛ ይናገሩ፣ ካፕሽኑ በራሱ ይሠራል', 'Speak Amharic. The captions make themselves.')));
-    var iv = data.invited && data.invited.discount;
-    v.appendChild(el('p', 'lead', iv ? T((data.invited.name || 'ጓደኛዎ') + ' ጋብዘዎታል፦ ሲገዙ ' + birr(iv) + ' ይቀንስልዎታል', (data.invited.name || 'A friend') + ' invited you: ' + birr(iv) + ' off when you buy') : T('ለPremiere፣ After Effects፣ CapCut እና DaVinci', 'For Premiere, After Effects, CapCut and DaVinci')));
-    v.appendChild(btn('p', freeText(), download));
-    v.appendChild(el('div', 'under', T('ክፍያ አያስፈልግም · በኮምፒውተር ላይ ይሠራል', 'No payment · Works on your computer')));
-    beat();
-  }
-  /* which look the film is showing now */
-  function beat() {
-    if (beat.on) return; beat.on = true;
-    (function step() {
-      var p = $('pick'), f = $('hero').querySelector('video');
-      if (!p || !f || document.hidden) { beat.on = false; return; }
-      var t = f.currentTime / EACH, k = Math.min(LOOKS.length - 1, Math.floor(t));
-      for (var i = 0; i < p.childNodes.length; i++) { var b = p.childNodes[i], on = i === k; if (b.className !== (on ? 'on' : '')) b.className = on ? 'on' : ''; b.lastChild.style.setProperty('--p', on ? (t - k).toFixed(3) : 0); }
-      requestAnimationFrame(step);
-    })();
-  }
-
-  /* the price: what they get, three plans, one button */
-  function pricePage(v) {
-    var me = data.me || {}, had = (me.licenses || []).length, lic = (me.licenses || []).filter(function (x) { return !x.forever; })[0];
-    $('hero').className = 'hero mini'; heroOn(); v.classList.add('one', 'sell');
-    v.appendChild(el('h1', null, lic ? T('ፈቃድዎን ያራዝሙ', 'Extend your license') : T('ካፕሽን መጻፍ ያቁሙ', 'Stop typing captions')));
-    var inc = el('div', 'inc');
-    [T('ከ50 በላይ የካፕሽን መልኮች', 'More than 50 caption looks'), T('Premiere፣ After Effects፣ CapCut፣ DaVinci', 'Premiere, After Effects, CapCut, DaVinci'), T('ለአንድ ኮምፒውተር፣ ማሻሻያዎች በነጻ', 'One computer, updates are free')].forEach(function (x) { var d = el('div'); d.appendChild(ic('ok', 18, 2.6)); d.appendChild(el('span', null, x)); inc.appendChild(d); });
-    v.appendChild(inc);
-    var month = (planOf('m1') || {}).etb, box = el('div', 'cols'), per = el('div', 'per'), buy = btn('p buy', '', function () { checkout(sel, false); }); box.setAttribute('role', 'radiogroup');
-    function mine(p) { var q = quotes && quotes[p.k + '0']; return q ? q.amount : p.etb; }
-    function draw() {
-      box.textContent = '';
-      plans.forEach(function (p) {
-        var on = p.k === sel, a = mine(p), c = el('button', 'col' + (on ? ' sel' : '')); c.setAttribute('role', 'radio'); c.setAttribute('aria-checked', on ? 'true' : 'false');
-        if (p.best && month) c.appendChild(el('em', null, T(Math.round((1 - p.etb / (month * 12)) * 100) + '% ቅናሽ', 'Save ' + Math.round((1 - p.etb / (month * 12)) * 100) + '%')));
-        c.appendChild(el('span', 'nm', T(p.am, p.en))); if (a < p.etb) c.appendChild(el('s', null, money(p.etb))); c.appendChild(el('b', null, money(a))); c.appendChild(el('small', null, T('ብር', 'birr')));
-        c.onclick = function () { sel = p.k; try { tg.HapticFeedback.selectionChanged(); } catch (e) {} draw(); }; box.appendChild(c);
-      });
-      var s = planOf(sel) || plans[0]; if (!s) return; var amt = mine(s), day = Math.ceil(amt / s.days);
-      per.textContent = s.days > 31 ? T('በወር ' + birr(Math.round(amt / Math.round(s.days / 30))) + (s.best ? '፣ በቀን ከ' + day + ' ብር በታች' : ''), birr(Math.round(amt / Math.round(s.days / 30))) + ' a month' + (s.best ? ', less than ' + day + ' birr a day' : '')) : T(s.days + ' ቀን፣ ሙሉ ፕሮግራሙ', s.days + ' days of the full program');
-      buy.lastChild.textContent = T('ይቀጥሉ · ' + birr(amt), 'Continue · ' + birr(amt));
+    var me = data.me || {}, lic = (me.licenses || []).filter(function (x) { return x.active; })[0] || (me.licenses || [])[0], t = me.trial, o = me.order;
+    var mid = el('div', 'mid'), foot = el('div'), FREE = data.freeDays || 7, dl = T('ፕሮግራሙን ያውርዱ', 'Download the program'), buy = T('ፕላን ይምረጡ', 'Choose a plan'); add(v, mid, foot);
+    function put(w, big, unit, sub, cls) { mid.appendChild(w); if (big != null) mid.appendChild(/^\d+$/.test(big) ? el('div', 'num', String(big)) : el('h1', 'big', big)); if (unit) mid.appendChild(el('div', 'unit', unit)); if (sub) mid.appendChild(el('p', 'sub1 ' + (cls || ''), sub)); }
+    function go(text, fn, quiet) { foot.appendChild(btn(quiet ? 's' : 'p', text, fn)); }
+    function also(text, fn) { var b = el('button', 'lk2', text); b.onclick = fn; foot.appendChild(b); }
+    function help() { also(T('ያናግሩን', 'Talk to us'), support); }
+    if (o && o.status === 'pending') {
+      put(wave(0, 'busy'), T('ክፍያዎን እያረጋገጥን ነው', 'We are checking your payment'), '', T('ብዙ ጊዜ ጥቂት ሰዓታት ይወስዳል። ሲያልቅ በቻቱ እንነግርዎታለን።', 'It usually takes a few hours. We tell you in the chat when it is done.'));
+      go(T('ትዕዛዜን አሳይ', 'Show my order'), function () { showOrder(o); }, true); also(dl, download); return;
     }
-    draw(); pricePage.draw = draw; add(v, box, per, buy);
-    v.appendChild(el('div', 'under', T('በባንክ ያስተላልፋሉ · በራሱ አይደገምም', 'Bank transfer · never charges by itself')));
-    var two = el('div', 'two'), g = el('button', 'lk', T('በስጦታ ይስጡ', 'Give as a gift')); g.id = 'giftBox'; g.onclick = function () { checkout(sel, true); }; two.appendChild(g);
-    if (data.freeDays && !had && !me.trial) { var tr = el('button', 'lk', T('መጀመሪያ በነጻ ይሞክሩ', 'Try it free first')); tr.onclick = download; two.appendChild(tr); }
-    v.appendChild(two);
+    if (me.start && start(me.start)) return;
+    if (lic) {
+      var soon = !lic.forever && lic.active && lic.daysLeft <= 7;
+      if (lic.forever) put(wave(1), T('ለዘለቄታው የእርስዎ ነው', 'Yours forever'));
+      else if (lic.active) put(wave(Math.max(.03, lic.daysLeft / 365), soon ? 'warn' : ''), lic.daysLeft, T('ቀን ቀርቷል', lic.daysLeft === 1 ? 'day left' : 'days left'), soon ? T('አሁን ካደሱ +7 ነጻ ቀን ያገኛሉ', 'Renew now and get 7 days free') : T('ፈቃድዎ እስከ ' + lic.until + ' ይሠራል', 'Your license works until ' + lic.until), soon ? 'gold' : '');
+      else put(wave(0), T('ፈቃድዎ አብቅቷል', 'Your license has ended'), '', T('ሲያድሱ ሁሉም እንደነበረ ይቀጥላል።', 'Renew and everything continues as it was.'));
+      if (soon || !lic.active) { go(T('ያድሱ', 'Renew'), price); help(); } else { go(dl, download, true); if (me.invite) also(T('ጓደኛ ይጋብዙ', 'Invite a friend'), function () { invite(me.invite); }); else help(); }
+    } else if (me.codes) { put(wave(1), T('ኮድዎ ዝግጁ ነው', 'Your code is ready'), '', T('በፕሮግራሙ ላይ ያስገቡት።', 'Enter it in the program.')); go(T('ኮዴን አሳይ', 'Show my code'), keys); also(dl, download); }
+    else if (t && t.ended) { put(wave(0), T('ነጻ ቀኖችዎ አብቅተዋል', 'Your free days have ended'), '', T('ፕላን ሲመርጡ ሁሉም እንደገና ይከፈታል።', 'Choose a plan and everything opens again.')); go(buy, price); help(); }
+    else if (t && t.days) {
+      put(wave(t.days / FREE), t.days, T('ነጻ ቀን', t.days === 1 ? 'free day' : 'free days'), t.started ? T('እስከዚያ ሁሉም ነገር ክፍት ነው።', 'Everything is open until then.') : T('የመጀመሪያውን ካፕሽን ሲሠሩ ይጀምራሉ።', 'They start with your first caption.'));
+      if (t.started) { go(buy, price); also(dl, download); } else { go(dl, download); also(T('እንዴት እንደሚጫን', 'How to install'), function () { guide('install'); }); }
+    } else if (t) { put(wave(Math.min(1, t.left / (data.freeMinutes || t.left || 1))), t.left, T('ነጻ ደቂቃ', 'free minutes'), t.until ? T('እስከ ', 'Until ') + t.until : ''); go(dl, download); also(buy, price); }
+    else {   /* never here before */
+      var iv = data.invited && data.invited.discount, lines = T(['ይናገሩ።', 'ካፕሽኑ በራሱ', 'ይጻፋል።'], ['Just speak.', 'The captions', 'write themselves.']);
+      function run() { mid.textContent = ''; add(mid, wave(1, 'say'), say(lines), el('p', 'sub1' + (iv ? ' gold' : ''), iv ? T((data.invited.name || 'ጓደኛዎ') + ' ጋብዘዎታል፦ ሲገዙ ' + birr(iv) + ' ይቀንስልዎታል', (data.invited.name || 'A friend') + ' invited you: ' + birr(iv) + ' off when you buy') : T('የአማርኛ ካፕሽን ለPremiere፣ CapCut እና DaVinci።', 'Amharic captions for Premiere, CapCut and DaVinci.'))); }
+      run(); mid.onclick = run; go(freeText(), download); also(T('ዋጋ', 'Price'), price);
+    }
+    /* paid: install, then the code, one at a time, until it works */
+    function start(g) {
+      var ls = '', seen = ''; try { ls = localStorage.getItem('gs_dl') || ''; seen = localStorage.getItem('gs_done') || ''; } catch (e) {}
+      var had = g.dl || g.act || !!ls; if (had && g.act && seen === String(g.id)) return false;
+      if (!had) { put(wave(1 / 3), T('ክፍያዎ ተረጋግጧል', 'Your payment is confirmed'), '', T('አሁን ፕሮግራሙን በኮምፒውተርዎ ይጫኑ።', 'Now install the program on your computer.')); go(dl, download); also(T('እንዴት እንደሚጫን', 'How to install'), function () { guide('install'); }); }
+      else if (!g.act) { put(wave(2 / 3), T('አሁን ኮዱን ያስገቡ', 'Now enter your code'), '', T('በፕሮግራሙ «የፈቃድ ቁልፍ» ላይ ይለጥፉና «አግብር» ይጫኑ።', 'Paste it into License key in the program, then press Activate.')); go(g.code ? T('ኮዴን አሳይ', 'Show my code') : T('ቁልፌን አሳይ', 'Show my key'), keys); help(); }
+      else { put(wave(1), T('ዝግጁ ነዎት!', 'You are ready!'), '', T('የመጀመሪያውን ካፕሽን ይሥሩ።', 'Make your first caption.')); go(T('ገባኝ', 'Got it'), function () { buzz(); try { localStorage.setItem('gs_done', String(g.id)); } catch (e) {} render(); }); }
+      return true;
+    }
   }
 
-  function helpPage(v) {
-    var me = data.me || {};
-    v.appendChild(rows(row('help', T('ያናግሩን', 'Talk to us'), T('ብዙ ጊዜ በጥቂት ሰዓታት ውስጥ እንመልሳለን', 'We usually answer within a few hours'), support, me.unread), installRow(), row('down', T('ፕሮግራሙን ያውርዱ', 'Download the program'), 'Windows · Mac', download)));
-    var s = sec(T('ጥያቄዎች', 'Questions'));
+  /* the price: choose how long, see one number, buy */
+  var at = '';   /* which tray is open, when that matters */
+  function price() {
+    if (!data || !plans.length) return; buzz();
+    var lic = ((data.me || {}).licenses || []).filter(function (x) { return !x.forever; })[0];
+    var body = sheet(lic ? T('ፈቃድዎን ያራዝሙ', 'Extend your license') : T('ሙሉ ፕሮግራሙ', 'The full program')); at = 'price'; pricePage(body); askPrices();
+  }
+  function pricePage(v) {
+    var seg = el('div', 'seg'), cost = el('div', 'cost'), num = el('span'), old = el('s'), per = el('p', 'per'), gets = el('div', 'gets'), shown = 0, tick = 0; seg.setAttribute('role', 'radiogroup');
+    add(cost, num, el('small', null, T('ብር', 'birr')), old);
+    [T('ከ50 በላይ የካፕሽን ስታይሎች', 'More than 50 caption styles'), T('ለPremiere፣ After Effects፣ CapCut እና DaVinci', 'For Premiere, After Effects, CapCut and DaVinci'), T('ለአንድ ኮምፒውተር፣ ማሻሻያዎች በነጻ', 'For one computer, updates are free')].forEach(function (x) { gets.appendChild(el('p', null, x)); });
+    add(v, seg, cost, per, gets, btn('p buy', T('ይግዙ', 'Buy'), function () { checkout(sel, false); }));
+    var g = el('button', 'lk2', T('በስጦታ ይስጡ', 'Give as a gift')); g.id = 'giftBox'; g.onclick = function () { checkout(sel, true); }; v.appendChild(g);
+    function roll(to) {   /* the number runs to the new price */
+      var from = shown, t0 = Date.now(), me = ++tick; shown = to; if (!from || from === to || document.hidden) { num.textContent = money(to); return; }
+      (function f() { if (me !== tick) return; var k = Math.min(1, (Date.now() - t0) / 260); num.textContent = money(Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)))); if (k < 1) requestAnimationFrame(f); })();
+    }
+    function draw() {
+      var s = planOf(sel) || plans[0], q = quotes && quotes[s.k + '0'], amt = q ? q.amount : s.etb, m1 = (planOf('m1') || {}).etb, mon = Math.max(1, Math.round(s.days / 30)), save = m1 && s.days > 31 ? Math.round((1 - s.etb / (m1 * mon)) * 100) : 0;
+      seg.textContent = '';
+      plans.slice().sort(function (a, b) { return a.days - b.days; }).forEach(function (p) {
+        var on = p.k === s.k, b = el('button', on ? 'on' : '', T(p.am, p.en)); b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', on ? 'true' : 'false');
+        b.onclick = function () { sel = p.k; try { tg.HapticFeedback.selectionChanged(); } catch (e) {} draw(); }; seg.appendChild(b);
+      });
+      roll(amt); old.textContent = amt < s.etb ? money(s.etb) : '';
+      per.textContent = mon > 1 ? T('በወር ' + birr(Math.round(amt / mon)) + (save > 0 ? '። ' + save + '% ይቆጥባሉ።' : '።'), birr(Math.round(amt / mon)) + ' a month.' + (save > 0 ? ' You save ' + save + '%.' : '')) : T('ለ' + s.days + ' ቀን። በራሱ አይደገምም።', 'For ' + s.days + ' days. It never renews by itself.');
+    }
+    draw(); pricePage.draw = draw;
+  }
+
+  /* everything else is behind the two lines at the top */
+  function menu() {
+    if (!data) return; buzz();
+    var me = data.me || {}, b = sheet(T('ማውጫ', 'Menu')), m = el('div', 'men');
+    function it(text, fn, n) { var x = el('button', null, text); if (n) x.appendChild(el('span', 'nb', String(n))); x.onclick = fn; m.appendChild(x); }
+    it(T('ቁልፌ', 'My key'), keys, me.codes); it(T('ዋጋ', 'Price'), price); it(T('ፕሮግራሙን ያውርዱ', 'Download the program'), download); it(T('እንዴት እንደሚጫን', 'How to install'), function () { guide('install'); });
+    if (me.invite) it(T('ጓደኛ ይጋብዙ', 'Invite a friend'), function () { invite(me.invite); });
+    it(T('ያናግሩን', 'Talk to us'), support, me.unread); it(T('ጥያቄዎችና ሌሎች', 'Questions and more'), helpPage);
+    var l = el('div', 'seg'); [['am', 'አማርኛ', 'lAm'], ['en', 'English', 'lEn']].forEach(function (x) { var c = el('button', lang === x[0] ? 'on' : '', x[1]); c.id = x[2]; c.setAttribute('aria-pressed', lang === x[0]); c.onclick = function () { setLang(x[0]); }; l.appendChild(c); });
+    add(b, m, l);
+  }
+  function helpPage() {
+    var v = sheet(T('ጥያቄዎችና ሌሎች', 'Questions and more'), menu);
     (info.faq || []).forEach(function (f) {
       var c = el('div', 'qa'), q = el('button', null, T(f.q.am, f.q.en)); q.setAttribute('aria-expanded', 'false'); q.appendChild(ic('chev', 18)); c.appendChild(q); c.appendChild(el('div', 'an', T(f.a.am, f.a.en)));
-      q.onclick = function () { buzz(); q.setAttribute('aria-expanded', c.classList.toggle('on') ? 'true' : 'false'); }; s.appendChild(c);
+      q.onclick = function () { buzz(); q.setAttribute('aria-expanded', c.classList.toggle('on') ? 'true' : 'false'); }; v.appendChild(c);
     });
-    v.appendChild(s);
-    var m = sec(T('ተጨማሪ', 'More')), mr = rows(news(), row('cam', T('ቪዲዮዎን ያጋሩ', 'Share a video you made'), T('ከወደድነው በግሩፓችን እንለጥፈዋለን', 'If we like it, we post it in our group'), function () { act('share'); }));
+    var mr = rows(news(), row('cam', T('ቪዲዮዎን ያጋሩ', 'Share a video you made'), T('ከወደድነው በግሩፓችን እንለጥፈዋለን', 'If we like it, we post it in our group'), function () { act('share'); })); mr.style.marginTop = '20px';
     var tk = el('a', 'row'); tk.id = 'bTik'; tk.href = info.tiktok; tk.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16.6 5.82A4.28 4.28 0 0 1 15.54 3h-3.09v12.4a2.59 2.59 0 0 1-2.59 2.5c-1.42 0-2.6-1.16-2.6-2.6 0-1.72 1.66-3.01 3.37-2.48V9.66c-3.45-.46-6.47 2.22-6.47 5.64 0 3.33 2.76 5.7 5.69 5.7 3.14 0 5.69-2.55 5.69-5.7V9.01a7.35 7.35 0 0 0 4.3 1.38V7.3s-1.88.09-3.24-1.48z"/></svg>';
     var tt = el('span', 't', 'TikTok'); tt.appendChild(el('small', null, '@amhariccaptions')); tk.appendChild(tt); var ch = ic('chev', 18); ch.setAttribute('class', 'chev'); tk.appendChild(ch); tk.onclick = function (e) { e.preventDefault(); buzz(); openWeb(info.tiktok); }; mr.appendChild(tk);
     mr.appendChild(row('globe', T('ድረ-ገጽ', 'Website'), 'amhariccaption.com', function () { openWeb(info.site); }));
     /* an icon on the phone's home screen (Telegram 8.0): only where it can be added and is not yet */
     if (homeAdd) mr.appendChild(row('phone', T('ስልክዎ ላይ ያስቀምጡ', 'Put it on your home screen'), T('አፑ በአንድ ንክኪ ይከፈታል', 'Open the app with one tap'), function () { buzz(); try { tg.addToHomeScreen(); } catch (e) {} }));
-    m.appendChild(mr); v.appendChild(m);
+    v.appendChild(mr);
   }
   var homeAdd = false;
   function homeIcon() {
     if (!tg || !tg.isVersionAtLeast || !tg.isVersionAtLeast('8.0') || !tg.checkHomeScreenStatus || onComputer()) return;
     try {
-      tg.checkHomeScreenStatus(function (st) { homeAdd = st === 'missed' || st === 'unknown'; if (homeAdd) redraw('help'); });
-      tg.onEvent('homeScreenAdded', function () { homeAdd = false; toast(T('ተጨምሯል', 'Added')); good(); redraw('help'); });
+      tg.checkHomeScreenStatus(function (st) { homeAdd = st === 'missed' || st === 'unknown'; });
+      tg.onEvent('homeScreenAdded', function () { homeAdd = false; toast(T('ተጨምሯል', 'Added')); good(); });
     } catch (e) {}
   }
 
-  function heroOn() {
-    var h = $('hero'); if (h.firstChild) { try { h.firstChild.play().catch(function () {}); } catch (e) {} return; }
-    h.style.backgroundImage = 'url(data:image/jpeg;base64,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)';
-    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    var v = document.createElement('video'); v.muted = true; v.loop = true; v.autoplay = true; v.setAttribute('muted', ''); v.setAttribute('playsinline', ''); v.disableRemotePlayback = true;
-    v.onerror = function () { if (v.parentNode) h.removeChild(v); var p = $('pick'); if (p) p.className = 'hide'; }; v.onplaying = beat; v.src = '/app/s/hero.mp4?2'; h.appendChild(v);
-    var p = v.play(); if (p && p.catch) p.catch(function () {});
+  function dot() { var m = $('menu'), o = m.querySelector('.dot'), me = (data && data.me) || {}; if (o) m.removeChild(o); if (me.unread || me.codes) m.appendChild(el('span', 'dot')); }
+  function render() {
+    document.documentElement.lang = lang; dot();
+    var v = $('view'), wait = !data || data.wait; v.textContent = '';
+    if (wait) { if (data && data.stale) reopen(); else v.appendChild(bones()); return; }
+    var p = el('div', 'home'); homePage(p); v.appendChild(p);
   }
-
-  var PAGES = { home: homePage, price: pricePage, key: keysPage, help: helpPage };
-  function nav() {
-    var n = $('nav'); n.textContent = ''; var me = (data && data.me) || {};
-    [['home', 'home', T('መነሻ', 'Home')], ['price', 'tag', T('ዋጋ', 'Price')], ['key', 'key', T('ቁልፌ', 'My key')], ['help', 'help', T('እገዛ', 'Help')]].forEach(function (x) {
-      var b = el('button', tab === x[0] ? 'on' : ''); if (tab === x[0]) b.setAttribute('aria-current', 'page'); b.appendChild(ic(x[1], 23)); b.appendChild(el('span', null, x[2]));
-      if (x[0] === 'help' && me.unread) b.appendChild(el('span', 'dot')); if (x[0] === 'key' && me.codes) b.appendChild(el('span', 'dot'));
-      b.onclick = function () { if (tab !== x[0]) { buzz(); show(x[0]); } else window.scrollTo(0, 0); }; n.appendChild(b);
-    });
-  }
-  /* a page is built once and kept; it is built again only when its content changed */
-  var made = {}, shown = '';
-  function render() { made = {}; shown = ''; paint(); }
-  function redraw(t) { delete made[t]; if (tab === t) { shown = ''; paint(); } }
-  function paint(anim) {
-    document.documentElement.lang = lang; $('lAm').className = lang === 'am' ? 'on' : ''; $('lEn').className = lang === 'en' ? 'on' : ''; $('lAm').setAttribute('aria-pressed', lang === 'am'); $('lEn').setAttribute('aria-pressed', lang === 'en');
-    nav(); var hd = document.querySelector('.hd'), ti = { key: T('ቁልፌ', 'My key'), help: T('እገዛ', 'Help') }[tab]; hd.className = 'hd' + (ti ? ' t' : ''); hd.querySelector('.wm').textContent = ti || 'Amharic Captions Pro';
-    if (ti) $('hero').className = 'hero hide';
-    var v = $('view'), wait = !data || (tab === 'home' && data.wait);
-    if (wait) { shown = ''; $('hero').className = 'hero hide'; v.textContent = ''; if (data && data.stale) reopen(); else v.appendChild(bones()); return; }
-    if (tab === shown) return;
-    var y = window.pageYOffset, p = made[tab];
-    if (!p) { p = made[tab] = el('div', 'tab'); PAGES[tab](p); } else if (tab === 'home') $('hero').className = p.classList.contains('new') ? 'hero' : 'hero hide'; else if (tab === 'price') $('hero').className = 'hero mini'; else if (tab === 'key' && keysPage.go) keysPage.go();
-    p.classList.toggle('in', !!anim); v.textContent = ''; v.appendChild(p); shown = tab; window.scrollTo(0, y);
-    if (!$('hero').classList.contains('hide')) { heroOn(); beat(); }
-    if (tab === 'price') askPrices();
-  }
-  function bones() { var b = el('div', 'one me'), m = el('div', 'mid'), d = el('div', 'dial sk'), x = el('div', 'sk'), t = el('div', 'tiles'); d.style.borderRadius = '50%'; x.style.cssText = 'height:26px;width:56%;margin:0 auto'; m.appendChild(d); m.appendChild(x); for (var i = 0; i < 3; i++) t.appendChild(el('div', 'tile sk')); b.appendChild(m); b.appendChild(t); return b; }
-  function show(t) { tab = t; paint(true); window.scrollTo(0, 0); }
-  function setLang(l) { if (l === lang) return; buzz(); lang = l; try { localStorage.setItem('lang', l); } catch (e) {} render(); }
-  $('lAm').onclick = function () { setLang('am'); }; $('lEn').onclick = function () { setLang('en'); };
+  function bones() { var b = el('div', 'home'), m = el('div', 'mid'); m.appendChild(wave(0)); var x = el('div', 'sk'); x.style.cssText = 'height:92px;width:58%'; m.appendChild(x); var f = el('div', 'sk'); f.style.cssText = 'height:58px;margin-bottom:54px'; add(b, m, f); return b; }
+  function setLang(l) { if (l === lang) return; buzz(); lang = l; try { localStorage.setItem('lang', l); } catch (e) {} render(); menu(); }
+  $('menu').onclick = menu; $('sheet').onclick = function (e) { if (e.target === $('sheet')) closeSheet(); };
 
   function use(j) {
     ['bot', 'site', 'support', 'tiktok'].forEach(function (k) { if (j[k]) info[k] = j[k]; });
@@ -6244,15 +6145,14 @@ var BOOT = (function () {
     var sp = sp0(), hs = location.hash;
     if (opened) return;
     if (!real) {
-      if (sp === 'gift' || sp === 'price' || hs === '#price') tab = 'price';
-      if (sp === 'key' || hs === '#key') tab = 'key';
+      if (sp === 'gift' || sp === 'price' || hs === '#price') price();
+      if (sp === 'key' || hs === '#key') keys();
       return;
     }
     opened = true;
     if (sp === 'support' || hs === '#support') support();
     else if (sp === 'dl' || hs === '#dl') download();
     else if (hs === '#invite' && data.me && data.me.invite) invite(data.me.invite);
-    else if (sp === 'gift' && $('giftBox')) $('giftBox').scrollIntoView({ block: 'center' });
   }
   function load(p) {
     if (loading2) { loading2 = 2; return; }
@@ -6265,13 +6165,13 @@ var BOOT = (function () {
         use(j); data.wait = data.stale = true; render(); end(); return;
       }
       var s = sig(j), same = s === last; last = s; keep(j);
-      if (!same) { use(j); render(); if (tab !== 'price') quotes = null; }
+      if (!same) { use(j); render(); if (at === 'price') { if (pricePage.draw) pricePage.draw(); } else if (at !== 'pay') quotes = null; }
       open1(true); end();
       if (j.me && !keysData) api('/api/app/keys').then(function (k) { if (k && k.ok && !keysData) keysData = k; }).catch(function () {});
     }).catch(function () {
       end();
       if (data && !data.wait) return;   /* the last known page stays; it asks again when the internet is back */
-      if (tab === 'home' || !data) failed($('view'), function () { $('view').textContent = ''; $('view').appendChild(bones()); load(); });
+      failed($('view'), function () { $('view').textContent = ''; $('view').appendChild(bones()); load(); });
     });
   }
   function reopen() {
@@ -6286,7 +6186,7 @@ var BOOT = (function () {
   var old = kept();
   if (old) { use(old); last = sig(old); }
   else if (BOOT.pub) { use(BOOT.pub); data = JSON.parse(JSON.stringify(BOOT.pub)); data.me = null; data.wait = !!initData; }
-  open1(false); paint();
+  render(); open1(false);
   window.onTg = tgReady; tgReady();
   load(BOOT.me);
 })();
@@ -6590,7 +6490,7 @@ async function appFaq() {
 // an iPhone plays one only when byte ranges are answered.
 async function serveFilm(request) {
   let res = null;
-  try { res = ASSETS && await ASSETS.fetch(new Request(new URL('/film/app-looks.mp4', request.url))); } catch (e) { /* below */ }
+  try { res = ASSETS && await ASSETS.fetch(new Request(new URL('/film/app-voice.mp4', request.url))); } catch (e) { /* below */ }
   if (!res || !res.ok) return new Response('not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
   const buf = await res.arrayBuffer();
   const h = { 'Content-Type': 'video/mp4', 'Cache-Control': 'public, max-age=604800', 'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff' };

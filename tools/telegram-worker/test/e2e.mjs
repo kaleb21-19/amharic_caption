@@ -5328,7 +5328,7 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
   }
   assert.ok(!/genna_boxes|GENNA_PRIZES|\/brand\/genna/.test(WORKER_SRC), 'no box code left');
   const html = await (await api(env, '/app')).text();
-  assert.ok(!/gbx|renderGenna|ሳጥኑን/.test(html) && /id="meTop"/.test(html), 'the app has no box');
+  assert.ok(!/gbx|renderGenna|ሳጥኑን/.test(html), 'the app has no box');
   ok('genna: the random gift box is gone everywhere; only the 7-day gift is left');
 }
 
@@ -5337,15 +5337,15 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
   const { env } = fresh();
   const hi = async (u) => { OUTBOUND.length = 0; await post(env, msg(u, { id: u, first_name: 'N' }, { text: '/start' })); return OUTBOUND.filter((x) => x.method === 'sendMessage' && !x.refused && String(x.body.chat_id) === String(u)); };
   let m = await hi(880000321);
-  assert.ok(m.length === 1 && /\/app\/s\/hero\.mp4$/.test(m[0].film) && /Welcome to Amharic Captions Pro/.test(m[0].body.caption) && m[0].body.reply_markup.inline_keyboard.length === 1, 'a newcomer: one film, the text under it, one button');
+  assert.ok(m.length === 1 && /\/app\/s\/hero\.mp4\?voice$/.test(m[0].film) && /Welcome to Amharic Captions Pro/.test(m[0].body.caption) && m[0].body.reply_markup.inline_keyboard.length === 1, 'a newcomer: one film, the text under it, one button');
   m = await hi(880000322);
   assert.equal(m[0].film, 'CgAC-film', 'sent again by its file id, not uploaded again');
   FILM_REFUSED = FILM_TEST = true;
   m = await hi(880000323);
   assert.ok(m.length === 1 && !m[0].film && /Welcome to Amharic Captions Pro/.test(m[0].body.text), 'the film refused: the text goes out by itself');
   FILM_REFUSED = false;
-  assert.ok(/hero\.mp4$/.test((await hi(880000324))[0].film), 'a stale file id is forgotten');
-  env.ASSETS = { fetch: async (q) => new URL(q.url).pathname === '/film/app-looks.mp4' ? new Response('0123456789') : new Response('', { status: 404 }) };
+  assert.ok(/hero\.mp4\?voice$/.test((await hi(880000324))[0].film), 'a stale file id is forgotten');
+  env.ASSETS = { fetch: async (q) => new URL(q.url).pathname === '/film/app-voice.mp4' ? new Response('0123456789') : new Response('', { status: 404 }) };
   let r = await api(env, '/app/s/hero.mp4');
   assert.ok(r.status === 200 && r.headers.get('Content-Type') === 'video/mp4' && r.headers.get('Accept-Ranges') === 'bytes' && (await r.text()) === '0123456789', 'the film');
   r = await api(env, '/app/s/hero.mp4', { headers: { Range: 'bytes=2-4' } });
@@ -5358,7 +5358,7 @@ console.log('\n:: 📣 the group as a company page (2026-12-23)');
   const page = await (await api(env, '/app')).text();
   const { existsSync } = await import('node:fs');
   for (const f of ['eth400.woff2', 'eth700.woff2']) assert.ok(existsSync(new URL('../public/app/s/' + f, import.meta.url)), f);
-  assert.ok(existsSync(new URL('../public/film/app-looks.mp4', import.meta.url)), 'the film');
+  assert.ok(existsSync(new URL('../public/film/app-voice.mp4', import.meta.url)), 'the film');
   ok('welcome film (once uploaded, then by id; refused → text) and the app pictures (/app/s/, byte ranges, listed names only)');
 }
 
