@@ -5411,9 +5411,10 @@ code{font-family:ui-monospace,Menlo,Consolas,monospace}
 .qa .an{display:none;padding:0 16px 18px;font-size:14.5px;color:var(--dim);line-height:1.65;white-space:pre-line}.qa.on .an{display:block}
 .lnk{margin-top:14px}
 .lnk input{width:100%;padding:15px 16px;border-radius:14px;border:1px solid var(--line2);background:var(--card);color:var(--ink);font:16px ui-monospace,Menlo,Consolas,monospace;outline:none}.lnk input:focus{border-color:var(--brand)}
-.vid{display:block;height:min(66svh,640px);max-width:100%;aspect-ratio:9/16;margin:0 auto;border-radius:16px;background:#000}.vid.wide{height:auto;width:100%;aspect-ratio:16/9}
-.vh{display:flex;justify-content:space-between;gap:10px;margin:26px 0 10px;font-size:16px}.vh span{color:var(--muted);font-size:13.5px}
-.vmore{margin:26px 0 12px;font-weight:700;font-size:16px}
+.film{position:fixed;inset:0;z-index:80;background:#000;animation:in .18s ease-out}
+.film video{display:block;width:100%;height:100%;object-fit:contain;background:#000}
+.film .wave{position:absolute;left:50%;top:50%;width:200px;margin:-36px 0 0 -100px;pointer-events:none}
+.film .x{position:absolute;top:calc(8px + max(env(safe-area-inset-top),var(--tg-content-safe-area-inset-top,0px)));right:8px;margin:0;background:rgba(0,0,0,.55);color:#fff}
 .chat{display:flex;flex-direction:column;gap:8px;min-height:calc(88vh - 170px);padding-bottom:8px}
 .bub{max-width:84%;padding:11px 14px;border-radius:18px;font-size:15px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
 .bub.me{align-self:flex-end;background:#174532;border-bottom-right-radius:6px}.bub.us{align-self:flex-start;background:var(--card2);border-bottom-left-radius:6px}
@@ -5805,26 +5806,39 @@ var BOOT = (function () {
     }, 'play');
     box.appendChild(b);
   }
-  function player(v) {
-    var box = el('div');
-    if (!v.play) { toChatVid(box, v); return box; }
-    var vd = document.createElement('video');
-    vd.className = 'vid'; vd.controls = true; vd.preload = 'metadata'; vd.setAttribute('playsinline', ''); vd.src = '/v/' + v.k + '.mp4';
-    vd.onloadedmetadata = function () { if (vd.videoWidth > vd.videoHeight) vd.classList.add('wide'); };   /* our videos are tall */
-    vd.onerror = function () { toChatVid(box, v); };
-    box.appendChild(vd);
-    return box;
+  /* a guide video fills the whole screen: ours are tall like the phone, and
+     their words are small in a box. A computer's app window is small, so there
+     Telegram is asked for its full screen too. */
+  var film = null;
+  function closeFilm() {
+    if (!film) return; var f = film; film = null;
+    try { f.v.pause(); f.v.removeAttribute('src'); f.v.load(); } catch (e) {}
+    f.box.remove();
+    try { tg.BackButton.offClick(closeFilm); if (sheetBack) tg.BackButton.onClick(sheetBack); else tg.BackButton.hide(); } catch (e) {}
+    try { if (f.full && tg.isFullscreen) tg.exitFullscreen(); } catch (e) {}
+    try { if (f.was) f.was.focus({ preventScroll: true }); } catch (e) {}
   }
   function guide(k) {
     buzz();
     var v = vidOf(k) || (info.videos || [])[0]; if (!v) { openWeb(info.site + '/install'); return; }
-    var body = sheet(vName(v));
-    body.appendChild(player(v));
-    var more = (info.videos || []).filter(function (x) { return x.k !== v.k; });
-    if (more.length) {
-      body.appendChild(el('div', 'vmore', T('ሌሎች ቪዲዮዎች', 'More videos')));
-      var g = el('div', 'rows'); more.forEach(function (x) { g.appendChild(row('play', vName(x), x.dur ? mmss(x.dur) : '', function () { guide(x.k); })); }); body.appendChild(g);
-    }
+    if (!v.play) { toChatVid(sheet(vName(v)), v); return; }
+    closeFilm();
+    var box = el('div', 'film'), vd = document.createElement('video'), w = wave(0, 'busy send'), x = el('button', 'x'), f = { box: box, v: vd, was: document.activeElement };
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', vName(v));
+    vd.controls = true; vd.autoplay = true; vd.setAttribute('playsinline', ''); vd.setAttribute('controlslist', 'nodownload noplaybackrate'); vd.src = '/v/' + v.k + '.mp4';
+    x.setAttribute('aria-label', T('ዝጋ', 'Close')); x.appendChild(ic('x', 24, 2.4)); x.onclick = function () { buzz(); closeFilm(); };
+    vd.onplaying = function () { w.remove(); };
+    vd.oncanplay = function () { if (vd.paused) w.remove(); };
+    vd.onerror = function () { if (film !== f) return; closeFilm(); toChatVid(sheet(vName(v)), v); };
+    add(box, vd, w, x); document.body.appendChild(box); film = f; x.focus({ preventScroll: true });
+    try { if (sheetBack) tg.BackButton.offClick(sheetBack); tg.BackButton.onClick(closeFilm); tg.BackButton.show(); } catch (e) {}
+    try { if (onComputer() && tg.requestFullscreen && tg.isVersionAtLeast('8.0') && !tg.isFullscreen) { tg.requestFullscreen(); f.full = true; } } catch (e) {}
+    try { var p = vd.play(); if (p && p.catch) p.catch(function () { w.remove(); }); } catch (e) {}
+  }
+  function videos() {
+    var l = info.videos || []; if (l.length < 2) { guide('install'); return; }
+    buzz(); var b = sheet(T('ቪዲዮዎች', 'Videos'), helpPage), g = el('div', 'rows');
+    l.forEach(function (x) { g.appendChild(row('play', vName(x), x.dur ? mmss(x.dur) : '', function () { guide(x.k); })); }); b.appendChild(g);
   }
 
   /* ---------- talk to us: the question goes to us in the bot; the answer comes back here (and to the chat) ---------- */
@@ -6141,7 +6155,7 @@ var BOOT = (function () {
 
   function helpPage() {
     buzz(); var me = data.me || {}, v = sheet(T('እገዛ', 'Help'));
-    var tr = rows(row('help', T('ያናግሩን', 'Talk to us'), T('ብዙ ጊዜ በጥቂት ሰዓታት ውስጥ እንመልሳለን', 'We usually answer within a few hours'), support, me.unread), row('down', T('እንዴት እንደሚጫን', 'How to install'), '', howTo), row('key', T('ኮዱ የት ይጻፋል?', 'Where does the code go?'), '', whereCode), (info.videos || []).length ? row('play', T('ቪዲዮዎች', 'Videos'), '', function () { guide('install'); }) : null, me.invite ? row('gift', T('ጓደኛ ይጋብዙ', 'Invite a friend'), '', function () { invite(me.invite); }) : null); tr.style.marginBottom = '20px'; v.appendChild(tr);
+    var tr = rows(row('help', T('ያናግሩን', 'Talk to us'), T('ብዙ ጊዜ በጥቂት ሰዓታት ውስጥ እንመልሳለን', 'We usually answer within a few hours'), support, me.unread), row('down', T('እንዴት እንደሚጫን', 'How to install'), '', howTo), row('key', T('ኮዱ የት ይጻፋል?', 'Where does the code go?'), '', whereCode), (info.videos || []).length ? row('play', T('ቪዲዮዎች', 'Videos'), '', videos) : null, me.invite ? row('gift', T('ጓደኛ ይጋብዙ', 'Invite a friend'), '', function () { invite(me.invite); }) : null); tr.style.marginBottom = '20px'; v.appendChild(tr);
     (info.faq || []).forEach(function (f) {
       var c = el('div', 'qa'), q = el('button', null, T(f.q.am, f.q.en)); q.setAttribute('aria-expanded', 'false'); q.appendChild(ic('chev', 18)); c.appendChild(q); c.appendChild(el('div', 'an', T(f.a.am, f.a.en)));
       q.onclick = function () { buzz(); q.setAttribute('aria-expanded', c.classList.toggle('on') ? 'true' : 'false'); }; v.appendChild(c);
