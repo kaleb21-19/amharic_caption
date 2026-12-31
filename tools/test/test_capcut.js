@@ -669,4 +669,75 @@ test('the exact caption layer: one clip a caption, above every picture, the text
   assert.deepStrictEqual(C.layerSpans({ dur: 2, spans: [] }), [[0, 60]], 'no times known: one clip');
 });
 
+// 1.95.150: "Update in CapCut" - the Studio's changes into the same project,
+// and everything the person did in CapCut stays
+{
+  const sk = JSON.parse(require('fs').readFileSync(require('path').join(__dirname, '..', '..', 'app', 'capcut_new.json'), 'utf8'));
+  const V = 'C:/v/talk.mp4', OWN = '##_x_##/amharic/Captions.mov', J = (x) => JSON.parse(JSON.stringify(x));
+  const fresh = () => C.newDraft(sk, { path: V, dur: 12, w: 1080, h: 1920, audio: true }, { root: 'C:/d', name: 'x' }).draft;
+  const lay = (spans, n) => ({ path: OWN.replace('.mov', (n || '') + '.mov'), name: 'Captions.mov', w: 1080, h: 1920, t0: 1, dur: 10, fps: 30, spans });
+  const S0 = [[0, 2], [2, 4], [4, 6], [6, 8]];                       // on the timeline: 1-3, 3-5, 5-7, 7-9
+  const sent = () => { const d = fresh(), l = lay(S0); C.addLayer(d, sk, l, 12e6); return { d, rec: C.layerRecord(d, l) }; };
+  const clips = (d) => C.layerSegs(d).map((x) => [x.sg.target_timerange.start / 1e6, (x.sg.target_timerange.start + x.sg.target_timerange.duration) / 1e6].map((v) => Math.round(v * 100) / 100))
+    .sort((a, b) => a[0] - b[0]);
+  const whole = (d) => {                                             // a project CapCut can read
+    const ids = {}; Object.keys(d.materials).forEach((k) => Array.isArray(d.materials[k]) && d.materials[k].forEach((x) => { ids[x.id] = (ids[x.id] || 0) + 1; }));
+    d.tracks.forEach((t) => { let e = -1; t.segments.forEach((s) => { assert.strictEqual(ids[s.material_id], 1); s.extra_material_refs.forEach((r) => assert.strictEqual(ids[r], 1));
+      assert.ok(s.target_timerange.start >= e, 'no two clips over each other on a line'); e = s.target_timerange.start + s.target_timerange.duration; }); });
+    const all = d.tracks.reduce((l, t) => l.concat(t.segments.map((s) => s.id)), []); assert.strictEqual(new Set(all).size, all.length);
+    assert.strictEqual(d.materials.videos.filter((v) => C.isLayerPath(v.path)).length, 1, 'the old drawing is out');
+  };
+  const up = (d, rec, spans, studio) => { const r = C.updateLayer(d, sk, lay(spans, '-2'), rec, studio || fresh()); whole(r.draft); return r; };
+  test('Update: nothing done in CapCut - the new captions, in their places', () => {
+    const { d, rec } = sent(), before = JSON.stringify(d);
+    const r = up(d, rec, [[0, 1], [1, 2], [2, 4], [4, 6], [6, 8]]);  // the first one split in the Studio
+    assert.deepStrictEqual(clips(r.draft), [[1, 2], [2, 3], [3, 5], [5, 7], [7, 9]]);
+    assert.strictEqual(JSON.stringify(d), before, 'the input is not touched'); assert.strictEqual(r.draft.tracks.length, 2);
+    assert.deepStrictEqual(clips(up(r.draft, r.rec, S0).draft), [[1, 3], [3, 5], [5, 7], [7, 9]], 'and again');
+  });
+  test('Update: moved, made bigger, animated, deleted, shorter in CapCut - all of it stays', () => {
+    const { d, rec } = sent(), s = d.tracks[1].segments;
+    s[0].clip.scale = { x: 1.4, y: 1.4 }; s[0].clip.transform = { x: 0, y: 0.3 };
+    d.materials.material_animations = (d.materials.material_animations || []).concat([{ id: 'AN', type: 'sticker_animation', animations: [{ name: 'Fade', start: 0, duration: 500000 }] }]);
+    s[0].extra_material_refs.push('AN');
+    s[2].target_timerange.start += 200000; s[2].target_timerange.duration -= 500000; s[2].source_timerange.duration -= 500000;
+    s.splice(1, 1);
+    d.tracks.push({ type: 'effect', id: 'E', segments: [] }); d.tracks[1].attribute = 2;
+    const r = up(d, rec, [[0, 1], [1, 2], [2, 4], [4, 6], [6, 8]]), g = r.draft.tracks[1].segments;
+    assert.deepStrictEqual(clips(r.draft), [[1, 2], [2, 3], [5.2, 6.7], [7, 9]]); assert.strictEqual(r.off, 1);
+    [g[0], g[1]].forEach((x) => { assert.strictEqual(x.clip.scale.x, 1.4); assert.strictEqual(x.clip.transform.y, 0.3);
+      assert.ok(x.extra_material_refs.some((q) => r.draft.materials.material_animations.some((a) => a.id === q && a.animations[0].name === 'Fade'))); });
+    assert.strictEqual(g[3].clip.scale.x, 1); assert.ok(r.draft.tracks.some((t) => t.id === 'E'), 'their other work stays');
+    assert.strictEqual(r.draft.tracks[1].attribute, 0, 'the drawing is in sight');
+    const again = up(r.draft, r.rec, S0);
+    assert.strictEqual(again.off, 1, 'a deleted caption does not come back at the next Update'); assert.strictEqual(clips(again.draft).length, 3);
+    const none = J(d); none.tracks[1].segments = [];
+    assert.strictEqual(up(none, rec, S0).clips, 4, 'the whole line deleted: Update puts it back');
+  });
+  test('Update: the video cut again in CapCut - the captions follow the video', () => {
+    const { d, rec } = sent(), m = d.tracks[0].segments, b = J(m[0]);
+    // 4-6 s taken out, and the rest at 2x speed
+    m[0].source_timerange.duration = m[0].target_timerange.duration = 4e6;
+    b.id = 'B'; b.extra_material_refs = []; b.speed = 2; b.source_timerange = { start: 6e6, duration: 6e6 }; b.target_timerange = { start: 4e6, duration: 3e6 }; m.push(b);
+    const r = up(d, rec, S0);
+    assert.deepStrictEqual(clips(r.draft), [[1, 3], [3, 4], [4, 4.5], [4.5, 5.5]]);
+    const last = r.draft.tracks[1].segments[3]; assert.strictEqual(Math.round(last.speed * 100), 200);
+    assert.ok(r.draft.materials.speeds.some((x) => last.extra_material_refs.indexOf(x.id) >= 0 && Math.abs(x.speed - 2) < 0.01));
+    // only split, nothing taken out: a caption over the cut stays one clip
+    const e = sent(), k = e.d.tracks[0].segments, c = J(k[0]);
+    k[0].source_timerange.duration = k[0].target_timerange.duration = 4e6; c.id = 'C'; c.extra_material_refs = [];
+    c.source_timerange = { start: 4e6, duration: 8e6 }; c.target_timerange = { start: 4e6, duration: 8e6 }; k.push(c);
+    assert.deepStrictEqual(clips(up(e.d, e.rec, S0).draft), [[1, 3], [3, 5], [5, 7], [7, 9]]);
+  });
+  test('Update: words changed in CapCut\'s text line go back into the Studio', () => {
+    const map = [[4e6, 9e6, 5e6, 10e6]];                             // CapCut's 4-9 s = ours 5-10 s
+    const cues = [{ start: 1, end: 5, text: 'ነው ምንሽ' }, { start: 5, end: 8, text: 'ሰላም *ነው* ምንሽ ዛሬ', wt: [[5, 6], [6, 7], [7, 7.5], [7.5, 8]] }];
+    const done = C.editsToCues(cues, [{ start: 4.5e6, end: 5.5e6, was: 'ነው\n ምንሽ', text: 'ነው\n ምንሼ' }, { start: 0, end: 1e6, was: 'የለም', text: 'x' }], map);
+    assert.strictEqual(done.length, 1); assert.strictEqual(cues[0].text, 'ነው ምንሽ', 'only the one at that moment');
+    assert.strictEqual(cues[1].text, 'ሰላም ነው ምንሼ ዛሬ'); assert.ok(cues[1].wt);
+    C.editsToCues(cues, [{ start: 6e6, end: 7e6, was: 'ዛሬ', text: '' }], map);
+    assert.strictEqual(cues[1].text, 'ሰላም ነው ምንሼ'); assert.ok(!cues[1].wt, 'the word times go with the words');
+  });
+}
+
 console.log('ALL PASS  (' + passed + ' tests)');
